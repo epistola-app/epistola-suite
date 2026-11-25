@@ -34,7 +34,8 @@ class UploadAssetNameValidationTest {
         catalog = testCatalog(tenantKey, catalogKey),
         name = name,
         mediaType = mediaType,
-        content = ByteArray(1),
+        // A real image: one whose size cannot be read is refused (EPIS-2026-008).
+        content = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray(),
         width = null,
         height = null,
         catalogVersion = null,

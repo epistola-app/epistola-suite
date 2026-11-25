@@ -33,6 +33,7 @@ import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -117,7 +118,7 @@ class ReleaseRoundTripTest : IntegrationTestBase() {
             catalog = testCatalog(catalog.tenantKey, catalog.key),
             name = "logo.png",
             mediaType = AssetMediaType.PNG,
-            content = ByteArray(120) { ((it * 11) % 256).toByte() },
+            content = TestImages.png(),
             width = 1,
             height = 1,
             catalogVersion = null,

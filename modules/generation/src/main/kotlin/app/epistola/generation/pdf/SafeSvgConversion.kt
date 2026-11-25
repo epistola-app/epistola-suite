@@ -36,7 +36,9 @@ import java.net.URL
  * - the font provider knows the standard PDF fonts only (no system fonts) — the same set SVG
  *   text has always rendered with — and `@font-face` sources go through the refusing retriever;
  * - `@import` rules are removed from `<style>` elements before iText sees them, because iText's
- *   CSS parser fetches imports with its own built-in retriever, bypassing the one configured here.
+ *   CSS parser fetches imports with its own built-in retriever, bypassing the one configured here;
+ * - the raster images it embeds as `data:` URIs are measured before iText decodes them
+ *   ([ImageDecodeBudget]).
  */
 object SafeSvgConversion {
     private val log = LoggerFactory.getLogger(SafeSvgConversion::class.java)
@@ -50,8 +52,12 @@ object SafeSvgConversion {
         .setBaseUri(BASE_URI)
         .setFontProvider(BasicFontProvider(true, false))
 
-    fun convertToImage(svgBytes: ByteArray, pdfDocument: PdfDocument): Image = ByteArrayInputStream(withoutCssImports(svgBytes)).use { svgStream ->
-        SvgConverter.convertToImage(svgStream, pdfDocument, properties())
+    fun convertToImage(svgBytes: ByteArray, pdfDocument: PdfDocument): Image {
+        // iText decodes the raster images an SVG embeds as data URIs; measure them first (EPIS-2026-008).
+        ImageDecodeBudget.requireSvg(svgBytes)
+        return ByteArrayInputStream(withoutCssImports(svgBytes)).use { svgStream ->
+            SvgConverter.convertToImage(svgStream, pdfDocument, properties())
+        }
     }
 
     /**

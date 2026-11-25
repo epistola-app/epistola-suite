@@ -38,6 +38,7 @@ import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.declares
 import app.epistola.suite.testing.invariants.SkipCatalogInvariants
 import app.epistola.suite.testing.testAddress
@@ -103,7 +104,7 @@ class GetTenantResourceGraphIntegrationTest : IntegrationTestBase() {
                 catalog = testCatalog(tenant.id, brandCatalog),
                 name = "Logo",
                 mediaType = AssetMediaType.PNG,
-                content = byteArrayOf(1),
+                content = TestImages.uniquePng(),
                 width = 1,
                 height = 1,
                 id = assetKey,
@@ -124,7 +125,7 @@ class GetTenantResourceGraphIntegrationTest : IntegrationTestBase() {
             val variantId = VariantId(VariantKey.INITIAL, templateId)
             UpdateVariant(variantId, "Default", mapOf("brand.audience" to "customer"), catalogVersion = null).execute()
             UpdateVariantContent(variantId, templateWithAsset(assetKey, brandCatalog), catalogVersion = null).execute()
-            UploadAsset(catalog = testCatalog(tenant.id, brandCatalog), name = "Gone", mediaType = AssetMediaType.PNG, content = byteArrayOf(2), width = 1, height = 1, id = missingAssetKey, catalogVersion = null).execute()
+            UploadAsset(catalog = testCatalog(tenant.id, brandCatalog), name = "Gone", mediaType = AssetMediaType.PNG, content = TestImages.uniquePng(), width = 1, height = 1, id = missingAssetKey, catalogVersion = null).execute()
             UpdateVariantContent(variantId, templateWithAsset(missingAssetKey, brandCatalog), catalogVersion = null).execute()
         }
         // Saving content naming an image nobody has is refused; only the 1.x upgrade leaves one.

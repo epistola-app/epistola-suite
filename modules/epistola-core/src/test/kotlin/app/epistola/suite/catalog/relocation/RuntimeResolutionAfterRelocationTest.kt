@@ -30,6 +30,7 @@ import app.epistola.suite.templates.model.Node
 import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.nextVersion
 import app.epistola.suite.testing.testAddress
 import app.epistola.suite.testing.testCatalog
@@ -72,7 +73,7 @@ class RuntimeResolutionAfterRelocationTest : IntegrationTestBase() {
                 catalog = testCatalog(tenant.id, letters),
                 name = "logo.png",
                 mediaType = AssetMediaType.PNG,
-                content = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+                content = TestImages.png(),
                 width = 1,
                 height = 1,
                 catalogVersion = null,
@@ -131,7 +132,7 @@ class RuntimeResolutionAfterRelocationTest : IntegrationTestBase() {
                 catalog = testCatalog(tenant.id, letters),
                 name = "logo.png",
                 mediaType = AssetMediaType.PNG,
-                content = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+                content = TestImages.png(),
                 width = 1,
                 height = 1,
                 catalogVersion = null,

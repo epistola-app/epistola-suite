@@ -11,6 +11,7 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TestHttpClient
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -100,7 +101,7 @@ class AssetHandlerHtmxTest : BaseIntegrationTest() {
                     catalog = testCatalog(tenant.id, CatalogKey.DEFAULT),
                     name = "logo.png",
                     mediaType = AssetMediaType.PNG,
-                    content = byteArrayOf(0x01, 0x02, 0x03, 0x04),
+                    content = TestImages.png(),
                     width = 1,
                     height = 1,
                     catalogVersion = null,
@@ -214,7 +215,7 @@ class AssetHandlerHtmxTest : BaseIntegrationTest() {
             catalog = testCatalog(tenant.id, CatalogKey.DEFAULT),
             name = assetName,
             mediaType = AssetMediaType.PNG,
-            content = byteArrayOf(0x01, 0x02, 0x03, 0x04),
+            content = TestImages.png(),
             width = 1,
             height = 1,
             catalogVersion = null,

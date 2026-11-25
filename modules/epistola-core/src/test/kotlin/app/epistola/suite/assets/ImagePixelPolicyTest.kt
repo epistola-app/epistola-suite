@@ -66,4 +66,31 @@ class ImagePixelPolicyTest {
     fun `an ordinary image is accepted`() {
         assertThat(upload(realPng(1200, 800)).name).isEqualTo("image.png")
     }
+
+    /** A header-only PNG claiming [width] × [height] with a filter-method byte ImageIO refuses (iText ignores it). */
+    private fun pngWithUnknownFilter(width: Int, height: Int): ByteArray {
+        val ihdr = ByteBuffer.allocate(13).putInt(width).putInt(height).put(8).put(6).put(0).put(1).put(0).array()
+        val chunk = ByteBuffer.allocate(4 + 13).put("IHDR".toByteArray()).put(ihdr).array()
+        val crc = CRC32().apply { update(chunk) }.value.toInt()
+        return byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10) +
+            ByteBuffer.allocate(4).putInt(13).array() + chunk + ByteBuffer.allocate(4).putInt(crc).array()
+    }
+
+    @Test
+    fun `an image whose size cannot be read is refused rather than trusted`() {
+        assertThatThrownBy { upload(pngWithUnknownFilter(20_000, 20_000)) }
+            .isInstanceOf(ValidationException::class.java)
+            .hasMessageContaining("cannot be read")
+    }
+
+    @Test
+    fun `an SVG embedding an image past the budget is refused`() {
+        val bomb = java.util.Base64.getEncoder().encodeToString(pngClaiming(50_000, 50_000))
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image width="10" height="10" href="data:image/png;base64,$bomb"/></svg>""".toByteArray()
+        assertThatThrownBy {
+            UploadAsset(testCatalog(TenantKey("testtenant"), CatalogKey.DEFAULT), "image.svg", AssetMediaType.SVG, svg, null, null, catalogVersion = null)
+        }
+            .isInstanceOf(ValidationException::class.java)
+            .hasMessageContaining("50000 × 50000")
+    }
 }

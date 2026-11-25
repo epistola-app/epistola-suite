@@ -34,6 +34,7 @@ import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -148,7 +149,7 @@ class ResourceContentStoreTest : IntegrationTestBase() {
     @Test
     fun `bytes a release retained survive the image being deleted and the sweep running`() {
         val catalog = authoredCatalog("rev-roots")
-        val content = UUID.randomUUID().toString().toByteArray()
+        val content = TestImages.uniquePng()
         val hash = sha256Hex(content)
 
         val assetId = withMediator {
@@ -182,7 +183,7 @@ class ResourceContentStoreTest : IntegrationTestBase() {
     @Test
     fun `the schema refuses to delete bytes a revision needs, whatever the sweep does`() {
         val catalog = authoredCatalog("rev-fk")
-        val content = UUID.randomUUID().toString().toByteArray()
+        val content = TestImages.uniquePng()
         val hash = sha256Hex(content)
 
         withMediator {

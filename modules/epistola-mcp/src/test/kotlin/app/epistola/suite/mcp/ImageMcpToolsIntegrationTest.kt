@@ -17,6 +17,7 @@ import app.epistola.suite.security.PlatformRole
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.TenantRole
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.validation.ValidationException
 import org.assertj.core.api.Assertions.assertThat
@@ -54,7 +55,7 @@ class ImageMcpToolsIntegrationTest : IntegrationTestBase() {
                 catalog = testCatalog(tenant.id, CatalogKey.DEFAULT),
                 name = "letterhead-logo.png",
                 mediaType = AssetMediaType.PNG,
-                content = byteArrayOf(1, 2, 3),
+                content = TestImages.png(),
                 width = 320,
                 height = 80,
                 catalogVersion = null,

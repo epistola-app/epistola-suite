@@ -7,6 +7,7 @@ package app.epistola.suite.assets
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TestHttpClient
+import app.epistola.suite.testing.TestImages
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -34,7 +35,7 @@ class ImageDialogHandlerHtmxTest : BaseIntegrationTest() {
     private lateinit var restTemplate: TestHttpClient
 
     private fun pngPart(name: String) = HttpEntity(
-        object : ByteArrayResource("fake-png-bytes".toByteArray()) {
+        object : ByteArrayResource(TestImages.png()) {
             override fun getFilename(): String = name
         },
         HttpHeaders().apply { contentType = MediaType.IMAGE_PNG },

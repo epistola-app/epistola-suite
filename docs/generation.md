@@ -167,6 +167,18 @@ the web UI, REST, MCP and catalog import — refuses an SVG with a DOCTYPE, scri
 attributes, external `href`s, or CSS that imports or points at anything but a fragment or a
 `data:` URI. SVGs stored before that check are covered by the render-time rules above.
 
+### Image size budget
+
+Embedding an image decodes it to its full pixel size, so a small file that declares a huge size (a
+"decompression bomb") would take a render node's memory. `ImageDecodeBudget` (`modules/generation`)
+reads the size from the header only, with ImageIO, and allows at most 40 million pixels. A raster
+image whose size ImageIO cannot read is refused rather than trusted, because iText decodes files
+ImageIO rejects. An SVG is measured by the images it embeds as `data:` URIs in an `href` or a CSS
+`url()`, whatever type they declare; a nested SVG `data:` URI or one not in base64 is refused. The
+check runs when an image is received (`ImagePixelPolicy` on upload and import) and again right before
+the renderer decodes one, so images stored before it are covered; a refused image fails a strict
+render and shows a placeholder in a preview (EPIS-2026-008).
+
 ### Expression Evaluation
 
 Epistola evaluates two expression languages, with the language stored per expression in the

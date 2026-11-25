@@ -38,6 +38,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.testing.TestHttpClient
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -72,7 +73,7 @@ class RefactoringActionsHtmxTest : BaseIntegrationTest() {
         CreateStencil(StencilId(StencilKey.of("header"), catalog), "Header", catalogVersion = null).execute()
         CreateCodeList(CodeListId(CodeListKey.of("langs"), catalog), displayName = "Languages", sourceType = CodeListSource.INLINE, entries = listOf(CodeListEntry("nl", "Nederlands")), catalogVersion = null).execute()
         CreateAttributeDefinition(AttributeId(AttributeKey.of("tone"), catalog), "Tone", allowedValues = listOf("formal"), catalogVersion = null).execute()
-        UploadAsset(catalog = catalog, name = "logo.png", mediaType = AssetMediaType.PNG, content = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47), width = 1, height = 1, id = image, catalogVersion = null).execute()
+        UploadAsset(catalog = catalog, name = "logo.png", mediaType = AssetMediaType.PNG, content = TestImages.png(), width = 1, height = 1, id = image, catalogVersion = null).execute()
         val ttf = resourceLoader.getResource("classpath:epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf").contentAsByteArray
         ImportFont(catalog = catalog, slug = "brandfont", name = "Brand font", kind = FontKind.SANS.wire, variants = listOf(ImportFontVariant(400, false, "font/ttf", ttf)), catalogVersion = null).execute()
         CreateDocumentTemplate(TemplateId(TemplateKey.of("invoice"), catalog), "Invoice", catalogVersion = null).execute().withRequiredDataExample()

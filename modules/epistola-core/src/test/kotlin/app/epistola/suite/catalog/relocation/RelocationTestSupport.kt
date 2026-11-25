@@ -52,6 +52,7 @@ import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.declaresUsed
 import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testAddress
@@ -325,7 +326,7 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
 
     protected companion object {
         /** The PNG signature: enough for an asset row, never decoded. */
-        val PNG_1X1 = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val PNG_1X1 = TestImages.png()
 
         /** A real, decodable 1x1 PNG, for content a render has to draw. */
         fun renderablePng(): ByteArray = java.io.ByteArrayOutputStream().also { out ->

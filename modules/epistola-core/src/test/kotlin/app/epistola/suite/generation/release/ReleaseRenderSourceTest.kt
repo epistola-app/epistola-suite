@@ -48,6 +48,7 @@ import app.epistola.suite.templates.validation.hasValidationCode
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -276,7 +277,7 @@ class ReleaseRenderSourceTest : IntegrationTestBase() {
     @Test
     fun `an image renders from the bytes the release kept, after the asset is deleted`() {
         val catalog = authoredCatalog("rr-image")
-        val bytes = ByteArray(96) { ((it * 7) % 256).toByte() }
+        val bytes = TestImages.uniquePng()
         val image = withMediator {
             val asset = UploadAsset(
                 catalog = testCatalog(catalog.tenantKey, catalog.key),

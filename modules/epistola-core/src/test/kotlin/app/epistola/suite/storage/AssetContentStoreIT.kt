@@ -15,6 +15,7 @@ import app.epistola.suite.common.sha256Hex
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.atNext
 import app.epistola.suite.testing.testCatalog
 import io.micrometer.core.instrument.MeterRegistry
@@ -168,11 +169,12 @@ class AssetContentStoreIT : IntegrationTestBase() {
     }
 
     /**
-     * Fresh, globally-unique bytes per call — a random UUID's bytes. Guarantees the SHA-256
-     * can't collide with any other test's blob in the shared DB (the frozen test clock rules
-     * out a timestamp), so the `exists(...)` assertions can never flake.
+     * Fresh, globally-unique bytes per call: a real PNG (an unreadable image is refused) followed by
+     * a random UUID's bytes. Guarantees the SHA-256 can't collide with any other test's blob in the
+     * shared DB (the frozen test clock rules out a timestamp), so the `exists(...)` assertions can
+     * never flake.
      */
-    private fun uniqueContent(): ByteArray = java.util.UUID.randomUUID().toString().toByteArray(Charsets.UTF_8)
+    private fun uniqueContent(): ByteArray = TestImages.uniquePng()
 
     private fun upload(tenant: TenantKey, cat: CatalogKey, name: String, content: ByteArray) = UploadAsset(
         catalog = testCatalog(tenant, cat),

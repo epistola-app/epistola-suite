@@ -196,7 +196,8 @@ class AssetIntegrationTest : IntegrationTestBase() {
     fun `upload rejects asset exceeding size limit`() {
         withMediator {
             val tenant = createTenant("Test Tenant")
-            val oversizedContent = ByteArray(5 * 1024 * 1024 + 1) // 5MB + 1 byte
+            // A real PNG padded past 5 MB: the size is refused, not the bytes (an unreadable image is, too).
+            val oversizedContent = testPngBytes.copyOf(5 * 1024 * 1024 + 1)
 
             assertThatThrownBy {
                 UploadAsset(testCatalog(tenant.id, CatalogKey.DEFAULT), "huge.png", AssetMediaType.PNG, oversizedContent, 100, 100, catalogVersion = null).execute()

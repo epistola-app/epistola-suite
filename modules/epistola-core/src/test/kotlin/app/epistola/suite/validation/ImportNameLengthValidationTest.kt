@@ -20,6 +20,7 @@ import app.epistola.suite.templates.commands.ImportVariantInput
 import app.epistola.suite.templates.model.Node
 import app.epistola.suite.templates.model.Slot
 import app.epistola.suite.templates.model.TemplateDocument
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.ImportTheme
 import app.epistola.suite.validation.FieldLimits.MAX_DISPLAY_NAME_COLUMN_LENGTH
@@ -75,8 +76,8 @@ class ImportNameLengthValidationTest {
     private val name255Cases: List<Pair<String, (String) -> Any>> = listOf(
         "ImportTheme.name" to { s -> ImportTheme(testCatalog(tenantId, catalogKey), slug = "mytheme", name = s, catalogVersion = null) },
         "ImportStencil.name" to { s -> ImportStencil(testCatalog(tenantId, catalogKey), slug = "mystencil", name = s, content = content(), catalogVersion = null) },
-        "ImportAsset.name" to { s -> ImportAsset(testCatalog(tenantId, catalogKey), id = AssetKey.generate(), name = s, mediaType = AssetMediaType.fromMimeType("image/png"), content = ByteArray(1), catalogVersion = null) },
-        "UploadAsset.name" to { s -> UploadAsset(testCatalog(tenantId.key, catalogKey), name = s, mediaType = AssetMediaType.fromMimeType("image/png"), content = ByteArray(1), width = null, height = null, catalogVersion = null) },
+        "ImportAsset.name" to { s -> ImportAsset(testCatalog(tenantId, catalogKey), id = AssetKey.generate(), name = s, mediaType = AssetMediaType.fromMimeType("image/png"), content = TestImages.png(), catalogVersion = null) },
+        "UploadAsset.name" to { s -> UploadAsset(testCatalog(tenantId.key, catalogKey), name = s, mediaType = AssetMediaType.fromMimeType("image/png"), content = TestImages.png(), width = null, height = null, catalogVersion = null) },
         "ImportTemplates.name" to { s -> ImportTemplates(testCatalog(tenantId, catalogKey), templates = listOf(templateInput(name = s)), catalogVersion = null) },
         // Resolved variant title (a blank title falls back to the id, so a non-blank over-length title is the failure mode).
         "ImportTemplates.variant.title" to { s -> ImportTemplates(testCatalog(tenantId, catalogKey), templates = listOf(templateInput(name = "Invoice", variants = listOf(variantInput(title = s)))), catalogVersion = null) },

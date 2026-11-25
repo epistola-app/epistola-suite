@@ -35,6 +35,7 @@ import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestImages
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -168,7 +169,7 @@ class RevisionCollectionTest : IntegrationTestBase() {
                 catalog = testCatalog(tenant.id, key),
                 name = "held.png",
                 mediaType = AssetMediaType.PNG,
-                content = ByteArray(256) { (it % 251).toByte() },
+                content = TestImages.uniquePng(),
                 width = 1,
                 height = 1,
                 catalogVersion = null,
