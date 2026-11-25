@@ -154,6 +154,10 @@ row of the draft or release.
   from anything received or exported.
 - `credential` names a row of `resource_credentials` by id; the secret is
   encrypted there (`docs/encryption.md`) and never part of the content.
+- A stored credential is only ever sent to the origin (scheme, host, port) it was
+  given for. An update that leaves the credential out keeps it while the source
+  stays on that origin; one that moves the source to another origin must give
+  the credential again, or it is refused.
 - Lists, existence checks and hiding run in SQL over the content
   (`current_code_lists`); nothing pages in memory.
 - An attribute binds a code list by its identity (`code_list_resource_id`, a

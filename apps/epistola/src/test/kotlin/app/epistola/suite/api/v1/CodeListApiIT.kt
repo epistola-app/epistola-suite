@@ -4,9 +4,20 @@
 
 package app.epistola.suite.api.v1
 
+import app.epistola.api.model.UpdateCodeListRequest
 import app.epistola.suite.EpistolaSuiteApplication
+import app.epistola.suite.attributes.codelists.commands.CreateCodeList
+import app.epistola.suite.attributes.codelists.model.CodeListSource
+import app.epistola.suite.catalog.AuthType
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CodeListId
+import app.epistola.suite.common.ids.CodeListKey
+import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.UserKey
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.security.EpistolaPrincipal
+import app.epistola.suite.security.TenantRole
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.TestHttpClient
@@ -14,7 +25,10 @@ import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
+import app.epistola.suite.testing.default
+import app.epistola.suite.validation.ValidationException
 import com.jayway.jsonpath.JsonPath
+import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -26,7 +40,10 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.util.AopTestUtils
+import java.net.InetSocketAddress
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * HTTP-level coverage of the code-list CRUD surface introduced alongside the
@@ -48,6 +65,9 @@ import java.util.UUID
     properties = [
         "epistola.demo.enabled=false",
         "epistola.generation.polling.enabled=false",
+        // The source-credential tests fetch from loopback HTTP fakes.
+        "epistola.codelists.allow-http=true",
+        "epistola.catalog.outbound.allow-private-networks=true",
     ],
 )
 @AutoConfigureTestHttpClient
@@ -56,6 +76,99 @@ class CodeListApiIT : IntegrationTestBase() {
 
     @Autowired
     private lateinit var restTemplate: TestHttpClient
+
+    @Autowired
+    private lateinit var codeListApi: EpistolaCodeListApi
+
+    /** A loopback source that records the Authorization header of every request it receives. */
+    private fun source(seen: MutableList<String?>): HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { exchange ->
+            seen += exchange.requestHeaders.getFirst("Authorization")
+            val body = """[{"code":"a","label":"A","sortOrder":1}]""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        start()
+    }
+
+    /**
+     * An author re-points a code list whose credential an administrator stored, without giving one.
+     * Returns what the [original] and the [moved] sources received when the list was then refreshed.
+     *
+     * The update goes to the controller itself, past its validation proxy: contract 2.0.0's
+     * `sourceUrl` pattern is applied as a whole-string match and refuses every URL (fixed in 2.1.1),
+     * which would otherwise hide what the controller does once that contract is in place.
+     */
+    private fun repointAndRefresh(original: HttpServer, moved: (HttpServer) -> String): Result<Unit> {
+        val tenantKey = TenantKey.of("cl-${UUID.randomUUID().toString().take(8)}")
+        val authorKey = withMediator {
+            createTenant(tenantKey, "CodeList Source Tenant")
+            CreateCodeList(
+                id = CodeListId(CodeListKey.of("regions"), CatalogId.default(TenantId(tenantKey))),
+                displayName = "Regions",
+                sourceType = CodeListSource.URL,
+                sourceUrl = "http://127.0.0.1:${original.address.port}/regions.json",
+                authType = AuthType.BEARER,
+                credential = "s3cret-token",
+                catalogVersion = null,
+            ).execute()
+            createApiKey(tenantKey, "author", roles = setOf(TenantRole.CONTENT_VIEWER, TenantRole.CONTENT_AUTHOR)).plaintextKey
+        }
+        val author = EpistolaPrincipal(
+            userId = UserKey.of("00000000-0000-0000-0000-0000000000a4"),
+            externalId = "codelist-author",
+            email = "author@example.com",
+            displayName = "Author",
+            tenantMemberships = mapOf(tenantKey to setOf(TenantRole.CONTENT_VIEWER, TenantRole.CONTENT_AUTHOR)),
+            currentTenantId = tenantKey,
+        )
+        val updated = runCatching {
+            runAs(author) {
+                AopTestUtils.getUltimateTargetObject<EpistolaCodeListApi>(codeListApi).updateCodeList(tenantKey.value, "~", tenantKey.value, "default", "next", "regions", UpdateCodeListRequest(sourceUrl = moved(original)), null)
+            }
+            Unit
+        }
+        restTemplate.exchange(
+            "${versionPath(tenantKey, "default")}/code-lists/regions/refresh",
+            HttpMethod.POST,
+            HttpEntity<String>(null, baseHeaders(authorKey)),
+            String::class.java,
+        )
+        return updated
+    }
+
+    @Test
+    fun `re-pointing a code list to another host never sends the stored credential there`() {
+        val originalSeen = CopyOnWriteArrayList<String?>()
+        val movedSeen = CopyOnWriteArrayList<String?>()
+        val original = source(originalSeen)
+        val attacker = source(movedSeen)
+        try {
+            val updated = repointAndRefresh(original) { "http://127.0.0.1:${attacker.address.port}/steal.json" }
+
+            assertThat(movedSeen).noneSatisfy { assertThat(it).contains("s3cret-token") }
+            assertThat(updated.exceptionOrNull()).isInstanceOf(ValidationException::class.java)
+            assertThat((updated.exceptionOrNull() as ValidationException).field).isEqualTo("credential")
+        } finally {
+            original.stop(0)
+            attacker.stop(0)
+        }
+    }
+
+    @Test
+    fun `moving a code list to another path on the same host keeps its credential`() {
+        val seen = CopyOnWriteArrayList<String?>()
+        val original = source(seen)
+        try {
+            val updated = repointAndRefresh(original) { "http://127.0.0.1:${it.address.port}/v2/regions.json" }
+
+            assertThat(updated.isSuccess).isTrue()
+            assertThat(seen).contains("Bearer s3cret-token")
+        } finally {
+            original.stop(0)
+        }
+    }
 
     @Test
     fun `list code lists returns system catalog code lists with readOnly=true`() {

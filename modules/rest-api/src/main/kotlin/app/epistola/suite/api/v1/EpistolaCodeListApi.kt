@@ -51,6 +51,7 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.authorizedOperation
 import app.epistola.suite.validation.ValidationException
+import app.epistola.suite.validation.validate
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestMapping
@@ -135,14 +136,21 @@ class EpistolaCodeListApi : CodeListsApi {
             // PATCH semantics — fetch current, merge with the request body, then
             // replay through the full UpdateCodeList command (it isn't partial).
             val current = GetCodeList(id = id, catalogVersion = draft.ref).query() ?: throw draft.codeListNotFound(codeListKey)
+            val sourceUrl = updateCodeListRequest.sourceUrl ?: current.sourceUrl
+            // A stored credential was given for one origin and is only ever sent there: a request that
+            // moves the source elsewhere gives the credential again (EPIS-2026-010).
+            val keptCredential = current.credential?.value?.takeIf { sameOrigin(sourceUrl, current.sourceUrl) }
+            validate("credential", updateCodeListRequest.credential != null || keptCredential != null || current.credential == null) {
+                "The source moves to another host, so give its credential again"
+            }
             val updated = requestField("displayName", "name") {
                 UpdateCodeList(
                     id = id,
                     displayName = updateCodeListRequest.name ?: current.displayName,
                     description = updateCodeListRequest.description ?: current.description,
-                    sourceUrl = updateCodeListRequest.sourceUrl ?: current.sourceUrl,
+                    sourceUrl = sourceUrl,
                     authType = updateCodeListRequest.authType?.toModel() ?: current.authType,
-                    credential = updateCodeListRequest.credential ?: current.credential?.value,
+                    credential = updateCodeListRequest.credential ?: keptCredential,
                     entries = updateCodeListRequest.propertyEntries?.map { it.toModel() },
                     catalogVersion = draft.ref,
                     // The merge above read the list at `current`; a write in between must not be lost.
@@ -246,4 +254,27 @@ class EpistolaCodeListApi : CodeListsApi {
         CodeListAuthType.API_KEY -> AuthType.API_KEY
         CodeListAuthType.BEARER -> AuthType.BEARER
     }
+}
+
+/**
+ * Whether [a] and [b] name the same origin: scheme, host and effective port. A URL that does not
+ * parse matches only itself.
+ */
+internal fun sameOrigin(a: String?, b: String?): Boolean {
+    if (a == b) return true
+    if (a == null || b == null) return false
+    val left = runCatching { java.net.URI(a) }.getOrNull() ?: return false
+    val right = runCatching { java.net.URI(b) }.getOrNull() ?: return false
+    fun java.net.URI.effectivePort() = if (port != -1) {
+        port
+    } else {
+        when (scheme?.lowercase()) {
+            "https" -> 443
+            "http" -> 80
+            else -> -1
+        }
+    }
+    return left.scheme.equals(right.scheme, ignoreCase = true) &&
+        left.host != null && left.host.equals(right.host, ignoreCase = true) &&
+        left.effectivePort() == right.effectivePort()
 }
