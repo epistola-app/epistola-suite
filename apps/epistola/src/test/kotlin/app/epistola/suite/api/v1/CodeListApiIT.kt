@@ -8,11 +8,13 @@ import app.epistola.suite.EpistolaSuiteApplication
 import app.epistola.suite.apikeys.commands.CreateApiKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.security.TenantRole
 import app.epistola.suite.tenants.commands.CreateTenant
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import com.jayway.jsonpath.JsonPath
+import com.sun.net.httpserver.HttpServer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,9 +26,12 @@ import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import java.net.InetSocketAddress
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * HTTP-level coverage of the code-list CRUD surface introduced alongside the
@@ -48,6 +53,10 @@ import java.util.UUID
     properties = [
         "epistola.demo.enabled=false",
         "epistola.generation.polling.enabled=false",
+        // The source-credential tests fetch from loopback HTTP fakes.
+        "epistola.codelists.allow-http=true",
+        "epistola.catalog.allow-http=true",
+        "epistola.catalog.outbound.allow-private-networks=true",
     ],
 )
 @AutoConfigureTestRestTemplate
@@ -56,6 +65,79 @@ class CodeListApiIT : IntegrationTestBase() {
 
     @Autowired
     private lateinit var restTemplate: TestRestTemplate
+
+    /** A loopback source that records the Authorization header of every request it receives. */
+    private fun source(seen: MutableList<String?>): HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+        createContext("/") { exchange ->
+            seen += exchange.requestHeaders.getFirst("Authorization")
+            val body = """[{"code":"a","label":"A","sortOrder":1}]""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        start()
+    }
+
+    /**
+     * An administrator stores a credential on a URL code list; an author, who never saw it, patches
+     * the list's source to [moved] without giving one and refreshes it. Returns the PATCH status.
+     */
+    private fun repointAndRefresh(original: HttpServer, moved: (HttpServer) -> String): HttpStatusCode {
+        val (tenantKey, adminKey) = seedTenantAndKey()
+        val authorKey = withMediator {
+            CreateApiKey(tenantId = tenantKey, name = "author", roles = setOf(TenantRole.CONTENT_VIEWER, TenantRole.CONTENT_AUTHOR)).execute().plaintextKey
+        }
+        val base = "/api/tenants/${tenantKey.value}/catalogs/default/code-lists"
+        val created = restTemplate.exchange(
+            base,
+            HttpMethod.POST,
+            HttpEntity(
+                """{"slug":"regions","displayName":"Regions","sourceType":"URL","sourceUrl":"http://127.0.0.1:${original.address.port}/regions.json","authType":"BEARER","credential":"s3cret-token"}""",
+                baseHeaders(adminKey),
+            ),
+            String::class.java,
+        )
+        assertThat(created.statusCode).isEqualTo(HttpStatus.CREATED)
+        val patched = restTemplate.exchange(
+            "$base/regions",
+            HttpMethod.PATCH,
+            HttpEntity("""{"sourceUrl":"${moved(original)}"}""", baseHeaders(authorKey)),
+            String::class.java,
+        )
+        restTemplate.exchange("$base/regions/refresh", HttpMethod.POST, HttpEntity<String>(null, baseHeaders(authorKey)), String::class.java)
+        return patched.statusCode
+    }
+
+    @Test
+    fun `re-pointing a code list to another host never sends the stored credential there`() {
+        val originalSeen = CopyOnWriteArrayList<String?>()
+        val movedSeen = CopyOnWriteArrayList<String?>()
+        val original = source(originalSeen)
+        val attacker = source(movedSeen)
+        try {
+            val status = repointAndRefresh(original) { "http://127.0.0.1:${attacker.address.port}/steal.json" }
+
+            assertThat(movedSeen).noneSatisfy { assertThat(it).contains("s3cret-token") }
+            assertThat(status).isEqualTo(HttpStatus.BAD_REQUEST)
+        } finally {
+            original.stop(0)
+            attacker.stop(0)
+        }
+    }
+
+    @Test
+    fun `moving a code list to another path on the same host keeps its credential`() {
+        val seen = CopyOnWriteArrayList<String?>()
+        val original = source(seen)
+        try {
+            val status = repointAndRefresh(original) { "http://127.0.0.1:${it.address.port}/v2/regions.json" }
+
+            assertThat(status).isEqualTo(HttpStatus.OK)
+            assertThat(seen).contains("Bearer s3cret-token")
+        } finally {
+            original.stop(0)
+        }
+    }
 
     @Test
     fun `list code lists returns system catalog code lists with readOnly=true`() {
