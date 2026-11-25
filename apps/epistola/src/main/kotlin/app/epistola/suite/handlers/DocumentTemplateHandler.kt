@@ -632,6 +632,9 @@ class DocumentTemplateHandler(
      */
     fun validateSchema(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
+        // Checking a draft schema is part of editing a contract, and it evaluates author-supplied
+        // regular expressions, so it is not open to every viewer.
+        requirePermission(tenantId.key, Permission.TEMPLATE_EDIT)
         val templateId = request.templateId(tenantId)
             ?: return ServerResponse.badRequest().build()
 

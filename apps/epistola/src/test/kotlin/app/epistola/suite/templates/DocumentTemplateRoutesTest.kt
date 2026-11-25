@@ -29,6 +29,7 @@ import app.epistola.suite.templates.queries.ListDocumentTemplates
 import app.epistola.suite.templates.queries.ListDocumentTemplatesHandler
 import app.epistola.suite.templates.templateAtAddress
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.themes.commands.CreateTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
@@ -799,6 +800,34 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
 
     @Nested
     inner class ValidateSchemaEndpointTest {
+
+        @Test
+        fun `POST validate-schema is refused without TEMPLATE_EDIT`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+
+            given {
+                testTenant = tenant("Test Tenant")
+                template = template(testTenant, "Test Template")
+            }
+
+            whenever {
+                val headers = HttpHeaders()
+                headers.contentType = MediaType.APPLICATION_JSON
+                headers.set(TEST_TENANT_ROLES_HEADER, "CONTENT_VIEWER")
+                val body = """{"schema": {"type": "object", "properties": {"name": {"type": "string"}}}}"""
+                restTemplate.postForEntity(
+                    "/tenants/${testTenant.id}/templates/default/${template.id}/validate-schema",
+                    HttpEntity(body, headers),
+                    String::class.java,
+                )
+            }
+
+            then {
+                val response = result<org.springframework.http.ResponseEntity<String>>()
+                assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+            }
+        }
 
         @Test
         fun `POST validate-schema returns compatible when no examples exist`() = fixture {

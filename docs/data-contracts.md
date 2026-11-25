@@ -66,6 +66,12 @@ JSON-only does not mean that the contract is invalid. It means the schema is sho
 because a round trip through the visual editor would be lossy. Its examples remain editable.
 Replace or change such a schema through a schema import, catalog resource, or the REST API.
 
+Regular expressions in `pattern`, `patternProperties` and `format: regex` are evaluated with a work
+budget shared by every value in one validation (about ten million character reads). A pattern that
+backtracks catastrophically, such as `^(a|aa){0,10000}$`, therefore fails the value as "too
+expensive" instead of keeping the server busy. Ordinary patterns, even over long text, stay far below
+the budget.
+
 ### Import normalization
 
 When a schema is imported through the UI, Epistola first tries to convert it losslessly to the

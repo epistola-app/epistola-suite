@@ -11,6 +11,7 @@ import com.networknt.schema.InputFormat
 import com.networknt.schema.InvalidSchemaRefException
 import com.networknt.schema.Schema
 import com.networknt.schema.SchemaRegistry
+import com.networknt.schema.SchemaRegistryConfig
 import com.networknt.schema.SpecificationVersion
 import com.networknt.schema.path.NodePath
 import com.networknt.schema.path.PathType
@@ -34,6 +35,10 @@ class JsonSchemaValidator(
 ) {
     private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
         builder.schemas(loadPreloadedSchemas())
+            .schemaRegistryConfig(
+                // Contract regexes are author-supplied: evaluate them with a step budget.
+                SchemaRegistryConfig.builder().regularExpressionFactory(BoundedRegularExpressionFactory()).build(),
+            )
     }
 
     private fun loadPreloadedSchemas(): Map<String, String> = RefTypeRegistry.preloadedSchemaResources()
@@ -100,7 +105,9 @@ class JsonSchemaValidator(
         }
 
         val compiledSchema = schemaRegistry.getSchema(objectMapper.writeValueAsString(relaxDateTimeForValidation(schema)))
-        val invalidDefault = findInvalidDefault(schema, "$", NodePath(PathType.JSON_POINTER), compiledSchema)
+        val invalidDefault = RegexBudget.run {
+            findInvalidDefault(schema, "$", NodePath(PathType.JSON_POINTER), compiledSchema)
+        }
         if (invalidDefault != null) {
             val (path, message) = invalidDefault
             return SchemaValidationResult.Invalid(
@@ -133,6 +140,8 @@ class JsonSchemaValidator(
                 compiledSchema.getSubSchema(pointer).validate(default)
             } catch (_: InvalidSchemaRefException) {
                 emptyList()
+            } catch (e: RegexBudgetExceededException) {
+                return path to e.message!!
             }
             if (errors.isNotEmpty()) {
                 return path to errors.joinToString("; ") { it.message }
@@ -345,7 +354,11 @@ class JsonSchemaValidator(
         val dataJson = objectMapper.writeValueAsString(data)
 
         val jsonSchema = schemaRegistry.getSchema(schemaJson)
-        val errors = jsonSchema.validate(dataJson, InputFormat.JSON)
+        val errors = try {
+            RegexBudget.run { jsonSchema.validate(dataJson, InputFormat.JSON) }
+        } catch (e: RegexBudgetExceededException) {
+            return listOf(ValidationError(e.message!!, "$"))
+        }
 
         return errors.map { error -> ValidationError(error.message, error.instanceLocation.toString()) }
     }
@@ -357,7 +370,11 @@ class JsonSchemaValidator(
     fun validateDetailed(schema: ObjectNode, data: ObjectNode): List<SchemaViolation> {
         val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema))
         val jsonSchema = schemaRegistry.getSchema(schemaJson)
-        val errors = jsonSchema.validate(objectMapper.writeValueAsString(data), InputFormat.JSON)
+        val errors = try {
+            RegexBudget.run { jsonSchema.validate(objectMapper.writeValueAsString(data), InputFormat.JSON) }
+        } catch (e: RegexBudgetExceededException) {
+            return listOf(SchemaViolation(keyword = "pattern", pointer = "", property = null, message = e.message!!, conditional = false))
+        }
 
         return errors.map { error ->
             val evaluationPath = error.evaluationPath
