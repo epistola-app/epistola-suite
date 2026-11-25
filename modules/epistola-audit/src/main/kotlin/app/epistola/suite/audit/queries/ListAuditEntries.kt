@@ -8,6 +8,7 @@ import app.epistola.suite.audit.AuditEntry
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
+import app.epistola.suite.security.InstallationRows
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import org.jdbi.v3.core.Jdbi
@@ -24,8 +25,9 @@ enum class AuditPageDirection { OLDER, NEWER }
  * Lists `audit_log` rows for a tenant's Audit viewer using keyset (cursor)
  * pagination, mirroring [app.epistola.suite.logs.queries.ListApplicationLogs].
  *
- * Scope: the tenant's own rows **plus system rows that carry no tenant**
- * (`tenant_key = :tenantId OR tenant_key IS NULL`).
+ * Scope: the tenant's own rows. System rows, which carry no tenant (platform actions such as
+ * creating a tenant), are added only for a caller with a platform role that reads across tenants
+ * ([app.epistola.suite.security.InstallationRows]): they name other tenants and platform staff.
  *
  * Results are always returned **newest-first**, regardless of [direction]. The
  * cursor is the `(occurred_at, id)` of the edge row already shown; `id` breaks
@@ -35,7 +37,7 @@ enum class AuditPageDirection { OLDER, NEWER }
  * viewer is readable; the audit table itself stays PII-free, and a missing user
  * (e.g. after erasure) simply yields a null name.
  *
- * @property tenantId Tenant whose audit rows (plus system rows) to list
+ * @property tenantId Tenant whose audit rows to list
  * @property action Optional exact action (command/query name) filter
  * @property actorUserId Optional exact actor filter
  * @property operation Optional exact operation filter ("WRITE" | "READ")
@@ -84,7 +86,7 @@ class ListAuditEntriesHandler(
                    a.action, a.operation, a.entity_type, a.entity_id, a.outcome, a.error_code, a.details, a.instance_id
             FROM audit_log a
             LEFT JOIN users u ON u.id = a.actor_user_id
-            WHERE (a.tenant_key = :tenantId OR a.tenant_key IS NULL)
+            WHERE (a.tenant_key = :tenantId${if (InstallationRows.readableByCurrentCaller()) " OR a.tenant_key IS NULL" else ""})
             """,
         )
 

@@ -10,6 +10,7 @@ import app.epistola.suite.logs.queries.ListApplicationLogs
 import app.epistola.suite.logs.queries.ListApplicationLogsHandler
 import app.epistola.suite.logs.queries.LogPageDirection
 import app.epistola.suite.observability.NodeIdentity
+import app.epistola.suite.security.PlatformRole
 import app.epistola.suite.testing.IntegrationTestBase
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
@@ -216,7 +217,7 @@ class ApplicationLogIT : IntegrationTestBase() {
     }
 
     @Test
-    fun `query returns the tenant's rows plus system rows and applies filters`() {
+    fun `query returns the tenant's rows, system rows only to a platform role, and applies filters`() {
         val tenantA = "logq-a"
         val tenantB = "logq-b"
         val logger = "query.test.${UUID.randomUUID()}"
@@ -230,7 +231,12 @@ class ApplicationLogIT : IntegrationTestBase() {
 
         // Tenant scoping: own rows + system row, never tenantB.
         val all = listHandler.handle(ListApplicationLogs(tenantId = TenantKey.of(tenantA), logger = logger))
-        assertThat(all.map { it.tenantKey?.value }).containsExactlyInAnyOrder(tenantA, tenantA, null)
+        assertThat(all.map { it.tenantKey?.value }).containsExactlyInAnyOrder(tenantA, tenantA)
+
+        // A platform observer also reads the system row (EPIS-2026-012).
+        val observer = testUser.copy(globalRoles = emptySet(), platformRoles = setOf(PlatformRole.PLATFORM_OBSERVER))
+        val asObserver = runAs(observer) { listHandler.handle(ListApplicationLogs(tenantId = TenantKey.of(tenantA), logger = logger)) }
+        assertThat(asObserver.map { it.tenantKey?.value }).containsExactlyInAnyOrder(tenantA, tenantA, null)
 
         // Level filter.
         val errors = listHandler.handle(
@@ -309,7 +315,7 @@ class ApplicationLogIT : IntegrationTestBase() {
         val logger = "keyset.${UUID.randomUUID()}"
         val tenant = TenantKey.of("keyset-tenant")
         val base = OffsetDateTime.now(testClock).withNano(0)
-        (1..5).forEach { i -> insertRow(logger, message = "e$i", occurredAt = base.plusMinutes(i.toLong())) }
+        (1..5).forEach { i -> insertRow(logger, tenantKey = tenant.value, message = "e$i", occurredAt = base.plusMinutes(i.toLong())) }
 
         fun page(direction: LogPageDirection, cursor: ApplicationLogEntry?) = listHandler.handle(
             ListApplicationLogs(
@@ -341,8 +347,8 @@ class ApplicationLogIT : IntegrationTestBase() {
     @Test
     fun `message search matches case-insensitively`() {
         val logger = "search.${UUID.randomUUID()}"
-        insertRow(logger, message = "Connection TIMEOUT to upstream")
-        insertRow(logger, message = "ordinary heartbeat")
+        insertRow(logger, tenantKey = "search-tenant", message = "Connection TIMEOUT to upstream")
+        insertRow(logger, tenantKey = "search-tenant", message = "ordinary heartbeat")
 
         val hits = listHandler.handle(
             ListApplicationLogs(tenantId = TenantKey.of("search-tenant"), logger = logger, search = "timeout"),
