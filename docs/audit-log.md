@@ -154,7 +154,10 @@ backed-up table) so restores cross it cleanly.
 The audit log is **UI-only** for now: a permission-gated viewer at
 `/tenants/{tenantId}/audit` (`AuditHandler` / `AuditRoutes`,
 `templates/audit/list.html`), gated by the `AUDIT_VIEW` permission (granted to
-`TENANT_ADMINISTRATOR`) and surfaced as an **Operations** nav item. This mirrors
+`TENANT_ADMINISTRATOR`) and surfaced as an **Operations** nav item. It lists the tenant's own
+rows; rows without a tenant (platform actions such as creating or deleting a tenant) are added
+only for `TENANT_MANAGER` and `PLATFORM_OBSERVER`, since they name other tenants and
+platform staff (`InstallationRows`, EPIS-2026-012). This mirrors
 the `/profile` page precedent of keeping a sensitive read off the REST and MCP
 surfaces. Exposing it on REST (e.g. SIEM pull) or as an MCP tool is a
 deliberate follow-up, not a silent gap.

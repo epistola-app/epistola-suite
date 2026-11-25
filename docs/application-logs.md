@@ -53,7 +53,7 @@ changing the read/write contracts.
 
 **Scaling levers (deferred — not needed at the expected low volume):** the viewer's
 `message`/`logger` filters use `ILIKE` (no index — a sequential scan), and the
-`(tenant_key = :t OR tenant_key IS NULL)` predicate can't fully use the
+platform-role variant's `(tenant_key = :t OR tenant_key IS NULL)` predicate can't fully use the
 `(tenant_key, occurred_at)` index. If volume grows enough to matter, options are a
 GIN/`pg_trgm` index for the substring search and/or splitting the OR into a `UNION`
 of two index scans. Left out deliberately to keep the schema simple.
@@ -110,7 +110,9 @@ tenant and is propagated across executor / virtual-thread handoffs by
   `SystemUser.principalForTenant(tenantKey)` (the job poller, snapshot backup/upgrading
   schedulers, feedback sync, and tenant-scoped cluster scheduled tasks/timers).
 - **System/background work with no principal** (system-wide cluster tasks like partition
-  maintenance and log retention) → `tenant_key = NULL`, shown as **system**.
+  maintenance and log retention), and sign-ins (the OIDC callback runs before a principal is
+  bound) → `tenant_key = NULL`, shown as **system**. These rows can name any tenant and any user,
+  so only a platform role reads them (below).
 
 A log line is "tenant X" because the work that emitted it runs as X — not because the
 message mentions X. (Making _all_ background work run under a system identity is a
@@ -175,9 +177,10 @@ Report-only plus those sanity assertions; results print to the console and appen
 ## UI
 
 A tenant-scoped **Operations → Logs** page (`/tenants/{tenantId}/logs`,
-`LogsHandler` + `templates/logs/list.html`) lists the tenant's rows **plus system
-rows with no tenant** (`tenant_key = :tenantId OR tenant_key IS NULL`), newest
-first. It is gated on `Permission.TENANT_SETTINGS` and reads through the
+`LogsHandler` + `templates/logs/list.html`) lists the tenant's rows, newest first.
+System rows with no tenant are added only for a caller holding `TENANT_MANAGER` or
+`PLATFORM_OBSERVER` (`InstallationRows`): they may name other tenants and their users, so a
+tenant's own administrators never see them (EPIS-2026-012). It is gated on `Permission.TENANT_SETTINGS` and reads through the
 permission-gated `ListApplicationLogs` CQRS query (no JDBI in the handler).
 
 The dense, page-wide table shows the **newest 20** rows by default. Filters

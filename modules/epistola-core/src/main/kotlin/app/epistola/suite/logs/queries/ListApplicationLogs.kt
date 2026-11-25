@@ -8,6 +8,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.logs.ApplicationLogEntry
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
+import app.epistola.suite.security.InstallationRows
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import org.jdbi.v3.core.Jdbi
@@ -23,8 +24,9 @@ enum class LogPageDirection { OLDER, NEWER }
  * pagination so the UI can incrementally load older or newer entries without
  * offset drift as new rows arrive.
  *
- * Scope: the tenant's own rows **plus system rows that carry no tenant**
- * (`tenant_key = :tenantId OR tenant_key IS NULL`).
+ * Scope: the tenant's own rows. System rows, which carry no tenant, are added only for a caller
+ * with a platform role that reads across tenants ([InstallationRows]): they may name other tenants
+ * and their users.
  *
  * Results are always returned **newest-first**, regardless of [direction], so
  * the UI renders them uniformly and decides where to place them (append below
@@ -34,7 +36,7 @@ enum class LogPageDirection { OLDER, NEWER }
  * breaks ties when many events share a millisecond. With no cursor the query
  * returns the newest [limit] rows.
  *
- * @property tenantId Tenant whose logs (plus system logs) to list
+ * @property tenantId Tenant whose logs to list
  * @property level Optional exact level filter (e.g. "ERROR")
  * @property logger Optional case-insensitive substring match on the logger name
  * @property search Optional case-insensitive substring match on the message
@@ -77,7 +79,7 @@ class ListApplicationLogsHandler(
             SELECT id, occurred_at, level, logger, message, thread, instance_id,
                    tenant_key, trace_id, span_id, exception
             FROM application_log
-            WHERE (tenant_key = :tenantId OR tenant_key IS NULL)
+            WHERE (tenant_key = :tenantId${if (InstallationRows.readableByCurrentCaller()) " OR tenant_key IS NULL" else ""})
             """,
         )
 
