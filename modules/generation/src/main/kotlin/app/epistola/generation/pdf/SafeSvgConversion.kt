@@ -50,8 +50,12 @@ object SafeSvgConversion {
         .setBaseUri(BASE_URI)
         .setFontProvider(BasicFontProvider(true, false))
 
-    fun convertToImage(svgBytes: ByteArray, pdfDocument: PdfDocument): Image = ByteArrayInputStream(withoutCssImports(svgBytes)).use { svgStream ->
-        SvgConverter.convertToImage(svgStream, pdfDocument, properties())
+    fun convertToImage(svgBytes: ByteArray, pdfDocument: PdfDocument): Image {
+        // iText decodes the raster images an SVG embeds as data URIs; measure them first (EPIS-2026-008).
+        ImageDecodeBudget.requireSvg(svgBytes)
+        return ByteArrayInputStream(withoutCssImports(svgBytes)).use { svgStream ->
+            SvgConverter.convertToImage(svgStream, pdfDocument, properties())
+        }
     }
 
     /**

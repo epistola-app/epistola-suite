@@ -209,8 +209,13 @@ class ImageNodeRenderer(
 
     private fun createImageElement(resolution: AssetResolution): Image = when (resolution.mimeType) {
         "image/svg+xml" -> svgConverter.convert(resolution.content)
-        "image/webp" -> createWebpImage(resolution.content)
-        else -> Image(ImageDataFactory.create(resolution.content))
+
+        else -> {
+            // Measured from the header before anything decodes it: a decompression bomb would take
+            // the render node (EPIS-2026-008).
+            ImageDecodeBudget.requireRaster(resolution.content)
+            if (resolution.mimeType == "image/webp") createWebpImage(resolution.content) else Image(ImageDataFactory.create(resolution.content))
+        }
     }
 
     private fun createWebpImage(content: ByteArray): Image {
