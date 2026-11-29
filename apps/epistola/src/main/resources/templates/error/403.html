@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Access denied - Epistola</title>
+    <title><th:block th:text="#{ep.app.errors.access-denied-epistola}">Access denied - Epistola</th:block></title>
     <th:block th:replace="~{fragments/styles :: styles}" />
 </head>
 <body style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: var(--ep-bg-secondary);">
     <div style="text-align: center; max-width: 480px; padding: var(--ep-space-8);">
-        <h1 style="font-size: 1.5rem; margin-bottom: var(--ep-space-4);">Access denied</h1>
+        <h1 style="font-size: 1.5rem; margin-bottom: var(--ep-space-4);" th:text="#{ep.app.errors.access-denied}">Access denied</h1>
         <p style="color: var(--ep-text-secondary); margin-bottom: var(--ep-space-6);"
-           th:text="${message} ?: 'You don\'t have permission to access this page.'">
+           th:text="${message} ?: #{ep.app.errors.no-permission}">
             You don't have permission to access this page.
         </p>
-        <a href="/" class="ep-btn ep-btn-primary">Back to home</a>
+        <a href="/" class="ep-btn ep-btn-primary" th:text="#{ep.app.errors.back-to-home}">Back to home</a>
     </div>
 </body>
 </html>

@@ -11,12 +11,21 @@ import java.nio.file.Files
  * It runs [I18nIndex] and [I18nFindings], the code [I18nKeysTest] asserts on, so the two never disagree.
  *
  * With `--write-allowlist` it writes the bare-text allow-list from today's templates. It refuses to
- * raise a count the list already holds: the list may only shrink.
+ * raise a count the list already holds: the list may only shrink. With `--bare <fragment>` it lists the
+ * bare texts left in the templates whose path contains the fragment (a conversion aid).
  */
 fun main(args: Array<String>) {
     val index = I18nIndex.build()
     val allowlist = I18nFindings.readAllowlist()
     val findings = I18nFindings(index, allowlist)
+
+    // `--bare <path fragment>`: the bare texts left in the templates whose path contains it, with their lines.
+    val bareAt = args.indexOf("--bare")
+    if (bareAt >= 0) {
+        val fragment = args.getOrNull(bareAt + 1).orEmpty()
+        index.bareText.filter { fragment in it.file }.forEach { println("${it.file.substringAfter("templates/")}:${it.line}: ${it.text}") }
+        return
+    }
 
     if ("--write-allowlist" in args) {
         val counts = findings.bareCounts().filterKeys { file -> I18nFindings.CLEAN_TEMPLATES.none { file.endsWith(it) } }

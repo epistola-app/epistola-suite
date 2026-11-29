@@ -6,6 +6,7 @@ package app.epistola.suite.config
 
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.handlers.CatalogNav
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantAccessDeniedException
 import app.epistola.suite.tenants.queries.GetTenant
@@ -17,7 +18,7 @@ import app.epistola.suite.tenants.queries.GetTenant
  * current principal. Guessed, deleted, and inaccessible tenant paths therefore use the generic
  * application shell.
  */
-internal fun notFoundPageModel(requestPath: String): Map<String, Any?> {
+internal fun notFoundPageModel(requestPath: String, translator: Translator): Map<String, Any?> {
     val tenant = tenantKeyFromPath(requestPath)?.let {
         try {
             GetTenant(it).query()
@@ -28,7 +29,7 @@ internal fun notFoundPageModel(requestPath: String): Map<String, Any?> {
 
     return buildMap {
         put("contentView", "error/404")
-        put("pageTitle", "Page Not Found - Epistola")
+        put("pageTitle", translator.t("ep.app.errors.page-title"))
         if (tenant != null) {
             put("tenantId", tenant.id)
             put("tenantName", tenant.name)

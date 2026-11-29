@@ -19,13 +19,13 @@ class SentenceCaseLabelTest {
     @Test
     fun `labels are in sentence case`() {
         val labelText = listOf(
-            Regex("""<(h[1-4]|button|th|label)\b[^>]*>([^<]*)<"""),
+            Regex("""<(h[1-4]|button|th|label)(?=[\s>])[^>]*>([^<]*)<"""),
             Regex("""\b(pageTitle|title|dialogTitle)='([^'$]+)'"""),
         )
         // A converted template names its text by key (`th:text="#{ep.x}"`, `pageTitle=#{ep.x}`): the check
         // reads the English message from the bundle, so converting a template does not switch it off.
         val keyedLabelText = listOf(
-            Regex("""<(h[1-4]|button|th|label)\b[^>]*\bth:text="#\{([^}(]+)"""),
+            Regex("""<(h[1-4]|button|th|label)(?=[\s>])[^>]*\bth:text="#\{([^}(]+)"""),
             Regex("""\b(pageTitle|title|dialogTitle)=#\{([^}(]+)"""),
         )
         val english = RepoSources.i18nBundleFiles().filter { !it.fileName.toString().contains("_") }
@@ -53,7 +53,7 @@ class SentenceCaseLabelTest {
     private companion object {
         val PROPER = setOf(
             "Epistola", "Exchange", "Suite", "Keycloak", "Inter", "Settings", "Always", "Never", "Production",
-            "Default", "System", "Letters", "Shared", "Redesign", "Test", "Enter", "Escape",
+            "Default", "System", "Letters", "Shared", "Redesign", "Test", "Enter", "Escape", "Acme",
         )
     }
 }

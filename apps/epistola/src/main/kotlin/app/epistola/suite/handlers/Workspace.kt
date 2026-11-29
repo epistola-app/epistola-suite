@@ -172,7 +172,7 @@ object CatalogNav {
     }
 
     /** A catalog section in one version: where a page missing from that version leads. */
-    data class SectionInVersion(val label: String, val href: String, val overviewHref: String)
+    data class SectionInVersion(val label: String, val href: String, val overviewHref: String, val text: UiText)
 
     /**
      * The section and catalog version of a page about one resource
@@ -184,13 +184,13 @@ object CatalogNav {
         val parts = catalogPathParts(path.substringBefore('?')).drop(1)
         if (parts.size < 6 || parts[0] != "tenants" || parts[2] != "catalogs") return null
         val (tenant, segment, area) = Triple(parts[1], parts[3], parts[4])
-        val label = when (area) {
-            "templates" -> "Templates"
-            in PARTS.map { it.area } -> PARTS.first { it.area == area }.label
+        val (label, text) = when (area) {
+            "templates" -> "Templates" to UiText("ep.app.catalog-nav.templates")
+            in PARTS.map { it.area } -> PARTS.first { it.area == area }.let { it.label to it.text }
             else -> return null
         }
         val overview = if ('@' in segment) "/tenants/$tenant/catalogs/$segment/draft" else "/tenants/$tenant/catalogs/$segment/browse"
-        return SectionInVersion(label, "/tenants/$tenant/catalogs/$segment/$area", overview)
+        return SectionInVersion(label, "/tenants/$tenant/catalogs/$segment/$area", overview, text)
     }
 
     /** Which nav item of the catalog at [catalogAddress] (`namespace/key`) [path] belongs to; null when none does. */

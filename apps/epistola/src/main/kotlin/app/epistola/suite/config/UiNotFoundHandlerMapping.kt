@@ -5,6 +5,7 @@
 package app.epistola.suite.config
 
 import app.epistola.suite.handlers.ShellModelInterceptor
+import app.epistola.suite.i18n.Translator
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
@@ -31,9 +32,10 @@ class UiNotFoundHandlerMappingConfiguration(
     private val versionInterceptor: VersionInterceptor,
     private val shellModelInterceptor: ShellModelInterceptor,
     private val siteBannerInterceptor: SiteBannerInterceptor,
+    private val translator: Translator,
 ) {
     @Bean
-    fun uiNotFoundHandlerMapping(): HandlerMapping = UiNotFoundHandlerMapping(UiNotFoundController()).apply {
+    fun uiNotFoundHandlerMapping(): HandlerMapping = UiNotFoundHandlerMapping(UiNotFoundController(translator)).apply {
         order = ROUTER_FUNCTION_MAPPING_ORDER + 1
         setInterceptors(versionInterceptor, shellModelInterceptor, siteBannerInterceptor)
     }
@@ -45,7 +47,9 @@ private class UiNotFoundHandlerMapping(
     override fun getHandlerInternal(request: HttpServletRequest): Any? = handler.takeIf { request.isUiPageNavigation() }
 }
 
-private class UiNotFoundController : Controller {
+private class UiNotFoundController(
+    private val translator: Translator,
+) : Controller {
     override fun handleRequest(
         request: HttpServletRequest,
         response: HttpServletResponse,
@@ -55,7 +59,7 @@ private class UiNotFoundController : Controller {
         }
         return ModelAndView(
             "layout/shell",
-            notFoundPageModel(request.requestURI),
+            notFoundPageModel(request.requestURI, translator),
             HttpStatus.NOT_FOUND,
         )
     }

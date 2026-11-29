@@ -5,7 +5,6 @@
 # Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).
 # A count may only fall: when a template is converted, lower or delete its line. Regenerate with
 # `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.
-1	apps/epistola/src/main/resources/templates/api-docs.html
 40	apps/epistola/src/main/resources/templates/applications/detail.html
 7	apps/epistola/src/main/resources/templates/applications/edit.html
 9	apps/epistola/src/main/resources/templates/applications/key-created.html
@@ -50,11 +49,6 @@
 40	apps/epistola/src/main/resources/templates/environments/detail.html
 9	apps/epistola/src/main/resources/templates/environments/list.html
 9	apps/epistola/src/main/resources/templates/environments/new.html
-3	apps/epistola/src/main/resources/templates/error/403.html
-7	apps/epistola/src/main/resources/templates/error/404.html
-4	apps/epistola/src/main/resources/templates/error/500.html
-4	apps/epistola/src/main/resources/templates/error/error.html
-7	apps/epistola/src/main/resources/templates/errors/problem-type.html
 41	apps/epistola/src/main/resources/templates/exchange.html
 3	apps/epistola/src/main/resources/templates/features.html
 4	apps/epistola/src/main/resources/templates/fonts/list.html
@@ -70,8 +64,6 @@
 12	apps/epistola/src/main/resources/templates/loadtest/list.html
 45	apps/epistola/src/main/resources/templates/loadtest/new.html
 10	apps/epistola/src/main/resources/templates/loadtest/requests.html
-3	apps/epistola/src/main/resources/templates/login-popup-success.html
-12	apps/epistola/src/main/resources/templates/login.html
 19	apps/epistola/src/main/resources/templates/logs/list.html
 8	apps/epistola/src/main/resources/templates/platform/banner.html
 19	apps/epistola/src/main/resources/templates/profile.html

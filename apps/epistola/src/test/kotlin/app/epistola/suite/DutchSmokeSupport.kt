@@ -39,12 +39,12 @@ abstract class DutchSmokeSupport : BaseIntegrationTest() {
     }
 
     /** The page at [path], following redirects by hand so the headers travel with each hop. */
-    protected fun page(path: String, headers: Map<String, String>): String {
+    protected fun page(path: String, headers: Map<String, String>, status: Int = 200): String {
         var at = path
         repeat(4) {
             val response = send("GET", at, headers)
             if (response.statusCode() !in 300..399) {
-                assertThat(response.statusCode()).`as`(at).isEqualTo(200)
+                assertThat(response.statusCode()).`as`(at).isEqualTo(status)
                 return response.body()
             }
             at = URI.create(response.headers().firstValue("Location").orElseThrow()).let { it.rawPath + (it.rawQuery?.let { q -> "?$q" } ?: "") }
