@@ -5,18 +5,3 @@
 # Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).
 # A count may only fall: when a template is converted, lower or delete its line. Regenerate with
 # `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.
-72	modules/epistola-support-mirror/src/main/resources/templates/support/mirror/page.html
-24	modules/epistola-support-requests/src/main/resources/templates/support-requests/desk-detail.html
-28	modules/epistola-support-requests/src/main/resources/templates/support-requests/desk.html
-14	modules/epistola-support-requests/src/main/resources/templates/support-requests/detail.html
-8	modules/epistola-support-requests/src/main/resources/templates/support-requests/handling.html
-14	modules/epistola-support-requests/src/main/resources/templates/support-requests/list.html
-3	modules/epistola-support-requests/src/main/resources/templates/support-requests/page-issues.html
-10	modules/epistola-support-requests/src/main/resources/templates/support-requests/sharing.html
-18	modules/epistola-support-requests/src/main/resources/templates/support-requests/submit-form.html
-4	modules/epistola-support-requests/src/main/resources/templates/support-requests/submit-success.html
-15	modules/epistola-support/src/main/resources/templates/support/connection-new.html
-7	modules/epistola-support/src/main/resources/templates/support/connection.html
-30	modules/epistola-support/src/main/resources/templates/support/overview.html
-152	modules/epistola-support/src/main/resources/templates/support/platform.html
-2	modules/epistola-support/src/main/resources/templates/support/usage.html

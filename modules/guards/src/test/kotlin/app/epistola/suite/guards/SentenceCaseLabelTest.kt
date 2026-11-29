@@ -53,7 +53,7 @@ class SentenceCaseLabelTest {
     private companion object {
         val PROPER = setOf(
             "Epistola", "Exchange", "Suite", "Keycloak", "Inter", "Settings", "Always", "Never", "Production",
-            "Default", "System", "Letters", "Shared", "Redesign", "Test", "Enter", "Escape", "Acme",
+            "Default", "System", "Letters", "Shared", "Redesign", "Test", "Enter", "Escape",
         )
     }
 }

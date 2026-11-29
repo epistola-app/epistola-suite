@@ -1,7 +1,6 @@
 # Interface glossary (English and Dutch)
 
-> **Status:** Current for the pilot (ADR 0055): the foundation
-> and the `epistola-quality` pages. Extend it with every module that is translated.
+> **Status:** Current (ADR 0055): every module of the application is translated. Extend it when a text brings a new concept.
 
 Every Dutch interface text is written against this page, by a person or by a language model, so the same
 concept has the same word on every screen. A pull request that adds text adds its Dutch, and picks the

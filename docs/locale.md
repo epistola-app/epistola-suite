@@ -169,9 +169,9 @@ datetimes in **UTC**, while the renderer uses the configured render timezone
 
 ## Interface language
 
-This is an alpha pilot (ADR 0055): the foundation is in place and the quality pages are Dutch end to end, while
-most of the interface is still English. The choice lives in the session only; a stored per-user choice
-(`users.ui_locale`) comes later.
+The interface is available in English and Dutch (ADR 0055): every page, dialog and menu of the application is
+translated, including the support, audit and version-check modules. The choice lives in the session only; a stored
+per-user choice (`users.ui_locale`) comes later.
 
 Everything above is the language of a **document**. The language of the **interface** (labels, buttons,
 messages) is a separate setting that never reads `tenants.default_locale` or `epistola.i18n.default-locale`: a
@@ -216,15 +216,22 @@ looks up `ep.error.<code>` in the person's language and shows the English when t
 
 ### What is still English on a Dutch page
 
-The pilot is not complete. A Dutch session still shows English for:
+A Dutch session shows English for:
 
-- every page except the quality pages (the bare-text allow-list `modules/guards/src/test/resources/i18n-bare-text-allowlist.tsv` lists the templates still to convert);
-- the workspace chrome the app builds in Kotlin: the version bar ("Next release", "Fix of v…"), the section and platform page titles, the back link, the read-only reasons and the home-page titles;
-- the changelog dialog (`fragments/changelog.html`) and the session-expiry dialogs;
-- the confirm dialog's Cancel and Delete buttons, which static JS writes;
-- the template editor, including "Check now" and the quality panel inside it;
-- error messages of `GENERIC` validation sites, the catalog errors with values in them, and the kind of resource ("Theme") named in a translated error;
+- the template, theme and stencil editors (ADR 0055 leaves the editor module to its own pull request): the editor
+  panels, the quality panel inside the editor, the editor's save-conflict prompts and the JSON `detail` texts the
+  editor script shows;
+- the changelog content (release notes are written in English);
+- messages of code-less domain exceptions and of `GENERIC` validation sites, which are shown as they are thrown
+  (a coded error is translated through `ep.error.<code>` when that exists);
+- what the support connection records about its own work, which is diagnostic data: the last error of a check,
+  the reason a sync or a usage report was skipped, and the system notes on a support request;
 - REST, MCP and log text, by design.
+
+The public form (`/forms/{id}`) speaks the language of the form (`interactive.locale`), else the tenant's default
+locale, matched by language to an offered one; only the editor behind its data form (`data-form.js`) is not translated yet.
+
+A language tag matches an offered language exactly first, then by language: `nl-NL` is served by `nl`.
 
 ## See also
 
