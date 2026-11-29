@@ -68,7 +68,10 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
     val nonLiteralRefused: List<SourceSpot> = index.nonLiteralCalls.filter { call -> ALLOWED_NON_LITERAL.keys.none { call.file.endsWith(it) } }
 
     /** A single apostrophe in a message: it would be swallowed by `MessageFormat`; a literal one is written doubled. */
-    val singleApostrophe: List<KeyDefinition> = index.definitions.filter { SINGLE_APOSTROPHE.containsMatchIn(it.value) }
+    val singleApostrophe: List<KeyDefinition> = index.definitions.filter { SINGLE_APOSTROPHE.containsMatchIn(withoutQuotedBraces(it.value)) }
+
+    /** `'{'` and `'}'` are how a message writes a literal brace; those quotes are not apostrophes. */
+    private fun withoutQuotedBraces(value: String) = value.replace("'{'", "").replace("'}'", "")
 
     /** An `ep.error.` key that names no validation code or problem type. */
     val errorKeysUnknown: List<KeyDefinition> = index.definitions.filter { isErrorKey(it.key) && it.key.removePrefix(ERROR_PREFIX) !in index.errorCodes }

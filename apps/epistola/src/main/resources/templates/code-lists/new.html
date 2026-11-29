@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The create-code-list dialog. Rendered two ways off CodeListHandler:
@@ -18,7 +18,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='create-code-list-dialog',
-            title='New code list',
+            title=#{ep.app.codelists.new-code-list},
             closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/code-lists(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
             content=~{::code-list-form})}"></div>
     </th:block>
@@ -34,44 +34,44 @@
         <div class="ep-dialog-body">
 
             <div class="form-group" th:classappend="${errors?.containsKey('displayName')} ? 'error' : ''">
-                <label class="ep-label" for="displayName">Display name</label>
+                <label class="ep-label" for="displayName" th:text="#{ep.app.codelists.display-name}">Display name</label>
                 <input type="text" id="displayName" name="displayName" class="ep-input"
-                       required maxlength="100" placeholder="Languages" data-slug-source="slug"
+                       required maxlength="100" placeholder="Languages" th:placeholder="#{ep.app.codelists.languages}" data-slug-source="slug"
                        th:value="${formData?.displayName}">
                 <span class="form-error" th:if="${errors?.containsKey('displayName')}" th:text="${errors.displayName}"></span>
             </div>
 
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
-                <label class="ep-label" for="slug">Slug</label>
+                <label class="ep-label" for="slug" th:text="#{ep.app.codelists.slug}">Slug</label>
                 <input type="text" id="slug" name="slug" class="ep-input"
                        required pattern="^[a-z0-9]+(-[a-z0-9]+)*$"
                        minlength="3" maxlength="50"
-                       placeholder="languages"
+                       placeholder="languages" th:placeholder="#{ep.app.codelists.languages-2}"
                        th:value="${formData?.slug}">
-                <span class="form-hint">3-64 characters, lowercase letters, numbers, and hyphens.</span>
+                <span class="form-hint" th:text="#{ep.app.codelists.3-64-characters-lowercase-letters-numbers}">3-64 characters, lowercase letters, numbers, and hyphens.</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
             </div>
 
             <div class="form-group">
-                <label class="ep-label" for="description">Description (optional)</label>
+                <label class="ep-label" for="description" th:text="#{ep.app.codelists.description-optional}">Description (optional)</label>
                 <textarea maxlength="2000" id="description" name="description" class="ep-textarea" rows="2"
                           th:text="${formData?.description}"></textarea>
             </div>
 
             <fieldset class="form-group" style="border: 0; padding: 0; margin: 0 0 var(--ep-space-4);">
-                <legend class="ep-label">Source</legend>
+                <legend class="ep-label" th:text="#{ep.app.codelists.source}">Source</legend>
                 <div class="source-radio-group">
                     <label>
                         <input type="radio" name="sourceType" value="INLINE"
                                th:checked="${formData?.sourceType == null or formData?.sourceType == 'INLINE'}"
                                data-source-type="INLINE">
-                        Inline &mdash; enter entries directly
+                        <th:block th:text="#{ep.app.codelists.inline-enter-entries-directly}">Inline — enter entries directly</th:block>
                     </label>
                     <label>
                         <input type="radio" name="sourceType" value="URL"
                                th:checked="${formData?.sourceType == 'URL'}"
                                data-source-type="URL">
-                        URL &mdash; fetch from https endpoint, refresh on demand
+                        <th:block th:text="#{ep.app.codelists.url-fetch-from-https-endpoint-refresh}">URL — fetch from https endpoint, refresh on demand</th:block>
                     </label>
                 </div>
             </fieldset>
@@ -102,11 +102,11 @@
 
             <div class="form-group source-pane" data-source-pane="URL" hidden
                  th:classappend="${errors?.containsKey('sourceUrl')} ? 'error' : ''">
-                <label class="ep-label" for="sourceUrl">Source URL</label>
+                <label class="ep-label" for="sourceUrl" th:text="#{ep.app.codelists.source-url}">Source URL</label>
                 <input maxlength="2000" type="url" id="sourceUrl" name="sourceUrl" class="ep-input"
-                       placeholder="https://example.com/regions.json"
+                       placeholder="https://example.com/regions.json" th:placeholder="#{ep.app.codelists.https-example-com-regions-json}"
                        th:value="${formData?.sourceUrl}">
-                <span class="form-hint">Expected payload: JSON array of {code, label, sortOrder?, hidden?} objects.</span>
+                <span class="form-hint" th:text="#{ep.app.codelists.expected-payload-json-array-of-code}">Expected payload: JSON array of {code, label, sortOrder?, hidden?} objects.</span>
                 <span class="form-error" th:if="${errors?.containsKey('sourceUrl')}" th:text="${errors.sourceUrl}"></span>
             </div>
 
@@ -116,13 +116,13 @@
             <fieldset class="form-group source-pane" data-source-pane="INLINE" data-entries-editor
                       th:classappend="${errors?.containsKey('entries')} ? 'error' : ''"
                       style="border: 0; padding: 0; margin: 0 0 var(--ep-space-4);">
-                <legend class="ep-label">Entries</legend>
+                <legend class="ep-label" th:text="#{ep.app.codelists.entries}">Entries</legend>
                 <div th:if="${errors?.containsKey('entries')}" class="alert alert-error" style="margin-bottom: var(--ep-space-3);">
                     <span th:text="${errors.entries}"></span>
                 </div>
                 <table class="ep-table" id="entries-table">
                     <thead>
-                        <tr><th>Code</th><th>Label</th><th></th></tr>
+                        <tr><th th:text="#{ep.app.codelists.code}">Code</th><th th:text="#{ep.app.codelists.label}">Label</th><th></th></tr>
                     </thead>
                     <tbody id="entries-tbody">
                         <!-- Rows injected by pages/asset-forms.js -->
@@ -130,15 +130,15 @@
                 </table>
                 <button type="button" class="btn btn-sm btn-outline" id="add-entry-btn" data-add-entry>
                     <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon ep-icon-sm')}" />
-                    Add entry
+                    <th:block th:text="#{ep.app.codelists.add-entry}">Add entry</th:block>
                 </button>
                 <input type="hidden" id="entriesJson" name="entriesJson" th:value="${formData?.entriesJson}">
             </fieldset>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-code-list-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Create code list</button>
+                    data-close-dialog="create-code-list-dialog" th:text="#{ep.app.codelists.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.codelists.create-code-list}">Create code list</button>
         </div>
     </form>
 </body>

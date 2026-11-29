@@ -39,9 +39,6 @@
 17	apps/epistola/src/main/resources/templates/catalogs/subscribe.html
 17	apps/epistola/src/main/resources/templates/catalogs/theme-settings.html
 3	apps/epistola/src/main/resources/templates/catalogs/workspace.html
-12	apps/epistola/src/main/resources/templates/code-lists/detail.html
-13	apps/epistola/src/main/resources/templates/code-lists/list.html
-18	apps/epistola/src/main/resources/templates/code-lists/new.html
 41	apps/epistola/src/main/resources/templates/exchange.html
 4	apps/epistola/src/main/resources/templates/fonts/list.html
 21	apps/epistola/src/main/resources/templates/fonts/new.html

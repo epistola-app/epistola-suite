@@ -153,4 +153,14 @@ class I18nIndexTest {
         assertEquals(setOf("a.html: 2 bare texts, allowed 1", "b.html: 1 bare texts, allowed 0"), findings.bareOverBaseline.toSet())
         assertEquals(listOf("c.html: 0 bare texts, allowed 1"), findings.bareUnderBaseline)
     }
+
+    @Test
+    fun `a quoted brace is not an apostrophe, a doubled apostrophe is not one either`() {
+        fun def(value: String) = KeyDefinition("a", "en", "a.properties", 1, "ep.a.x", value)
+        fun flagged(value: String) = I18nFindings(I18nIndex(listOf(def(value)), emptyList(), emptyList(), emptyMap(), emptySet(), emptyList()), emptyMap()).singleApostrophe.size
+
+        assertEquals(0, flagged("A '{'code, label'}' object"))
+        assertEquals(0, flagged("Don''t"))
+        assertEquals(1, flagged("Don't"))
+    }
 }
