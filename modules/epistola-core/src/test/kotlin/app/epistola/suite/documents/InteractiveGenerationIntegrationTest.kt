@@ -556,6 +556,34 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `the schema refuses a cancel reason, a submission or result data that contradicts the row`() = withReleasedTemplate { setup ->
+        val waiting = execute(setup.generate("""{"customer": {}}""", incomplete))
+        val rendered = execute(setup.generate("""{"customer": {}}""", incomplete))
+        execute(SubmitInteractiveForm(rendered.id, sessionOn(rendered), json(complete)))
+        drainGenerationJobs(setup.tenant.id)
+        awaitIdleJobPoller()
+        assertThat(results(rendered).single()).isEqualTo(ResultLine("COMPLETED", null, hasData = true))
+
+        // Raw UPDATEs on purpose: no command produces these states, and the schema must refuse them.
+        assertThat(refusal("UPDATE document_generation_requests SET cancel_reason = 'CALLER' WHERE id = :id", waiting))
+            .contains("chk_requests_cancel_reason_when_cancelled")
+        assertThat(refusal("UPDATE document_generation_requests SET submitted_at = NOW() WHERE id = :id", waiting))
+            .contains("chk_requests_submitted_not_awaiting")
+        assertThat(refusal("UPDATE generation_results SET cancel_reason = 'CALLER' WHERE request_id = :id", rendered))
+            .contains("chk_results_cancel_reason_iff_cancelled")
+        assertThat(refusal("UPDATE generation_results SET edited_fields = NULL WHERE request_id = :id", rendered))
+            .contains("chk_results_data_with_edited_fields")
+    }
+
+    /** The message of the error [sql] fails with on [request]'s rows; fails the test when it succeeds. */
+    private fun refusal(sql: String, request: DocumentGenerationRequest): String {
+        val error = assertThrows<Exception> {
+            jdbi.useHandle<Exception> { handle -> handle.createUpdate(sql).bind("id", request.id.value).execute() }
+        }
+        return error.message.orEmpty()
+    }
+
+    @Test
     fun `deleting the tenant keeps its results for collectors, without the form data they carried`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate("""{"customer": {}}""", incomplete))
         execute(SubmitInteractiveForm(request.id, sessionOn(request), json(complete)))

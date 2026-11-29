@@ -86,7 +86,7 @@ class EmitGenerationResultHandler(
             handle.createQuery(
                 """
                 WITH q AS (
-                    SELECT catalog_version_id, application_id, has_form, created_at, data
+                    SELECT catalog_version_id, application_id, is_interactive, created_at, data
                     FROM document_generation_requests WHERE id = :requestId
                 )
                 INSERT INTO generation_results (
@@ -102,11 +102,11 @@ class EmitGenerationResultHandler(
                     (SELECT catalog_version_id FROM q), :filename, :contentType, :sizeBytes, :error, :completedAt,
                     (SELECT application_id FROM q),
                     :cancelReason,
-                    CASE WHEN (SELECT has_form FROM q) AND :status <> 'CANCELLED' THEN
+                    CASE WHEN (SELECT is_interactive FROM q) AND :status <> 'CANCELLED' THEN
                         (SELECT q.data FROM q JOIN generation_request_interactions i ON i.request_id = :requestId AND i.created_at = q.created_at
                          WHERE i.edited_fields IS NOT NULL)
                     END,
-                    CASE WHEN (SELECT has_form FROM q) AND :status <> 'CANCELLED' THEN
+                    CASE WHEN (SELECT is_interactive FROM q) AND :status <> 'CANCELLED' THEN
                         (SELECT i.edited_fields FROM q JOIN generation_request_interactions i ON i.request_id = :requestId AND i.created_at = q.created_at)
                     END
                 )

@@ -62,7 +62,7 @@ class ExpireInteractiveFormsHandler(
             RETURNING r.id, r.batch_id, r.tenant_key, r.catalog_key, r.registry, r.namespace, r.template_key, r.variant_key, r.version_key,
                       r.environment_key, r.release_version, r.draft_id, r.draft_label, r.catalog_version_id, r.recoveries, r.data, r.filename,
                       r.correlation_id, r.routing_key, r.document_key, r.status, r.claimed_by, r.claimed_at, r.error_message, r.created_at,
-                      r.started_at, r.completed_at, r.expires_at, r.cancel_reason, r.submitted_at, r.has_form
+                      r.started_at, r.completed_at, r.expires_at, r.cancel_reason, r.submitted_at, r.is_interactive
             """,
         )
             .bind("limit", command.limit)

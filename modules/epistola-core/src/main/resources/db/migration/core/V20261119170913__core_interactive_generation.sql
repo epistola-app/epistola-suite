@@ -16,19 +16,28 @@
 -- Requests: the new status, why a request was cancelled, and when its form was submitted.
 -- ---------------------------------------------------------------------------------------------
 
+-- Why a request was cancelled, on requests and on their results alike: a new reason is one change here.
+CREATE DOMAIN GENERATION_CANCEL_REASON AS TEXT
+    CHECK (VALUE IN ('CALLER', 'USER', 'EXPIRED'));
+
 ALTER TABLE document_generation_requests
     DROP CONSTRAINT document_generation_requests_status_check,
     ADD CONSTRAINT document_generation_requests_status_check
         CHECK (status IN ('AWAITING_INPUT', 'PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'CANCELLED')),
-    ADD COLUMN cancel_reason VARCHAR(16)
-        CONSTRAINT chk_requests_cancel_reason CHECK (cancel_reason IN ('CALLER', 'USER', 'EXPIRED')),
+    ADD COLUMN cancel_reason GENERATION_CANCEL_REASON,
     ADD COLUMN submitted_at TIMESTAMPTZ,
-    ADD COLUMN has_form BOOLEAN NOT NULL DEFAULT FALSE;
+    ADD COLUMN is_interactive BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Only a cancelled request has a reason. Not the other way round: requests cancelled before
+    -- interactive generation existed have none.
+    ADD CONSTRAINT chk_requests_cancel_reason_when_cancelled CHECK (cancel_reason IS NULL OR status = 'CANCELLED'),
+    -- A submitted form has moved its request on from AWAITING_INPUT, never back.
+    ADD CONSTRAINT chk_requests_submitted_not_awaiting CHECK (submitted_at IS NULL OR status <> 'AWAITING_INPUT');
 
 COMMENT ON COLUMN document_generation_requests.status IS 'Job state: (AWAITING_INPUT ->) PENDING -> IN_PROGRESS -> COMPLETED/FAILED/CANCELLED';
+COMMENT ON COLUMN document_generation_requests.data IS 'The data the request renders from. For a request created with interactive, the data as the caller sent it until the person submits the form, then the submitted data (the caller''s is kept in generation_request_interactions.caller_data).';
 COMMENT ON COLUMN document_generation_requests.cancel_reason IS 'Why a CANCELLED request was cancelled: CALLER (cancelGenerationJob), USER (on the form) or EXPIRED (the form was not submitted in time). NULL otherwise, and for requests cancelled before interactive generation existed.';
 COMMENT ON COLUMN document_generation_requests.submitted_at IS 'When the person submitted the request''s form, moving it from AWAITING_INPUT to PENDING. NULL for requests that never waited.';
-COMMENT ON COLUMN document_generation_requests.has_form IS 'Whether the request was created with interactive and so has a row in generation_request_interactions. Lets every other request skip that table (its lookups by request id probe every partition).';
+COMMENT ON COLUMN document_generation_requests.is_interactive IS 'Whether the request was created with interactive, and so has a row in generation_request_interactions, also when its data was complete and nothing was asked. Lets every other request skip that table (its lookups by request id probe every partition).';
 
 -- ---------------------------------------------------------------------------------------------
 -- The form of a request created with `interactive`.
@@ -54,15 +63,16 @@ CREATE TABLE generation_request_interactions (
     caller_data     JSONB       NOT NULL,
     -- JSON Pointers where the submitted data differs from caller_data. NULL until submitted.
     edited_fields   JSONB,
-    -- Who asked: the caller's application, or its user id without one. Only that caller gets a
-    -- link from the job status; anyone else who may read the job sees it without one. NULL when
-    -- nothing authenticated asked, and then nobody gets a link that way.
+    -- Who asked, as collect names a consumer (consumer_partition_cursors.consumer_id): the caller's
+    -- application, or its user id without one. Only that caller gets a link from the job status;
+    -- anyone else who may read the job sees it without one. NULL when nothing authenticated asked,
+    -- and then nobody gets a link that way.
     requested_by    TEXT,
     PRIMARY KEY (request_id, created_at)
 ) PARTITION BY RANGE (created_at);
 
--- The form page finds its request by id (the link's path), without knowing its partition.
-CREATE INDEX idx_interactions_request ON generation_request_interactions (request_id);
+-- The form page finds its request by id (the link's path), without knowing its partition: the
+-- primary key leads with request_id, so each partition's key index serves that lookup.
 
 -- No initial partitions: PartitionMaintenanceScheduler creates the current and next month at
 -- startup, as for document_content.
@@ -86,7 +96,7 @@ COMMENT ON FUNCTION delete_generation_request_interaction() IS 'Deletes the form
 -- Only requests created with interactive have a form; every other delete skips the lookup.
 CREATE TRIGGER trg_requests_delete_interaction
     AFTER DELETE ON document_generation_requests
-    FOR EACH ROW WHEN (OLD.has_form)
+    FOR EACH ROW WHEN (OLD.is_interactive)
     EXECUTE FUNCTION delete_generation_request_interaction();
 
 -- A link's code works once: the nonce of every redeemed code is kept until the code would have
@@ -109,10 +119,12 @@ ALTER DOMAIN GENERATION_RESULT_STATUS ADD CONSTRAINT generation_result_status_ch
     CHECK (VALUE IN ('COMPLETED', 'FAILED', 'CANCELLED'));
 
 ALTER TABLE generation_results
-    ADD COLUMN cancel_reason VARCHAR(16)
-        CONSTRAINT chk_results_cancel_reason CHECK (cancel_reason IN ('CALLER', 'USER', 'EXPIRED')),
+    ADD COLUMN cancel_reason GENERATION_CANCEL_REASON,
     ADD COLUMN data JSONB,
-    ADD COLUMN edited_fields JSONB;
+    ADD COLUMN edited_fields JSONB,
+    -- CANCELLED results are new here, so every one has its reason.
+    ADD CONSTRAINT chk_results_cancel_reason_iff_cancelled CHECK ((status = 'CANCELLED') = (cancel_reason IS NOT NULL)),
+    ADD CONSTRAINT chk_results_data_with_edited_fields CHECK ((data IS NULL) = (edited_fields IS NULL));
 
 COMMENT ON COLUMN generation_results.cancel_reason IS 'Why a CANCELLED result''s request was cancelled; NULL for other results.';
 COMMENT ON COLUMN generation_results.data IS 'For a request with a form, the data it rendered from, copied when the result was emitted so collect needs no join; NULL on CANCELLED results and for requests without a form. Personal data, kept as long as the result.';

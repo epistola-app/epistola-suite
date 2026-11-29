@@ -2571,13 +2571,14 @@ PARTITION BY RANGE (created_at)
     tenant_key public.tenant_key NOT NULL
 )
 + CREATE TABLE public.document_generation_requests (
-    CONSTRAINT chk_requests_cancel_reason CHECK (((cancel_reason)::text = ANY ((ARRAY['CALLER'::character varying, 'USER'::character varying, 'EXPIRED'::character varying])::text[]))),
+    CONSTRAINT chk_requests_cancel_reason_when_cancelled CHECK (((cancel_reason IS NULL) OR ((status)::text = 'CANCELLED'::text))),
     CONSTRAINT chk_requests_release_or_draft CHECK (((release_version IS NULL) OR (draft_id IS NULL))),
     CONSTRAINT chk_requests_render_source CHECK (((version_key IS NOT NULL) OR (environment_key IS NOT NULL) OR (release_version IS NOT NULL) OR (draft_id IS NOT NULL))),
+    CONSTRAINT chk_requests_submitted_not_awaiting CHECK (((submitted_at IS NULL) OR ((status)::text <> 'AWAITING_INPUT'::text))),
     CONSTRAINT document_generation_requests_status_check CHECK (((status)::text = ANY ((ARRAY['AWAITING_INPUT'::character varying, 'PENDING'::character varying, 'IN_PROGRESS'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying])::text[]))),
     application_id uuid,
     batch_id uuid,
-    cancel_reason character varying(16),
+    cancel_reason public.generation_cancel_reason,
     catalog_key public.catalog_key DEFAULT 'default'::character varying NOT NULL,
     catalog_version_id text,
     claimed_at timestamp with time zone,
@@ -2593,8 +2594,8 @@ PARTITION BY RANGE (created_at)
     error_message text,
     expires_at timestamp with time zone,
     filename character varying(255),
-    has_form boolean DEFAULT false NOT NULL,
     id uuid NOT NULL,
+    is_interactive boolean DEFAULT false NOT NULL,
     namespace text NOT NULL,
     recoveries integer DEFAULT 0 NOT NULL,
     registry text NOT NULL,
@@ -2611,13 +2612,14 @@ PARTITION BY RANGE (created_at)
 )
 PARTITION BY RANGE (created_at)
 + CREATE TABLE public.document_generation_requests_202606 (
-    CONSTRAINT chk_requests_cancel_reason CHECK (((cancel_reason)::text = ANY ((ARRAY['CALLER'::character varying, 'USER'::character varying, 'EXPIRED'::character varying])::text[]))),
+    CONSTRAINT chk_requests_cancel_reason_when_cancelled CHECK (((cancel_reason IS NULL) OR ((status)::text = 'CANCELLED'::text))),
     CONSTRAINT chk_requests_release_or_draft CHECK (((release_version IS NULL) OR (draft_id IS NULL))),
     CONSTRAINT chk_requests_render_source CHECK (((version_key IS NOT NULL) OR (environment_key IS NOT NULL) OR (release_version IS NOT NULL) OR (draft_id IS NOT NULL))),
+    CONSTRAINT chk_requests_submitted_not_awaiting CHECK (((submitted_at IS NULL) OR ((status)::text <> 'AWAITING_INPUT'::text))),
     CONSTRAINT document_generation_requests_status_check CHECK (((status)::text = ANY ((ARRAY['AWAITING_INPUT'::character varying, 'PENDING'::character varying, 'IN_PROGRESS'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying])::text[]))),
     application_id uuid,
     batch_id uuid,
-    cancel_reason character varying(16),
+    cancel_reason public.generation_cancel_reason,
     catalog_key public.catalog_key DEFAULT 'default'::character varying NOT NULL,
     catalog_version_id text,
     claimed_at timestamp with time zone,
@@ -2633,8 +2635,8 @@ PARTITION BY RANGE (created_at)
     error_message text,
     expires_at timestamp with time zone,
     filename character varying(255),
-    has_form boolean DEFAULT false NOT NULL,
     id uuid NOT NULL,
+    is_interactive boolean DEFAULT false NOT NULL,
     namespace text NOT NULL,
     recoveries integer DEFAULT 0 NOT NULL,
     registry text NOT NULL,
@@ -2701,10 +2703,11 @@ PARTITION BY RANGE (created_at)
     version_key integer
 )
 + CREATE TABLE public.generation_results (
-    CONSTRAINT chk_results_cancel_reason CHECK (((cancel_reason)::text = ANY ((ARRAY['CALLER'::character varying, 'USER'::character varying, 'EXPIRED'::character varying])::text[]))),
+    CONSTRAINT chk_results_cancel_reason_iff_cancelled CHECK ((((status)::text = 'CANCELLED'::text) = (cancel_reason IS NOT NULL))),
+    CONSTRAINT chk_results_data_with_edited_fields CHECK (((data IS NULL) = (edited_fields IS NULL))),
     application_id uuid,
     batch_id uuid,
-    cancel_reason character varying(16),
+    cancel_reason public.generation_cancel_reason,
     catalog_key text,
     catalog_version_id text,
     completed_at timestamp with time zone NOT NULL,
@@ -2734,10 +2737,11 @@ PARTITION BY RANGE (created_at)
 )
 PARTITION BY RANGE (created_at)
 + CREATE TABLE public.generation_results_<month> (
-    CONSTRAINT chk_results_cancel_reason CHECK (((cancel_reason)::text = ANY ((ARRAY['CALLER'::character varying, 'USER'::character varying, 'EXPIRED'::character varying])::text[]))),
+    CONSTRAINT chk_results_cancel_reason_iff_cancelled CHECK ((((status)::text = 'CANCELLED'::text) = (cancel_reason IS NOT NULL))),
+    CONSTRAINT chk_results_data_with_edited_fields CHECK (((data IS NULL) = (edited_fields IS NULL))),
     application_id uuid,
     batch_id uuid,
-    cancel_reason character varying(16),
+    cancel_reason public.generation_cancel_reason,
     catalog_key text,
     catalog_version_id text,
     completed_at timestamp with time zone NOT NULL,
@@ -2802,8 +2806,9 @@ new generation_results.application_id
 
 # Added after the chain: interactive generation (V20261119170913, ADR 0055). A request can wait for
 # a person to complete its data in a form: its form, the opened single-use links, and a result can be
-# CANCELLED. An application lists where its forms may return to (allowed_return_urls). The tables it
-# changes are listed above with their new columns.
+# CANCELLED, with the reason (generation_cancel_reason) on the request and the result. An
+# application lists where its forms may return to (allowed_return_urls). The tables it changes are
+# listed above with their new columns.
 + CREATE FUNCTION public.delete_generation_request_interaction() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -2812,14 +2817,15 @@ BEGIN
     RETURN OLD;
 END;
 $$
-+ CREATE TRIGGER trg_requests_delete_interaction AFTER DELETE ON public.document_generation_requests FOR EACH ROW WHEN (old.has_form) EXECUTE FUNCTION public.delete_generation_request_interaction()
++ CREATE TRIGGER trg_requests_delete_interaction AFTER DELETE ON public.document_generation_requests FOR EACH ROW WHEN (old.is_interactive) EXECUTE FUNCTION public.delete_generation_request_interaction()
 + ALTER TABLE ONLY public.generation_form_link_redemptions
     ADD CONSTRAINT generation_form_link_redemptions_pkey PRIMARY KEY (nonce)
 + ALTER TABLE ONLY public.generation_request_interactions
     ADD CONSTRAINT generation_request_interactions_pkey PRIMARY KEY (request_id, created_at)
++ CREATE DOMAIN public.generation_cancel_reason AS text
+	CONSTRAINT generation_cancel_reason_check CHECK ((VALUE = ANY (ARRAY['CALLER'::text, 'USER'::text, 'EXPIRED'::text])))
 + CREATE DOMAIN public.generation_result_status AS text
 	CONSTRAINT generation_result_status_check CHECK ((VALUE = ANY (ARRAY['COMPLETED'::text, 'FAILED'::text, 'CANCELLED'::text])))
-+ CREATE INDEX idx_interactions_request ON ONLY public.generation_request_interactions USING btree (request_id)
 + CREATE TABLE public.generation_form_link_redemptions (
     expires_at timestamp with time zone NOT NULL,
     nonce character(22) NOT NULL
@@ -2846,7 +2852,7 @@ PARTITION BY RANGE (created_at)
 	CONSTRAINT generation_result_status_check CHECK ((VALUE = ANY (ARRAY['COMPLETED'::text, 'FAILED'::text])))
 new document_generation_requests.cancel_reason
 new document_generation_requests.submitted_at
-new document_generation_requests.has_form false
+new document_generation_requests.is_interactive false
 new generation_results.cancel_reason
 new generation_results.data
 new generation_results.edited_fields

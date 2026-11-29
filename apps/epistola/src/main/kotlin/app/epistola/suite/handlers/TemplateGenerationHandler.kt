@@ -361,8 +361,8 @@ data class JobPanel(
     val requestedAt: OffsetDateTime,
     val submittedAt: OffsetDateTime?,
     val completedAt: OffsetDateTime?,
-    /** Whether it waited for a form at all. */
-    val hasForm: Boolean,
+    /** Whether it was created with `interactive`; it may still have asked nothing, when its data was complete. */
+    val isInteractive: Boolean,
     /** The data it renders, pretty-printed: after a form, as the person submitted it. */
     val data: String,
 ) {
@@ -393,7 +393,7 @@ data class JobPanel(
             requestedAt = job.createdAt,
             submittedAt = job.submittedAt,
             completedAt = job.completedAt,
-            hasForm = job.hasForm,
+            isInteractive = job.isInteractive,
             data = data,
         )
     }

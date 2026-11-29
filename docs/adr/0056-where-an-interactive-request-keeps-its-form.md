@@ -47,9 +47,9 @@ Reviewing the migration before it shipped showed what keeping a form apart from 
   table of its own, not on the rows the poller claims and updates.
 - Requests without a form carry nothing of it.
 - Three mechanisms keep the two tables in step: shared retention (same partition key, same months, same
-  retention), `has_form` on the request, and a delete trigger.
+  retention), `is_interactive` on the request, and a delete trigger.
 - The job status, listing, result emission and the expiry sweep read the form in a second query or a
-  join, only for requests with `has_form` (measured: hundredths of a millisecond per call,
+  join, only for requests with `is_interactive` (measured: hundredths of a millisecond per call,
   `docs/interactive-generation-load-impact.md`).
 
 ### B. The form's columns on `document_generation_requests`
@@ -70,8 +70,13 @@ Reviewing the migration before it shipped showed what keeping a form apart from 
 
 - partitioned on the request's `created_at`, so it falls in the request's month, and given the
   requests' retention, so retention drops both in the same run (`CorePartitionedTables`);
-- found from the request through `has_form`, so the many requests without a form never look it up;
-- deleted with its request by `trg_requests_delete_interaction` (`AFTER DELETE … WHEN (OLD.has_form)`),
+- found from the request through `is_interactive`, so the many requests without a form never look it up.
+  It is true for every request created with `interactive`, including one whose data was complete and
+  that asked nothing: such a request still has a row, which records the caller's data and an empty
+  list of edited fields for its result;
+- found by request id alone (the form page) through its primary key `(request_id, created_at)`, which
+  leads with the request id, so no second index is needed;
+- deleted with its request by `trg_requests_delete_interaction` (`AFTER DELETE … WHEN (OLD.is_interactive)`),
   which survives retention drops and is cloned onto partitions created later (checked on PostgreSQL 17
   and 18).
 
@@ -92,6 +97,11 @@ silently removes the foreign key.
   beside it), never on `document_generation_requests`. The design itself belongs to the template.
 - A form's month is its request's: rows must be written with the request's `created_at`, never their
   own time, or they land in another partition and retention drops them at another time.
+- The rules that tie the new columns to a request's status are constraints, so a later fix cannot
+  break them unnoticed: only a cancelled request or result has a `cancel_reason` (every CANCELLED
+  result has one), a request with `submitted_at` no longer waits for input, and a result carries
+  `data` and `edited_fields` together. A reason is the domain `GENERATION_CANCEL_REASON`, shared by
+  requests and results.
 - `generation_form_link_redemptions` (redeemed link nonces) stays a table of its own: it belongs to no
   request and lives minutes.
 

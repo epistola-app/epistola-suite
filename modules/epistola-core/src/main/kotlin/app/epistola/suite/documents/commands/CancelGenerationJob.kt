@@ -136,7 +136,7 @@ private val CANCELLABLE = setOf(RequestStatus.AWAITING_INPUT, RequestStatus.PEND
  * when the cancellation does.
  */
 internal fun emitCancelledIfInteractive(handle: Handle, mediator: Mediator, request: DocumentGenerationRequest, reason: CancelReason) {
-    if (!request.hasForm) return
+    if (!request.isInteractive) return
     mediator.send(
         EmitGenerationResult(
             request = request,

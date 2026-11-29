@@ -32,7 +32,7 @@ class InteractiveStates(private val formLinks: InteractiveFormLinks) {
 
     fun attach(handle: Handle, requests: List<DocumentGenerationRequest>, withLinks: Boolean): List<DocumentGenerationRequest> {
         // A request without a form costs no lookup: by request id it would probe every partition.
-        val withForm = requests.filter { it.hasForm }
+        val withForm = requests.filter { it.isInteractive }
         if (withForm.isEmpty()) return requests
         val rows = handle.createQuery(
             """
