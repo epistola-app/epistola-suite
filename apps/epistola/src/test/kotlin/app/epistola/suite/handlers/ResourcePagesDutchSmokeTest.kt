@@ -61,4 +61,14 @@ class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
         assertThat(dialog).contains("Kenmerk-ID", "Kenmerk aanmaken", "Waardebeperking", "Annuleren").doesNotContain("Create attribute", "Value constraint")
         assertNoKeysOrMarkers(dialog)
     }
+
+    @Test
+    fun `the fonts list and dialog are Dutch`() {
+        val (list, dialog) = list("fonts")
+
+        assertThat(list).contains("Lettertype uploaden", "Nog geen lettertypen").doesNotContain("Upload font", "No fonts yet")
+        assertNoKeysOrMarkers(list)
+        assertThat(dialog).contains("Weergavenaam", "Stijl toevoegen", "Uploaden", "Annuleren").doesNotContain("Add face")
+        assertNoKeysOrMarkers(dialog)
+    }
 }

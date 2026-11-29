@@ -43,6 +43,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.queries.GetTenant
@@ -68,6 +69,7 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class FontHandler(
     private val assetTypeCatalog: app.epistola.suite.assets.AssetTypeCatalog,
+    private val translator: Translator,
 ) {
 
     /**
@@ -120,7 +122,7 @@ class FontHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantKey, s) { "/tenants/${tenantKey.value}/catalogs/${it.value}/fonts" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.fonts.queries.ListVisibleFonts(c, v).query().map { it.font } }, { it.catalogId }) { f, c, n -> FromOtherCatalog(f.name, "/tenants/${tenantKey.value}/catalogs/${c.address}/fonts", n) }
-        "pageTitle" to "Fonts - Epistola"
+        "pageTitle" to translator.t("ep.app.fonts.fonts-epistola")
         "tenantId" to tenantKey.value
         "tenant" to tenant
         "catalogs" to catalogs
