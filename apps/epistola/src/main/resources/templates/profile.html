@@ -1,29 +1,29 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Profile',
-            pageDescription='Your account as Epistola sees it — identity, the roles resolved for you, and (when you signed in through an identity provider) a read-only view of selected claims from your current login token, for debugging auth and role issues.'
+            pageTitle=#{ep.app.tenants.profile},
+            pageDescription=#{ep.app.tenants.your-account-as-epistola-sees-it}
         )}"></div>
 
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Identity</h2>
+                <h2 th:text="#{ep.app.tenants.identity}">Identity</h2>
             </div>
             <div class="detail-section-body">
                 <table class="ep-table">
                     <tbody>
                         <tr>
-                            <th scope="row">Display name</th>
+                            <th scope="row" th:text="#{ep.app.tenants.display-name}">Display name</th>
                             <td th:text="${displayName}">Jane Doe</td>
                         </tr>
                         <tr>
-                            <th scope="row">Email</th>
+                            <th scope="row" th:text="#{ep.app.tenants.email}">Email</th>
                             <td th:text="${email}">jane@example.com</td>
                         </tr>
                         <tr>
-                            <th scope="row">External ID (sub)</th>
+                            <th scope="row" th:text="#{ep.app.tenants.external-id-sub}">External ID (sub)</th>
                             <td th:text="${externalId}">abc-123</td>
                         </tr>
                     </tbody>
@@ -33,19 +33,19 @@
 
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Authorization</h2>
-                <p class="subtitle">The tenants you belong to and the roles Epistola resolved for you.</p>
+                <h2 th:text="#{ep.app.tenants.authorization}">Authorization</h2>
+                <p class="subtitle" th:text="#{ep.app.tenants.the-tenants-you-belong-to-and}">The tenants you belong to and the roles Epistola resolved for you.</p>
             </div>
             <div class="detail-section-body">
-                <h3>Tenant memberships</h3>
-                <div th:if="${memberships.isEmpty()}" class="alert alert-info" role="status">
+                <h3 th:text="#{ep.app.tenants.tenant-memberships}">Tenant memberships</h3>
+                <div th:if="${memberships.isEmpty()}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.you-have-no-per-tenant-memberships}">
                     You have no per-tenant memberships.
                 </div>
                 <table th:unless="${memberships.isEmpty()}" class="ep-table">
                     <thead>
                         <tr>
-                            <th>Tenant</th>
-                            <th>Roles</th>
+                            <th th:text="#{ep.app.tenants.tenant}">Tenant</th>
+                            <th th:text="#{ep.app.tenants.roles}">Roles</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -60,14 +60,14 @@
                     </tbody>
                 </table>
 
-                <h3>Global roles</h3>
-                <p th:if="${globalRoles.isEmpty()}" class="text-muted">None</p>
+                <h3 th:text="#{ep.app.tenants.global-roles}">Global roles</h3>
+                <p th:if="${globalRoles.isEmpty()}" class="text-muted" th:text="#{ep.app.tenants.none}">None</p>
                 <div th:unless="${globalRoles.isEmpty()}" class="badge-list">
                     <span th:each="role : ${globalRoles}" class="badge badge-default" th:text="${#labels.of(role)}">READER</span>
                 </div>
 
-                <h3>Platform roles</h3>
-                <p th:if="${platformRoles.isEmpty()}" class="text-muted">None</p>
+                <h3 th:text="#{ep.app.tenants.platform-roles}">Platform roles</h3>
+                <p th:if="${platformRoles.isEmpty()}" class="text-muted" th:text="#{ep.app.tenants.none}">None</p>
                 <div th:unless="${platformRoles.isEmpty()}" class="badge-list">
                     <span th:each="role : ${platformRoles}" class="badge badge-default" th:text="${#labels.of(role)}">TENANT_MANAGER</span>
                 </div>
@@ -76,23 +76,23 @@
 
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Token claims</h2>
+                <h2 th:text="#{ep.app.tenants.token-claims}">Token claims</h2>
             </div>
             <div class="detail-section-body">
-                <div th:unless="${hasToken}" class="alert alert-info" role="status">
+                <div th:unless="${hasToken}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.you-are-signed-in-with-a}">
                     You are signed in with a local (form-login) account, so there is no identity-provider
                     token to inspect.
                 </div>
                 <th:block th:if="${hasToken}">
-                    <p class="subtitle">
+                    <p class="subtitle" th:text="#{ep.app.tenants.selected-decoded-values-from-your-current}">
                         Selected decoded values from your current OIDC id token, shown for debugging. The raw
                         token is intentionally never displayed.
                     </p>
                     <table class="ep-table">
                         <thead>
                             <tr>
-                                <th>Claim</th>
-                                <th>Value</th>
+                                <th th:text="#{ep.app.tenants.claim}">Claim</th>
+                                <th th:text="#{ep.app.tenants.value}">Value</th>
                             </tr>
                         </thead>
                         <tbody>

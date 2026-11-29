@@ -1,42 +1,41 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Defaults',
-            pageDescription='Manage tenant-wide default settings.'
+            pageTitle=#{ep.app.tenants.defaults},
+            pageDescription=#{ep.app.tenants.manage-tenant-wide-default-settings}
         )}"></div>
 
-        <div class="alert alert-success" th:if="${param.saved}">
+        <div class="alert alert-success" th:if="${param.saved}" th:text="#{ep.app.tenants.defaults-saved-successfully}">
             Defaults saved successfully.
         </div>
 
         <div class="card">
             <div class="card-header">
-                <h2>Default locale</h2>
-                <p class="subtitle">
+                <h2 th:text="#{ep.app.tenants.default-locale}">Default locale</h2>
+                <p class="subtitle" th:text="#{ep.app.tenants.default-locale-hint(${applicationDefault})}">
                     Used to format dates and numbers in generated documents.
-                    Leave blank to use the application default
-                    (<span th:text="${applicationDefault}">en-US</span>).
+                    Leave blank to use the application default (en-US).
                 </p>
             </div>
             <div class="card-content">
                 <form th:action="@{/tenants/{tenantId}/defaults/locale(tenantId=${tenantId})}" method="post">
                     <div th:replace="~{epistola-web/form-error :: form-error(id='defaults-locale-error')}"></div>
                     <p class="form-hint">
-                        <strong>Effective locale:</strong>
+                        <strong th:text="#{ep.app.tenants.effective-locale}">Effective locale:</strong>
                         <span th:text="${effectiveLocale}">en-US</span>
-                        <span th:if="${tenant.defaultLocale != null}">(tenant override)</span>
+                        <span th:if="${tenant.defaultLocale != null}" th:text="#{ep.app.tenants.tenant-override}">(tenant override)</span>
                         <span th:if="${tenant.defaultLocale == null}"
-                              th:text="'(application default: ' + ${applicationDefault} + ')'">
+                              th:text="#{ep.app.tenants.application-default(${applicationDefault})}">
                             (application default: en-US)
                         </span>
                     </p>
 
                     <div class="form-group">
-                        <label class="ep-label" for="locale">Locale override</label>
+                        <label class="ep-label" for="locale" th:text="#{ep.app.tenants.locale-override}">Locale override</label>
                         <select id="locale" name="locale" class="ep-select">
-                            <option value="" th:selected="${tenant.defaultLocale == null}">
+                            <option value="" th:selected="${tenant.defaultLocale == null}" th:text="#{ep.app.tenants.use-application-default}">
                                 — Use application default —
                             </option>
                             <option th:each="entry : ${entries}"
@@ -47,8 +46,8 @@
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" class="ep-btn ep-btn-primary">Save</button>
-                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline">Cancel</a>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save}">Save</button>
+                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.app.tenants.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -56,8 +55,8 @@
 
         <div class="card">
             <div class="card-header">
-                <h2>Catalog publishing</h2>
-                <p class="subtitle">
+                <h2 th:text="#{ep.app.tenants.catalog-publishing}">Catalog publishing</h2>
+                <p class="subtitle" th:text="#{ep.app.tenants.choose-the-default-for-new-catalog}">
                     Choose the default for new catalog releases. Each catalog can override this default.
                 </p>
             </div>
@@ -67,15 +66,15 @@
                         <label>
                             <input type="checkbox" name="publishByDefault" value="true"
                                    th:checked="${tenant.publishCatalogsByDefault}">
-                            Publish catalog releases by default
+                            <th:block th:text="#{ep.app.tenants.publish-catalog-releases-by-default}">Publish catalog releases by default</th:block>
                         </label>
-                        <p class="form-hint">
+                        <p class="form-hint" th:text="#{ep.app.tenants.this-only-queues-a-release-when}">
                             This only queues a release when the deployment gate and the tenant's Catalog publishing
                             feature are enabled. Catalog policies set to Always or Never take precedence.
                         </p>
                     </div>
                     <div class="form-actions">
-                        <button type="submit" class="ep-btn ep-btn-primary">Save</button>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save}">Save</button>
                     </div>
                 </form>
             </div>

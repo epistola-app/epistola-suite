@@ -33,6 +33,9 @@ class Translator(
         return if (text == MISSING || text == key) null else text
     }
 
+    /** [key] in the current request's language, or [default] (the English kept where a text is declared) when [key] is null or undefined. */
+    fun tOrDefault(key: String?, default: String, vararg args: Any?): String = key?.let { tOrNull(currentLocale(), it, *args) } ?: default
+
     /** The language of the current request, or the installation default outside one. */
     fun currentLocale(): Locale = LocaleContextHolder.getLocaleContext()?.locale ?: properties.default
 

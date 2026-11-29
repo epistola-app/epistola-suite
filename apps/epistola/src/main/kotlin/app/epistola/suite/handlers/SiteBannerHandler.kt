@@ -10,6 +10,7 @@ import app.epistola.suite.banner.commands.SetSiteBanner
 import app.epistola.suite.banner.queries.GetSiteBanner
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import org.springframework.stereotype.Component
@@ -24,12 +25,14 @@ import org.springframework.web.servlet.function.ServerResponse
  * (anyone else hitting the URL gets the standard 403 page).
  */
 @Component
-class SiteBannerHandler {
+class SiteBannerHandler(
+    private val translator: Translator,
+) {
     fun edit(request: ServerRequest): ServerResponse {
         val banner = GetSiteBanner().query()
         return ServerResponse.ok().page("platform/banner") {
-            "pageTitle" to "Site banner - Epistola"
-            "platformPage" to "Site banner"
+            "pageTitle" to translator.t("ep.app.tenants.banner-page-title")
+            "platformPage" to translator.t("ep.app.shell.site-banner")
             "banner" to banner
             "severities" to SiteBannerSeverity.entries
         }

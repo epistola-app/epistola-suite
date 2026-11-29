@@ -10,6 +10,7 @@ import app.epistola.suite.features.queries.GetFeatureToggles
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import org.springframework.stereotype.Component
@@ -17,7 +18,9 @@ import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
 
 @Component
-class FeatureHandler {
+class FeatureHandler(
+    private val translator: Translator,
+) {
     // TODO: Add explicit TENANT_SETTINGS permission check before rendering, to show a proper "not authorized" page instead of a mediator 403 error on direct URL access
     fun featureToggles(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -27,15 +30,15 @@ class FeatureHandler {
             val md = KnownFeatures.metadataFor(key)
             mapOf(
                 "key" to key.value,
-                "title" to (md?.title ?: key.value),
+                "title" to (md?.let { translator.tOrDefault(it.titleKey, it.title) } ?: key.value),
                 "enabled" to enabled,
-                "description" to (md?.description ?: ""),
+                "description" to (md?.let { translator.tOrDefault(it.descriptionKey, it.description) } ?: ""),
                 "stage" to (md?.stage ?: KnownFeatures.FeatureStage.STABLE),
             )
         }
 
         return ServerResponse.ok().page("features") {
-            "pageTitle" to "Feature toggles - Epistola"
+            "pageTitle" to translator.t("ep.app.tenants.features-page-title")
             "tenantId" to tenantId.key
             "activeNavSection" to "features"
             "features" to features

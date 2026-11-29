@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
     Platform home: the tenants of this installation, with "Site banner" and "Shared with Epistola".
@@ -10,8 +10,8 @@
     <div th:fragment="content">
         <!--/* The list first, creating in a dialog (docs/dialog-forms.md), as every other list does. */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Tenants',
-            searchPlaceholder='Search tenants...',
+            pageTitle=#{ep.app.tenants.tenants},
+            searchPlaceholder=#{ep.app.tenants.search-tenants},
             searchUrl='/tenants/search',
             searchTargetId='tenant-rows',
             searchableTotal=${#lists.size(tenants)},
@@ -22,7 +22,7 @@
                just the rows inside it. Uses `auth`, which HtmxFragmentModelContributor injects on the
                OOB render path. */-->
         <div id="tenant-list" th:fragment="tenant-list" th:attr="hx-swap-oob=${oob} ? 'outerHTML' : null">
-            <div class="ep-table-scroll" role="region" aria-label="Tenants table" tabindex="0"
+            <div class="ep-table-scroll" role="region" aria-label="Tenants table" th:aria-label="#{ep.app.tenants.tenants-table}" tabindex="0"
                  data-testid="fixed-table-scroll">
             <table class="ep-table ep-table-fixed">
                 <colgroup>
@@ -33,9 +33,9 @@
                 </colgroup>
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Created</th>
+                        <th th:text="#{ep.app.tenants.id}">ID</th>
+                        <th th:text="#{ep.app.tenants.name}">Name</th>
+                        <th th:text="#{ep.app.tenants.created}">Created</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -55,17 +55,17 @@
                                         type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-testid="tenant-delete"
-                                        data-confirm-title="Delete tenant"
-                                        th:attr="data-confirm-message='Permanently delete tenant &quot;' + ${tenant.name} + '&quot; (' + ${tenant.id} + ')? This will delete all associated data including templates, themes, environments, assets, and memberships. This action cannot be undone.',data-confirm-url=@{/tenants/{tenantId}/delete(tenantId=${tenant.id})}"
+                                        data-confirm-title="Delete tenant" th:data-confirm-title="#{ep.app.tenants.delete-tenant}"
+                                        th:attr="data-confirm-message=#{ep.app.tenants.delete-confirm(${tenant.name},${tenant.id})},data-confirm-url=@{/tenants/{tenantId}/delete(tenantId=${tenant.id})}"
                                         data-confirm-target="#tenant-rows">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
-                                    Delete
+                                    <th:block th:text="#{ep.app.tenants.delete}">Delete</th:block>
                                 </button>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(tenants)}">
                             <td colspan="4" class="empty-message"
-                                th:text="${auth.has('TENANT_MANAGER')} ? 'No tenants yet. Create one with New tenant.' : 'No tenants available.'"></td>
+                                th:text="${auth.has('TENANT_MANAGER')} ? #{ep.app.tenants.none-yet} : #{ep.app.tenants.none-available}"></td>
                         </tr>
                     </th:block>
                 </tbody>
@@ -84,17 +84,17 @@
 
     <th:block th:fragment="tenant-list-actions">
         <th:block th:if="${auth.has('INSTALLATION_ADMINISTRATOR')}">
-            <a th:href="@{/platform/banner}" class="ep-btn ep-btn-outline" data-testid="platform-banner-link">Site banner</a>
-            <a th:href="@{/platform/sharing}" class="ep-btn ep-btn-outline" data-testid="platform-sharing-link">Shared with Epistola</a>
-            <a th:href="@{/platform/support}" class="ep-btn ep-btn-outline" data-testid="platform-support-link">Support connections</a>
+            <a th:href="@{/platform/banner}" class="ep-btn ep-btn-outline" data-testid="platform-banner-link" th:text="#{ep.app.tenants.site-banner}">Site banner</a>
+            <a th:href="@{/platform/sharing}" class="ep-btn ep-btn-outline" data-testid="platform-sharing-link" th:text="#{ep.app.tenants.shared-with-epistola}">Shared with Epistola</a>
+            <a th:href="@{/platform/support}" class="ep-btn ep-btn-outline" data-testid="platform-support-link" th:text="#{ep.app.tenants.support-connections}">Support connections</a>
         </th:block>
-        <a th:if="${auth.has('INSTALLATION_ADMINISTRATOR') or auth.has('PLATFORM_OBSERVER')}" th:href="@{/platform/cluster}" class="ep-btn ep-btn-outline" data-testid="platform-cluster-link">Cluster</a>
+        <a th:if="${auth.has('INSTALLATION_ADMINISTRATOR') or auth.has('PLATFORM_OBSERVER')}" th:href="@{/platform/cluster}" class="ep-btn ep-btn-outline" data-testid="platform-cluster-link" th:text="#{ep.app.tenants.cluster}">Cluster</a>
         <th:block th:if="${auth.has('TENANT_MANAGER')}">
             <button type="button" class="ep-btn ep-btn-primary"
                     th:hx-get="@{/tenants/new}" hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                     data-testid="tenant-create-open">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                New tenant
+                <th:block th:text="#{ep.app.tenants.new-tenant}">New tenant</th:block>
             </button>
         </th:block>
     </th:block>
