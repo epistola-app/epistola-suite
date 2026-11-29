@@ -34,12 +34,14 @@ data class UiLocaleProperties(
     val default: Locale get() = Locale.forLanguageTag(defaultLocale)
 
     /**
-     * The offered language [tag] names, or null when it is not offered, so a stale value (a language an
+     * The offered language [tag] names (exactly, else by language), or null when it is not offered, so a stale value (a language an
      * operator has since switched off) is never served.
      */
     fun offeredOrNull(tag: String?): Locale? {
         if (tag.isNullOrBlank()) return null
-        val wanted = Locale.forLanguageTag(tag).toLanguageTag()
-        return offered.firstOrNull { it.toLanguageTag() == wanted }
+        val wanted = Locale.forLanguageTag(tag)
+        // The exact tag first, then the same language: `nl-NL` is served by an offered `nl`.
+        return offered.firstOrNull { it.toLanguageTag() == wanted.toLanguageTag() }
+            ?: offered.firstOrNull { wanted.language.isNotEmpty() && it.language == wanted.language }
     }
 }
