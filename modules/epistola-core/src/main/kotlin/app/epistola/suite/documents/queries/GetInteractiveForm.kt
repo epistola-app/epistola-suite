@@ -16,6 +16,7 @@ import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveForms
 import app.epistola.suite.documents.interactive.InteractiveLink
 import app.epistola.suite.documents.interactive.InteractiveTrigger
+import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.SystemInternal
@@ -47,6 +48,8 @@ sealed interface InteractiveFormView {
         val instructions: String?,
         val links: List<InteractiveLink>,
         val locale: String?,
+        /** The language the page speaks: the form's own [locale], else the tenant's default locale (ADR 0055). */
+        val pageLocale: String,
         val returnUrl: String?,
         val definition: FormDefinition,
         val data: ObjectNode,
@@ -86,6 +89,7 @@ class GetInteractiveFormHandler(
     private val boundContract: BoundDataContract,
     private val links: InteractiveFormLinks,
     private val definitions: FormDefinitionResolver,
+    private val tenantLocales: TenantLocaleResolver,
 ) : QueryHandler<GetInteractiveForm, InteractiveFormView?> {
 
     override fun handle(query: GetInteractiveForm): InteractiveFormView? {
@@ -105,6 +109,7 @@ class GetInteractiveFormHandler(
             instructions = form.instructions,
             links = form.links,
             locale = form.locale,
+            pageLocale = form.locale ?: tenantLocales.resolve(tenantDefaultLocale(request.tenantKey)),
             returnUrl = form.returnUrl,
             definition = definitions.resolve(request, contract),
             data = request.data,
@@ -112,5 +117,10 @@ class GetInteractiveFormHandler(
             analysis = boundContract.analyze(contract, request.data),
             session = links.openSession(request.id, form.expiresAt),
         )
+    }
+
+    /** The tenant's own default locale, if it set one; read directly, since the person filling in the form has no principal. */
+    private fun tenantDefaultLocale(tenantKey: TenantKey): String? = jdbi.withHandle<String?, Exception> { handle ->
+        handle.createQuery("SELECT default_locale FROM tenants WHERE id = :id").bind("id", tenantKey).mapTo(String::class.java).findOne().orElse(null)
     }
 }

@@ -140,15 +140,15 @@ class InteractiveFormHandler(
     }
 
     private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
-        // The page speaks the form's own language, when it is one the interface offers (ADR 0055); the person
+        // The page speaks the form's own language, else the tenant's default, matched by language to one the interface offers (ADR 0055); the person
         // arrives from another application with no session of ours, so nothing else says what they read.
-        view.locale?.let { request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(it)) }
+        request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(view.pageLocale))
         val model = mapOf(
             "requestId" to view.requestId.value.toString(),
             "title" to view.title,
             "instructions" to view.instructions,
             "links" to view.links,
-            "lang" to (view.locale ?: "en"),
+            "lang" to view.pageLocale,
             "expiresAt" to view.expiresAt,
             "returnUrl" to view.returnUrl,
             "guard" to links.formGuard(view.requestId),

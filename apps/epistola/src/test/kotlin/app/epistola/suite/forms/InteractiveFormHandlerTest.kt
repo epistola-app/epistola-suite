@@ -27,6 +27,7 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.tenants.commands.SetTenantDefaultLocale
 import app.epistola.suite.testing.TestTemplateBuilder
 import app.epistola.suite.testing.default
 import app.epistola.suite.testing.publishAndRelease
@@ -79,19 +80,30 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `the page speaks the form's language, and the person's browser language when the form names none`() {
+    fun `the page speaks the form's language, matched by language, whatever the browser says`() {
         val dutch = waitingRequest(locale = "nl")
         val dutchPage = get("/forms/${dutch.id.value}", open(dutch), acceptLanguage = "en").body()
         assertThat(dutchPage).contains("Jouw gegevens", "Verzenden", "Nog {0} verplichte velden").doesNotContain(">Submit<", "Your details")
 
+        val regional = waitingRequest(locale = "nl-NL")
+        assertThat(get("/forms/${regional.id.value}", open(regional), acceptLanguage = "en").body()).contains("Jouw gegevens")
+
         val english = waitingRequest(locale = "en")
         val englishPage = get("/forms/${english.id.value}", open(english), acceptLanguage = "nl").body()
         assertThat(englishPage).contains("Your details", ">Submit<").doesNotContain("Jouw gegevens")
+    }
 
-        val unnamed = waitingRequest()
-        val byBrowser = get("/forms/${unnamed.id.value}", open(unnamed), acceptLanguage = "nl").body()
-        assertThat(byBrowser).contains("Jouw gegevens")
-        assertThat(byBrowser).doesNotContain("⟦untranslated", "ep.app.")
+    @Test
+    fun `a form that names no language speaks the tenant's default, not the browser's`() {
+        val inherited = waitingRequest()
+        assertThat(get("/forms/${inherited.id.value}", open(inherited), acceptLanguage = "nl").body())
+            .`as`("the installation default is English").contains("Your details").doesNotContain("Jouw gegevens")
+
+        val dutchTenant = waitingRequest()
+        withMediator { SetTenantDefaultLocale(dutchTenant.tenantKey, "nl-NL").execute() }
+        val page = get("/forms/${dutchTenant.id.value}", open(dutchTenant), acceptLanguage = "en").body()
+        assertThat(page).contains("Jouw gegevens", "Verzenden")
+        assertThat(page).doesNotContain("⟦untranslated", "ep.app.")
     }
 
     @Test
