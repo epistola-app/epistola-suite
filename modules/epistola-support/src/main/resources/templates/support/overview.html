@@ -3,26 +3,26 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.support.support.support},
-            pageDescription=#{ep.support.support.whether-this-installation-is-connected-to}
+            pageTitle=#{ep.support.overview.support},
+            pageDescription=#{ep.support.overview.whether-installation-connected}
         )}"></div>
 
         <section class="ep-panel form-section" data-testid="support-summary" th:with="c=${summary.connection.name()}">
-            <h2 th:text="#{ep.support.support.connection}">Connection</h2>
+            <h2 th:text="#{ep.support.connection.connection-text}">Connection</h2>
             <p th:if="${c == 'CONNECTED'}" data-testid="support-summary-state">
-                <span class="badge badge-success" th:text="#{ep.support.support.connected}">Connected</span>
+                <span class="badge badge-success" th:text="#{ep.support.overview.connected}">Connected</span>
                 <th:block th:text="#{ep.support.overview.connected-text}">This installation is connected to Epistola support.</th:block>
             </p>
             <p th:if="${c == 'PENDING'}" data-testid="support-summary-state">
-                <span class="badge badge-info" th:text="#{ep.support.support.pending}">Pending</span>
+                <span class="badge badge-info" th:text="#{ep.support.overview.pending}">Pending</span>
                 <th:block th:text="#{ep.support.overview.pending-text}">This installation is registered with Epistola support and waits for Epistola to activate it. An installation administrator finds the claim code under Platform → Support connections.</th:block>
             </p>
             <p th:if="${c == 'NOT_CONNECTED'}" data-testid="support-summary-state">
-                <span class="badge badge-warning" th:text="#{ep.support.support.not-connected}">Not connected</span>
+                <span class="badge badge-warning" th:text="#{ep.support.overview.not-connected}">Not connected</span>
                 <th:block th:text="#{ep.support.overview.not-connected-text}">This installation is not connected to Epistola support yet. An installation administrator sees why under Platform → Support connections.</th:block>
             </p>
             <p th:if="${c == 'OFF'}" data-testid="support-summary-state">
-                <span class="badge badge-muted" th:text="#{ep.support.support.off}">Off</span>
+                <span class="badge badge-muted" th:text="#{ep.common.off}">Off</span>
                 <th:block th:text="#{ep.support.overview.off-text}">This installation does not connect to Epistola support, so nothing is sent to Epistola. An installation administrator can turn it on.</th:block>
             </p>
             <table class="ep-table" th:if="${c == 'CONNECTED'}" data-testid="support-summary-services">
@@ -30,11 +30,11 @@
                     <tr th:each="service : ${summary.services}">
                         <th scope="row" th:text="${#text.of(service.title)}">Telemetry</th>
                         <td>
-                            <span th:if="${service.inUse}" class="badge badge-success" th:text="#{ep.support.support.available}">Available</span>
-                            <span th:if="${!service.inUse and !service.selected}" class="badge badge-muted" data-testid="support-summary-not-selected" th:text="#{ep.support.support.not-selected-by-the-installation-administrator}">Not selected by the installation administrator</span>
+                            <span th:if="${service.inUse}" class="badge badge-success" th:text="#{ep.support.overview.available}">Available</span>
+                            <span th:if="${!service.inUse and !service.selected}" class="badge badge-muted" data-testid="support-summary-not-selected" th:text="#{ep.support.overview.not-selected-installation}">Not selected by the installation administrator</span>
                             <span th:if="${service.paused and service.selected}" class="badge badge-warning" data-testid="support-summary-paused"
-                                  th:title="${service.pause.reason}" th:text="#{ep.support.support.paused-by-epistola-2}">Paused by Epistola</span>
-                            <span th:if="${!service.inUse and service.selected and !service.paused}" class="badge badge-muted" th:text="#{ep.support.support.not-part-of-this-installation-s}">Not part of this installation's support</span>
+                                  th:title="${service.pause.reason}" th:text="#{ep.support.overview.paused-epistola}">Paused by Epistola</span>
+                            <span th:if="${!service.inUse and service.selected and !service.paused}" class="badge badge-muted" th:text="#{ep.support.overview.not-part-installations}">Not part of this installation's support</span>
                         </td>
                     </tr>
                 </tbody>
@@ -52,7 +52,7 @@
         <!--/* The tenant's support pages: the Support nav group's other items, contributed by their modules. */-->
         <section class="ep-panel form-section" data-testid="support-settings"
                  th:with="groups=${navGroups.?[key == 'support']}">
-            <h2 th:text="#{ep.support.support.support-settings}">Support settings</h2>
+            <h2 th:text="#{ep.support.overview.support-settings}">Support settings</h2>
             <th:block th:with="items=${groups.isEmpty() ? {} : groups[0].items.?[sectionKey != 'overview']}">
                 <ul th:unless="${items.isEmpty()}">
                     <li th:each="item : ${items}">
@@ -60,7 +60,7 @@
                            th:text="${item.label}" th:attr="data-testid='support-settings-' + ${item.sectionKey}">Support requests</a>
                     </li>
                 </ul>
-                <p th:if="${items.isEmpty()}" class="text-muted" th:text="#{ep.support.support.this-tenant-has-no-support-settings}">This tenant has no support settings yet.</p>
+                <p th:if="${items.isEmpty()}" class="text-muted" th:text="#{ep.support.overview.tenant-no-support}">This tenant has no support settings yet.</p>
             </th:block>
         </section>
     </th:block>
@@ -79,13 +79,13 @@
         <th:block th:unless="${epistolaOff}">
 
         <th:block th:if="${sharing == null}">
-            <h2 th:text="#{ep.support.support.sharing-with-epistola}">Sharing with Epistola</h2>
-            <p class="text-muted" data-testid="support-sharing-not-allowed" th:text="#{ep.support.support.a-tenant-administrator-who-manages-integrations}">
+            <h2 th:text="#{ep.support.overview.sharing-epistola}">Sharing with Epistola</h2>
+            <p class="text-muted" data-testid="support-sharing-not-allowed" th:text="#{ep.support.overview.tenant-administrator-who}">
                 A tenant administrator who manages integrations chooses what this tenant shares with Epistola.
             </p>
         </th:block>
 
-        <p th:if="${sharing != null and sharing.nothingToChoose}" class="text-muted" data-testid="support-sharing-nothing" th:text="#{ep.support.support.there-is-nothing-for-this-tenant}">
+        <p th:if="${sharing != null and sharing.nothingToChoose}" class="text-muted" data-testid="support-sharing-nothing" th:text="#{ep.support.overview.there-nothing-tenant}">
             There is nothing for this tenant to choose: the installation shares no service per tenant, or decides it for
             every tenant. An installation administrator sets this under Platform → Support connections.
         </p>
@@ -93,7 +93,7 @@
         <!--/* The wizard: open while nothing is set up, or after "Change". */-->
         <th:block th:if="${sharing != null and wizard != null}" th:with="w=${wizard}">
             <h2 th:text="${w.changing} ? #{ep.support.overview.change-what(${w.tenantName})} : #{ep.support.overview.set-up-for(${w.tenantName})}">Set up Epistola support for this tenant</h2>
-            <ol data-testid="support-setup-steps" aria-label="Setup steps" th:aria-label="#{ep.support.support.setup-steps}"
+            <ol data-testid="support-setup-steps" aria-label="Setup steps" th:aria-label="#{ep.support.overview.setup-steps}"
                 style="display:flex;flex-wrap:wrap;gap:0.25rem 1.5rem;list-style:none;padding:0;margin:0 0 1.25rem">
                 <li th:each="title, it : ${w.titles}" th:text="#{ep.support.overview.step(${it.count},${#text.of(title)})}" th:attr="aria-current=${it.index == w.step} ? 'step' : null"
                     th:style="${it.index == w.step} ? 'font-weight:600' : 'color:var(--ep-muted-foreground)'">1. About</li>
@@ -110,19 +110,19 @@
                 <div class="alert alert-warning" th:if="${w.error != null}" role="alert" data-testid="support-setup-error" th:text="${#text.of(w.error)}">Choose one of the options to go on.</div>
 
                 <th:block th:if="${w.isIntro}">
-                    <p th:text="#{ep.support.support.epistola-support-helps-this-tenant-when}">
+                    <p th:text="#{ep.support.overview.epistola-support-helps}">
                         Epistola support helps this tenant when something goes wrong and checks its templates before
                         Epistola releases a new version. Choose what this tenant shares with Epistola for that. Nothing is
                         shared until you finish, and you can change it here at any time.
                     </p>
-                    <p class="text-muted" th:text="#{ep.support.support.each-step-says-exactly-what-is}">
+                    <p class="text-muted" th:text="#{ep.support.overview.step-says-exactly}">
                         Each step says exactly what is sent. Nothing is sent before Epistola has activated this installation.
                     </p>
                 </th:block>
 
                 <fieldset th:if="${w.section != null}" class="form-group ep-stack" style="border:0;padding:0;margin:0"
                           th:attr="data-testid='support-setup-' + ${w.section.key}">
-                    <legend class="ep-label" th:text="#{ep.support.support.what-0-shares-1(${w.tenantName},${#strings.toLowerCase(w.section.title)})}">What Acme shares: support requests</legend>
+                    <legend class="ep-label" th:text="#{ep.support.overview.what-shares(${w.tenantName},${#strings.toLowerCase(w.section.title)})}">What Acme shares: support requests</legend>
                     <div th:replace="~{__${w.section.statementFragment}__}"></div>
                     <label th:each="c : ${w.section.choices}">
                         <input type="radio" th:name="${w.section.key + '.choice'}" th:value="${c.value}"
@@ -134,7 +134,7 @@
                 </fieldset>
 
                 <th:block th:if="${w.isReview}">
-                    <p th:text="#{ep.support.support.this-is-what-0-will-share(${w.tenantName})}">This is what Acme will share with Epistola:</p>
+                    <p th:text="#{ep.support.overview.what-share-epistola(${w.tenantName})}">This is what Acme will share with Epistola:</p>
                     <table class="ep-table" data-testid="support-setup-review">
                         <tbody>
                             <tr th:each="s : ${w.sections}">
@@ -145,31 +145,31 @@
                     </table>
                     <label style="display:block;margin-top:1rem">
                         <input type="checkbox" name="agree" value="true" data-testid="support-setup-agree">
-                        <span th:text="#{ep.support.support.i-agree-on-behalf-of-0(${w.tenantName})}">I agree on behalf of Acme.</span>
+                        <span th:text="#{ep.support.overview.agree-behalf-epistola(${w.tenantName})}">I agree on behalf of Acme.</span>
                     </label>
                 </th:block>
 
                 <div class="ep-row" style="margin-top:1rem">
                     <button th:if="${w.step > 0}" type="submit" name="action" value="back" class="ep-btn ep-btn-outline"
-                            formnovalidate data-testid="support-setup-back" th:text="#{ep.support.support.back}">Back</button>
+                            formnovalidate data-testid="support-setup-back" th:text="#{ep.common.back}">Back</button>
                     <button th:unless="${w.isReview}" type="submit" name="action" value="next" class="ep-btn ep-btn-primary"
-                            data-testid="support-setup-next" th:text="#{ep.support.support.next}">Next</button>
+                            data-testid="support-setup-next" th:text="#{ep.common.next}">Next</button>
                     <button th:if="${w.isReview}" type="submit" name="action" value="finish" class="ep-btn ep-btn-primary"
-                            data-testid="support-setup-finish" th:text="${w.changing} ? #{ep.support.support.save-changes} : #{ep.support.support.finish-setup}">Finish setup</button>
+                            data-testid="support-setup-finish" th:text="${w.changing} ? #{ep.support.overview.save-changes} : #{ep.support.overview.finish-setup}">Finish setup</button>
                     <button th:if="${w.changing}" type="button" class="ep-btn ep-btn-ghost" data-testid="support-setup-cancel"
-                            th:attr="hx-get=@{'/tenants/' + ${tenantId} + '/support/sharing'}" hx-target="#support-sharing" hx-swap="outerHTML" th:text="#{ep.support.support.cancel}">Cancel</button>
+                            th:attr="hx-get=@{'/tenants/' + ${tenantId} + '/support/sharing'}" hx-target="#support-sharing" hx-swap="outerHTML" th:text="#{ep.common.cancel}">Cancel</button>
                 </div>
             </form>
         </th:block>
 
         <!--/* Set up: by the installation preset or by the tenant. */-->
         <th:block th:if="${sharing != null and wizard == null and !sharing.nothingToChoose}" th:with="o=${sharing}, state=${sharing.state.name()}">
-            <h2 th:text="${state == 'NOT_SET_UP'} ? #{ep.support.support.epistola-support-is-not-set-up(${o.tenantName})} : #{ep.support.support.epistola-support-is-set-up-for(${o.tenantName})}">Epistola support is set up for this tenant</h2>
-            <p th:if="${state == 'PRESET' and o.presetFromConfiguration}" data-testid="support-sharing-by" th:text="#{ep.support.support.set-up-by-the-installation-s}">
+            <h2 th:text="${state == 'NOT_SET_UP'} ? #{ep.support.overview.epistola-support-not(${o.tenantName})} : #{ep.support.overview.epistola-support-set(${o.tenantName})}">Epistola support is set up for this tenant</h2>
+            <p th:if="${state == 'PRESET' and o.presetFromConfiguration}" data-testid="support-sharing-by" th:text="#{ep.support.overview.set-up-installations}">
                 Set up by the installation's configuration, which agrees on behalf of every tenant that has not chosen itself.
             </p>
             <p th:if="${state == 'PRESET' and !o.presetFromConfiguration}" data-testid="support-sharing-by"
-               th:text="#{ep.support.support.set-up-by-your-installation-administrator((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ' + ${#temporals.format(o.presetAt, 'd MMM yyyy')} + ')' : ''))}">
+               th:text="#{ep.support.overview.set-up-installation((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ' + ${#temporals.format(o.presetAt, 'd MMM yyyy')} + ')' : ''))}">
                 Set up by your installation administrator (J. Admin, 6 Nov 2026), who agreed on behalf of every tenant that has not chosen itself.
             </p>
             <p th:if="${state == 'OWN'}" data-testid="support-sharing-by">
@@ -187,7 +187,7 @@
                             <p class="form-hint" style="margin: 0;" th:if="${v.notice != null}" th:text="${#text.of(v.notice)}"
                                th:attr="data-testid='support-sharing-notice-' + ${v.section.key}">Not sent yet.</p>
                             <div th:if="${v.section.key == 'mirror' and v.value != 'OFF'}">
-                                <a th:href="@{'/tenants/' + ${tenantId} + '/support/mirror'}" data-testid="support-sharing-catalogs" th:text="#{ep.support.support.manage-catalogs}">Manage catalogs</a>
+                                <a th:href="@{'/tenants/' + ${tenantId} + '/support/mirror'}" data-testid="support-sharing-catalogs" th:text="#{ep.support.overview.manage-catalogs}">Manage catalogs</a>
                             </div>
                         </td>
                     </tr>
@@ -196,10 +196,10 @@
             <div class="ep-row" style="margin-top:1rem" th:if="${o.canManage and state != 'NOT_SET_UP'}">
                 <button type="button" class="ep-btn ep-btn-outline" data-testid="support-sharing-change"
                         th:attr="hx-get=@{'/tenants/' + ${tenantId} + '/support/setup'}" hx-target="#support-sharing" hx-swap="outerHTML"
-                        th:text="${state == 'PRESET'} ? #{ep.support.support.change-for-this-tenant} : #{ep.support.support.change}">Change</button>
+                        th:text="${state == 'PRESET'} ? #{ep.support.overview.change-tenant} : #{ep.support.overview.change}">Change</button>
                 <form th:if="${o.offersUsePreset}" th:attr="hx-post=@{'/tenants/' + ${tenantId} + '/support/use-preset'}" hx-target="#support-sharing" hx-swap="outerHTML"
                       th:action="@{'/tenants/' + ${tenantId} + '/support/use-preset'}" method="post">
-                    <button type="submit" class="ep-btn ep-btn-ghost" data-testid="support-sharing-use-preset" th:text="#{ep.support.support.use-the-installation-s-setup}">Use the installation's setup</button>
+                    <button type="submit" class="ep-btn ep-btn-ghost" data-testid="support-sharing-use-preset" th:text="#{ep.support.overview.use-installations-setup}">Use the installation's setup</button>
                 </form>
             </div>
         </th:block>
@@ -217,7 +217,7 @@
                 <fieldset th:each="v : ${cs.views}" class="form-group">
                     <legend th:text="${#text.of(v.section.title)}">Support requests</legend>
                     <p class="text-muted text-sm">
-                        <th:block th:if="${v.followsPreset}" th:text="#{ep.support.support.follows-the-installation-s-setup}">Follows the installation's setup.</th:block>
+                        <th:block th:if="${v.followsPreset}" th:text="#{ep.support.overview.follows-installations-setup}">Follows the installation's setup.</th:block>
                         <th:block th:if="${!v.followsPreset and v.decidedBy != null}" th:text="#{ep.support.overview.chosen-by(${v.decidedBy})}">Chosen for this tenant by M. Tenant.</th:block>
                         <th:block th:if="${!v.followsPreset and v.decidedBy == null}" th:text="#{ep.support.overview.chosen}">Chosen for this tenant.</th:block>
                     </p>
@@ -235,12 +235,12 @@
                     <span th:text="#{ep.support.overview.agree-with(${cs.name})}">I agree.</span>
                 </label>
                 <div class="ep-row ep-gap-3" style="margin-top: var(--ep-space-3);">
-                    <button type="submit" class="ep-btn ep-btn-primary" data-testid="support-connection-sharing-save" th:text="#{ep.support.support.save}">Save</button>
+                    <button type="submit" class="ep-btn ep-btn-primary" data-testid="support-connection-sharing-save" th:text="#{ep.common.save}">Save</button>
                 </div>
             </form>
             <form th:if="${cs.ownChoice}" th:attr="hx-post=@{'/tenants/' + ${tenantId} + '/support/connections/' + ${cs.connectionId} + '/use-preset'}" hx-target="#support-sharing" hx-swap="outerHTML"
                   th:action="@{'/tenants/' + ${tenantId} + '/support/connections/' + ${cs.connectionId} + '/use-preset'}" method="post" style="margin-top: var(--ep-space-2);">
-                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-connection-sharing-use-preset" th:text="#{ep.support.support.use-the-installation-s-setup}">Use the installation's setup</button>
+                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-connection-sharing-use-preset" th:text="#{ep.support.overview.use-installations-setup}">Use the installation's setup</button>
             </form>
         </div>
     </section>

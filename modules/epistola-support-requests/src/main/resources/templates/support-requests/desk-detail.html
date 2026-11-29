@@ -26,13 +26,13 @@
 
         <!-- Who handles it, and what the desk may do about that -->
         <section class="ep-panel form-section" style="margin-bottom: var(--ep-space-6);" data-testid="desk-handler">
-            <p th:if="${view.deskSetsStatus}" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.this-inbox-handles-this-request}">This inbox handles this request.</p>
+            <p th:if="${view.deskSetsStatus}" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.desk-detail.inbox-handles-request}">This inbox handles this request.</p>
             <p th:unless="${view.deskSetsStatus}" data-testid="desk-handled-elsewhere"
                th:text="#{ep.support-requests.requests.handler-handles(${view.handlerName})}">Epistola support handles this request.</p>
 
             <div th:if="${view.deskSetsStatus}" class="ep-row ep-row-wrap ep-gap-3">
                 <form th:action="${base + '/status'}" method="post" class="ep-row ep-gap-3">
-                    <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status" th:aria-label="#{ep.support-requests.requests.status}" data-testid="desk-status-select">
+                    <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status" th:aria-label="#{ep.common.status}" data-testid="desk-status-select">
                         <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}" th:selected="${req.status.name() == s.name()}">Open</option>
                     </select>
                     <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-status-save" th:text="#{ep.support-requests.requests.set-status}">Set status</button>
@@ -58,7 +58,7 @@
         <section class="ep-panel form-section" style="margin-bottom: var(--ep-space-6);" data-testid="desk-attached"
                  th:if="${!#lists.isEmpty(view.attached) or view.canAttach}">
             <h3 style="margin-bottom: var(--ep-space-2);" th:text="#{ep.support-requests.requests.also-on-this-request}">Also on this request</h3>
-            <p class="text-muted text-sm" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.attached-connections-get-the-request-and}">
+            <p class="text-muted text-sm" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.desk-detail.attached-connections-get}">
                 Attached connections get the request and everything written on it except internal notes, and their replies
                 appear here. Only the handler sets the status and priority.
             </p>
@@ -82,7 +82,7 @@
 
         <div class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.description}">Description</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.common.form.description}">Description</h3>
                 <div style="white-space: pre-wrap;" th:text="${req.description}">Description text</div>
             </div>
         </div>
@@ -121,7 +121,7 @@
         </div>
 
         <h3 style="margin-bottom: var(--ep-space-4);" th:text="#{ep.support-requests.requests.conversation}">Conversation</h3>
-        <div th:if="${#lists.isEmpty(view.messages)}" style="color: var(--ep-muted-foreground); margin-bottom: var(--ep-space-4);" th:text="#{ep.support-requests.requests.no-replies-or-notes-yet}">No replies or notes yet.</div>
+        <div th:if="${#lists.isEmpty(view.messages)}" style="color: var(--ep-muted-foreground); margin-bottom: var(--ep-space-4);" th:text="#{ep.support-requests.desk-detail.no-replies-notes}">No replies or notes yet.</div>
         <div th:each="m : ${view.messages}" class="card" style="margin-bottom: var(--ep-space-3);"
              th:attr="data-testid=${m.note} ? 'desk-note' : 'desk-reply'">
             <div class="card-content">
@@ -146,11 +146,11 @@
             <div class="form-group">
                 <label class="ep-row ep-gap-3">
                     <input type="checkbox" name="note" value="true" class="ep-checkbox" data-testid="desk-message-note">
-                    <th:block th:text="#{ep.support-requests.requests.internal-note-only-the-support-desk}">Internal note: only the support desk sees it, and it is never sent anywhere</th:block>
+                    <th:block th:text="#{ep.support-requests.desk-detail.internal-note-only}">Internal note: only the support desk sees it, and it is never sent anywhere</th:block>
                 </label>
             </div>
             <div class="form-actions" style="margin-top: var(--ep-space-2);">
-                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="desk-message-send" th:text="#{ep.support-requests.requests.add}">Add</button>
+                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="desk-message-send" th:text="#{ep.common.add}">Add</button>
             </div>
         </form>
     </div>

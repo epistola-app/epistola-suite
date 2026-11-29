@@ -12,7 +12,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='add-connection-dialog',
-            title=#{ep.support.support.add-a-support-connection},
+            title=#{ep.support.connection-new.add-support},
             closeUrl=@{/platform/support},
             content=~{::connection-form})}"></div>
     </th:block>
@@ -25,39 +25,39 @@
         <div class="ep-dialog-body ep-stack">
             <div class="alert alert-error" role="alert" th:if="${addError != null}" data-testid="support-connection-add-error" th:text="${#text.of(addError)}">The token is required.</div>
             <div class="form-group">
-                <label class="ep-label" for="support-add-domain" th:text="#{ep.support.support.look-up-a-domain}">Look up a domain</label>
+                <label class="ep-label" for="support-add-domain" th:text="#{ep.support.connection-new.look-up-domain}">Look up a domain</label>
                 <div class="ep-row ep-gap-1">
-                    <input class="ep-input" id="support-add-domain" type="text" name="domain" maxlength="253" placeholder="partner.example" th:placeholder="#{ep.support.support.partner-example}"
+                    <input class="ep-input" id="support-add-domain" type="text" name="domain" maxlength="253" placeholder="partner.example" th:placeholder="#{ep.support.connection-new.partner-example}"
                            th:value="${addForm != null ? addForm.get('domain') : ''}">
                     <button type="button" class="ep-btn ep-btn-outline" data-testid="support-connection-lookup-submit"
                             th:hx-post="@{/platform/support/connections/lookup}" hx-include="#add-connection-form"
-                            hx-target="#add-connection-form" hx-swap="outerHTML" th:text="#{ep.support.support.look-up}">Look up</button>
+                            hx-target="#add-connection-form" hx-swap="outerHTML" th:text="#{ep.support.connection-new.look-up}">Look up</button>
                 </div>
-                <span class="form-hint" th:text="#{ep.support.support.fills-in-what-the-domain-publishes}">Fills in what the domain publishes for connecting to it. Without it, fill in the fields yourself.</span>
+                <span class="form-hint" th:text="#{ep.support.connection-new.fills-what-domain}">Fills in what the domain publishes for connecting to it. Without it, fill in the fields yourself.</span>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="support-add-name" th:text="#{ep.support.support.name}">Name</label>
+                <label class="ep-label" for="support-add-name" th:text="#{ep.common.name}">Name</label>
                 <input class="ep-input" id="support-add-name" type="text" name="name" maxlength="100" required
                        th:value="${pre != null ? pre.name : (addForm != null ? addForm.get('name') : '')}">
             </div>
             <div class="form-group">
-                <label class="ep-label" for="support-add-endpoint" th:text="#{ep.support.support.endpoint}">Endpoint</label>
-                <input class="ep-input" id="support-add-endpoint" type="text" name="endpoint" maxlength="2000" required placeholder="https://desk.partner.example/epistola" th:placeholder="#{ep.support.support.https-desk-partner-example-epistola}"
+                <label class="ep-label" for="support-add-endpoint" th:text="#{ep.support.connection-new.endpoint}">Endpoint</label>
+                <input class="ep-input" id="support-add-endpoint" type="text" name="endpoint" maxlength="2000" required placeholder="https://desk.partner.example/epistola" th:placeholder="#{ep.support.connection-new.https-desk-partner}"
                        th:value="${pre != null ? pre.endpoint : (addForm != null ? addForm.get('endpoint') : '')}">
             </div>
             <div class="form-group" role="radiogroup" aria-labelledby="support-add-auth-label" data-testid="support-connection-add-auth"
                  th:with="auth=${pre != null ? pre.auth.name() : (addForm != null and addForm.get('auth') == 'PRIVATE_KEY_JWT' ? 'PRIVATE_KEY_JWT' : 'BEARER_TOKEN')}">
-                <span class="ep-label" id="support-add-auth-label" th:text="#{ep.support.support.how-this-installation-signs-in}">How this installation signs in</span>
-                <label class="ep-row ep-gap-1"><input type="radio" name="auth" value="BEARER_TOKEN" th:checked="${auth == 'BEARER_TOKEN'}"> <th:block th:text="#{ep.support.support.with-a-token-the-other-side}">With a token the other side issued</th:block></label>
-                <label class="ep-row ep-gap-1"><input type="radio" name="auth" value="PRIVATE_KEY_JWT" th:checked="${auth == 'PRIVATE_KEY_JWT'}"> <th:block th:text="#{ep.support.support.by-oauth-registration-this-installation-registers}">By OAuth registration: this installation registers itself (RFC 7591) and signs its own tokens (private_key_jwt)</th:block></label>
+                <span class="ep-label" id="support-add-auth-label" th:text="#{ep.support.connection-new.how-installation-signs}">How this installation signs in</span>
+                <label class="ep-row ep-gap-1"><input type="radio" name="auth" value="BEARER_TOKEN" th:checked="${auth == 'BEARER_TOKEN'}"> <th:block th:text="#{ep.support.connection-new.token-other-side}">With a token the other side issued</th:block></label>
+                <label class="ep-row ep-gap-1"><input type="radio" name="auth" value="PRIVATE_KEY_JWT" th:checked="${auth == 'PRIVATE_KEY_JWT'}"> <th:block th:text="#{ep.support.connection-new.oauth-registration-installation}">By OAuth registration: this installation registers itself (RFC 7591) and signs its own tokens (private_key_jwt)</th:block></label>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="support-add-token" th:text="#{ep.support.support.token}">Token</label>
+                <label class="ep-label" for="support-add-token" th:text="#{ep.support.connection-new.token}">Token</label>
                 <input class="ep-input" id="support-add-token" type="password" name="token" maxlength="4096" autocomplete="off">
-                <span class="form-hint" th:text="#{ep.support.support.only-with-a-token-a-connection}">Only with a token. A connection that registers is registered from its own page once added.</span>
+                <span class="form-hint" th:text="#{ep.support.connection-new.only-token-registers}">Only with a token. A connection that registers is registered from its own page once added.</span>
             </div>
             <div class="form-group" role="group" aria-labelledby="support-add-services-label">
-                <span class="ep-label" id="support-add-services-label" th:text="#{ep.support.support.services-to-use}">Services to use</span>
+                <span class="ep-label" id="support-add-services-label" th:text="#{ep.support.connection-new.services-use}">Services to use</span>
                 <div class="ep-row ep-row-wrap ep-gap-4">
                     <label th:each="sv : ${serviceNames}" class="ep-row ep-gap-1"><input type="checkbox" name="services" th:value="${sv}"
                            th:checked="${(pre != null and #lists.contains(pre.services, sv)) or (addServices != null and #lists.contains(addServices, sv))}"> <span th:text="${sv}">requests</span></label>
@@ -67,8 +67,8 @@
             <input type="hidden" name="telemetry" th:if="${pre != null and pre.telemetry != null}" th:value="${pre.telemetry.name()}">
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="add-connection-dialog" th:text="#{ep.support.support.cancel}">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="support-connection-add-submit" th:text="#{ep.support.support.add-connection}">Add connection</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="add-connection-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="support-connection-add-submit" th:text="#{ep.support.connection-new.add}">Add connection</button>
         </div>
     </form>
 </body>

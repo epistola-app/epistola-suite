@@ -50,10 +50,10 @@
                     </div>
                     <div class="detail-section-body">
                         <dl class="description-list">
-                            <dt th:text="#{ep.quality.finding.template}">Template</dt>
+                            <dt th:text="#{ep.common.template}">Template</dt>
                             <dd><code th:text="${finding.templateKey}">invoice</code></dd>
 
-                            <dt th:text="#{ep.quality.finding.catalog}">Catalog</dt>
+                            <dt th:text="#{ep.common.catalog}">Catalog</dt>
                             <dd><span class="badge badge-outline" th:text="${finding.catalogKey}">default</span></dd>
 
                             <dt th:if="${finding.variantKey != null}" th:text="#{ep.quality.finding.variant}">Variant</dt>

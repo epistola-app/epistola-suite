@@ -86,10 +86,10 @@
                             <tr>
                                 <th th:text="#{ep.quality.finding.severity}">Severity</th>
                                 <th th:text="#{ep.quality.finding.message}">Message</th>
-                                <th th:text="#{ep.quality.finding.template}">Template</th>
+                                <th th:text="#{ep.common.template}">Template</th>
                                 <th th:text="#{ep.quality.finding.rule}">Rule</th>
-                                <th th:text="#{ep.quality.finding.source}">Source</th>
-                                <th th:text="#{ep.quality.finding.status}">Status</th>
+                                <th th:text="#{ep.common.source}">Source</th>
+                                <th th:text="#{ep.common.status}">Status</th>
                                 <th th:text="#{ep.quality.finding.last-seen}">Last seen</th>
                             </tr>
                         </thead>
@@ -132,8 +132,8 @@
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/quality(tenantId=${tenantId},catalogSeg=${selectedCatalog},page=${prevPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            th:hx-get="@{/tenants/{tenantId}/quality/search(tenantId=${tenantId},catalog=${selectedCatalog},page=${prevPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            hx-target="#quality-findings"
-                           hx-swap="innerHTML" th:text="#{ep.quality.list.previous}">Previous</a>
-                        <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.quality.list.previous}">Previous</span>
+                           hx-swap="innerHTML" th:text="#{ep.common.previous}">Previous</a>
+                        <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.previous}">Previous</span>
 
                         <span class="ep-pagination-info" th:text="#{ep.quality.list.pager(${page},${totalPages},${total})}">Page 1 of 1 (1 finding)</span>
 
@@ -142,8 +142,8 @@
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/quality(tenantId=${tenantId},catalogSeg=${selectedCatalog},page=${nextPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            th:hx-get="@{/tenants/{tenantId}/quality/search(tenantId=${tenantId},catalog=${selectedCatalog},page=${nextPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            hx-target="#quality-findings"
-                           hx-swap="innerHTML" th:text="#{ep.quality.list.next}">Next</a>
-                        <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.quality.list.next}">Next</span>
+                           hx-swap="innerHTML" th:text="#{ep.common.next}">Next</a>
+                        <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.next}">Next</span>
                     </nav>
                 </th:block>
             </th:block>
@@ -187,7 +187,7 @@
             <span th:text="#{ep.quality.list.raise}">Raise a finding</span>
         </button>
         <a th:if="${canManageSettings}" class="ep-btn ep-btn-outline" data-testid="quality-settings-link"
-           th:href="@{/tenants/{tenantId}/quality/settings(tenantId=${tenantId})}" th:text="#{ep.quality.list.settings}">Settings</a>
+           th:href="@{/tenants/{tenantId}/quality/settings(tenantId=${tenantId})}" th:text="#{ep.common.settings}">Settings</a>
     </th:block>
 </body>
 </html>

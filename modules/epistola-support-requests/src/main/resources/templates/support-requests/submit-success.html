@@ -12,12 +12,12 @@
             <div style="color: var(--ep-success); margin-bottom: var(--ep-space-3);">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon ep-icon-xl')}" />
             </div>
-            <p style="font-weight: 500; margin-bottom: var(--ep-space-2);" th:text="#{ep.support-requests.requests.thank-you-your-support-request-has}">Thank you. Your support request has been received.</p>
-            <p style="color: var(--ep-muted-foreground);" th:text="#{ep.support-requests.requests.your-submission-has-been-recorded-and}">Your submission has been recorded and will be reviewed.</p>
+            <p style="font-weight: 500; margin-bottom: var(--ep-space-2);" th:text="#{ep.support-requests.submit-success.thank-support-request}">Thank you. Your support request has been received.</p>
+            <p style="color: var(--ep-muted-foreground);" th:text="#{ep.support-requests.submit-success.submission-been-recorded}">Your submission has been recorded and will be reviewed.</p>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-primary"
-                    data-close-dialog data-then-reload th:text="#{ep.support-requests.requests.done}">Done</button>
+                    data-close-dialog data-then-reload th:text="#{ep.common.done}">Done</button>
         </div>
     </th:block>
 </body>

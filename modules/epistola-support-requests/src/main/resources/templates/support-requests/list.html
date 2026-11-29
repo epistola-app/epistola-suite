@@ -36,21 +36,21 @@
                 <th:block th:replace="~{epistola-web/icon :: icon(name='message-square', class='ep-icon ep-icon-xl')}" />
             </div>
             <div class="empty-state-title" th:text="#{ep.support-requests.requests.no-support-requests-yet}">No support requests yet</div>
-            <div class="empty-state-description" th:text="#{ep.support-requests.requests.send-a-support-request-to-report}">Send a support request to report a problem, ask a question or suggest something.</div>
+            <div class="empty-state-description" th:text="#{ep.support-requests.list.send-support-request}">Send a support request to report a problem, ask a question or suggest something.</div>
         </div>
 
         <div th:if="${!#lists.isEmpty(supportRequestItems)}" class="ep-table-scroll" role="region" aria-label="Support requests" th:aria-label="#{ep.support-requests.requests.support-requests}" tabindex="0">
         <table class="ep-table">
             <thead>
                 <tr>
-                    <th th:text="#{ep.support-requests.requests.title}">Title</th>
+                    <th th:text="#{ep.common.title}">Title</th>
                     <th th:text="#{ep.support-requests.requests.page}">Page</th>
                     <th th:text="#{ep.support-requests.requests.category}">Category</th>
-                    <th th:text="#{ep.support-requests.requests.status}">Status</th>
+                    <th th:text="#{ep.common.status}">Status</th>
                     <th th:text="#{ep.support-requests.requests.priority}">Priority</th>
                     <th th:text="#{ep.support-requests.requests.submitted-by}">Submitted by</th>
                     <th th:text="#{ep.support-requests.requests.comments}">Comments</th>
-                    <th th:text="#{ep.support-requests.requests.created}">Created</th>
+                    <th th:text="#{ep.common.created}">Created</th>
                 </tr>
             </thead>
             <tbody id="support-request-rows">

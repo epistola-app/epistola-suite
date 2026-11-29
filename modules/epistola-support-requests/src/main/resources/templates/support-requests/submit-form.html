@@ -19,9 +19,9 @@
 
             <div class="ep-dialog-body ep-stack ep-gap-4">
                 <div class="form-group" th:classappend="${errors?.containsKey('title')} ? 'error' : ''">
-                    <label class="ep-label" for="fb-title" th:text="#{ep.support-requests.requests.title}">Title</label>
+                    <label class="ep-label" for="fb-title" th:text="#{ep.common.title}">Title</label>
                     <input type="text" id="fb-title" name="title" class="ep-input"
-                           required placeholder="Brief summary of the issue" th:placeholder="#{ep.support-requests.requests.brief-summary-of-the-issue}"
+                           required placeholder="Brief summary of the issue" th:placeholder="#{ep.support-requests.submit-form.brief-summary-issue}"
                            th:value="${formData?.title}">
                     <span class="form-error" th:if="${errors?.containsKey('title')}" th:text="${#text.of(errors.title)}"></span>
                 </div>
@@ -50,10 +50,10 @@
                 </div>
 
                 <div class="form-group" th:classappend="${errors?.containsKey('description')} ? 'error' : ''">
-                    <label class="ep-label" for="fb-description" th:text="#{ep.support-requests.requests.description}">Description</label>
+                    <label class="ep-label" for="fb-description" th:text="#{ep.common.form.description}">Description</label>
                     <textarea id="fb-description" name="description" class="ep-textarea"
                               required rows="5"
-                              placeholder="Describe the issue in detail..." th:placeholder="#{ep.support-requests.requests.describe-the-issue-in-detail}"
+                              placeholder="Describe the issue in detail..." th:placeholder="#{ep.support-requests.submit-form.describe-issue-detail}"
                               th:text="${formData?.description}"></textarea>
                     <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${#text.of(errors.description)}"></span>
                 </div>
@@ -71,14 +71,14 @@
                             <th:block th:text="#{ep.support-requests.requests.capture-visible}">Capture visible</th:block>
                         </button>
                     </div>
-                    <div id="fb-screenshot-unsupported" style="display: none; color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);" th:text="#{ep.support-requests.requests.screenshot-capture-is-not-supported-in}">
+                    <div id="fb-screenshot-unsupported" style="display: none; color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);" th:text="#{ep.support-requests.submit-form.screenshot-capture-not}">
                         Screenshot capture is not supported in this browser.
                     </div>
                     <div id="fb-screenshot-error" style="display: none; margin-top: var(--ep-space-1); color: var(--ep-destructive, #dc2626); font-size: var(--ep-text-sm);"></div>
                     <div id="fb-screenshot-preview" style="display: none; margin-top: var(--ep-space-2); width: 100%; max-height: 200px;">
                         <img id="fb-screenshot-img" style="max-width: 100%; max-height: 180px; border-radius: var(--ep-radius);" alt="Screenshot preview" th:alt="#{ep.support-requests.requests.screenshot-preview}">
                         <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" id="fb-screenshot-remove"
-                                style="margin-top: var(--ep-space-1);" th:text="#{ep.support-requests.requests.remove}">Remove</button>
+                                style="margin-top: var(--ep-space-1);" th:text="#{ep.common.remove}">Remove</button>
                     </div>
                 </div>
 
@@ -86,7 +86,7 @@
                     <input type="checkbox" name="attachServerLogs" value="true" checked data-testid="support-request-attach-server-logs">
                     <span class="text-sm">
                         <th:block th:text="#{ep.support-requests.requests.attach-log}">Attach the server log of my last requests here, so the problem can be traced</th:block>
-                        <span class="text-muted" style="display: block;" th:text="#{ep.support-requests.requests.only-this-tenant-s-lines-from}">Only this tenant's lines, from the last 20 requests you made</span>
+                        <span class="text-muted" style="display: block;" th:text="#{ep.support-requests.submit-form.only-tenants-lines}">Only this tenant's lines, from the last 20 requests you made</span>
                     </span>
                 </label>
 
@@ -99,7 +99,7 @@
             </div>
 
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog th:text="#{ep.support-requests.requests.cancel}">Cancel</button>
+                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.support-requests.requests.send-support-request}">Send support request</button>
             </div>
         </form>
