@@ -35,6 +35,7 @@ import app.epistola.suite.handlers.DeployRefusalView
 import app.epistola.suite.handlers.DeploymentUsageText
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.environmentId
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
@@ -380,16 +381,16 @@ class EnvironmentHandler(
     }
 
     /** A draft by its name; the next release, which has none, in the viewer's language. */
-    private fun draftName(label: String?): String = if (label == null || label == CatalogDraft.NEXT_LABEL) translator.t("ep.app.workspace.next-release") else label
+    private fun draftName(label: String?): UiText = if (label == null || label == CatalogDraft.NEXT_LABEL) UiText("ep.app.workspace.next-release") else UiText.verbatim(label)
 
-    private fun historyText(entry: DeploymentLogEntry, catalogName: String): String = when (entry.action) {
-        DeploymentAction.DEPLOYED -> entry.version?.let { translator.t("ep.app.operations.history.deployed", catalogName, it) }
-            ?: translator.t("ep.app.operations.history.deployed-draft", draftName(entry.draftLabel), catalogName)
+    private fun historyText(entry: DeploymentLogEntry, catalogName: String): UiText = when (entry.action) {
+        DeploymentAction.DEPLOYED -> entry.version?.let { UiText("ep.app.operations.history.deployed", catalogName, it) }
+            ?: UiText("ep.app.operations.history.deployed-draft", draftName(entry.draftLabel), catalogName)
 
-        DeploymentAction.UNDEPLOYED -> entry.version?.let { translator.t("ep.app.operations.history.undeployed", catalogName, it) }
-            ?: translator.t("ep.app.operations.history.undeployed-draft", draftName(entry.draftLabel), catalogName)
+        DeploymentAction.UNDEPLOYED -> entry.version?.let { UiText("ep.app.operations.history.undeployed", catalogName, it) }
+            ?: UiText("ep.app.operations.history.undeployed-draft", draftName(entry.draftLabel), catalogName)
 
-        DeploymentAction.RELEASED -> translator.t("ep.app.operations.history.released", draftName(entry.draftLabel), catalogName, entry.version)
+        DeploymentAction.RELEASED -> UiText("ep.app.operations.history.released", draftName(entry.draftLabel), catalogName, entry.version)
     }
 
     /** Stops the environment serving one release of a catalog, given as the `version` field. */
@@ -493,7 +494,7 @@ class EnvironmentHandler(
         val catalogName: String,
         val deployed: Boolean,
         /** The change as people read it. */
-        val change: String,
+        val change: UiText,
         val version: String?,
         val previousVersion: String?,
         val changedAt: OffsetDateTime,

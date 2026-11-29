@@ -3,7 +3,7 @@
 <body>
 <dialog th:fragment="dialog" id="catalog-metadata-dialog" class="ep-dialog ep-dialog-lg">
     <div class="ep-dialog-header">
-        <h3 th:text="${sectionTitle}">Catalog settings</h3>
+        <h3 th:text="${#text.of(sectionTitle)}">Catalog settings</h3>
     </div>
     <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/metadata(tenantId=${tenantId},catalogId=${catalog.address})}"
           hx-target="#dialog-mount" hx-swap="innerHTML">

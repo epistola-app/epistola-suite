@@ -26,7 +26,6 @@ import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -49,9 +48,7 @@ data class DependencyOptionView(val value: String, val label: String)
  * depends on. Releasing itself is [CatalogHandler.release]; a draft is numbered when it is released.
  */
 @Component
-class CatalogReleaseHandler(
-    private val translator: Translator,
-) {
+class CatalogReleaseHandler {
 
     /** `POST /{catalogId}/ready`: marks every changed resource ready; a refusal is shown in the section. */
     fun markReady(request: ServerRequest): ServerResponse {

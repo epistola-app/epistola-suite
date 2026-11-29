@@ -24,6 +24,7 @@ import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
@@ -482,8 +483,8 @@ class ApplicationHandler(
     /** A selectable role on the create form: its enum name plus a human label/description. */
     data class RoleOption(
         val value: String,
-        val label: String,
-        val description: String,
+        val label: UiText,
+        val description: UiText,
         val defaultChecked: Boolean,
     )
 
@@ -511,16 +512,16 @@ class ApplicationHandler(
      * Viewer is pre-checked so the narrowest scope is the default; administration is offered but never pre-selected.
      */
     private fun roleOptions(): List<RoleOption> = listOf(
-        RoleOption(TenantRole.CONTENT_VIEWER.name, translator.t("ep.app.application-handler.viewer"), translator.t("ep.app.application-handler.viewer-description"), defaultChecked = true),
-        RoleOption(TenantRole.CONTENT_AUTHOR.name, translator.t("ep.app.application-handler.author"), translator.t("ep.app.application-handler.author-description"), defaultChecked = false),
-        RoleOption(TenantRole.DOCUMENT_GENERATOR.name, translator.t("ep.app.application-handler.generator"), translator.t("ep.app.application-handler.generator-description"), defaultChecked = false),
-        RoleOption(TenantRole.DOCUMENT_READER.name, translator.t("ep.app.application-handler.document-reader"), translator.t("ep.app.application-handler.document-reader-description"), defaultChecked = false),
-        RoleOption(TenantRole.CONTENT_PUBLISHER.name, translator.t("ep.app.application-handler.publisher"), translator.t("ep.app.application-handler.publisher-description"), defaultChecked = false),
-        RoleOption(TenantRole.TENANT_ADMINISTRATOR.name, translator.t("ep.app.application-handler.administrator"), translator.t("ep.app.application-handler.administrator-description"), defaultChecked = false),
+        RoleOption(TenantRole.CONTENT_VIEWER.name, UiText("ep.app.application-handler.viewer"), UiText("ep.app.application-handler.viewer-description"), defaultChecked = true),
+        RoleOption(TenantRole.CONTENT_AUTHOR.name, UiText("ep.app.application-handler.author"), UiText("ep.app.application-handler.author-description"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_GENERATOR.name, UiText("ep.app.application-handler.generator"), UiText("ep.app.application-handler.generator-description"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_READER.name, UiText("ep.app.application-handler.document-reader"), UiText("ep.app.application-handler.document-reader-description"), defaultChecked = false),
+        RoleOption(TenantRole.CONTENT_PUBLISHER.name, UiText("ep.app.application-handler.publisher"), UiText("ep.app.application-handler.publisher-description"), defaultChecked = false),
+        RoleOption(TenantRole.TENANT_ADMINISTRATOR.name, UiText("ep.app.application-handler.administrator"), UiText("ep.app.application-handler.administrator-description"), defaultChecked = false),
     )
 
     /** Role enum name to its short label. */
-    private fun roleLabels(): Map<String, String> = roleOptions().associate { it.value to it.label }
+    private fun roleLabels(): Map<String, UiText> = roleOptions().associate { it.value to it.label }
 
     private fun grantableRoleOptions(tenantKey: TenantKey): List<RoleOption> {
         val grantable = grantableRoles(tenantKey).map { it.name }.toSet()

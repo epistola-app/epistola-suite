@@ -16,7 +16,6 @@ import app.epistola.suite.environments.queries.ListEnvironments
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -42,9 +41,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * deploying in environments; this page is where the two meet.
  */
 @Component
-class CatalogPublishSeveralHandler(
-    private val translator: Translator,
-) {
+class CatalogPublishSeveralHandler {
     private val log = LoggerFactory.getLogger(CatalogPublishSeveralHandler::class.java)
 
     /** One catalog with something to publish: what it becomes, and what stops it, in words; null when nothing does. */

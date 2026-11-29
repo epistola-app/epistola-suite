@@ -19,7 +19,7 @@
                 <span class="application-roles">
                     <span class="badge badge-outline"
                           th:each="role : ${app.roles}"
-                          th:text="${roleLabels.containsKey(role.name()) ? roleLabels.get(role.name()) : role.name()}">Viewer</span>
+                          th:text="${roleLabels.containsKey(role.name()) ? #text.of(roleLabels.get(role.name())) : role.name()}">Viewer</span>
                 </span>
             </div>
         </div>

@@ -50,8 +50,8 @@
                         <input type="checkbox" class="ep-checkbox" name="roles" th:value="${opt.value}"
                                th:checked="${selectedRoles != null ? selectedRoles.contains(opt.value) : opt.defaultChecked}">
                         <span class="role-option-text">
-                            <strong th:text="${opt.label}">Viewer</strong>
-                            <span class="role-option-desc" th:text="${opt.description}">description</span>
+                            <strong th:text="${#text.of(opt.label)}">Viewer</strong>
+                            <span class="role-option-desc" th:text="${#text.of(opt.description)}">description</span>
                         </span>
                     </label>
                 </div>

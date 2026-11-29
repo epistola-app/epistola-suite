@@ -215,7 +215,7 @@
                         <tr th:each="entry : ${history}">
                             <td th:text="${#temporals.format(entry.changedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${entry.changedAt}"></td>
                             <td>
-                                <span th:text="${entry.change}">Deployed Letters v1.0.1</span>
+                                <span th:text="${#text.of(entry.change)}">Deployed Letters v1.0.1</span>
                                 <!--/* A deploy that replaced the live version names it. */-->
                                 <span th:if="${entry.deployed and entry.previousVersion != null}" class="text-muted"
                                       th:text="#{ep.app.operations.replacing(${entry.previousVersion})}">replacing v1.0.0</span>

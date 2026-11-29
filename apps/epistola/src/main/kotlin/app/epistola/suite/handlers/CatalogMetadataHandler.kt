@@ -19,6 +19,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogImages
 import app.epistola.suite.handlers.CatalogViews.chooseNamespaceIfOffered
 import app.epistola.suite.handlers.CatalogViews.publicationPolicy
 import app.epistola.suite.handlers.CatalogViews.section
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
@@ -26,7 +27,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -41,9 +41,7 @@ private const val CATALOG_LOCALE_ATTRIBUTE = "system.locale"
 
 /** A catalog's metadata: its name, description, keywords, presentation, licence and locale. */
 @Component
-class CatalogMetadataHandler(
-    private val translator: Translator,
-) {
+class CatalogMetadataHandler {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -187,12 +185,12 @@ class CatalogMetadataHandler(
             "catalog" to catalog,
             "section" to section.value,
             "sectionTitle" to when (section) {
-                CatalogMetadataSection.DETAILS -> translator.t("ep.app.catalog-pages.section-details")
-                CatalogMetadataSection.ATTRIBUTES -> translator.t("ep.app.catalog-pages.section-locale")
-                CatalogMetadataSection.KEYWORDS -> translator.t("ep.app.catalog-pages.section-keywords")
-                CatalogMetadataSection.PRESENTATION -> translator.t("ep.app.catalog-pages.section-presentation")
-                CatalogMetadataSection.LICENSE -> translator.t("ep.app.catalog-pages.section-license")
-                CatalogMetadataSection.PUBLICATION -> translator.t("ep.app.catalog-pages.section-publication")
+                CatalogMetadataSection.DETAILS -> UiText("ep.app.catalog-pages.section-details")
+                CatalogMetadataSection.ATTRIBUTES -> UiText("ep.app.catalog-pages.section-locale")
+                CatalogMetadataSection.KEYWORDS -> UiText("ep.app.catalog-pages.section-keywords")
+                CatalogMetadataSection.PRESENTATION -> UiText("ep.app.catalog-pages.section-presentation")
+                CatalogMetadataSection.LICENSE -> UiText("ep.app.catalog-pages.section-license")
+                CatalogMetadataSection.PUBLICATION -> UiText("ep.app.catalog-pages.section-publication")
             },
             "attributeFields" to descriptors.map { CatalogMetadataAttributeField(it, currentAttributes[it.qualifiedKey]) },
             "keywords" to catalog.catalogMetadata.keywords.inDisplayOrder(),

@@ -31,6 +31,7 @@ import app.epistola.suite.handlers.ThemePicker
 import app.epistola.suite.handlers.WorkspaceBuilder
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogNamed
@@ -468,16 +469,15 @@ class DocumentTemplateHandler(
         // is built, read-only (the page passes `canSave: false`, the editor refuses every change),
         // and a banner says so and why before anyone tries.
         val editorCanSave = draftBar.editable && auth.has(Permission.TEMPLATE_EDIT)
-        val readOnlyNote = when {
+        val readOnlyNote: UiText? = when {
             editorCanSave -> null
 
-            !draftBar.editable ->
-                translator.t(
-                    "ep.app.templates.read-only-note",
-                    draftBar.readOnlyReason?.let { translator.explain(it) } ?: translator.t("ep.app.templates.cannot-change-here"),
-                )
+            !draftBar.editable -> UiText(
+                "ep.app.templates.read-only-note",
+                draftBar.readOnlyReason?.let { UiText.explanation(it) } ?: UiText("ep.app.templates.cannot-change-here"),
+            )
 
-            else -> translator.t("ep.app.templates.read-only-note-role")
+            else -> UiText("ep.app.templates.read-only-note-role")
         }
 
         return ServerResponse.ok().render(
