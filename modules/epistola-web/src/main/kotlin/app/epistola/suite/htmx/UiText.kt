@@ -39,6 +39,7 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
 
     private fun resolveArg(arg: Any?, translator: Translator, locale: Locale): Any? = when {
         arg is UiText -> arg.resolve(translator, locale)
+        arg is UiList -> arg.items.joinToString(arg.separator) { it.resolve(translator, locale) }
         arg is List<*> && arg.all { it is UiText } -> arg.joinToString(", ") { (it as UiText).resolve(translator, locale) }
         else -> arg
     }
@@ -70,13 +71,25 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
         fun explanation(value: Enum<*>): UiText = UiText(EnumLabels.explanationKey(value))
 
         /** Names as a sentence reads them: "Letters", "Letters and Invoices", "Letters, Invoices and Memos". */
-        fun names(names: List<String>): UiText = when (names.size) {
+        fun names(names: List<Any>): UiText = when (names.size) {
             0 -> verbatim("")
-            1 -> verbatim(names.single())
-            else -> UiText("ep.common.list-and", names.dropLast(1).joinToString(", "), names.last())
+            1 -> asText(names.single())
+            else -> UiText("ep.common.list-and", names.dropLast(1).map { asText(it) }, asText(names.last()))
         }
+
+        /** [items] one after the other between [separator]s, as an argument of a [UiText]. */
+        fun list(items: List<UiText>, separator: String): Any = UiList(items, separator)
+
+        private fun asText(item: Any): UiText = item as? UiText ?: verbatim(item.toString())
 
         const val UNTRANSLATED_OPEN = "⟦untranslated:"
         const val UNTRANSLATED_CLOSE = "⟧"
     }
+}
+
+/** Texts to be resolved and joined with a separator, as one argument of a [UiText]. */
+class UiList internal constructor(val items: List<UiText>, val separator: String) {
+    override fun equals(other: Any?): Boolean = other is UiList && other.items == items && other.separator == separator
+
+    override fun hashCode(): Int = 31 * items.hashCode() + separator.hashCode()
 }

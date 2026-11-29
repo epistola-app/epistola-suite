@@ -39,7 +39,7 @@
                 <path th:attr="d=${arrow.path}" marker-end="url(#catalog-graph-arrow)"
                       th:style="'fill: none; stroke: var(--ep-muted-foreground); stroke-width: 1.5;' + (${arrow.untied} ? ' stroke-dasharray: 4 3;' : '')"/>
                 <text th:attr="x=${arrow.labelX},y=${arrow.labelY}" text-anchor="middle"
-                      style="font-size: 11px; fill: var(--ep-muted-foreground); paint-order: stroke; stroke: var(--ep-card); stroke-width: 4px; stroke-linejoin: round;" th:text="${arrow.label}">^1.0.0 · v1.2.0</text>
+                      style="font-size: 11px; fill: var(--ep-muted-foreground); paint-order: stroke; stroke: var(--ep-card); stroke-width: 4px; stroke-linejoin: round;" th:text="${#text.of(arrow.label)}">^1.0.0 · v1.2.0</text>
             </g>
             <th:block th:each="box : ${view.nodes}">
                 <a th:if="${box.href != null}" th:attr="href=${box.href}" data-testid="catalog-graph-node" th:data-catalog="${box.key}">
@@ -50,7 +50,7 @@
                     <foreignObject th:attr="x=${box.textX},y=${box.textY},width=${box.textWidth},height=${box.textHeight}">
                         <div xmlns="http://www.w3.org/1999/xhtml" class="catalog-graph-box">
                             <div class="catalog-graph-box-name" th:title="${box.label}" th:text="${box.label}">Letters</div>
-                            <div class="catalog-graph-box-detail" th:title="${box.detail}" th:text="${box.detail}">letters</div>
+                            <div class="catalog-graph-box-detail" th:title="${#text.of(box.detail)}" th:text="${#text.of(box.detail)}">letters</div>
                         </div>
                     </foreignObject>
                 </a>
@@ -60,7 +60,7 @@
                     <foreignObject th:attr="x=${box.textX},y=${box.textY},width=${box.textWidth},height=${box.textHeight}">
                         <div xmlns="http://www.w3.org/1999/xhtml" class="catalog-graph-box catalog-graph-box-missing">
                             <div class="catalog-graph-box-name" th:title="${box.label}" th:text="${box.label}">shared</div>
-                            <div class="catalog-graph-box-detail" th:title="${box.detail}" th:text="${box.detail}">Not in this tenant</div>
+                            <div class="catalog-graph-box-detail" th:title="${#text.of(box.detail)}" th:text="${#text.of(box.detail)}">Not in this tenant</div>
                         </div>
                     </foreignObject>
                 </g>

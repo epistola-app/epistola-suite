@@ -58,7 +58,7 @@ class ClusterNodeStatusAgeLabelTest {
         isCurrent = false,
         isActive = false,
         ageSeconds = ageSeconds,
-    ).ageLabel
+    ).ageLabel.english()
 
     private companion object {
         val EPOCH: OffsetDateTime = OffsetDateTime.of(2026, 6, 10, 0, 0, 0, 0, ZoneOffset.UTC)

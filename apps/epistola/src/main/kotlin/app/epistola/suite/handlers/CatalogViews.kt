@@ -71,7 +71,7 @@ internal object CatalogViews {
     internal fun catalogGraph(tenantKey: TenantKey, focus: String?): CatalogGraphView = CatalogGraphView.of(
         GetCatalogDependencyGraph(tenantKey).query(),
         focus = focus,
-        readOnlyLabel = CatalogGraphView.readOnlyLabels(ListCatalogEditability(tenantKey).query()),
+        readOnlyReason = CatalogGraphView.readOnlyReasons(ListCatalogEditability(tenantKey).query()),
     ) { key -> "/tenants/${tenantKey.value}/catalogs/$key/dependencies" }
 
     /**

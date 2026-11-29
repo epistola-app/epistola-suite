@@ -11,6 +11,7 @@ import app.epistola.suite.catalog.releases.BehindRelease
 import app.epistola.suite.catalog.releases.ReleasedChange
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import java.time.OffsetDateTime
 
 /**
@@ -26,7 +27,7 @@ import java.time.OffsetDateTime
  * @property inWhat how its sentences name the draft: "the next release", or "this draft".
  */
 data class CatalogBehindView(
-    val inWhat: String,
+    val inWhat: UiText,
     val rows: List<Row>,
     val diagram: BehindDiagram?,
 ) {
@@ -40,10 +41,10 @@ data class CatalogBehindView(
     val several: Boolean get() = rows.size > 1
 
     /** The group's title: "2 releases are not in the next release yet". */
-    val title: String get() = "${rows.size} releases are not in $inWhat yet"
+    val title: UiText get() = UiText("ep.app.behind.title", rows.size, inWhat)
 
     /** Why there are several, in one line. */
-    val why: String get() = "They were published from separate work on earlier releases and never taken into $inWhat."
+    val why: UiText get() = UiText("ep.app.behind.why", inWhat)
 
     /**
      * One release the draft lacks.
@@ -59,15 +60,15 @@ data class CatalogBehindView(
     data class Row(
         val version: String,
         val href: String,
-        val madeOn: String,
-        val changed: String?,
+        val madeOn: UiText,
+        val changed: UiText?,
         val publishedAt: OffsetDateTime?,
-        val summary: String,
+        val summary: UiText,
     )
 
     companion object {
         /** Nothing lacking, for a page with no draft. */
-        val NONE = CatalogBehindView("the next release", emptyList(), null)
+        val NONE = CatalogBehindView(UiText("ep.app.behind.in-next"), emptyList(), null)
 
         /** How many names a row lists per kind of change before "and n more". */
         private const val NAMES_SHOWN = 5
@@ -79,50 +80,70 @@ data class CatalogBehindView(
          */
         fun of(
             catalog: app.epistola.suite.common.ids.CatalogId,
-            draftLabel: String,
+            draftName: String,
             isNext: Boolean,
             behind: List<BehindRelease>,
             line: BehindLine?,
             released: Set<String>,
         ): CatalogBehindView {
-            val inWhat = if (isNext) "the next release" else "this draft"
+            // The draft in the drawing: the next release by its words, parallel work by its name, cut when long.
+            val draftLabel = if (isNext) UiText("ep.app.behind.next-release") else UiText.verbatim(draftName)
+            val draftShort = if (isNext || draftName.length <= BehindDiagram.LABEL_MAX) draftLabel else UiText.verbatim(draftName.take(BehindDiagram.LABEL_MAX - 1) + "…")
+            val draftHint = if (isNext) "Next release" else draftShort.args.single().toString()
+            val inWhat = if (isNext) UiText("ep.app.behind.in-next") else UiText("ep.app.behind.in-draft")
             val rows = behind.map { release ->
                 val base = release.base
-                val (madeOn, clause) = when {
-                    base == null -> "started from nothing" to "started from nothing"
-                    base in released -> "made on v$base" to "was made on v$base"
-                    else -> "received from elsewhere, made on v$base" to "was received from elsewhere, made on v$base,"
+                val madeOn = when {
+                    base == null -> UiText("ep.app.behind.made-on-nothing")
+                    base in released -> UiText("ep.app.behind.made-on", base)
+                    else -> UiText("ep.app.behind.made-on-elsewhere", base)
                 }
                 val changed = changedWords(release.changes)
+                // The sentence after its number when it is the only one lacking: where it was made, that it is not in, and what it changed.
+                val summary = when {
+                    base == null && changed == null -> UiText("ep.app.behind.summary-nothing", inWhat)
+                    base == null -> UiText("ep.app.behind.summary-nothing-changed", inWhat, changed)
+                    base in released && changed == null -> UiText("ep.app.behind.summary-made-on", base, inWhat)
+                    base in released -> UiText("ep.app.behind.summary-made-on-changed", base, inWhat, changed)
+                    changed == null -> UiText("ep.app.behind.summary-elsewhere", base, inWhat)
+                    else -> UiText("ep.app.behind.summary-elsewhere-changed", base, inWhat, changed)
+                }
                 Row(
                     version = release.version,
                     href = CatalogPages.release(catalog, release.version),
                     madeOn = madeOn,
                     changed = changed,
                     publishedAt = release.releasedAt,
-                    summary = "$clause and is not in $inWhat" + changed?.let { ": it $it" }.orEmpty() + ".",
+                    summary = summary,
                 )
             }
             val madeOnOf = rows.associate { it.version to it.madeOn }
-            val diagram = if (rows.size > 1 && line != null) BehindDiagram.of(line, draftLabel) { madeOnOf[it].orEmpty() } else null
+            val diagram = if (rows.size > 1 && line != null) BehindDiagram.of(line, draftLabel, draftShort, draftHint) { madeOnOf.getValue(it) } else null
             return CatalogBehindView(inWhat, rows, diagram)
         }
 
         /** What [changes] did, by name, in plain words: "changed Invoice and Brand, and added Footer". */
-        fun changedWords(changes: List<ReleasedChange>): String? {
-            val parts = listOf("modified" to "changed", "added" to "added", "removed" to "removed").mapNotNull { (change, verb) ->
+        fun changedWords(changes: List<ReleasedChange>): UiText? {
+            val parts = listOf("modified", "added", "removed").mapNotNull { change ->
                 val names = changes.filter { it.change == change }.map { it.name ?: it.key }
-                if (names.isEmpty()) null else "$verb " + andList(if (names.size > NAMES_SHOWN) names.take(NAMES_SHOWN) + "${names.size - NAMES_SHOWN} more" else names)
+                if (names.isEmpty()) return@mapNotNull null
+                val shown = if (names.size > NAMES_SHOWN) names.take(NAMES_SHOWN) + UiText("ep.app.behind.more", names.size - NAMES_SHOWN) else names
+                when (change) {
+                    "modified" -> UiText("ep.app.behind.verb-changed", andList(shown))
+                    "added" -> UiText("ep.app.behind.verb-added", andList(shown))
+                    else -> UiText("ep.app.behind.verb-removed", andList(shown))
+                }
             }
             return when (parts.size) {
                 0 -> null
                 1 -> parts.single()
-                else -> parts.dropLast(1).joinToString(", ") + ", and " + parts.last()
+                2 -> UiText("ep.app.behind.parts-2", parts[0], parts[1])
+                else -> UiText("ep.app.behind.parts-3", parts[0], parts[1], parts[2])
             }
         }
 
-        /** "a", "a and b", "a, b and c". */
-        fun andList(items: List<String>): String = if (items.size < 2) items.joinToString() else items.dropLast(1).joinToString(", ") + " and " + items.last()
+        /** "a", "a and b", "a, b and c"; an item is a name or a [UiText]. */
+        fun andList(items: List<Any>): UiText = UiText.names(items)
     }
 }
 
@@ -135,7 +156,7 @@ data class CatalogBehindView(
  *
  * @property description the drawing in words, its accessible name; the list beside it says the same.
  */
-data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>, val edges: List<Edge>, val description: String) {
+data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>, val edges: List<Edge>, val description: List<UiText>) {
 
     /** What a node is: a release on the line, a folded stretch of them, the draft, one merged in, one it lacks. */
     enum class Kind { LINE, FOLDED, DRAFT, JOINED, BEHIND }
@@ -146,12 +167,12 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
      */
     data class Node(
         val version: String?,
-        val label: String,
+        val label: UiText,
         val kind: Kind,
         val x: Int,
         val y: Int,
         val width: Int,
-        val title: String,
+        val title: UiText,
         val unattached: Boolean = false,
     ) {
         val height: Int get() = NODE_HEIGHT
@@ -159,9 +180,9 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
         val textY: Int get() = y + 17
 
         /** "not in it" under a release the draft lacks, "merged in" under one it took in. */
-        val caption: String? get() = when (kind) {
-            Kind.BEHIND -> "not in it"
-            Kind.JOINED -> "merged in"
+        val caption: UiText? get() = when (kind) {
+            Kind.BEHIND -> UiText("ep.app.behind.caption-behind")
+            Kind.JOINED -> UiText("ep.app.behind.caption-joined")
             else -> null
         }
         val captionY: Int get() = y + NODE_HEIGHT + 13
@@ -173,12 +194,12 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
     /** A node being placed: [left] and [row] before the drawing is moved to its margins. */
     private class Placed(
         val version: String?,
-        val label: String,
+        val label: UiText,
         val kind: Kind,
         val left: Int,
         val width: Int,
         val row: Int,
-        val title: String,
+        val title: UiText,
         val parent: Placed? = null,
         val into: Placed? = null,
         val unattached: Boolean = false,
@@ -209,13 +230,13 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
         private const val FOLD_FROM = 3
 
         /** A draft's name longer than this is cut, in full in its tooltip. */
-        private const val LABEL_MAX = 24
+        const val LABEL_MAX = 24
 
         /** The width a label takes at 12px, estimated generously, padding included. */
         private fun widthOf(label: String): Int = maxOf(48, 16 + Math.ceil(label.length * 6.8).toInt())
 
         /** Lays out [line] ending in the draft called [draftLabel]; [madeOn] says where a release it lacks was made. */
-        fun of(line: BehindLine, draftLabel: String, madeOn: (String) -> String): BehindDiagram {
+        fun of(line: BehindLine, draftLabel: UiText, draftShort: UiText, draftHint: String, madeOn: (String) -> UiText): BehindDiagram {
             val anchors = line.behind.mapNotNull { it.madeOn }.toSet() + line.joined.mapNotNull { it.into }
             val occupied = mutableMapOf<Int, MutableList<IntRange>>()
             fun free(row: Int, left: Int, width: Int) = occupied[row].orEmpty().none { left < it.last + CLEARANCE && it.first < left + width + CLEARANCE }
@@ -234,8 +255,8 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
             // Row 0: the line, a folded stretch where nothing hangs off it, then the draft.
             val onLine = mutableListOf<Placed>()
             var x = 0
-            fun putOnLine(version: String?, label: String, kind: Kind, title: String): Placed {
-                val width = widthOf(label)
+            fun putOnLine(version: String?, label: UiText, hint: String, kind: Kind, title: UiText): Placed {
+                val width = widthOf(hint)
                 return Placed(version, label, kind, x, width, 0, title).also {
                     claim(0, x, width)
                     onLine += it
@@ -244,12 +265,12 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
             }
             stretches(line.line, anchors).forEach { stretch ->
                 if (stretch.size == 1) {
-                    putOnLine(stretch.single(), "v${stretch.single()}", Kind.LINE, "v${stretch.single()}")
+                    putOnLine(stretch.single(), UiText.verbatim("v${stretch.single()}"), "v${stretch.single()}", Kind.LINE, UiText.verbatim("v${stretch.single()}"))
                 } else {
-                    putOnLine(null, "${stretch.size} more", Kind.FOLDED, stretch.joinToString(", ") { "v$it" })
+                    putOnLine(null, UiText("ep.app.behind.more", stretch.size), "${stretch.size} more", Kind.FOLDED, UiText.verbatim(stretch.joinToString(", ") { "v$it" }))
                 }
             }
-            val draft = putOnLine(null, if (draftLabel.length > LABEL_MAX) draftLabel.take(LABEL_MAX - 1) + "…" else draftLabel, Kind.DRAFT, draftLabel)
+            val draft = putOnLine(null, draftShort, draftHint, Kind.DRAFT, draftLabel)
             val placed = onLine.filter { it.version != null }.associateBy { it.version!! }.toMutableMap()
 
             // Above: each release merged in, just left of the release (or the draft) that took it in.
@@ -260,12 +281,12 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
                 val left = into.centerX - OFFSET - width
                 Placed(
                     version = release.version,
-                    label = label,
+                    label = UiText.verbatim(label),
                     kind = Kind.JOINED,
                     left = left,
                     width = width,
                     row = rowFor(left, width, -1, -1),
-                    title = "v${release.version}: merged in",
+                    title = UiText("ep.app.behind.title-joined", release.version),
                     into = into,
                 )
             }
@@ -290,12 +311,12 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
                 }
                 return Placed(
                     version = branch.version,
-                    label = label,
+                    label = UiText.verbatim(label),
                     kind = Kind.BEHIND,
                     left = left,
                     width = width,
                     row = row,
-                    title = "v${branch.version}, ${madeOn(branch.version)}: not in it",
+                    title = UiText("ep.app.behind.title-behind", branch.version, madeOn(branch.version)),
                     parent = parent,
                     unattached = parent == null,
                 ).also { placed[branch.version] = it }
@@ -359,10 +380,10 @@ data class BehindDiagram(val width: Int, val height: Int, val nodes: List<Node>,
         }
 
         /** "Next release continues from v1.0.0 and v1.1.0. Not in it: v1.0.1, made on v1.0.0; v1.1.1, made on v1.1.0." */
-        private fun describe(line: BehindLine, draftLabel: String, madeOn: (String) -> String): String = listOfNotNull(
-            if (line.line.isEmpty()) "$draftLabel started from nothing." else "$draftLabel continues from ${CatalogBehindView.andList(line.line.map { "v$it" })}.",
-            line.joined.takeIf { it.isNotEmpty() }?.let { joined -> "Merged into it: ${CatalogBehindView.andList(joined.map { "v${it.version}" })}." },
-            "Not in it: " + line.behind.joinToString("; ") { "v${it.version}, ${madeOn(it.version)}" } + ".",
-        ).joinToString(" ")
+        private fun describe(line: BehindLine, draftLabel: UiText, madeOn: (String) -> UiText): List<UiText> = listOfNotNull(
+            if (line.line.isEmpty()) UiText("ep.app.behind.describe-nothing", draftLabel) else UiText("ep.app.behind.describe-continues", draftLabel, CatalogBehindView.andList(line.line.map { "v$it" })),
+            line.joined.takeIf { it.isNotEmpty() }?.let { joined -> UiText("ep.app.behind.describe-joined", CatalogBehindView.andList(joined.map { "v${it.version}" })) },
+            UiText("ep.app.behind.describe-behind", UiText.list(line.behind.map { UiText("ep.app.behind.describe-item", it.version, madeOn(it.version)) }, "; ")),
+        )
     }
 }

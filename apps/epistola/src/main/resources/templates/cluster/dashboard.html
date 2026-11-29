@@ -209,7 +209,7 @@
                         <td>
                             <span th:title="${#temporals.format(entry.node.lastSeenAt, 'yyyy-MM-dd HH:mm:ss')}"
                                   th:attr="data-local-datetime-title=${entry.node.lastSeenAt}"
-                                  th:text="${entry.ageLabel}">just now</span>
+                                  th:text="${#text.of(entry.ageLabel)}">just now</span>
                         </td>
                         <td class="cluster-node-actions">
                             <button th:if="${entry.isForgettable}"

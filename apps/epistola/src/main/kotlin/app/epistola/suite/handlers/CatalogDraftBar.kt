@@ -250,7 +250,7 @@ data class CatalogDraftBar(
         val draft = chosen ?: return@lazy CatalogBehindView.NONE
         CatalogBehindView.of(
             catalog = catalog,
-            draftLabel = draft.label,
+            draftName = draft.label,
             isNext = draft.isNext,
             behind = behind,
             line = measured?.behindLine,
