@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The upload-image dialog. Rendered off AssetHandler (mirrors fonts/new):
@@ -21,7 +21,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='upload-image-dialog',
-            title='Upload image',
+            title=#{ep.app.images.upload-image},
             closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/images(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
             content=~{::image-upload-form})}"></div>
     </th:block>
@@ -35,15 +35,15 @@
         <span th:replace="~{epistola-web/form-error :: field-error(id='image-catalog-error', message=${errors?.get('catalog')}, oob=${false})}"></span>
         <div class="ep-dialog-body">
             <div class="form-group">
-                <label class="ep-label">Image file</label>
+                <label class="ep-label" th:text="#{ep.app.images.image-file}">Image file</label>
                 <!-- data-file-drop-zone: drag/drop assigns the file to the zone's
                      file input; data-file-preview shows the chosen file's name
                      (pages/asset-forms.js). -->
                 <div id="asset-upload-zone" class="asset-upload-zone" data-file-drop-zone>
                     <div class="asset-upload-content">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='upload', class='ep-icon ep-icon-xl')}" />
-                        <p>Drag and drop an image here or <label class="asset-upload-link" for="asset-file-input">browse</label></p>
-                        <p class="text-muted text-sm">PNG, JPEG, WebP, SVG &mdash; max 5MB</p>
+                        <p><th:block th:text="#{ep.app.images.drag-and-drop-an-image-here}">Drag and drop an image here or</th:block> <label class="asset-upload-link" for="asset-file-input" th:text="#{ep.app.images.browse}">browse</label></p>
+                        <p class="text-muted text-sm" th:text="#{ep.app.images.png-jpeg-webp-svg-max-5mb}">PNG, JPEG, WebP, SVG &mdash; max 5MB</p>
                     </div>
                     <input type="file" id="asset-file-input" name="file"
                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -59,8 +59,8 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="upload-image-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Upload</button>
+                    data-close-dialog="upload-image-dialog" th:text="#{ep.app.images.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.images.upload}">Upload</button>
         </div>
     </form>
 

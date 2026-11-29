@@ -36,6 +36,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.queries.GetTenant
@@ -52,6 +53,7 @@ import javax.imageio.ImageIO
 @Component
 class AssetHandler(
     private val assetTypeCatalog: app.epistola.suite.assets.AssetTypeCatalog,
+    private val translator: Translator,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -210,7 +212,7 @@ class AssetHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId, s) { "/tenants/${tenantId.value}/catalogs/${it.value}/images" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.assets.queries.ListVisibleImages(c, v).query() }, { it.catalogId }) { a, c, n -> FromOtherCatalog(a.name, "/tenants/${tenantId.value}/catalogs/${c.address}/images", n) }
-        "pageTitle" to "Images - Epistola"
+        "pageTitle" to translator.t("ep.app.images.images-epistola")
         "tenantId" to tenantId.value
         "tenant" to tenant
         "catalogs" to catalogs

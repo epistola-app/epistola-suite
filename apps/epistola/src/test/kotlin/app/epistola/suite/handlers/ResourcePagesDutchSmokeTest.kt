@@ -71,4 +71,14 @@ class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
         assertThat(dialog).contains("Weergavenaam", "Stijl toevoegen", "Uploaden", "Annuleren").doesNotContain("Add face")
         assertNoKeysOrMarkers(dialog)
     }
+
+    @Test
+    fun `the images list and dialog are Dutch`() {
+        val (list, dialog) = list("images")
+
+        assertThat(list).contains("Afbeelding uploaden", "Nog geen afbeeldingen").doesNotContain("Upload image", "No images yet")
+        assertNoKeysOrMarkers(list)
+        assertThat(dialog).contains("Afbeeldingsbestand", "Sleep een afbeelding hierheen of", "Uploaden").doesNotContain("Image file")
+        assertNoKeysOrMarkers(dialog)
+    }
 }
