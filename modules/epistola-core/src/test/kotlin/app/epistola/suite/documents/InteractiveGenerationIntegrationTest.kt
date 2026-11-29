@@ -178,6 +178,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         assertThat(interactive.expiresAt).isNull()
         assertThat(interactive.missingFields).isEmpty()
         assertThat(interactive.editedFields).isEmpty()
+        assertThat(stored(request)).`as`("complete data: nothing asked").isEqualTo(Stored(callerDataIncomplete = false, asked = false))
     }
 
     @Test
@@ -192,6 +193,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         assertThat(interactive.urlExpiresAt).isEqualTo(testClock.instant().plus(Duration.ofMinutes(15)).atOffset(ZoneOffset.UTC))
         assertThat(interactive.missingFields.map { it.path to it.required }).contains("/customer/name" to true, "/invoiceDate" to true)
         assertThat(interactive.editedFields).isNull()
+        assertThat(stored(request)).isEqualTo(Stored(callerDataIncomplete = true, asked = true))
     }
 
     @Test
@@ -199,6 +201,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         val request = execute(setup.generate("""{"customer": {"name": "Ada"}, "invoiceDate": 42}""", incomplete))
 
         assertThat(request.status).isEqualTo(RequestStatus.AWAITING_INPUT)
+        assertThat(stored(request)).`as`("an invalid value is incomplete data").isEqualTo(Stored(callerDataIncomplete = true, asked = true))
     }
 
     @Test
@@ -215,7 +218,13 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
 
         assertThat(request.status).isEqualTo(RequestStatus.AWAITING_INPUT)
         assertThat(request.interactive!!.url).isNotNull()
+        assertThat(stored(request)).`as`("asked although the data was complete").isEqualTo(Stored(callerDataIncomplete = false, asked = true))
     }
+
+    private data class Stored(val callerDataIncomplete: Boolean, val asked: Boolean)
+
+    /** As stored and read back by the job status: the database computes `asked`. */
+    private fun ThenScope.stored(request: DocumentGenerationRequest): Stored = requireNotNull(job(request).interactive).let { Stored(it.callerDataIncomplete, it.asked) }
 
     @Test
     fun `a waiting request is never claimed by a worker`() = withReleasedTemplate { setup ->
@@ -569,6 +578,10 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
             .contains("chk_requests_cancel_reason_when_cancelled")
         assertThat(refusal("UPDATE document_generation_requests SET submitted_at = NOW() WHERE id = :id", waiting))
             .contains("chk_requests_submitted_not_awaiting")
+        assertThat(refusal("UPDATE generation_request_interactions SET expires_at = NULL WHERE request_id = :id", waiting))
+            .`as`("a form that asks has an end to its wait").contains("chk_interactions_expires_when_asked")
+        assertThat(refusal("UPDATE generation_request_interactions SET caller_data_incomplete = FALSE WHERE request_id = :id", waiting))
+            .`as`("a form that stops asking keeps no end to a wait").contains("chk_interactions_expires_when_asked")
         assertThat(refusal("UPDATE generation_results SET cancel_reason = 'CALLER' WHERE request_id = :id", rendered))
             .contains("chk_results_cancel_reason_iff_cancelled")
         assertThat(refusal("UPDATE generation_results SET edited_fields = NULL WHERE request_id = :id", rendered))

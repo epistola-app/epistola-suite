@@ -36,7 +36,7 @@ class InteractiveStates(private val formLinks: InteractiveFormLinks) {
         if (withForm.isEmpty()) return requests
         val rows = handle.createQuery(
             """
-            SELECT request_id, trigger, expires_at, missing_fields, edited_fields, requested_by
+            SELECT request_id, trigger, caller_data_incomplete, asked, expires_at, missing_fields, edited_fields, requested_by
             FROM generation_request_interactions
             WHERE request_id = ANY(:ids)
             """,
@@ -54,6 +54,8 @@ class InteractiveStates(private val formLinks: InteractiveFormLinks) {
             request.copy(
                 interactive = InteractiveState(
                     trigger = InteractiveTrigger.valueOf(row.trigger),
+                    callerDataIncomplete = row.callerDataIncomplete,
+                    asked = row.asked,
                     url = link?.url,
                     expiresAt = row.expiresAt,
                     missingFields = row.missingFields,
@@ -67,6 +69,8 @@ class InteractiveStates(private val formLinks: InteractiveFormLinks) {
     internal data class InteractionRow(
         val requestId: UUID,
         val trigger: String,
+        val callerDataIncomplete: Boolean,
+        val asked: Boolean,
         val expiresAt: OffsetDateTime?,
         @Json val missingFields: List<MissingDataField>,
         @Json val editedFields: List<String>?,

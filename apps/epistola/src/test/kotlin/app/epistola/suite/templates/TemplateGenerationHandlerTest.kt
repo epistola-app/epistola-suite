@@ -199,6 +199,17 @@ class TemplateGenerationHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `a form that asked nothing, the data being complete, is not shown as awaiting submission`() {
+        val tenant = releasedTemplate()
+
+        val started = generate(tenant, trigger = "INCOMPLETE")
+        assertThat(started.statusCode()).describedAs(started.body()).isEqualTo(200)
+        val token = started.headers().firstValue("HX-Redirect").orElseThrow().substringAfter("/jobs/")
+
+        assertThat(get(panel(tenant, token)).body()).doesNotContain("Form submitted", "Not yet")
+    }
+
+    @Test
     fun `nobody but the person the token was issued to reaches the job`() {
         val tenant = releasedTemplate()
         val token = tokenOf(tenant, generate(tenant, trigger = "ALWAYS"))

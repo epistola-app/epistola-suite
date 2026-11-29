@@ -99,7 +99,7 @@
                     </dd>
                     <dt>Requested</dt>
                     <dd th:text="${#temporals.format(job.requestedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${job.requestedAt}"></dd>
-                    <th:block th:if="${job.interactive}">
+                    <th:block th:if="${job.formAsked}">
                         <dt>Form submitted</dt>
                         <dd th:if="${job.submittedAt != null}" th:text="${#temporals.format(job.submittedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${job.submittedAt}"></dd>
                         <dd th:if="${job.submittedAt == null}" class="text-muted">Not yet</dd>

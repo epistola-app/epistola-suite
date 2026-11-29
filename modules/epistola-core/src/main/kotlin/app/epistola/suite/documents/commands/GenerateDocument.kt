@@ -218,8 +218,10 @@ class GenerateDocumentHandler(
         // as sent: never another version, never a data example in place of empty data.
         val contract = boundContract.of(command.catalog, command.templateId, target.variantKey, target.releaseVersion, target.draft?.draftId, command.environmentId)
         val analysis = boundContract.analyze(contract, command.data)
-        val asks = interactive.trigger == InteractiveTrigger.ALWAYS || !analysis.valid
-        return PlannedForm(asks, if (asks) analysis.missingFields else emptyList(), minutes)
+        val callerDataIncomplete = !analysis.valid
+        // As the column `asked` computes it from the same two facts.
+        val asks = interactive.trigger == InteractiveTrigger.ALWAYS || callerDataIncomplete
+        return PlannedForm(asks, callerDataIncomplete, if (asks) analysis.missingFields else emptyList(), minutes)
     }
 
     private fun insertForm(
@@ -233,11 +235,11 @@ class GenerateDocumentHandler(
         handle.createUpdate(
             """
             INSERT INTO generation_request_interactions (
-                request_id, created_at, tenant_key, trigger, expires_at, return_url, title, instructions,
+                request_id, created_at, tenant_key, trigger, caller_data_incomplete, expires_at, return_url, title, instructions,
                 links, locale, missing_fields, caller_data, edited_fields, requested_by
             )
             VALUES (
-                :requestId, :createdAt, :tenantKey, :trigger, :expiresAt, :returnUrl, :title, :instructions,
+                :requestId, :createdAt, :tenantKey, :trigger, :callerDataIncomplete, :expiresAt, :returnUrl, :title, :instructions,
                 :links::jsonb, :locale, :missingFields::jsonb, :callerData::jsonb, :editedFields::jsonb, :requestedBy
             )
             """,
@@ -246,6 +248,7 @@ class GenerateDocumentHandler(
             .bind("createdAt", request.createdAt)
             .bind("tenantKey", request.tenantKey)
             .bind("trigger", interactive.trigger.name)
+            .bind("callerDataIncomplete", form.callerDataIncomplete)
             .bind("expiresAt", expiresAt)
             .bind("returnUrl", interactive.returnUrl)
             .bind("title", interactive.title)
@@ -261,6 +264,8 @@ class GenerateDocumentHandler(
         val link = expiresAt?.let { formLinks.issue(request.id, it) }
         return InteractiveState(
             trigger = interactive.trigger,
+            callerDataIncomplete = form.callerDataIncomplete,
+            asked = form.asks,
             url = link?.url,
             expiresAt = expiresAt,
             missingFields = form.missingFields,
@@ -269,5 +274,5 @@ class GenerateDocumentHandler(
         )
     }
 
-    private data class PlannedForm(val asks: Boolean, val missingFields: List<MissingDataField>, val expiresInMinutes: Long)
+    private data class PlannedForm(val asks: Boolean, val callerDataIncomplete: Boolean, val missingFields: List<MissingDataField>, val expiresInMinutes: Long)
 }

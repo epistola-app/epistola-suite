@@ -85,6 +85,10 @@ data class InteractiveGeneration(
  * The form of a request created with `interactive`, as the caller sees it (contract
  * `InteractiveGenerationDto` plus the item's `editedFields`).
  *
+ * @property callerDataIncomplete Whether the data as the caller sent it was incomplete at acceptance:
+ *   a required field missing or a value invalid. What the trigger `INCOMPLETE` asks on.
+ * @property asked Whether the form asked the person anything: with the trigger `ALWAYS`, or with
+ *   [callerDataIncomplete]. False for a request whose data was complete, which rendered at once.
  * @property url A fresh link to the form; set only while the request is awaiting input, and only by
  *   the reads that hand one out (acceptance and the job status, never a listing).
  * @property expiresAt When the request stops waiting for the person; null when nothing was asked.
@@ -96,6 +100,8 @@ data class InteractiveGeneration(
  */
 data class InteractiveState(
     val trigger: InteractiveTrigger,
+    val callerDataIncomplete: Boolean,
+    val asked: Boolean,
     val url: String?,
     val expiresAt: OffsetDateTime?,
     val missingFields: List<MissingDataField>,

@@ -49,6 +49,11 @@ CREATE TABLE generation_request_interactions (
     created_at      TIMESTAMPTZ NOT NULL,
     tenant_key      TENANT_KEY  NOT NULL,
     trigger         VARCHAR(16) NOT NULL CONSTRAINT chk_interactions_trigger CHECK (trigger IN ('INCOMPLETE', 'ALWAYS')),
+    -- Whether the data as the caller sent it was incomplete when the request was accepted: a required
+    -- field missing or a value invalid, as the analysis found. What the trigger INCOMPLETE asks on.
+    caller_data_incomplete BOOLEAN NOT NULL,
+    -- Whether the form asked the person anything. Computed, so it never contradicts the two above.
+    asked           BOOLEAN     GENERATED ALWAYS AS (trigger = 'ALWAYS' OR caller_data_incomplete) STORED,
     -- When the request stops waiting for the person (application time); NULL when nothing was asked.
     -- Links to the form are short-lived signed codes, nothing of them is stored here.
     expires_at      TIMESTAMPTZ,
@@ -68,7 +73,9 @@ CREATE TABLE generation_request_interactions (
     -- anyone else who may read the job sees it without one. NULL when nothing authenticated asked,
     -- and then nobody gets a link that way.
     requested_by    TEXT,
-    PRIMARY KEY (request_id, created_at)
+    PRIMARY KEY (request_id, created_at),
+    -- A wait has an end exactly when the form asks.
+    CONSTRAINT chk_interactions_expires_when_asked CHECK ((expires_at IS NOT NULL) = asked)
 ) PARTITION BY RANGE (created_at);
 
 -- The form page finds its request by id (the link's path), without knowing its partition: the

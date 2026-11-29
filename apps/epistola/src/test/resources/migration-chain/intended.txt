@@ -2831,8 +2831,11 @@ $$
     nonce character(22) NOT NULL
 )
 + CREATE TABLE public.generation_request_interactions (
+    CONSTRAINT chk_interactions_expires_when_asked CHECK (((expires_at IS NOT NULL) = asked)),
     CONSTRAINT chk_interactions_trigger CHECK (((trigger)::text = ANY ((ARRAY['INCOMPLETE'::character varying, 'ALWAYS'::character varying])::text[]))),
+    asked boolean GENERATED ALWAYS AS ((((trigger)::text = 'ALWAYS'::text) OR caller_data_incomplete)) STORED,
     caller_data jsonb NOT NULL,
+    caller_data_incomplete boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     edited_fields jsonb,
     expires_at timestamp with time zone,
