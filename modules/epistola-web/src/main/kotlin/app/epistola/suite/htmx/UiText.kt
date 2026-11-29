@@ -4,6 +4,8 @@
 
 package app.epistola.suite.htmx
 
+import app.epistola.suite.i18n.EnumLabels
+import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.i18n.Translator
 import java.util.Locale
 
@@ -43,6 +45,12 @@ class UiText(val key: String, vararg args: Any?) {
     companion object {
         /** [text] as it is, for a value that is data rather than words (a name, a message the domain wrote); say it in a [UiText] argument or alone. */
         fun verbatim(text: String): UiText = UiText("ep.common.verbatim", text)
+
+        /** The label of an enum constant declared [ShownOnScreen] (`ep.label.<Enum>.<CONSTANT>`). */
+        fun label(value: Enum<*>): UiText = UiText(EnumLabels.key(value))
+
+        /** The longer text beside that label (`….explanation`). */
+        fun explanation(value: Enum<*>): UiText = UiText(EnumLabels.explanationKey(value))
 
         /** Names as a sentence reads them: "Letters", "Letters and Invoices", "Letters, Invoices and Memos". */
         fun names(names: List<String>): UiText = when (names.size) {
