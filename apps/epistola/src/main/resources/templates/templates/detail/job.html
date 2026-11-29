@@ -94,7 +94,7 @@
                             <code th:text="${job.environment}">staging</code>
                         </th:block>
                         <th:block th:if="${job.draftLabel == null and job.environment == null}">
-                            <th:block th:text="#{ep.app.templates.release}">Release</th:block> <strong th:text="${job.releaseVersion}">1.0.0</strong><!--/* utext: a message without arguments, written by us, and with an apostrophe that th:text would escape (&#39;), which a test reads raw. */--><th:block th:utext="#{ep.app.templates.renders-latest}">, the catalog's latest</th:block>
+                            <th:block th:text="#{ep.app.templates.release}">Release</th:block> <strong th:text="${job.releaseVersion}">1.0.0</strong><th:block th:text="#{ep.app.templates.renders-latest}">, the catalog's latest</th:block>
                         </th:block>
                     </dd>
                     <dt th:text="#{ep.app.templates.requested}">Requested</dt>
