@@ -26,12 +26,12 @@ class SupportNavContributor(
 ) : NavContributor {
 
     override fun groups(context: UiRequestContext): List<NavGroup> = listOf(
-        NavGroup(key = GROUP_KEY, label = "Support", order = 80, testId = "nav-dropdown-support"),
+        NavGroup(key = GROUP_KEY, label = "ep.support.nav.group", order = 80, testId = "nav-dropdown-support"),
     )
 
     override fun items(context: UiRequestContext): List<NavItem> {
         if (!properties.enabled || !context.hasPermission(Permission.TENANT_SETTINGS)) return emptyList()
-        return listOf(NavItem(GROUP_KEY, OVERVIEW_SECTION, "Overview", "support", order = 0))
+        return listOf(NavItem(GROUP_KEY, OVERVIEW_SECTION, "ep.support.nav.overview", "support", order = 0))
     }
 
     companion object {

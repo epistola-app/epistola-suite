@@ -8,6 +8,9 @@ import app.epistola.suite.api.v1.ApiProblemType
 import app.epistola.suite.api.v1.ApiProblemTypes
 import app.epistola.suite.api.v1.UiProblemTypes
 import app.epistola.suite.api.v1.problemInstance
+import app.epistola.suite.i18n.ErrorTexts
+import app.epistola.suite.i18n.Translator
+import app.epistola.suite.validation.ValidationException
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -17,8 +20,10 @@ import org.springframework.core.annotation.Order
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import org.springframework.web.servlet.LocaleResolver
 import tools.jackson.databind.ObjectMapper
 import java.sql.SQLException
+import java.util.Locale
 
 /**
  * Catches all exceptions from UI request processing and translates them into
@@ -42,6 +47,9 @@ import java.sql.SQLException
 @Order(Ordered.LOWEST_PRECEDENCE)
 class UiExceptionFilter(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
+    private val errorTexts: ErrorTexts,
+    private val localeResolver: LocaleResolver,
 ) : OncePerRequestFilter() {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -58,7 +66,8 @@ class UiExceptionFilter(
         try {
             filterChain.doFilter(request, response)
         } catch (ex: Exception) {
-            val error = resolve(ex)
+            // This filter runs outside the dispatcher, so the request's language is resolved here.
+            val error = resolve(ex, localeResolver.resolveLocale(request))
             if (wantsProblemDetail(request)) {
                 // RFC 9457 problem+json — same `type` URI as the REST API, no stacktrace.
                 response.status = error.status
@@ -85,7 +94,7 @@ class UiExceptionFilter(
      * domain module. The status is the one this UI surface has historically returned
      * (e.g. read-only catalog → 403), independent of the type's canonical REST status.
      */
-    private fun resolve(ex: Throwable): UiError {
+    private fun resolve(ex: Throwable, locale: Locale): UiError {
         // Safety net (#608): an over-length value that slipped past validation and hit a
         // VARCHAR(n) column throws a PostgreSQL string-truncation (SQLSTATE 22001). Map it
         // to a 400 so it never renders as an opaque 500. 22001 carries no column info, so
@@ -93,64 +102,72 @@ class UiExceptionFilter(
         // full chain (not the unwrapped leaf) so the SQLException is found wherever it sits.
         findSqlState(ex, "22001")?.let { truncation ->
             log.warn("Over-length input rejected by the database (SQLSTATE 22001) reason=\"{}\"", truncation.message)
-            return UiError(400, ApiProblemTypes.BAD_REQUEST, "A value you entered is too long.")
+            return UiError(400, ApiProblemTypes.BAD_REQUEST, translator.t(locale, "ep.app.error.value-too-long"))
         }
         // A NUL character (`\u0000`) in a value: PostgreSQL stores none in text (SQLSTATE 22021,
         // "invalid byte sequence"). The input is wrong, not the server, as on the REST API.
         findSqlState(ex, "22021")?.let { encoding ->
             log.warn("Input the database cannot store rejected (SQLSTATE 22021) reason=\"{}\"", encoding.message)
-            return UiError(400, ApiProblemTypes.BAD_REQUEST, "A value you entered contains a character that cannot be stored.")
+            return UiError(400, ApiProblemTypes.BAD_REQUEST, translator.t(locale, "ep.app.error.value-not-storable"))
         }
         val cause = unwrap(ex)
         return when (cause::class.simpleName) {
             "TenantAccessDeniedException" -> {
                 log.warn("Tenant access denied reason=\"{}\"", cause.message)
-                UiError(403, ApiProblemTypes.FORBIDDEN, "You don't have access to this tenant.")
+                UiError(403, ApiProblemTypes.FORBIDDEN, translator.t(locale, "ep.app.error.tenant-access-denied"))
             }
 
             "PermissionDeniedException" -> {
                 log.warn("Permission denied reason=\"{}\"", cause.message)
-                UiError(403, ApiProblemTypes.FORBIDDEN, "You don't have permission to perform this action.")
+                UiError(403, ApiProblemTypes.FORBIDDEN, translator.t(locale, "ep.app.error.permission-denied"))
             }
 
             "PlatformAccessDeniedException" -> {
                 log.warn("Platform access denied reason=\"{}\"", cause.message)
-                UiError(403, ApiProblemTypes.FORBIDDEN, "This action requires platform administrator access.")
+                UiError(403, ApiProblemTypes.FORBIDDEN, translator.t(locale, "ep.app.error.platform-access-denied"))
             }
 
             "ValidationException" -> {
                 // Command validation that a handler chose not to catch and re-render: the input
                 // was wrong, not the server. Without this it would surface as an opaque 500.
                 log.warn("Validation failed on UI request reason=\"{}\"", cause.message)
-                UiError(400, ApiProblemTypes.BAD_REQUEST, cause.message ?: "The request is invalid.")
+                UiError(400, ApiProblemTypes.BAD_REQUEST, (cause as? ValidationException)?.let { errorTexts.of(it, locale) } ?: cause.message ?: translator.t(locale, "ep.app.error.request-invalid"))
             }
 
             "CatalogReleaseNotFoundException" -> {
                 log.warn("Catalog version not found reason=\"{}\"", cause.message)
-                UiError(404, UiProblemTypes.CATALOG_VERSION_NOT_FOUND, cause.message ?: "The catalog has no such release or draft.")
+                UiError(404, UiProblemTypes.CATALOG_VERSION_NOT_FOUND, byCode(UiProblemTypes.CATALOG_VERSION_NOT_FOUND, cause, "The catalog has no such release or draft.", locale))
             }
 
             "CatalogReleaseIsReleasedException" -> {
                 log.warn("Write to a released catalog version reason=\"{}\"", cause.message)
-                UiError(409, UiProblemTypes.CATALOG_VERSION_RELEASED, cause.message ?: "This release is published and cannot change.")
+                UiError(409, UiProblemTypes.CATALOG_VERSION_RELEASED, byCode(UiProblemTypes.CATALOG_VERSION_RELEASED, cause, "This release is published and cannot change.", locale))
             }
 
             "CatalogReleaseHeldException" -> {
                 log.warn("Discarding a draft refused reason=\"{}\"", cause.message)
-                UiError(409, UiProblemTypes.CATALOG_VERSION_HELD, cause.message ?: "The draft holds what something else uses.")
+                UiError(409, UiProblemTypes.CATALOG_VERSION_HELD, byCode(UiProblemTypes.CATALOG_VERSION_HELD, cause, "The draft holds what something else uses.", locale))
             }
 
             "CatalogReadOnlyException" -> {
                 log.warn("Catalog read-only reason=\"{}\"", cause.message)
-                UiError(403, ApiProblemTypes.CATALOG_READ_ONLY, cause.message ?: "This catalog is read-only.")
+                UiError(403, ApiProblemTypes.CATALOG_READ_ONLY, byCode(ApiProblemTypes.CATALOG_READ_ONLY, cause, "This catalog is read-only.", locale))
             }
 
             else -> {
                 log.error("Unhandled exception on UI request exception={} reason=\"{}\"", cause::class.simpleName, cause.message, cause)
-                UiError(500, ApiProblemTypes.INTERNAL_ERROR, "An unexpected error occurred.")
+                UiError(500, ApiProblemTypes.INTERNAL_ERROR, translator.t(locale, "ep.app.error.unexpected"))
             }
         }
     }
+
+    /**
+     * The detail of a known error with a problem type of its own: `ep.error.<problem code>` in
+     * [locale] when a language translates it, else the exception's English message (or
+     * [defaultEnglish]), as before. A translation of these has no values to show, since the
+     * exception carries none apart from its English text.
+     */
+    private fun byCode(type: ApiProblemType, cause: Throwable, defaultEnglish: String, locale: Locale): String = errorTexts.ofCode(type.code, locale, cause.message ?: defaultEnglish)
 
     /**
      * The PostgreSQL error with [sqlState] in the failure chain, or null if there is none: 22001

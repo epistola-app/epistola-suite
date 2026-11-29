@@ -369,6 +369,13 @@ epistola:
   # valid values are entries of the bundled `system.bcp-47` code list.
   i18n:
     default-locale: "en-US"
+    # The language of the interface (ADR 0055), not of documents: what people may choose in the
+    # language switch, and what everyone else starts in. A Dutch installation sets default-locale: nl.
+    # Every entry needs bundles on the classpath and default-locale must be one of them, or the
+    # application refuses to start.
+    ui:
+      locales: [en, nl]
+      default-locale: en
 
   # Public release metadata check: anonymous, matched against the running version locally.
   version-check:

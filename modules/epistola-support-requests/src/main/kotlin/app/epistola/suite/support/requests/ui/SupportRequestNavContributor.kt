@@ -26,7 +26,7 @@ class SupportRequestNavContributor : NavContributor {
         val available = ResolveAvailableFeatures(context.tenantKey).query()
         return buildList {
             if (available[KnownFeatures.SUPPORT_REQUESTS] == true) {
-                add(NavItem(SupportNavContributor.GROUP_KEY, "requests", "Support requests", "support/requests", order = 10))
+                add(NavItem(SupportNavContributor.GROUP_KEY, "requests", "ep.support-requests.nav.requests", "support/requests", order = 10))
             }
         }
     }

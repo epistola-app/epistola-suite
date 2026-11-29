@@ -6,10 +6,14 @@ package app.epistola.suite.htmx.nav
 
 import app.epistola.suite.features.KnownFeatures.FeatureStage
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.i18n.Translator
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
-/** A nav item as rendered by the shell template. The href is built from [pathSuffix]. */
+/**
+ * A nav item as rendered by the shell template. The href is built from [pathSuffix]; [label] is
+ * already text in the request's language (a contributor hands over a key, resolved here).
+ */
 data class NavItemView(
     val sectionKey: String,
     val label: String,
@@ -45,6 +49,7 @@ data class NavModel(
 @Component
 class NavMenuAggregator(
     private val contributors: List<NavContributor>,
+    private val translator: Translator,
 ) {
     fun build(context: UiRequestContext, requestPath: String): NavModel {
         val ctx = context
@@ -73,7 +78,7 @@ class NavMenuAggregator(
                     .map {
                         NavItemView(
                             sectionKey = it.sectionKey,
-                            label = it.label,
+                            label = translator.t(it.label),
                             pathSuffix = it.pathSuffix,
                             active = it.sectionKey == activeSection,
                             stage = it.stage,
@@ -82,7 +87,7 @@ class NavMenuAggregator(
                     }
                 NavGroupView(
                     key = decl.key,
-                    label = decl.label,
+                    label = translator.t(decl.label),
                     testId = decl.testId,
                     items = views,
                     active = views.any { it.active },

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!--/* The language switch (ADR 0055 §5). Posts to /ui/locale, which writes the session and refreshes
+           the page. Each language is named in itself ("Nederlands"), without keys. Rendered only when the
+           installation offers more than one language. */-->
+    <form th:fragment="menu" th:if="${#languages.hasChoice()}" th:action="@{/ui/locale}" method="post"
+          class="ws-menu-form" data-testid="language-switch" role="group" th:attr="aria-label=#{ep.common.language.switch}">
+        <div class="ws-menu-sep"></div>
+        <div class="ws-menu-label" th:text="#{ep.common.language.label}">Language</div>
+        <button th:each="language : ${#languages.offered()}" type="submit" name="locale" th:value="${language.tag}"
+                th:lang="${language.tag}" class="app-nav-dropdown-item ws-menu-item" role="menuitem"
+                th:classappend="${language.current} ? 'active' : ''"
+                th:attr="aria-current=${language.current} ? 'true' : null,data-testid=${'language-option-' + language.tag}"
+                th:text="${language.name}">English</button>
+    </form>
+
+    <form th:fragment="login" th:if="${#languages.hasChoice()}" th:action="@{/ui/locale}" method="post"
+          data-testid="language-switch" role="group" th:attr="aria-label=#{ep.common.language.switch}"
+          style="display: flex; gap: var(--ep-space-2); align-items: center; justify-content: center; margin-top: var(--ep-space-6);">
+        <span th:text="#{ep.common.language.label}">Language</span>
+        <button th:each="language : ${#languages.offered()}" type="submit" name="locale" th:value="${language.tag}"
+                th:lang="${language.tag}" class="ep-btn ep-btn-sm"
+                th:classappend="${language.current} ? 'ep-btn-primary' : 'ep-btn-outline'"
+                th:attr="aria-current=${language.current} ? 'true' : null,data-testid=${'language-option-' + language.tag}"
+                th:text="${language.name}">English</button>
+    </form>
+</body>
+</html>

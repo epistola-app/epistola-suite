@@ -208,6 +208,8 @@ class SecurityConfig(
                     // separate port in prod — so they never reach this chain.
                     .requestMatchers("/livez", "/readyz").permitAll()
                     .requestMatchers("/login", "/login-popup-success", "/error", "/errors/**").permitAll()
+                    // The language switch is on the login page too (ADR 0055).
+                    .requestMatchers(org.springframework.http.HttpMethod.POST, "/ui/locale").permitAll()
                     .requestMatchers("/css/**", "/js/**", "/fonts/**", "/images/**", "/design-system/**", "/favicon.ico").permitAll()
                 // OAuth2 endpoints need to be public when OAuth2 is enabled
                 if (oauth2) {

@@ -32,7 +32,11 @@ interface NavContributor {
     fun items(context: UiRequestContext): List<NavItem>
 }
 
-/** A dropdown group: stable identity ([key]) plus display [label] and [order]. */
+/**
+ * A dropdown group: stable identity ([key]) plus display [label] and [order]. The [label] is a
+ * message key in the contributing module's bundle (`ep.<bundle>.nav.…`), resolved when the menu
+ * renders (ADR 0055).
+ */
 data class NavGroup(
     val key: String,
     val label: String,
@@ -47,6 +51,7 @@ data class NavItem(
     val groupKey: String,
     /** Unique active-highlight key, e.g. "feedback". Also used to build the item `data-testid`. */
     val sectionKey: String,
+    /** A message key in the contributing module's bundle (`ep.<bundle>.nav.…`), resolved when the menu renders. */
     val label: String,
     /** Path under `/tenants/{id}/`, e.g. "feedback" or "code-lists". */
     val pathSuffix: String,

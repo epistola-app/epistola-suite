@@ -20,6 +20,6 @@ import org.springframework.stereotype.Component
 class AuditNavContributor : NavContributor {
     override fun items(context: UiRequestContext): List<NavItem> {
         if (!context.hasPermission(Permission.AUDIT_VIEW)) return emptyList()
-        return listOf(NavItem("operations", "audit", "Audit", "audit", 47))
+        return listOf(NavItem("operations", "audit", "ep.audit.nav.audit", "audit", 47))
     }
 }
