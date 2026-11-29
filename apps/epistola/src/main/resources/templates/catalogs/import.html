@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The import-catalog-from-ZIP dialog. Rendered two ways off CatalogHandler:
@@ -30,7 +30,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='import-catalog-dialog',
-            title='Import catalog from ZIP',
+            title=#{ep.app.catalogs.import-catalog-from-zip},
             closeUrl=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
             content=~{::import-form})}"></div>
     </th:block>
@@ -45,22 +45,22 @@
                  schema/migration fragments never touch <input type=file>. -->
             <div id="import-error"></div>
             <div class="form-group">
-                <label class="ep-label" for="import-file">ZIP file</label>
+                <label class="ep-label" for="import-file" th:text="#{ep.app.catalogs.zip-file}">ZIP file</label>
                 <input type="file" id="import-file" name="file" class="ep-input"
                        accept=".zip,application/zip" required />
             </div>
-            <p class="form-hint" data-testid="catalog-import-hint">Installs the release in this file beside the catalog's others. If you have changed the catalog here, merge the release into your next release afterwards.</p>
+            <p class="form-hint" data-testid="catalog-import-hint" th:text="#{ep.app.catalogs.installs-the-release-in-this-file}">Installs the release in this file beside the catalog's others. If you have changed the catalog here, merge the release into your next release afterwards.</p>
             <!-- Alpha: the other way to get a release, offered when a registry is configured. -->
             <p th:if="${registryInstallAvailable}" class="form-hint" data-testid="import-registry-hint">
-                No file? <a href="#" th:hx-get="@{/tenants/{tenantId}/catalogs/registry(tenantId=${tenantId})}"
+                <th:block th:text="#{ep.app.catalogs.no-file}">No file?</th:block> <a href="#" th:hx-get="@{/tenants/{tenantId}/catalogs/registry(tenantId=${tenantId})}"
                             hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
-                            data-testid="import-registry-open">Get a release from a registry</a> instead.
+                            data-testid="import-registry-open" th:text="#{ep.app.catalogs.get-a-release-from-a-registry}">Get a release from a registry</a> <th:block th:text="#{ep.app.catalogs.instead}">instead.</th:block>
             </p>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="import-catalog-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-import-submit">Import</button>
+                    data-close-dialog="import-catalog-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-import-submit" th:text="#{ep.app.catalogs.import}">Import</button>
         </div>
     </form>
 
@@ -95,10 +95,10 @@
         <div class="alert alert-warning">
             <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
             <div>
-                <div class="alert-title">Update available</div>
+                <div class="alert-title" th:text="#{ep.app.catalogs.update-available}">Update available</div>
                 <p style="margin: var(--ep-space-1) 0 0;">
-                    This catalog is at schema version <span th:text="${fromSchemaVersion}">2</span>.
-                    Importing will update it to version <span th:text="${toSchemaVersion}">5</span>.
+                    <th:block th:text="#{ep.app.catalogs.schema-at(${fromSchemaVersion})}">This catalog is at schema version 2.</th:block>
+                    <th:block th:text="#{ep.app.catalogs.schema-update-to(${toSchemaVersion})}">Importing will update it to version 5.</th:block>
                 </p>
                 <ul th:if="${migrationNotices != null and !migrationNotices.isEmpty()}"
                     style="margin: var(--ep-space-2) 0 0; padding-left: var(--ep-space-5);">
@@ -111,7 +111,7 @@
                 <input th:if="${namespace != null}" type="hidden" name="namespace" th:value="${namespace}">
                 <button type="submit" name="confirmMigration" value="true"
                         class="ep-btn ep-btn-primary ep-btn-sm" style="margin-top: var(--ep-space-2);"
-                        th:text="'Import and update to v' + ${toSchemaVersion}">Import and update</button>
+                        th:text="#{ep.app.catalogs.import-and-update-to-v-0(${toSchemaVersion})}">Import and update</button>
             </div>
         </div>
     </th:block>
@@ -125,24 +125,24 @@
         <div class="alert alert-warning" data-testid="import-name-required">
             <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
             <div>
-                <div class="alert-title">Name this catalog</div>
-                <p style="margin: var(--ep-space-1) 0 0;">
+                <div class="alert-title" th:text="#{ep.app.catalogs.name-this-catalog}">Name this catalog</div>
+                <p style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.this-archive-is-from-before-catalogs}">
                     This archive is from before catalogs named their registry and namespace. Say under
                     which name to install it; it keeps that name wherever its releases go. Importing
                     also updates it to the current catalog format.
                 </p>
                 <div class="form-group" style="margin-top: var(--ep-space-2);">
-                    <label class="ep-label" for="import-registry">Registry</label>
+                    <label class="ep-label" for="import-registry" th:text="#{ep.app.catalogs.registry}">Registry</label>
                     <input type="text" id="import-registry" name="registry" class="ep-input" required
                            maxlength="253" th:value="${registry}" data-testid="import-registry">
                 </div>
                 <div class="form-group">
-                    <label class="ep-label" for="import-namespace">Namespace</label>
+                    <label class="ep-label" for="import-namespace" th:text="#{ep.app.catalogs.namespace}">Namespace</label>
                     <input type="text" id="import-namespace" name="namespace" class="ep-input" required
                            minlength="3" maxlength="63" th:value="${namespace}" data-testid="import-namespace">
                 </div>
                 <button type="submit" name="confirmMigration" value="true"
-                        class="ep-btn ep-btn-primary ep-btn-sm" data-testid="import-name-submit">Import under this name</button>
+                        class="ep-btn ep-btn-primary ep-btn-sm" data-testid="import-name-submit" th:text="#{ep.app.catalogs.import-under-this-name}">Import under this name</button>
             </div>
         </div>
     </th:block>

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Catalogs',
+            pageTitle=#{ep.app.catalogs.catalogs},
             actions=~{::catalog-list-actions}
         )}"></div>
 
-        <div class="alert alert-success" th:if="${saved}" data-testid="alert-success">
+        <div class="alert alert-success" th:if="${saved}" data-testid="alert-success" th:text="#{ep.app.catalogs.catalog-settings-updated-successfully}">
             Catalog settings updated successfully.
         </div>
         <div class="alert alert-error" th:if="${error != null}" th:text="${error}"></div>
@@ -25,12 +25,12 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='book-open', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No catalogs yet</div>
-            <div class="empty-state-description">Create a catalog for your own templates, themes and more, or install one from a source or a file.</div>
+            <div class="empty-state-title" th:text="#{ep.app.catalogs.no-catalogs-yet}">No catalogs yet</div>
+            <div class="empty-state-description" th:text="#{ep.app.catalogs.create-a-catalog-for-your-own}">Create a catalog for your own templates, themes and more, or install one from a source or a file.</div>
         </div>
 
         <div th:if="${!catalogs.isEmpty()}"
-             class="ep-table-scroll" role="region" aria-label="Catalogs table" tabindex="0"
+             class="ep-table-scroll" role="region" aria-label="Catalogs table" th:aria-label="#{ep.app.catalogs.catalogs-table}" tabindex="0"
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
@@ -43,11 +43,11 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>ID</th>
-                    <th>Editing</th>
-                    <th>Version</th>
-                    <th>Last modified</th>
+                    <th th:text="#{ep.app.catalogs.name}">Name</th>
+                    <th th:text="#{ep.app.catalogs.id}">ID</th>
+                    <th th:text="#{ep.app.catalogs.editing}">Editing</th>
+                    <th th:text="#{ep.app.catalogs.version}">Version</th>
+                    <th th:text="#{ep.app.catalogs.last-modified}">Last modified</th>
                     <th></th>
                 </tr>
             </thead>
@@ -60,7 +60,7 @@
                     <td th:title="${catalog.id}"><code th:text="${catalog.id}" style="font-size: var(--ep-text-xs); color: var(--ep-muted-foreground);"></code></td>
                     <td>
                         <!--/* Whether it can be changed here, not where its releases come from (ADR 0032). */-->
-                        <span th:if="${catalogEditing.editable(catalog)}" class="badge badge-info" data-testid="catalog-list-editable">Can be changed</span>
+                        <span th:if="${catalogEditing.editable(catalog)}" class="badge badge-info" data-testid="catalog-list-editable" th:text="#{ep.app.catalogs.can-be-changed}">Can be changed</span>
                         <span th:unless="${catalogEditing.editable(catalog)}" class="badge badge-default" data-testid="catalog-list-read-only"
                               th:text="${catalogEditing.readOnlyLabel(catalog)}">Supplied by Epistola</span>
                     </td>
@@ -71,9 +71,9 @@
                                 <span th:text="'v' + ${highest}"></span>
                                 <span th:if="${row.pendingChanges}"
                                       class="text-muted"
-                                      th:title="'Working copy changed since the last release — Export will download v' + ${highest} + '-dev'">· pending changes</span>
+                                      th:title="#{ep.app.catalogs.working-copy-changed-since-the-last(${highest})}" th:text="#{ep.app.catalogs.pending-changes}">· pending changes</span>
                             </th:block>
-                            <span th:unless="${highest}" class="text-muted">Not published yet</span>
+                            <span th:unless="${highest}" class="text-muted" th:text="#{ep.app.catalogs.not-published-yet}">Not published yet</span>
                         </th:block>
                         <!--/* With a source: what it is on, and whether the source offers something newer. */-->
                         <th:block th:if="${catalog.hasSource}"
@@ -92,25 +92,25 @@
                         <button type="button" th:if="${catalog.id != 'system'}"
                                 class="ep-btn ep-btn-outline ep-btn-sm" data-testid="catalog-row-export"
                                 th:hx-get="@{|/tenants/${tenantId}/catalogs/${address}/export-check|}"
-                                hx-target="#export-dialog-container" hx-swap="innerHTML">Export</button>
+                                hx-target="#export-dialog-container" hx-swap="innerHTML" th:text="#{ep.app.catalogs.export}">Export</button>
                         <button type="button" th:if="${catalogEditing.editable(catalog)}"
                                 class="ep-btn ep-btn-outline ep-btn-sm" data-testid="catalog-row-publish"
                                 th:hx-get="@{|/tenants/${tenantId}/catalogs/${address}/release|}"
-                                hx-target="#release-dialog-container" hx-swap="innerHTML">Publish…</button>
+                                hx-target="#release-dialog-container" hx-swap="innerHTML" th:text="#{ep.app.catalogs.publish}">Publish…</button>
                         <button type="button"
                                 th:if="${catalog.hasSource and !#strings.startsWith(catalog.sourceUrl, 'oci:')}"
                                 class="ep-btn ep-btn-outline ep-btn-sm" data-testid="catalog-row-check-updates"
                                 th:hx-get="@{|/tenants/${tenantId}/catalogs/${address}/upgrade-check|}"
-                                th:attr="hx-target=${'#catver-' + catalog.namespace + '--' + catalog.id}" hx-swap="innerHTML">Check for updates</button>
+                                th:attr="hx-target=${'#catver-' + catalog.namespace + '--' + catalog.id}" hx-swap="innerHTML" th:text="#{ep.app.catalogs.check-for-updates}">Check for updates</button>
                         <!--/* Deleting needs CATALOG_MANAGE (DeleteCatalog); nobody else is offered it. */-->
                         <button type="button" th:if="${auth.has('CATALOG_MANAGE')}"
                                 class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="catalog-row-delete"
                                 th:disabled="${catalog.id == 'system'}"
-                                th:title="${catalog.id == 'system'} ? 'The system catalog cannot be deleted: the suite installs it in every tenant' : null"
-                                th:attr="data-confirm-message='Delete catalog &quot;' + ${catalog.name} + '&quot;, every release of it and ALL its resources (templates, themes, stencils, attributes, assets)? This cannot be undone.'"
-                                data-confirm-title="Delete catalog"
+                                th:title="${catalog.id == 'system'} ? #{ep.app.catalogs.the-system-catalog-cannot-be-deleted} : null"
+                                th:attr="data-confirm-message=#{ep.app.catalogs.delete-catalog-0-every-release-of(${catalog.name})}"
+                                data-confirm-title="Delete catalog" th:data-confirm-title="#{ep.app.catalogs.delete-catalog}"
                                 th:data-confirm-url="@{|/tenants/${tenantId}/catalogs/${address}/delete|}"
-                                data-confirm-target="#catalog-list">Delete</button>
+                                data-confirm-target="#catalog-list" th:text="#{ep.app.catalogs.delete}">Delete</button>
                     </td>
                 </tr>
             </tbody>
@@ -153,7 +153,7 @@
                left, the choices on the right; one column on a narrow screen. */-->
         <dialog id="release-dialog" class="ep-dialog release-dialog" data-dialog="form" aria-labelledby="release-dialog-title">
             <div class="ep-dialog-header">
-                <h3 id="release-dialog-title" th:text="'Publish ' + ${readiness.drafts.catalogName}">Publish Letters</h3>
+                <h3 id="release-dialog-title" th:text="#{ep.app.catalogs.publish-0(${readiness.drafts.catalogName})}">Publish Letters</h3>
                 <p th:if="${!readiness.nothingToPublish and readiness.changeSummary != null}" class="release-dialog-summary"
                    data-testid="publish-summary" th:text="${readiness.changeSummary} + '.'">16 changes: 13 added, 3 changed.</p>
             </div>
@@ -166,8 +166,7 @@
                            gets — picked for them from the kind of change. Ready marks are set as part
                            of publishing; only what publishing cannot do itself stops it, in a sentence. */-->
                     <p th:if="${readiness.nothingToPublish}" data-testid="publish-nothing">
-                        Nothing has changed since <span th:text="'v' + ${status.latestVersion}">v1.0.0</span> was published,
-                        so there is nothing to publish.
+                        <th:block th:text="#{ep.app.catalogs.nothing-to-publish(${'v' + status.latestVersion})}">Nothing has changed since v1.0.0 was published, so there is nothing to publish.</th:block>
                     </p>
 
                     <th:block th:unless="${readiness.nothingToPublish}">
@@ -175,21 +174,21 @@
                     <div th:if="${readiness.publishBlocked}" class="alert alert-warning" data-testid="release-blocked">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
                         <div>
-                            <div class="alert-title">This cannot be published yet</div>
+                            <div class="alert-title" th:text="#{ep.app.catalogs.this-cannot-be-published-yet}">This cannot be published yet</div>
                             <p th:if="${readiness.namespaceRefusal != null}" style="margin: var(--ep-space-1) 0 0;"
                                data-testid="release-blocked-namespace" th:text="${readiness.namespaceRefusal}">
                                 This tenant does not hold the namespace acme (gemeente-x.nl); an administrator can grant it.</p>
                             <p th:if="${!readiness.unresolvedDependencies.isEmpty()}" style="margin: var(--ep-space-1) 0 0;"
                                data-testid="release-blocked-dependencies"
-                               th:text="'It uses ' + ${#strings.listJoin(readiness.unresolvedDependencies.![catalogKey], ', ')} + ', which has nothing published or in progress to use. Publish it first, or remove it under Dependencies.'">
+                               th:text="#{ep.app.catalogs.it-uses-0-which-has-nothing(${#strings.listJoin(readiness.unresolvedDependencies.![catalogKey], ', ')})}">
                                 It uses shared, which has no published release that fits yet. Publish that first.</p>
                             <p th:if="${!readiness.notReady.isEmpty() and !readiness.mayMarkReady}" style="margin: var(--ep-space-1) 0 0;"
-                               data-testid="release-blocked-resources">
+                               data-testid="release-blocked-resources" th:text="#{ep.app.catalogs.some-changes-still-have-to-be}">
                                 Some changes still have to be marked ready by a content author.
                             </p>
                             <p th:each="borrowed : ${readiness.blockingBorrowed}" style="margin: var(--ep-space-1) 0 0;"
                                data-testid="release-blocked-borrowed"
-                               th:text="'It uses ' + ${#strings.listJoin(borrowed.uses.![name ?: key], ', ')} + ' from ' + ${borrowed.name} + ', which is not among its dependencies. Add ' + ${borrowed.name} + ' under Dependencies.'">
+                               th:text="#{ep.app.catalogs.it-uses-0-from-1-which(${#strings.listJoin(borrowed.uses.![name ?: key], ', ')},${borrowed.name},${borrowed.name})}">
                                 It uses Plain from Forms, which is not among its dependencies.</p>
                         </div>
                     </div>
@@ -198,13 +197,13 @@
                     <!--/* What this release is, first: its number and what it means for what is connected,
                            then what needs a look or a confirmation, then the changes themselves. */-->
                     <p th:if="${readiness.publishVersion != null}" data-testid="publish-version">
-                        It will be published as <strong th:text="'v' + ${releaseVersion}">v1.1.0</strong>.
+                        <th:block th:text="#{ep.app.catalogs.will-be-published-as}">It will be published as</th:block> <strong th:text="'v' + ${releaseVersion}">v1.1.0</strong>.
                     </p>
 
-                    <p th:if="${readiness.impact != null and readiness.impact.name() == 'ADDITIVE'}" data-testid="publish-impact-additive">
+                    <p th:if="${readiness.impact != null and readiness.impact.name() == 'ADDITIVE'}" data-testid="publish-impact-additive" th:text="#{ep.app.catalogs.adds-new-things-everything-that-works}">
                         Adds new things. Everything that works with the current release keeps working.
                     </p>
-                    <p th:if="${readiness.impact != null and readiness.impact.name() == 'NONE'}" data-testid="publish-impact-none">
+                    <p th:if="${readiness.impact != null and readiness.impact.name() == 'NONE'}" data-testid="publish-impact-none" th:text="#{ep.app.catalogs.only-corrections-everything-that-works-with}">
                         Only corrections. Everything that works with the current release keeps working.
                     </p>
 
@@ -212,12 +211,12 @@
                     <div th:unless="${readiness.mergedForPeople.isEmpty()}" class="alert alert-warning" data-testid="publish-merged">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
                         <div>
-                            <div class="alert-title">Merged content</div>
+                            <div class="alert-title" th:text="#{ep.app.catalogs.merged-content}">Merged content</div>
                             <p style="margin: var(--ep-space-1) 0 0;"
                                data-testid="publish-merged-names"
-                               th:text="'These were merged, review them: ' + ${#strings.listJoin(readiness.mergedForPeople.![name + ' (' + kind + ')'], ', ')} + '.'">
+                               th:text="#{ep.app.catalogs.these-were-merged-review-them-0(${#strings.listJoin(readiness.mergedForPeople.![name + ' (' + kind + ')'], ', ')})}">
                                 These were merged, review them: Brand (Theme).</p>
-                            <p th:if="${readiness.marksReadyOnPublish}" style="margin: var(--ep-space-1) 0 0;">
+                            <p th:if="${readiness.marksReadyOnPublish}" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.publishing-marks-them-ready-as-they}">
                                 Publishing marks them ready as they are now.</p>
                         </div>
                     </div>
@@ -225,8 +224,8 @@
                     <div th:if="${readiness.impact != null and readiness.impact.name() == 'BREAKING'}" class="alert alert-warning" data-testid="publish-impact-breaking">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
                         <div>
-                            <div class="alert-title">This can break what is connected to it</div>
-                            <p style="margin: var(--ep-space-1) 0 0;">
+                            <div class="alert-title" th:text="#{ep.app.catalogs.this-can-break-what-is-connected}">This can break what is connected to it</div>
+                            <p style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.systems-that-send-data-to-these}">
                                 Systems that send data to these templates, or catalogs that use this one, may need to change
                                 before this release is deployed:
                             </p>
@@ -239,11 +238,10 @@
                            one confirmation each, because the contract releases it only when each is
                            acknowledged (`acknowledgedBehind`). */-->
                     <div th:if="${readiness.hasDraft and !readiness.drafts.behind.isEmpty()}" class="form-group" data-testid="release-acknowledge-behind">
-                        <span class="ep-label">Published in between</span>
+                        <span class="ep-label" th:text="#{ep.app.catalogs.published-in-between}">Published in between</span>
                         <div th:each="release : ${readiness.drafts.behind}" style="margin-top: var(--ep-space-1);">
                             <p style="margin: 0;">
-                                <strong th:text="'v' + ${release.version}">v1.0.1</strong> was published after this draft started, and its
-                                changes are not in it<span th:unless="${release.changes.isEmpty()}"
+                                <strong th:text="'v' + ${release.version}">v1.0.1</strong> <th:block th:text="#{ep.app.catalogs.published-after-draft}">was published after this draft started, and its changes are not in it</th:block><span th:unless="${release.changes.isEmpty()}"
                                     th:text="': ' + ${#strings.listJoin(release.changes.![key], ', ')}"></span>.
                             </p>
                             <label style="display: flex; gap: var(--ep-space-2); margin-top: var(--ep-space-1);">
@@ -251,14 +249,14 @@
                                        th:value="${release.version}"
                                        th:checked="${acknowledgedBehind != null and acknowledgedBehind.contains(release.version)}"
                                        data-testid="release-acknowledge-behind-checkbox">
-                                <span>I have made these changes here too, or they are not needed</span>
+                                <span th:text="#{ep.app.catalogs.i-have-made-these-changes-here}">I have made these changes here too, or they are not needed</span>
                             </label>
                         </div>
                     </div>
 
                     <div class="form-group" data-testid="publish-changes">
-                        <span class="ep-label">What changes</span>
-                        <p th:if="${readiness.onlyOthersChanged}" style="margin: var(--ep-space-1) 0 0;" data-testid="publish-only-others">
+                        <span class="ep-label" th:text="#{ep.app.catalogs.what-changes}">What changes</span>
+                        <p th:if="${readiness.onlyOthersChanged}" style="margin: var(--ep-space-1) 0 0;" data-testid="publish-only-others" th:text="#{ep.app.catalogs.nothing-here-changed-itself-it-takes}">
                             Nothing here changed itself; it takes over changes from the catalogs it uses, below.
                         </p>
                         <th:block th:if="${!readiness.onlyOthersChanged}">
@@ -269,16 +267,16 @@
                                 </div>
                                 <ul class="release-change-list">
                                     <li th:each="change : ${group.changes}" data-testid="publish-change" th:switch="${change.state.name()}">
-                                        <span th:case="'NEW'" class="badge badge-info">Added</span>
-                                        <span th:case="'REMOVED'" class="badge badge-default">Removed</span>
-                                        <span th:case="*" class="badge badge-outline">Changed</span>
+                                        <span th:case="'NEW'" class="badge badge-info" th:text="#{ep.app.catalogs.added}">Added</span>
+                                        <span th:case="'REMOVED'" class="badge badge-default" th:text="#{ep.app.catalogs.removed}">Removed</span>
+                                        <span th:case="*" class="badge badge-outline" th:text="#{ep.app.catalogs.changed}">Changed</span>
                                         <strong th:text="${change.name}">Invoice</strong>
                                         <span th:if="${change.detail != null}" class="text-muted" th:text="'— ' + ${change.detail}">— locked to v1.0.0</span>
-                                        <span th:if="${change.mergedForReview}" class="badge badge-warning" data-testid="publish-change-merged">Merged, review before publishing</span>
+                                        <span th:if="${change.mergedForReview}" class="badge badge-warning" data-testid="publish-change-merged" th:text="#{ep.app.catalogs.merged-review-before-publishing}">Merged, review before publishing</span>
                                     </li>
                                 </ul>
                             </div>
-                            <p th:if="${readiness.changedForPeople.isEmpty() and status.latestVersion == null}" style="margin: var(--ep-space-1) 0 0;">
+                            <p th:if="${readiness.changedForPeople.isEmpty() and status.latestVersion == null}" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.everything-in-the-catalog-this-is}">
                                 Everything in the catalog: this is its first release.
                             </p>
                         </th:block>
@@ -288,27 +286,27 @@
                            renders them as they are now, and publishing publishes each of them first, as
                            numbered here (contract ADR 0002, releaseDependencies). */-->
                     <div th:unless="${readiness.publishedAlong.isEmpty()}" class="form-group" data-testid="publish-along">
-                        <span class="ep-label">Published with it</span>
+                        <span class="ep-label" th:text="#{ep.app.catalogs.published-with-it}">Published with it</span>
                         <p th:each="other : ${readiness.publishedAlong}" style="margin: var(--ep-space-1) 0 0;"
                            data-testid="publish-along-catalog" th:attr="data-catalog=${other.catalogKey}"
-                           th:text="${other.name} + ' is published too, as v' + ${other.nextNumber} + ': this uses its ' + ${other.draftName} + ', with ' + ${#strings.listJoin(other.unpublished.![name ?: key], ', ')} + ' not published yet.'">
+                           th:text="#{ep.app.catalogs.0-is-published-too-as-v(${other.name},${other.nextNumber},${other.draftName},${#strings.listJoin(other.unpublished.![name ?: key], ', ')})}">
                             Shared is published too, as v1.1.0: this uses its Next release, with Brand not published yet.</p>
                     </div>
 
                     <!--/* Declared by name, pinning nothing (the 2.0 upgrade declares what a 1.x catalog used): publishing
                            pins each to its latest version, or is refused while it has none. */-->
                     <div th:unless="${readiness.borrowing.pinnedAtRelease.isEmpty()}" class="form-group" data-testid="publish-pins">
-                        <span class="ep-label">Pinned when published</span>
+                        <span class="ep-label" th:text="#{ep.app.catalogs.pinned-when-published}">Pinned when published</span>
                         <p th:each="other : ${readiness.borrowing.pinnedAtRelease}" style="margin: var(--ep-space-1) 0 0;"
                            data-testid="publish-pins-catalog" th:attr="data-catalog=${other.catalogKey}"
-                           th:text="${other.latest != null} ? ('Pins ' + ${other.name} + ' v' + ${other.latest} + '.') : (${other.name} + ' has no published version yet: publish it first.')">
+                           th:text="${other.latest != null} ? #{ep.app.catalogs.pins(${other.name},${other.latest})} : #{ep.app.catalogs.no-published-version(${other.name})}">
                             Pins System v2.1.0.</p>
                     </div>
 
                     <!--/* A newer version that would break something used here: this stays on what it uses, and says why. */-->
                     <div th:each="other : ${readiness.borrowing.catalogs}" th:if="${other.newerDoesNotFit != null}" class="form-group"
                          data-testid="publish-newer-breaks" th:attr="data-catalog=${other.catalogKey}">
-                        <p style="margin: 0;" th:text="${other.name} + ' v' + ${other.newerDoesNotFit} + ' is published, but does not fit what this uses, so it stays on v' + ${other.release} + ':'">Shared v2.0.0 does not fit:</p>
+                        <p style="margin: 0;" th:text="#{ep.app.catalogs.0-v-1-is-published-but(${other.name},${other.newerDoesNotFit},${other.release})}">Shared v2.0.0 does not fit:</p>
                         <ul style="margin: var(--ep-space-1) 0 0; padding-left: var(--ep-space-4);">
                             <li th:each="b : ${other.newerBreaks}" th:text="${b.name ?: b.key} + ': ' + ${b.reason}">Footer: placeholder 'body' removed</li>
                         </ul>
@@ -320,62 +318,62 @@
                            version once it is published. Nothing is merged either way, so it says what
                            happens to the next release's own changes. */-->
                     <div th:if="${readiness.drafts.onParallelWork}" class="form-group" data-testid="publish-afterwards">
-                        <span class="ep-label">After publishing</span>
+                        <span class="ep-label" th:text="#{ep.app.catalogs.after-publishing}">After publishing</span>
                         <label style="display: flex; gap: var(--ep-space-2);">
                             <input type="radio" name="afterwards" value="stay" th:checked="${afterwards == 'stay'}" data-testid="publish-afterwards-stay">
-                            <span>Everyday work carries on in the next release, as now</span>
+                            <span th:text="#{ep.app.catalogs.everyday-work-carries-on-in-the}">Everyday work carries on in the next release, as now</span>
                         </label>
                         <label style="display: flex; gap: var(--ep-space-2);">
                             <input type="radio" name="afterwards" value="keep" th:checked="${afterwards == 'keep'}" data-testid="publish-afterwards-keep">
-                            <span>Everyday work continues from this release; keep the current next release as parallel work, named</span>
+                            <span th:text="#{ep.app.catalogs.everyday-work-continues-from-this-release}">Everyday work continues from this release; keep the current next release as parallel work, named</span>
                         </label>
                         <input type="text" name="keepAs" class="ep-input" maxlength="100" th:value="${keepAs}"
                                style="margin: var(--ep-space-1) 0 var(--ep-space-2) var(--ep-space-6); width: calc(100% - var(--ep-space-6));"
-                               aria-label="Name to keep the current next release under">
+                               aria-label="Name to keep the current next release under" th:aria-label="#{ep.app.catalogs.name-to-keep-the-current-next}">
                         <label style="display: flex; gap: var(--ep-space-2);">
                             <input type="radio" name="afterwards" value="discard" th:checked="${afterwards == 'discard'}" data-testid="publish-afterwards-discard">
-                            <span>Everyday work continues from this release; discard the current next release, with every change in it that is not published</span>
+                            <span th:text="#{ep.app.catalogs.everyday-work-continues-from-this-release-2}">Everyday work continues from this release; discard the current next release, with every change in it that is not published</span>
                         </label>
-                        <p class="form-hint">Changes are never merged: the next release's own changes stay in it, or go with it.</p>
+                        <p class="form-hint" th:text="#{ep.app.catalogs.changes-are-never-merged-the-next}">Changes are never merged: the next release's own changes stay in it, or go with it.</p>
                     </div>
 
                     <div class="form-group">
-                        <label class="ep-label" for="release-notes">What changed, in your words <span class="text-muted">(optional)</span></label>
+                        <label class="ep-label" for="release-notes"><th:block th:text="#{ep.app.catalogs.what-changed}">What changed, in your words</th:block> <span class="text-muted" th:text="#{ep.app.catalogs.optional}">(optional)</span></label>
                         <textarea id="release-notes" name="notes" class="ep-textarea" rows="3"
-                                  placeholder="For example: new address on the invoice letter"></textarea>
+                                  placeholder="For example: new address on the invoice letter" th:placeholder="#{ep.app.catalogs.for-example-new-address-on-the}"></textarea>
                     </div>
 
                     <!--/* Publish and make live in one go: the common case of changing a template and
                            having the application use it (PublishLiveChoice). */-->
                     <div th:if="${live.offer}" class="form-group" data-testid="publish-live">
-                        <span class="ep-label">Deploy to</span>
+                        <span class="ep-label" th:text="#{ep.app.catalogs.deploy-to}">Deploy to</span>
                         <label th:each="target : ${live.environments}" style="display: flex; gap: var(--ep-space-2); margin-top: var(--ep-space-1);"
                                data-testid="publish-live-target" th:attr="data-environment=${target.key}">
                             <input type="checkbox" name="liveIn" th:value="${target.key}" th:checked="${live.checked(target.key)}">
                             <span>
                                 <span th:text="${target.name}">Test</span>
-                                <span th:if="${target.production and !#strings.equalsIgnoreCase(target.name, 'Production')}" class="badge badge-outline">Production</span>
-                                <span class="text-muted" th:text="${target.liveNow.isEmpty()} ? '(nothing deployed yet)' : '(now v' + ${#strings.listJoin(target.liveNow, ', v')} + ')'">(now v1.0.0)</span>
+                                <span th:if="${target.production and !#strings.equalsIgnoreCase(target.name, 'Production')}" class="badge badge-outline" th:text="#{ep.app.catalogs.production}">Production</span>
+                                <span class="text-muted" th:text="${target.liveNow.isEmpty()} ? #{ep.app.catalogs.nothing-deployed-yet} : #{ep.app.catalogs.now-v-0(${#strings.listJoin(target.liveNow, ', v')})}">(now v1.0.0)</span>
                             </span>
                         </label>
                         <label th:if="${live.anyLive}" style="display: flex; gap: var(--ep-space-2); margin-top: var(--ep-space-2);">
                             <input type="checkbox" name="replaceLive" value="true" th:checked="${live.replace}" data-testid="publish-live-replace">
-                            <span>Stop using the releases they use now</span>
+                            <span th:text="#{ep.app.catalogs.stop-using-the-releases-they-use}">Stop using the releases they use now</span>
                         </label>
-                        <p class="form-hint">It is deployed beside what they use: applications asking for no version get it straight away, and those asking for an older one keep getting that. Leave it unticked to deploy it later.</p>
+                        <p class="form-hint" th:text="#{ep.app.catalogs.it-is-deployed-beside-what-they}">It is deployed beside what they use: applications asking for no version get it straight away, and those asking for an older one keep getting that. Leave it unticked to deploy it later.</p>
                     </div>
-                    <p th:if="${live.withheld}" class="form-hint" data-testid="publish-live-withheld">
+                    <p th:if="${live.withheld}" class="form-hint" data-testid="publish-live-withheld" th:text="#{ep.app.catalogs.deploying-needs-the-permission-to-deploy}">
                         Deploying needs the permission to deploy; someone who has it can do that under Deployments.
                     </p>
 
                     <details data-testid="publish-advanced">
-                        <summary>Advanced</summary>
+                        <summary th:text="#{ep.app.catalogs.advanced}">Advanced</summary>
                         <div class="form-group" style="margin-top: var(--ep-space-2);">
-                            <label class="ep-label" for="release-version">Version number</label>
+                            <label class="ep-label" for="release-version" th:text="#{ep.app.catalogs.version-number}">Version number</label>
                             <input type="text" id="release-version" name="version" class="ep-input"
                                    required pattern="^\d+\.\d+\.\d+$" maxlength="50"
                                    th:value="${releaseVersion}">
-                            <span class="form-hint">Picked from the kind of change: corrections raise the last number,
+                            <span class="form-hint" th:text="#{ep.app.catalogs.picked-from-the-kind-of-change}">Picked from the kind of change: corrections raise the last number,
                                 additions the middle one, breaking changes the first. You can raise it, to mark a bigger
                                 change on purpose, but not lower it.</span>
                         </div>
@@ -392,44 +390,39 @@
                                   && publication.policy.name() != 'NEVER' && !publication.hasPublishableDestination}">
                         <label class="text-muted">
                             <input type="checkbox" disabled>
-                            Publish this release to Epistola Exchange
+                            <th:block th:text="#{ep.app.catalogs.publish-this-release-to-epistola-exchange}">Publish this release to Epistola Exchange</th:block>
                         </label>
                         <p class="form-hint" th:if="${!publication.connected}">
-                            This tenant is not connected to Epistola Exchange. Connect it under
-                            <a th:href="@{/tenants/{tenantId}/exchange(tenantId=${tenantId})}">Settings &rarr; Exchange</a>,
-                            then publish this release from the catalog page.
+                            <th:block th:text="#{ep.app.catalogs.not-connected}">This tenant is not connected to Epistola Exchange. Connect it under</th:block>
+                            <a th:href="@{/tenants/{tenantId}/exchange(tenantId=${tenantId})}" th:text="#{ep.app.catalogs.settings-exchange}">Settings &rarr; Exchange</a><th:block th:text="#{ep.app.catalogs.not-connected-then}">, then publish this release from the catalog page.</th:block>
                         </p>
-                        <p class="form-hint" th:if="${publication.connected && publication.noNamespacesGranted}">
+                        <p class="form-hint" th:if="${publication.connected && publication.noNamespacesGranted}" th:text="#{ep.app.catalogs.this-tenant-s-exchange-organization-has}">
                             This tenant's Exchange organization has not granted it a namespace to publish
                             into. It has to grant one before anything from this catalog can be published.
                         </p>
                         <p class="form-hint" th:if="${publication.connected && !publication.noNamespacesGranted}">
-                            This catalog published under <code th:text="${publication.namespace}">namespace</code>,
-                            which the Exchange connection no longer grants. Its namespace is fixed, so it publishes
-                            again once the organization grants it again.
+                            <th:block th:text="#{ep.app.catalogs.published-under}">This catalog published under</th:block> <code th:text="${publication.namespace}">namespace</code><th:block th:text="#{ep.app.catalogs.published-under-then}">, which the Exchange connection no longer grants. Its namespace is fixed, so it publishes again once the organization grants it again.</th:block>
                         </p>
-                        <p class="form-hint">Releasing is unaffected: this release is created either way.</p>
+                        <p class="form-hint" th:text="#{ep.app.catalogs.releasing-is-unaffected-this-release-is}">Releasing is unaffected: this release is created either way.</p>
                     </div>
                     <div class="form-group" th:if="${publication != null && publication.available
                                   && (publication.hasPublishableDestination || publication.policy.name() == 'NEVER')}">
                         <label th:if="${publication.allowsReleaseOverride && publication.canPublish}">
                             <input type="checkbox" name="publishToExchange" value="true"
                                    th:checked="${publication.defaultPublish}">
-                            Publish this release to Epistola Exchange
+                            <th:block th:text="#{ep.app.catalogs.publish-this-release-to-epistola-exchange}">Publish this release to Epistola Exchange</th:block>
                         </label>
                         <p class="form-hint" th:if="${!publication.allowsReleaseOverride}"
-                           th:text="${publication.defaultPublish} ?
-                               'Catalog policy Always: this release will be queued for Exchange.' :
-                               'Catalog policy Never: this release will not be published to Exchange.'">
+                           th:text="${publication.defaultPublish} ? #{ep.app.catalogs.catalog-policy-always-this-release-will} : #{ep.app.catalogs.catalog-policy-never-this-release-will}">
                         </p>
-                        <p class="form-hint">The Suite release succeeds even when Exchange is unavailable; publication continues in the background.</p>
+                        <p class="form-hint" th:text="#{ep.app.catalogs.the-suite-release-succeeds-even-when}">The Suite release succeeds even when Exchange is unavailable; publication continues in the background.</p>
                     </div>
                     <div class="form-group" data-shown-when="publishToExchange"
                          th:if="${publication != null && publication.available && publication.canPublish
                                   && publication.policy.name() != 'NEVER' && publication.hasPublishableDestination}"
                          th:hidden="${publication.allowsReleaseOverride && !publication.defaultPublish}">
                         <th:block th:if="${publication.needsNamespaceChoice}">
-                            <label class="ep-label" for="release-namespace">Publish to namespace</label>
+                            <label class="ep-label" for="release-namespace" th:text="#{ep.app.catalogs.publish-to-namespace}">Publish to namespace</label>
                             <select id="release-namespace" class="ep-select" name="chosenNamespace"
                                     data-required-when="publishToExchange"
                                     th:required="${!publication.allowsReleaseOverride}">
@@ -437,13 +430,13 @@
                                         th:value="${option}" th:text="${option}"
                                         th:selected="${option == publication.suggestedNamespace}">community</option>
                             </select>
-                            <p class="form-hint">
+                            <p class="form-hint" th:text="#{ep.app.catalogs.this-catalog-s-namespace-is-not}">
                                 This catalog's namespace is not one the Exchange connection grants. The one chosen
                                 here becomes its namespace, and permanent once a release reaches Exchange.
                             </p>
                         </th:block>
                         <p class="form-hint" th:unless="${publication.needsNamespaceChoice}">
-                            Publishes as <code th:text="${catalogRegistry} + '/' + ${publication.namespace} + '/' + ${catalogKey}">exchange.epistola.app/acme/letters</code><th:block th:unless="${publication.namespaceLocked}">, which becomes permanent once Exchange accepts it</th:block>.
+                            <th:block th:text="#{ep.app.catalogs.publishes-as}">Publishes as</th:block> <code th:text="${catalogRegistry} + '/' + ${publication.namespace} + '/' + ${catalogKey}">exchange.epistola.app/acme/letters</code><th:block th:unless="${publication.namespaceLocked}" th:text="#{ep.app.catalogs.which-becomes-permanent-once-exchange-accepts}">, which becomes permanent once Exchange accepts it</th:block>.
                         </p>
                     </div>
 
@@ -454,9 +447,9 @@
                 </div>
                 <div class="ep-dialog-footer">
                     <button type="button" class="ep-btn ep-btn-ghost"
-                            data-close-dialog="release-dialog">Cancel</button>
+                            data-close-dialog="release-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
                     <button th:if="${readiness.offerPublish}" type="submit" class="ep-btn ep-btn-primary"
-                            data-testid="release-submit">Publish</button>
+                            data-testid="release-submit" th:text="#{ep.app.catalogs.publish-2}">Publish</button>
                 </div>
             </form>
         </dialog>
@@ -469,7 +462,7 @@
     <th:block th:fragment="export-confirmation-dialog">
         <dialog id="export-confirmation-dialog" class="ep-dialog">
             <div class="ep-dialog-header">
-                <h3>Export catalog</h3>
+                <h3 th:text="#{ep.app.catalogs.export-catalog}">Export catalog</h3>
             </div>
             <!--/* A plain GET form, unboosted: the response is a ZIP with a Content-Disposition,
                    which the browser must handle as a download rather than HTMX as a swap. */-->
@@ -479,30 +472,30 @@
                 <!--/* Offered only where there is something to choose: a catalog with no release
                        can only be exported as it stands. */-->
                 <div class="form-group" th:if="${releases != null and !releases.isEmpty()}">
-                    <label class="ep-label" for="export-version">Export</label>
+                    <label class="ep-label" for="export-version" th:text="#{ep.app.catalogs.export}">Export</label>
                     <select id="export-version" name="version" class="ep-select">
-                        <option value="">The working copy, as it is now</option>
+                        <option value="" th:text="#{ep.app.catalogs.the-working-copy-as-it-is}">The working copy, as it is now</option>
                         <option th:each="version : ${releases}"
                                 th:value="${version}"
-                                th:text="'Release v' + ${version} + ' — exactly as released'"></option>
+                                th:text="#{ep.app.catalogs.release-v-0-exactly-as-released(${version})}"></option>
                     </select>
-                    <span class="form-hint">
+                    <span class="form-hint" th:text="#{ep.app.catalogs.a-release-is-handed-over-as}">
                         A release is handed over as it was released, whatever has been edited since.
                     </span>
                 </div>
                 <div class="form-group">
                     <label style="display: flex; gap: var(--ep-space-2);">
                         <input type="checkbox" name="includeDependencies" value="true" data-testid="export-include-dependencies">
-                        <span>Include the catalogs it uses</span>
+                        <span th:text="#{ep.app.catalogs.include-the-catalogs-it-uses}">Include the catalogs it uses</span>
                     </label>
-                    <span class="form-hint">
+                    <span class="form-hint" th:text="#{ep.app.catalogs.one-file-with-the-releases-of}">
                         One file with the releases of the other catalogs it uses, so it can be installed where
                         they are not, such as an acceptance or production installation.
                     </span>
                 </div>
                 <div class="alert alert-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='info', class='ep-icon ep-icon-lg')}" />
-                    <div>
+                    <div th:text="#{ep.app.catalogs.the-working-copy-is-exported-as}">
                         The working copy is exported as it is now, including changes that are not
                         released or marked ready yet.
                     </div>
@@ -510,9 +503,9 @@
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost"
-                        data-close-dialog="export-confirmation-dialog">Cancel</button>
+                        data-close-dialog="export-confirmation-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary"
-                        data-close-dialog="export-confirmation-dialog">Export as ZIP</button>
+                        data-close-dialog="export-confirmation-dialog" th:text="#{ep.app.catalogs.export-as-zip}">Export as ZIP</button>
             </div>
             </form>
         </dialog>
@@ -538,16 +531,16 @@
               th:classappend="${status?.installedVersion == null ? 'text-muted' : ''}"
               th:text="${status?.installedVersion != null ? 'v' + status.installedVersion : '-'}">-</span>
 
-        <span th:case="'UP_TO_DATE'" title="Up to date"
+        <span th:case="'UP_TO_DATE'" title="Up to date" th:title="#{ep.app.catalogs.up-to-date}"
               style="color: var(--ep-green-700); font-weight: 500;"
-              th:text="${status.installedVersion != null ? 'v' + status.installedVersion + ' · up to date' : 'Up to date'}">v1.0.0 · up to date</span>
+              th:text="${status.installedVersion != null} ? #{ep.app.catalogs.up-to-date-version(${status.installedVersion})} : #{ep.app.catalogs.up-to-date}">v1.0.0 · up to date</span>
 
         <span th:case="'UPDATE_AVAILABLE'"
               style="display: inline-flex; align-items: center; gap: var(--ep-space-2);">
             <span style="color: var(--ep-primary-strong); font-weight: 500;"
                   th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '—'}">v1.0.0</span>
             <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm ep-breathe" style="font-weight: 500;"
-                    th:title="${'Update available' + (status.availableVersion != null ? ' — v' + status.availableVersion : '') + '. Review the changes before applying.'}"
+                    th:title="${status.availableVersion != null} ? #{ep.app.catalogs.update-available-version(${status.availableVersion})} : #{ep.app.catalogs.update-available}"
                     th:hx-get="${status.registrySource != null}
                         ? @{/tenants/{tenantId}/catalogs/registry(tenantId=${tenantId},registry=${status.registrySource?.registry},namespace=${status.registrySource?.namespace},catalogKey=${status.registrySource?.catalogKey})}
                         : (${status.fromExchange}
@@ -556,7 +549,7 @@
                     th:attr="hx-target=${status.registrySource != null ? '#dialog-mount' : '#upgrade-dialog-container'}" hx-swap="innerHTML"
                     data-testid="catalog-upgrade-review">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='circle-arrow-up', class='ep-icon ep-icon-sm')}" />
-                <span th:text="${status.availableVersion != null ? 'v' + status.availableVersion : 'update available'}">v1.1.0</span>
+                <span th:text="${status.availableVersion != null} ? ('v' + ${status.availableVersion}) : #{ep.app.catalogs.update-available-short}">v1.1.0</span>
             </button>
         </span>
 
@@ -568,38 +561,37 @@
             <span style="color: var(--ep-amber-700); font-weight: 500;"
                   th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '—'}">v1.0.0</span>
             <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" style="font-weight: 500;"
-                    th:title="${'This release has been withdrawn by its publisher'
-                        + (status.availableVersion != null ? '. v' + status.availableVersion + ' is the newest still offered.' : '.')}"
+                    th:title="${status.availableVersion != null} ? #{ep.app.catalogs.withdrawn-newest(${status.availableVersion})} : #{ep.app.catalogs.withdrawn}"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/exchange-upgrade(tenantId=${tenantId},catalogId=${catalogId})}"
                     hx-target="#upgrade-dialog-container" hx-swap="innerHTML"
                     data-testid="catalog-withdrawn">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-sm')}" />
-                <span>withdrawn</span>
+                <span th:text="#{ep.app.catalogs.withdrawn}">withdrawn</span>
             </button>
         </span>
 
         <span th:case="'ZIP_MANAGED'" class="text-muted"
-              title="No source to ask for newer releases: import a newer ZIP to receive one.">
+              title="No source to ask for newer releases: import a newer ZIP to receive one." th:title="#{ep.app.catalogs.no-source-to-ask-for-newer}">
             <span th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '-'}">-</span>
-            <span style="font-size: var(--ep-text-xs);">· ZIP</span>
+            <span style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalogs.zip}">· ZIP</span>
         </span>
 
-        <span th:case="'CHECK_FAILED'" th:title="${status.detail ?: 'Could not reach the source — try again later'}">
+        <span th:case="'CHECK_FAILED'" th:title="${status.detail} ?: #{ep.app.catalogs.could-not-reach}">
             <span class="text-muted" th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '-'}">-</span>
-            <span class="text-muted" style="font-size: var(--ep-text-xs);">· check failed</span>
+            <span class="text-muted" style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalogs.check-failed}">· check failed</span>
         </span>
 
         <span th:case="'NOT_IN_SYNC'"
               style="color: var(--ep-amber-700); font-weight: 500;"
-              th:title="${'Out of sync — the source publishes catalog schema v' + status.sourceSchemaVersion + ', this Epistola expects v' + status.currentSchemaVersion + '. The source must republish the catalog at the current schema version.'}">
+              th:title="#{ep.app.catalogs.out-of-sync(${status.sourceSchemaVersion},${status.currentSchemaVersion})}">
             <span th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '-'}">-</span>
-            <span style="font-size: var(--ep-text-xs);">· out of sync</span>
+            <span style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalogs.out-of-sync}">· out of sync</span>
         </span>
 
         <span th:case="'SOURCE_AHEAD'" class="text-muted"
-              th:title="${status.detail ?: 'The source publishes a catalog format newer than this Epistola can read. Upgrade Epistola to use it.'}">
+              th:title="${status.detail} ?: #{ep.app.catalogs.newer-format}">
             <span th:text="${status.installedVersion != null ? 'v' + status.installedVersion : '-'}">-</span>
-            <span style="font-size: var(--ep-text-xs);">· upgrade Epistola</span>
+            <span style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalogs.upgrade-epistola}">· upgrade Epistola</span>
         </span>
 
         <span th:case="*" class="text-muted"
@@ -612,7 +604,7 @@
     <th:block th:fragment="upgrade-dialog">
         <dialog id="upgrade-dialog" class="ep-dialog">
             <div class="ep-dialog-header">
-                <h3>Available releases</h3>
+                <h3 th:text="#{ep.app.catalogs.available-releases}">Available releases</h3>
             </div>
             <div th:replace="~{epistola-web/form-error :: form-error(id='upgrade-catalog-error')}"></div>
             <div class="ep-dialog-body">
@@ -620,7 +612,7 @@
                        Installing one adds it beside the others: nothing is replaced or removed,
                        and which one an environment serves is decided by deploying it. */-->
                 <th:block th:if="${available != null}">
-                    <p th:if="${available.available.isEmpty()}" class="text-muted" data-testid="catalog-available-none">
+                    <p th:if="${available.available.isEmpty()}" class="text-muted" data-testid="catalog-available-none" th:text="#{ep.app.catalogs.this-catalog-has-every-release-its}">
                         This catalog has every release its source offers.
                     </p>
                     <div th:each="release : ${available.available}" class="form-group" data-testid="catalog-available-release"
@@ -630,27 +622,27 @@
                             <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/upgrade(tenantId=${tenantId},catalogId=${catalogId})}"
                                   hx-target="#upgrade-dialog-container" hx-swap="innerHTML">
                                 <input type="hidden" name="releaseVersion" th:value="${release.releaseVersion}">
-                                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="catalog-available-install">Install</button>
+                                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="catalog-available-install" th:text="#{ep.app.catalogs.install}">Install</button>
                             </form>
                         </div>
-                        <p class="form-hint" style="margin: var(--ep-space-1) 0 0;" th:if="${release.comparedTo == null}">
+                        <p class="form-hint" style="margin: var(--ep-space-1) 0 0;" th:if="${release.comparedTo == null}" th:text="#{ep.app.catalogs.everything-in-it-is-new-here}">
                             Everything in it is new here.</p>
                         <p class="form-hint" style="margin: var(--ep-space-1) 0 0;" th:if="${release.comparedTo != null}">
-                            Against <th:block th:text="'v' + ${release.comparedTo}">v1.4.0</th:block>, the release below it here:
-                            <th:block th:if="${release.changes.isEmpty()}">nothing changed.</th:block>
+                            <th:block th:text="#{ep.app.catalogs.against}">Against</th:block> <th:block th:text="'v' + ${release.comparedTo}">v1.4.0</th:block><th:block th:text="#{ep.app.catalogs.the-release-below-it-here}">, the release below it here:</th:block>
+                            <th:block th:if="${release.changes.isEmpty()}" th:text="#{ep.app.catalogs.nothing-changed}">nothing changed.</th:block>
                             <th:block th:each="c, s : ${release.changes}"
-                                      th:text="(${c.name} ?: ${c.key}) + ' ' + ${#strings.toLowerCase(c.change.name())} + (${s.last} ? '.' : ',')">Footer modified.</th:block>
+                                      th:text="(${c.name} ?: ${c.key}) + ' ' + ${#strings.toLowerCase(#labels.of(c.change))} + (${s.last} ? '.' : ',')">Footer modified.</th:block>
                         </p>
                         <p class="form-hint" style="margin: var(--ep-space-1) 0 0;" th:unless="${release.dependencies.isEmpty()}">
-                            It uses
+                            <th:block th:text="#{ep.app.catalogs.it-uses}">It uses</th:block>
                             <th:block th:each="d, s : ${release.dependencies}"
-                                      th:text="${d.catalogKey} + ' v' + ${d.releaseVersion} + (${d.present} ? '' : ' (installed first)') + (${s.last} ? '.' : ',')">shared v1.0.0.</th:block>
+                                      th:text="${d.present} ? #{ep.app.catalogs.dep-line(${d.catalogKey},${d.releaseVersion},${s.last ? '.' : ','})} : #{ep.app.catalogs.dep-line-first(${d.catalogKey},${d.releaseVersion},${s.last ? '.' : ','})}">shared v1.0.0.</th:block>
                         </p>
                     </div>
                 </th:block>
             </div>
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="upgrade-dialog">Close</button>
+                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="upgrade-dialog" th:text="#{ep.app.catalogs.close}">Close</button>
             </div>
         </dialog>
     </th:block>
@@ -667,45 +659,45 @@
             <button type="button" class="ep-btn ep-btn-outline" data-menu-trigger
                     aria-expanded="false" aria-haspopup="true" aria-controls="catalog-more-menu"
                     data-testid="catalog-more-open">
-                More
+                <th:block th:text="#{ep.app.catalogs.more}">More</th:block>
                 <th:block th:replace="~{epistola-web/icon :: icon(name='chevron-down', class='ep-icon ep-icon-sm app-nav-chevron')}" />
             </button>
-            <div class="app-nav-dropdown-menu" id="catalog-more-menu" role="menu" aria-label="More catalog actions">
+            <div class="app-nav-dropdown-menu" id="catalog-more-menu" role="menu" aria-label="More catalog actions" th:aria-label="#{ep.app.catalogs.more-catalog-actions}">
                 <!--/* Gather resources from any catalog into a new one (ADR 0042); renaming and moving one
                        resource are offered on the resource itself. Needs catalog management, as creating a
                        catalog does. */-->
                 <a th:if="${resourceRelocationEnabled and auth.has('CATALOG_MANAGE')}" class="app-nav-dropdown-item" role="menuitem"
                    th:href="@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId},shared='new')}"
-                   data-testid="catalog-organise-open">Create a shared catalog…</a>
+                   data-testid="catalog-organise-open" th:text="#{ep.app.catalogs.create-a-shared-catalog}">Create a shared catalog…</a>
                 <!--/* Publishing several catalogs at once, dependencies first: for someone who may publish,
                        when there is a catalog that can be changed here. The page lists what has something to
                        publish, and says so when nothing has. */-->
                 <a th:if="${auth.has('CATALOG_RELEASE') and catalogEditing.anyEditable()}" class="app-nav-dropdown-item" role="menuitem"
                    th:href="@{/tenants/{tenantId}/catalogs/publish(tenantId=${tenantId})}"
-                   data-testid="catalog-publish-several-open">Publish several…</a>
+                   data-testid="catalog-publish-several-open" th:text="#{ep.app.catalogs.publish-several}">Publish several…</a>
                 <button type="button" class="app-nav-dropdown-item" role="menuitem"
                         th:if="${auth.has('CATALOG_MANAGE')}"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/import(tenantId=${tenantId})}"
                         hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
-                        data-testid="catalog-import-open">Import ZIP…</button>
+                        data-testid="catalog-import-open" th:text="#{ep.app.catalogs.import-zip}">Import ZIP…</button>
                 <!-- Alpha: only when the installation has a container registry configured (registryInstallAvailable). -->
                 <button type="button" class="app-nav-dropdown-item" role="menuitem"
                         th:if="${registryInstallAvailable}"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/registry(tenantId=${tenantId})}"
                         hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
-                        data-testid="catalog-registry-open">From a registry…</button>
+                        data-testid="catalog-registry-open" th:text="#{ep.app.catalogs.from-a-registry}">From a registry…</button>
                 <button type="button" class="app-nav-dropdown-item" role="menuitem"
                         th:if="${auth.has('CATALOG_MANAGE')}"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/subscribe(tenantId=${tenantId})}"
                         hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
-                        data-testid="catalog-subscribe-open">Subscribe…</button>
+                        data-testid="catalog-subscribe-open" th:text="#{ep.app.catalogs.subscribe}">Subscribe…</button>
                 <a class="app-nav-dropdown-item" role="menuitem"
                    th:if="${exchangeInstallAvailable and auth.has('CATALOG_MANAGE')}"
                    th:href="@{/tenants/{tenantId}/catalogs/exchange(tenantId=${tenantId})}"
-                   data-testid="catalog-exchange-browse">Browse Exchange</a>
+                   data-testid="catalog-exchange-browse" th:text="#{ep.app.catalogs.browse-exchange}">Browse Exchange</a>
                 <a class="app-nav-dropdown-item" role="menuitem"
                    th:href="@{/tenants/{tenantId}/catalogs/graph(tenantId=${tenantId})}"
-                   data-testid="catalog-graph-open">Dependencies</a>
+                   data-testid="catalog-graph-open" th:text="#{ep.app.catalogs.dependencies}">Dependencies</a>
             </div>
         </div>
         <button type="button" class="ep-btn ep-btn-primary"
@@ -714,7 +706,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="catalog-create-open">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New catalog
+            <th:block th:text="#{ep.app.catalogs.new-catalog}">New catalog</th:block>
         </button>
     </th:block>
 

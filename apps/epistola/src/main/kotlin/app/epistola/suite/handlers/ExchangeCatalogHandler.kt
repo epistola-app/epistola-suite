@@ -17,6 +17,7 @@ import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -41,7 +42,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * no draft. Checked here so someone without it is told before a release is downloaded.
  */
 @Component
-class ExchangeCatalogHandler {
+class ExchangeCatalogHandler(
+    private val translator: Translator,
+) {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -50,7 +53,7 @@ class ExchangeCatalogHandler {
         requirePermission(tenantKey, Permission.CATALOG_VIEW)
         val query = request.param("q").orElse(null)
         return ServerResponse.ok().page("catalogs/exchange-browse") {
-            "pageTitle" to "Browse Exchange - Epistola"
+            "pageTitle" to translator.t("ep.app.catalogs.browse-exchange-epistola")
             "activeNavSection" to "catalogs"
             "tenantId" to tenantKey
             "q" to query

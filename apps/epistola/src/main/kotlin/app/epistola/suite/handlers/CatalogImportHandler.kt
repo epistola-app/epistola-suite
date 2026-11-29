@@ -27,6 +27,7 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -45,7 +46,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * local and this tenant's namespace, never decided silently.
  */
 @Component
-class CatalogImportHandler {
+class CatalogImportHandler(
+    private val translator: Translator,
+) {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -220,7 +223,7 @@ class CatalogImportHandler {
 
     /** The catalog list page behind the dialog, as the other catalog dialogs render it. */
     private fun ModelBuilder.catalogPageModel(tenantKey: TenantKey) {
-        "pageTitle" to "Catalogs - Epistola"
+        "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(tenantKey)
         "resourceRelocationEnabled" to (ResolveFeatureToggles(tenantKey).query()[KnownFeatures.RESOURCE_RELOCATION] == true)

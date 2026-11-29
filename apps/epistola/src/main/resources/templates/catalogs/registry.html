@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     Moving catalog releases through a release registry (alpha, ADR 0032 section 7, contract ADR 0008):
@@ -15,7 +15,7 @@
     <th:block th:fragment="get-dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='registry-get-dialog',
-            title='Get a release from a registry',
+            title=#{ep.app.catalogs.get-a-release-from-a-registry},
             closeUrl=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
             content=~{::registry-get-body})}"></div>
     </th:block>
@@ -23,20 +23,17 @@
     <th:block th:fragment="registry-get-body">
         <div class="ep-dialog-body">
             <p style="margin-top: 0;">
-                <span class="badge badge-alpha">Alpha</span>
-                A release registry carries releases between installations: a container registry
-                between your own, for example from acceptance to production, or Epistola Exchange.
+                <span class="badge badge-alpha" th:text="#{ep.app.catalogs.alpha}">Alpha</span>
+                <th:block th:text="#{ep.app.catalogs.registry-explained}">A release registry carries releases between installations: a container registry between your own, for example from acceptance to production, or Epistola Exchange.</th:block>
             </p>
             <div th:if="${!registries.available}" class="alert alert-info" data-testid="registry-none">
-                No release registry is set up for this tenant. An administrator adds a container
-                registry in the configuration (<code>epistola.catalog.registries</code>), or connects the
-                tenant to Epistola Exchange.
+                <th:block th:text="#{ep.app.catalogs.no-registry-1}">No release registry is set up for this tenant. An administrator adds a container registry in the configuration (</th:block><code th:text="#{ep.app.catalogs.epistola-catalog-registries}">epistola.catalog.registries</code><th:block th:text="#{ep.app.catalogs.no-registry-2}">), or connects the tenant to Epistola Exchange.</th:block>
             </div>
             <form th:if="${registries.available}" id="registry-find-form"
                   th:hx-get="@{/tenants/{tenantId}/catalogs/registry/releases(tenantId=${tenantId})}"
                   hx-target="#registry-releases" hx-swap="innerHTML">
                 <div class="form-group" th:if="${registries.registries.size() > 1}">
-                    <label class="ep-label" for="registry-name">Registry</label>
+                    <label class="ep-label" for="registry-name" th:text="#{ep.app.catalogs.registry}">Registry</label>
                     <select id="registry-name" name="registry" class="ep-select" data-testid="registry-name">
                         <option th:each="r : ${registries.registries}" th:value="${r.name}"
                                 th:selected="${r.name == registry}"
@@ -45,20 +42,20 @@
                 </div>
                 <th:block th:if="${registries.registries.size() == 1}">
                     <input type="hidden" name="registry" th:value="${registries.registries[0].name}">
-                    <p class="text-muted text-sm">From <strong th:text="${registries.registries[0].location}">registry.example.com</strong>.</p>
+                    <p class="text-muted text-sm"><th:block th:text="#{ep.app.catalogs.from}">From</th:block> <strong th:text="${registries.registries[0].location}">registry.example.com</strong>.</p>
                 </th:block>
                 <div class="form-group">
-                    <label class="ep-label" for="registry-namespace">Namespace</label>
+                    <label class="ep-label" for="registry-namespace" th:text="#{ep.app.catalogs.namespace}">Namespace</label>
                     <input type="text" id="registry-namespace" name="namespace" class="ep-input" required
                            minlength="3" maxlength="63" th:value="${namespace}" data-testid="registry-namespace">
-                    <span class="form-hint">The namespace the catalog is published under, shown on its details in the other installation.</span>
+                    <span class="form-hint" th:text="#{ep.app.catalogs.the-namespace-the-catalog-is-published}">The namespace the catalog is published under, shown on its details in the other installation.</span>
                 </div>
                 <div class="form-group">
-                    <label class="ep-label" for="registry-catalog-key">Catalog ID</label>
+                    <label class="ep-label" for="registry-catalog-key" th:text="#{ep.app.catalogs.catalog-id}">Catalog ID</label>
                     <input type="text" id="registry-catalog-key" name="catalogKey" class="ep-input" required
                            minlength="3" maxlength="50" th:value="${catalogKey}" data-testid="registry-catalog-key">
                 </div>
-                <button type="submit" class="ep-btn ep-btn-outline" data-testid="registry-find">Show releases</button>
+                <button type="submit" class="ep-btn ep-btn-outline" data-testid="registry-find" th:text="#{ep.app.catalogs.show-releases}">Show releases</button>
             </form>
             <div id="registry-releases" style="margin-top: var(--ep-space-4);">
                 <th:block th:if="${asked}">
@@ -67,7 +64,7 @@
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="registry-get-dialog">Close</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="registry-get-dialog" th:text="#{ep.app.catalogs.close}">Close</button>
         </div>
     </th:block>
 
@@ -79,10 +76,10 @@
             <div th:if="${found.conflict != null}" class="alert alert-error" data-testid="registry-conflict"
                  th:text="${found.conflict}"></div>
             <p th:if="${found.releases.isEmpty()}" data-testid="registry-no-releases">
-                The registry has no releases of <code th:text="${found.namespace + '/' + found.catalogKey}">acme/letters</code>.
-                Check the namespace and ID, or publish a release to it from the other installation first.
+                <th:block th:text="#{ep.app.catalogs.no-releases-of}">The registry has no releases of</th:block> <code th:text="${found.namespace + '/' + found.catalogKey}">acme/letters</code>.
+                <th:block th:text="#{ep.app.catalogs.no-releases-check}">Check the namespace and ID, or publish a release to it from the other installation first.</th:block>
             </p>
-            <p th:if="${found.conflict == null and !found.releases.isEmpty() and !found.installable}" data-testid="registry-all-present">
+            <p th:if="${found.conflict == null and !found.releases.isEmpty() and !found.installable}" data-testid="registry-all-present" th:text="#{ep.app.catalogs.this-tenant-has-every-release-the}">
                 This tenant has every release the registry holds already.
             </p>
             <form th:if="${found.installable}" id="registry-install-form"
@@ -93,17 +90,17 @@
                 <input type="hidden" name="namespace" th:value="${found.namespace}">
                 <input type="hidden" name="catalogKey" th:value="${found.catalogKey}">
                 <div class="form-group">
-                    <label class="ep-label" for="registry-version">Version</label>
+                    <label class="ep-label" for="registry-version" th:text="#{ep.app.catalogs.version}">Version</label>
                     <select id="registry-version" name="version" class="ep-select" required data-testid="registry-version">
                         <option th:each="r : ${found.releases}" th:value="${r.version}" th:disabled="${r.present}"
                                 th:text="${'v' + r.version + (r.present ? ' (already here)' : (r.sizeBytes != null ? ' — ' + (r.sizeBytes / 1024) + ' KB' : ''))}"></option>
                     </select>
-                    <span class="form-hint">
+                    <span class="form-hint" th:text="#{ep.app.catalogs.the-download-is-checked-against-the}">
                         The download is checked against the registry's digest, and the release's content
                         against its fingerprint. If anything does not match, nothing is installed.
                     </span>
                 </div>
-                <button type="submit" class="ep-btn ep-btn-primary" data-testid="registry-install-submit">Get this release</button>
+                <button type="submit" class="ep-btn ep-btn-primary" data-testid="registry-install-submit" th:text="#{ep.app.catalogs.get-this-release}">Get this release</button>
             </form>
         </th:block>
     </th:block>
@@ -112,7 +109,7 @@
     <th:block th:fragment="publish-dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='registry-publish-dialog',
-            title='Publish to a registry',
+            title=#{ep.app.catalogs.publish-to-a-registry},
             content=~{::registry-publish-form})}"></div>
     </th:block>
 
@@ -122,18 +119,17 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='registry-publish-error')}"></div>
         <div class="ep-dialog-body">
             <p style="margin-top: 0;">
-                <span class="badge badge-alpha">Alpha</span>
-                <strong th:text="'v' + ${version}">v1.0.0</strong> is put in the registry, exactly as
-                published here, where another installation can get it.
+                <span class="badge badge-alpha" th:text="#{ep.app.catalogs.alpha}">Alpha</span>
+                <strong th:text="'v' + ${version}">v1.0.0</strong> <th:block th:text="#{ep.app.catalogs.put-in-registry}">is put in the registry, exactly as published here, where another installation can get it.</th:block>
             </p>
-            <p class="form-hint">
+            <p class="form-hint" th:text="#{ep.app.catalogs.when-the-registry-has-this-release}">
                 When the registry has this release already, nothing changes. When it has other content
                 under the same number, publishing is refused: one number names one release. Epistola
                 Exchange queues it and decides later.
             </p>
             <input type="hidden" name="version" th:value="${version}">
             <div class="form-group" th:if="${registries.registries.size() > 1}">
-                <label class="ep-label" for="registry-publish-name">Registry</label>
+                <label class="ep-label" for="registry-publish-name" th:text="#{ep.app.catalogs.registry}">Registry</label>
                 <select id="registry-publish-name" name="registry" class="ep-select" data-testid="registry-publish-name">
                     <option th:each="r : ${registries.registries}" th:value="${r.name}"
                             th:text="${r.name + ' (' + r.location + ')'}"></option>
@@ -141,16 +137,16 @@
             </div>
             <th:block th:if="${registries.registries.size() == 1}">
                 <input type="hidden" name="registry" th:value="${registries.registries[0].name}">
-                <p>To <strong th:text="${registries.registries[0].location}">registry.example.com</strong>.</p>
+                <p><th:block th:text="#{ep.app.catalogs.to}">To</th:block> <strong th:text="${registries.registries[0].location}">registry.example.com</strong>.</p>
             </th:block>
-            <div th:if="${!registries.available}" class="alert alert-info">
+            <div th:if="${!registries.available}" class="alert alert-info" th:text="#{ep.app.catalogs.no-release-registry-is-set-up}">
                 No release registry is set up for this tenant.
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="registry-publish-dialog">Cancel</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="registry-publish-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
             <button th:if="${registries.available}" type="submit" class="ep-btn ep-btn-primary"
-                    data-testid="registry-publish-submit" th:text="'Publish v' + ${version}">Publish</button>
+                    data-testid="registry-publish-submit" th:text="#{ep.app.catalogs.publish-v-0(${version})}">Publish</button>
         </div>
     </form>
 
@@ -159,15 +155,15 @@
         <div class="ep-dialog-body">
             <div class="alert alert-success" data-testid="registry-published">
                 <div>
-                    <th:block th:if="${publication.status.name() == 'ALREADY_PUBLISHED'}">The registry had this release already; nothing was changed.</th:block>
-                    <th:block th:if="${publication.status.name() == 'PUBLISHED'}">Published.</th:block>
-                    <span th:if="${publication.status.name() == 'QUEUED'}" data-testid="registry-queued">Queued: Epistola Exchange decides whether to publish it. Its state is on the catalog's settings.</span>
-                    <th:block th:if="${publication.reference != null}">Another installation gets it as <code th:text="${publication.reference}">registry/acme/letters:1.0.0</code>.</th:block>
+                    <th:block th:if="${publication.status.name() == 'ALREADY_PUBLISHED'}" th:text="#{ep.app.catalogs.the-registry-had-this-release-already}">The registry had this release already; nothing was changed.</th:block>
+                    <th:block th:if="${publication.status.name() == 'PUBLISHED'}" th:text="#{ep.app.catalogs.published}">Published.</th:block>
+                    <span th:if="${publication.status.name() == 'QUEUED'}" data-testid="registry-queued" th:text="#{ep.app.catalogs.queued-epistola-exchange-decides-whether-to}">Queued: Epistola Exchange decides whether to publish it. Its state is on the catalog's settings.</span>
+                    <th:block th:if="${publication.reference != null}"><th:block th:text="#{ep.app.catalogs.another-installation-gets-it}">Another installation gets it as</th:block> <code th:text="${publication.reference}">registry/acme/letters:1.0.0</code>.</th:block>
                 </div>
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-primary" data-close-dialog="registry-publish-dialog">Close</button>
+            <button type="button" class="ep-btn ep-btn-primary" data-close-dialog="registry-publish-dialog" th:text="#{ep.app.catalogs.close}">Close</button>
         </div>
     </div>
 </body>

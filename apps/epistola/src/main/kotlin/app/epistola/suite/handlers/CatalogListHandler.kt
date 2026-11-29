@@ -25,6 +25,7 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -37,7 +38,9 @@ import org.springframework.web.servlet.function.ServerResponse
 
 /** The catalogs list: creating a catalog, subscribing to one, deleting one. */
 @Component
-class CatalogListHandler {
+class CatalogListHandler(
+    private val translator: Translator,
+) {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -45,7 +48,7 @@ class CatalogListHandler {
         val saved = request.param("saved").isPresent
 
         return ServerResponse.ok().page("catalogs/list") {
-            "pageTitle" to "Catalogs - Epistola"
+            "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
             "activeNavSection" to "catalogs"
             catalogListModel(request)
             if (saved) "saved" to true
@@ -264,18 +267,18 @@ class CatalogListHandler {
             if (request.isHtmx) {
                 ServerResponse.status(422)
                     .header("Content-Type", "application/json")
-                    .body(mapOf("error" to (e.message ?: "Catalog is in use by other catalogs")))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))))
             } else {
-                listWithError(request, e.message ?: "Catalog is in use by other catalogs")
+                listWithError(request, e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)
             if (request.isHtmx) {
                 ServerResponse.status(422)
                     .header("Content-Type", "application/json")
-                    .body(mapOf("error" to (e.message ?: "Failed to remove catalog.")))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))))
             } else {
-                listWithError(request, e.message ?: "Failed to remove catalog.")
+                listWithError(request, e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))
             }
         }
     }
