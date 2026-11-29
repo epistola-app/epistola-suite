@@ -74,6 +74,9 @@ Reviewing the migration before it shipped showed what keeping a form apart from 
   It is true for every request created with `interactive`, including one whose data was complete and
   that asked nothing: such a request still has a row, which records the caller's data and an empty
   list of edited fields for its result;
+- recording whether the caller's data was incomplete at acceptance (`caller_data_incomplete`: a field
+  missing or a value invalid) and whether the form asked (`asked`, generated as `trigger = 'ALWAYS'
+  OR caller_data_incomplete`). A check ties the wait to it: `expires_at` is set exactly when `asked`;
 - found by request id alone (the form page) through its primary key `(request_id, created_at)`, which
   leads with the request id, so no second index is needed;
 - deleted with its request by `trg_requests_delete_interaction` (`AFTER DELETE … WHEN (OLD.is_interactive)`),
