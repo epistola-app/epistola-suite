@@ -10,6 +10,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.logs.ApplicationLogEntry
 import app.epistola.suite.logs.queries.ListApplicationLogs
 import app.epistola.suite.logs.queries.LogPageDirection
@@ -33,7 +34,9 @@ import java.util.UUID
  * no JDBI in the handler.
  */
 @Component
-class LogsHandler {
+class LogsHandler(
+    private val translator: Translator,
+) {
 
     private companion object {
         const val PAGE_SIZE = 20
@@ -45,7 +48,7 @@ class LogsHandler {
         val filters = filters(request)
         val page = query(filters, LogPageDirection.OLDER, cursor = null)
         return ServerResponse.ok().page("logs/list") {
-            "pageTitle" to "Logs - Epistola"
+            "pageTitle" to translator.t("ep.app.operations.logs-page-title")
             "tenantId" to filters.tenantKey
             "levels" to LEVELS
             "selectedLevel" to filters.level

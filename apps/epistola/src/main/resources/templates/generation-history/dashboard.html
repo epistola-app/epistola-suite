@@ -1,49 +1,49 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Generation'
+            pageTitle=#{ep.app.operations.generation}
         )}"></div>
 
         <!-- Statistics -->
         <div class="ep-auto-grid dashboard-stats" style="margin-bottom: var(--ep-space-6);">
             <div class="ep-panel stat-card">
                 <div class="stat-card-value" th:text="${stats.totalGenerated}">0</div>
-                <div class="stat-card-label">Total generated</div>
+                <div class="stat-card-label" th:text="#{ep.app.operations.total-generated}">Total generated</div>
             </div>
             <div class="ep-panel stat-card">
                 <div class="stat-card-value" th:text="${stats.inQueue}">0</div>
-                <div class="stat-card-label">In queue</div>
+                <div class="stat-card-label" th:text="#{ep.app.operations.in-queue}">In queue</div>
             </div>
             <div class="ep-panel stat-card">
                 <div class="stat-card-value" th:text="${stats.completed}">0</div>
-                <div class="stat-card-label">Completed</div>
+                <div class="stat-card-label" th:text="#{ep.app.operations.completed}">Completed</div>
             </div>
             <div class="ep-panel stat-card">
                 <div class="stat-card-value" th:text="${stats.failed}">0</div>
-                <div class="stat-card-label">Failed</div>
+                <div class="stat-card-label" th:text="#{ep.app.operations.failed}">Failed</div>
             </div>
         </div>
 
         <!-- Generation statistics: kept after documents and jobs are gone -->
         <section style="margin-bottom: var(--ep-space-6);" data-testid="generation-statistics">
-            <h2>Documents per month</h2>
-            <p class="text-muted text-sm">
+            <h2 th:text="#{ep.app.operations.documents-per-month}">Documents per month</h2>
+            <p class="text-muted text-sm" th:text="#{ep.app.operations.documents-generated-and-failed-and-previews}">
                 Documents generated and failed, and previews rendered, by month (UTC). These figures stay after the
                 documents and jobs themselves are cleaned up, and lag a few minutes behind.
             </p>
             <div th:if="${#lists.isEmpty(statisticsMonths.periods)}" class="empty-state">
-                <div class="empty-state-title">Nothing generated yet</div>
-                <div class="empty-state-description">Months appear here once documents are generated or previewed.</div>
+                <div class="empty-state-title" th:text="#{ep.app.operations.nothing-generated-yet}">Nothing generated yet</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.months-appear-here-once-documents-are}">Months appear here once documents are generated or previewed.</div>
             </div>
             <table th:unless="${#lists.isEmpty(statisticsMonths.periods)}" class="ep-table" data-testid="generation-statistics-months">
                 <thead>
                     <tr>
-                        <th>Month</th>
-                        <th>Generated</th>
-                        <th>Failed</th>
-                        <th>Previews</th>
+                        <th th:text="#{ep.app.operations.month}">Month</th>
+                        <th th:text="#{ep.app.operations.generated}">Generated</th>
+                        <th th:text="#{ep.app.operations.failed}">Failed</th>
+                        <th th:text="#{ep.app.operations.previews}">Previews</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -56,14 +56,14 @@
                 </tbody>
             </table>
             <details th:unless="${#lists.isEmpty(statisticsDays.periods)}" style="margin-top: var(--ep-space-3);">
-                <summary class="text-sm" style="cursor: pointer;">The last 30 days</summary>
+                <summary class="text-sm" style="cursor: pointer;" th:text="#{ep.app.operations.the-last-30-days}">The last 30 days</summary>
                 <table class="ep-table" data-testid="generation-statistics-days">
                     <thead>
                         <tr>
-                            <th>Day</th>
-                            <th>Generated</th>
-                            <th>Failed</th>
-                            <th>Previews</th>
+                            <th th:text="#{ep.app.operations.day}">Day</th>
+                            <th th:text="#{ep.app.operations.generated}">Generated</th>
+                            <th th:text="#{ep.app.operations.failed}">Failed</th>
+                            <th th:text="#{ep.app.operations.previews}">Previews</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -80,20 +80,20 @@
 
         <!-- Most used templates -->
         <section style="margin-bottom: var(--ep-space-6);">
-            <h2>Most used templates</h2>
+            <h2 th:text="#{ep.app.operations.most-used-templates}">Most used templates</h2>
             <div th:if="${#lists.isEmpty(templateUsage)}" class="empty-state">
                 <div class="empty-state-icon">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
                 </div>
-                <div class="empty-state-title">No template usage data</div>
-                <div class="empty-state-description">Generate some documents to see template usage statistics.</div>
+                <div class="empty-state-title" th:text="#{ep.app.operations.no-template-usage-data}">No template usage data</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.generate-some-documents-to-see-template}">Generate some documents to see template usage statistics.</div>
             </div>
             <table th:if="${!#lists.isEmpty(templateUsage)}" class="ep-table">
                 <thead>
                     <tr>
-                        <th>Template</th>
-                        <th>Variant</th>
-                        <th>Generations</th>
+                        <th th:text="#{ep.app.operations.template}">Template</th>
+                        <th th:text="#{ep.app.operations.variant}">Variant</th>
+                        <th th:text="#{ep.app.operations.generations}">Generations</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -113,13 +113,13 @@
         <!-- Recent jobs -->
         <section>
             <div class="ep-row ep-row-between" style="margin-bottom: var(--ep-space-3);">
-                <h2 style="margin: 0;">Recent jobs</h2>
+                <h2 style="margin: 0;" th:text="#{ep.app.operations.recent-jobs}">Recent jobs</h2>
                 <select class="ep-select ep-select-sm form-control-auto"
                         hx-get th:hx-get="@{/tenants/{tenantId}/generation-history/search(tenantId=${tenantId})}"
                         hx-target="#job-rows"
                         hx-swap="innerHTML"
                         name="status">
-                    <option value="">All statuses</option>
+                    <option value="" th:text="#{ep.app.operations.all-statuses}">All statuses</option>
                     <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}">Pending</option>
                 </select>
             </div>
@@ -127,21 +127,21 @@
                 <div class="empty-state-icon">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='zap', class='ep-icon ep-icon-xl')}" />
                 </div>
-                <div class="empty-state-title">No generation jobs yet</div>
+                <div class="empty-state-title" th:text="#{ep.app.operations.no-generation-jobs-yet}">No generation jobs yet</div>
                 <div class="empty-state-description">
-                    Documents are generated by your applications through the REST API, from what is deployed to an
-                    environment. Each one shows up here. <a th:href="@{/api-docs}">See the API documentation</a>.
+                    <th:block th:text="#{ep.app.operations.jobs-explanation}">Documents are generated by your applications through the REST API, from what is deployed to an environment. Each one shows up here.</th:block>
+                    <a th:href="@{/api-docs}" th:text="#{ep.app.operations.see-the-api-documentation}">See the API documentation</a>.
                 </div>
             </div>
             <table th:if="${!#lists.isEmpty(recentJobs)}" class="ep-table">
                 <thead>
                     <tr>
-                        <th>Template</th>
-                        <th>Variant</th>
-                        <th>Status</th>
-                        <th>Error</th>
-                        <th>Created</th>
-                        <th>Completed</th>
+                        <th th:text="#{ep.app.operations.template}">Template</th>
+                        <th th:text="#{ep.app.operations.variant}">Variant</th>
+                        <th th:text="#{ep.app.operations.status}">Status</th>
+                        <th th:text="#{ep.app.operations.error}">Error</th>
+                        <th th:text="#{ep.app.operations.created}">Created</th>
+                        <th th:text="#{ep.app.operations.completed}">Completed</th>
                     </tr>
                 </thead>
                 <tbody id="job-rows">

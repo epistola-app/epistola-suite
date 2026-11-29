@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The create-environment dialog. Rendered two ways off EnvironmentHandler:
@@ -15,7 +15,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='create-environment-dialog',
-            title='New environment',
+            title=#{ep.app.operations.new-environment},
             closeUrl=@{/tenants/{tenantId}/environments(tenantId=${tenantId})},
             content=~{::environment-form})}"></div>
     </th:block>
@@ -27,35 +27,35 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='create-environment-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="name">Name</label>
+                <label class="ep-label" for="name" th:text="#{ep.app.operations.name}">Name</label>
                 <input type="text" id="name" name="name" class="ep-input"
-                       required maxlength="100" placeholder="Production" data-slug-source="slug"
+                       required maxlength="100" placeholder="Production" th:placeholder="#{ep.app.operations.production}" data-slug-source="slug"
                        th:value="${formData?.name}">
                 <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
-                <label class="ep-label" for="slug">Environment ID</label>
+                <label class="ep-label" for="slug" th:text="#{ep.app.operations.environment-id}">Environment ID</label>
                 <input type="text" id="slug" name="slug" class="ep-input"
                        required pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                        minlength="3" maxlength="30"
-                       placeholder="production"
+                       placeholder="production" th:placeholder="#{ep.app.operations.production-2}"
                        th:value="${formData?.slug}">
-                <span class="form-hint">3-30 characters, lowercase letters, numbers, and hyphens only</span>
+                <span class="form-hint" th:text="#{ep.app.operations.3-30-characters-lowercase-letters-numbers}">3-30 characters, lowercase letters, numbers, and hyphens only</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
             </div>
             <div class="form-group">
                 <label>
                     <input type="checkbox" name="production" value="true" data-testid="environment-production"
                            th:checked="${formData?.get('production') == 'true'}">
-                    Production
+                    <th:block th:text="#{ep.app.operations.production}">Production</th:block>
                 </label>
-                <span class="form-hint">Only published releases are used here. Test environments can follow work in progress.</span>
+                <span class="form-hint" th:text="#{ep.app.operations.only-published-releases-are-used-here}">Only published releases are used here. Test environments can follow work in progress.</span>
             </div>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-environment-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Create environment</button>
+                    data-close-dialog="create-environment-dialog" th:text="#{ep.app.operations.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.operations.create-environment}">Create environment</button>
         </div>
     </form>
 </body>

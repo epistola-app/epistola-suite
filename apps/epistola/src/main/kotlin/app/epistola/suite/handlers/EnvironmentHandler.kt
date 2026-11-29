@@ -6,6 +6,7 @@ package app.epistola.suite.environments
 
 import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.suite.catalog.queries.ListCatalogs
+import app.epistola.suite.catalog.releases.CatalogDraft
 import app.epistola.suite.catalog.releases.GetReleasedResource
 import app.epistola.suite.catalog.releases.ListReleaseResources
 import app.epistola.suite.common.ids.CatalogKey
@@ -42,6 +43,7 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -58,13 +60,14 @@ import java.time.OffsetDateTime
 @Component
 class EnvironmentHandler(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
 ) {
     fun list(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         val environments = ListEnvironments(tenantId = tenantId).query()
         return ServerResponse.ok().page("environments/list") {
-            "pageTitle" to "Environments - Epistola"
+            "pageTitle" to translator.t("ep.app.operations.environments-page-title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "environments" to environments
@@ -261,7 +264,7 @@ class EnvironmentHandler(
         val drafts = ListDraftDeployments(tenantId.key, environmentKey = environmentId.key).query()
 
         return ServerResponse.ok().page("environments/detail") {
-            "pageTitle" to "${environment.name} - Environments - Epistola"
+            "pageTitle" to translator.t("ep.app.operations.environment-page-title", environment.name)
             "tenantId" to tenantId.key
             "environment" to environment
             "error" to error
@@ -328,7 +331,7 @@ class EnvironmentHandler(
         // `[namespace/]catalog@version`: a catalog whose key another shares is named by namespace too (ADR 0034).
         val catalog = resolve(tenantId, CatalogSegment.parseOrNull(release.substringBefore('@', missingDelimiterValue = "")))
         val version = release.substringAfter('@', missingDelimiterValue = "")
-        if (catalog == null || version.isEmpty()) return detail(request, error = "Choose a release to deploy.")
+        if (catalog == null || version.isEmpty()) return detail(request, error = translator.t("ep.app.operations.choose-deploy"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
@@ -376,10 +379,17 @@ class EnvironmentHandler(
         }
     }
 
+    /** A draft by its name; the next release, which has none, in the viewer's language. */
+    private fun draftName(label: String?): String = if (label == null || label == CatalogDraft.NEXT_LABEL) translator.t("ep.app.workspace.next-release") else label
+
     private fun historyText(entry: DeploymentLogEntry, catalogName: String): String = when (entry.action) {
-        DeploymentAction.DEPLOYED -> entry.version?.let { "Deployed $catalogName v$it" } ?: "Deployed ${entry.draftLabel} of $catalogName, following its changes"
-        DeploymentAction.UNDEPLOYED -> entry.version?.let { "Undeployed $catalogName v$it" } ?: "Undeployed ${entry.draftLabel} of $catalogName"
-        DeploymentAction.RELEASED -> "${entry.draftLabel} of $catalogName was published as v${entry.version}, which it serves now"
+        DeploymentAction.DEPLOYED -> entry.version?.let { translator.t("ep.app.operations.history.deployed", catalogName, it) }
+            ?: translator.t("ep.app.operations.history.deployed-draft", draftName(entry.draftLabel), catalogName)
+
+        DeploymentAction.UNDEPLOYED -> entry.version?.let { translator.t("ep.app.operations.history.undeployed", catalogName, it) }
+            ?: translator.t("ep.app.operations.history.undeployed-draft", draftName(entry.draftLabel), catalogName)
+
+        DeploymentAction.RELEASED -> translator.t("ep.app.operations.history.released", draftName(entry.draftLabel), catalogName, entry.version)
     }
 
     /** Stops the environment serving one release of a catalog, given as the `version` field. */
@@ -388,7 +398,7 @@ class EnvironmentHandler(
         val environmentId = request.environmentId(tenantId) ?: return ServerResponse.notFound().build()
         val catalog = pathCatalog(request, tenantId) ?: return ServerResponse.notFound().build()
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return detail(request, error = "Choose a release to undeploy.")
+        if (version.isEmpty()) return detail(request, error = translator.t("ep.app.operations.choose-undeploy"))
         UndeployCatalogRelease(environmentId, catalog, version).execute()
         return redirectTo(environmentId)
     }
@@ -409,10 +419,10 @@ class EnvironmentHandler(
         val released = choice.substringAfter('@', missingDelimiterValue = "")
         val version = released.substringBefore('/', missingDelimiterValue = "")
         val templateKey = TemplateKey.validateOrNull(released.substringAfter('/', missingDelimiterValue = ""))
-        if (catalog == null || catalogKey == null || version.isEmpty() || templateKey == null) return detail(request, error = "Choose a template to try.")
+        if (catalog == null || catalogKey == null || version.isEmpty() || templateKey == null) return detail(request, error = translator.t("ep.app.operations.choose-template"))
 
         val template = GetReleasedResource(catalog, version, "template", templateKey.value).query() as? TemplateResource
-            ?: return detail(request, error = "Release v$version of ${catalogKey.value} has no template '${templateKey.value}'.")
+            ?: return detail(request, error = translator.t("ep.app.operations.release-no-template", version, catalogKey.value, templateKey.value))
         val data = template.dataExamples?.firstOrNull()?.data?.let { objectMapper.valueToTree<ObjectNode>(it) } ?: objectMapper.createObjectNode()
         val pdf = try {
             PreviewDocument(
@@ -424,7 +434,7 @@ class EnvironmentHandler(
                 catalogVersion = null,
             ).query()
         } catch (e: RuntimeException) {
-            return detail(request, error = "The document could not be made: ${e.message}")
+            return detail(request, error = translator.t("ep.app.operations.document-failed", e.message))
         }
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_PDF)
@@ -493,7 +503,7 @@ class EnvironmentHandler(
 
     /** The full-page list model (shared by the newForm / create non-HTMX branches). */
     private fun ModelBuilder.listModel(tenantId: TenantId) {
-        "pageTitle" to "Environments - Epistola"
+        "pageTitle" to translator.t("ep.app.operations.environments-page-title")
         "tenant" to GetTenant(tenantId.key).query()
         "tenantId" to tenantId.key
         "environments" to ListEnvironments(tenantId = tenantId).query()

@@ -8,6 +8,7 @@ import app.epistola.suite.generation.collect.queries.ListConsumerStatus
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
@@ -19,14 +20,16 @@ import org.springframework.web.servlet.function.ServerResponse
  * (10s tick) by hitting [refresh], which returns just the inner fragment.
  */
 @Component
-class ConsumerStatusHandler {
+class ConsumerStatusHandler(
+    private val translator: Translator,
+) {
 
     fun dashboard(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val report = ListConsumerStatus(tenantId.key).query()
 
         return ServerResponse.ok().page("consumers/dashboard") {
-            "pageTitle" to "Consumers - Epistola"
+            "pageTitle" to translator.t("ep.app.operations.consumers-page-title")
             "tenantId" to tenantId.key
             "tenantName" to report.tenantName
             "activeNavSection" to "consumers"
