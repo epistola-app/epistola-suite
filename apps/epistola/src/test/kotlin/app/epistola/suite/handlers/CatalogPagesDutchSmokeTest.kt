@@ -47,4 +47,23 @@ class CatalogPagesDutchSmokeTest : DutchSmokeSupport() {
         assertThat(registry).contains("Een release ophalen uit een registry").doesNotContain("Get a release from a registry")
         assertNoKeysOrMarkers(registry)
     }
+
+    @Test
+    fun `a catalog's own pages are Dutch`() {
+        val tenant = tenantWithCatalog()
+        val cookie = dutchSession()
+        val base = "/tenants/$tenant/catalogs/letters"
+
+        val browse = dutchPage("$base/browse", cookie)
+        assertThat(browse).contains("Omgevingen", "Gepubliceerde releases", "Parallel werk").doesNotContain(">Environments<", "Published releases")
+        assertNoKeysOrMarkers(browse)
+
+        val dependencies = dutchPage("$base/dependencies", cookie)
+        assertThat(dependencies).contains("Afhankelijkheden", "Hangt af van").doesNotContain(">Depends on<")
+        assertNoKeysOrMarkers(dependencies)
+
+        val graph = dutchPage("/tenants/$tenant/catalogs/graph", cookie)
+        assertThat(graph).contains("Catalogafhankelijkheden").doesNotContain("Catalog dependencies")
+        assertNoKeysOrMarkers(graph)
+    }
 }

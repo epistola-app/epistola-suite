@@ -61,6 +61,14 @@ import org.springframework.web.servlet.function.ServerResponse
  * catalogs list model and the release dialogs' shared parts.
  */
 internal object CatalogViews {
+    /**
+     * The words of the pages this object builds. The object has no constructor to inject into, so
+     * [CatalogViewsTexts] sets the application's translator at startup; before that (a unit test) it
+     * reads the English bundle.
+     */
+    @Volatile
+    internal var text: app.epistola.suite.i18n.Translator = app.epistola.suite.handlers.EnglishTexts.translator
+
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -215,12 +223,12 @@ internal object CatalogViews {
             val editsDependencies = editable && drafts.chosen != null
             ServerResponse.ok().page(template) {
                 "pageTitle" to when (template) {
-                    "catalogs/draft" -> "${drafts.draftTitle} - ${result.catalog.name} - Epistola"
-                    "catalogs/releases" -> "Releases - ${result.catalog.name} - Epistola"
-                    "catalogs/deployments" -> "Deployments - ${result.catalog.name} - Epistola"
-                    "catalogs/dependencies" -> "Dependencies - ${result.catalog.name} - Epistola"
-                    "catalogs/settings" -> "Settings - ${result.catalog.name} - Epistola"
-                    else -> "${result.catalog.name} - Catalog - Epistola"
+                    "catalogs/draft" -> text.t("ep.app.catalog-pages.title-draft", drafts.draftTitle, result.catalog.name)
+                    "catalogs/releases" -> text.t("ep.app.catalog-pages.title-releases", result.catalog.name)
+                    "catalogs/deployments" -> text.t("ep.app.catalog-pages.title-deployments", result.catalog.name)
+                    "catalogs/dependencies" -> text.t("ep.app.catalog-pages.title-dependencies", result.catalog.name)
+                    "catalogs/settings" -> text.t("ep.app.catalog-pages.title-settings", result.catalog.name)
+                    else -> text.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
                 }
                 "tenantId" to tenantId.key
                 "activeNavSection" to "catalogs"
@@ -331,7 +339,7 @@ internal object CatalogViews {
             trigger("installComplete")
             onFullPage {
                 page("catalogs/browse") {
-                    "pageTitle" to "${result.catalog.name} - Catalog - Epistola"
+                    "pageTitle" to text.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
                     "tenantId" to tenantId.key
                     "activeNavSection" to "catalogs"
                     "catalog" to result.catalog
@@ -367,13 +375,13 @@ internal object CatalogViews {
      * page chrome the host list page needs on top of [catalogListModel].
      */
     internal fun ModelBuilder.catalogPageModel(request: ServerRequest) {
-        "pageTitle" to "Catalogs - Epistola"
+        "pageTitle" to text.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(request)
     }
 
     internal fun listWithError(request: ServerRequest, error: String): ServerResponse = ServerResponse.ok().page("catalogs/list") {
-        "pageTitle" to "Catalogs - Epistola"
+        "pageTitle" to text.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(request)
         "error" to error

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/*
     The catalogs of a tenant and which uses which, drawn as SVG on the server (CatalogGraphView): what
@@ -10,10 +10,10 @@
 */-->
 <th:block th:fragment="content">
     <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Catalog dependencies',
+            pageTitle=#{ep.app.catalog-pages.catalog-dependencies},
             backLinkHref=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel='Catalogs',
-            pageDescription='Which catalogs build on which. An arrow points from a catalog to a catalog it uses, with the versions it allows and the published release it is tied to. Select a catalog to open it.'
+            backLinkLabel=#{ep.app.catalog-pages.catalogs},
+            pageDescription=#{ep.app.catalog-pages.which-catalogs-build-on-which-an}
         )}"></div>
     <div class="ep-panel detail-section">
         <div class="detail-section-body">
@@ -23,11 +23,11 @@
 </th:block>
 
 <th:block th:fragment="graph(view)">
-    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty">
+    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty" th:text="#{ep.app.catalog-pages.no-catalog-uses-another-yet}">
         No catalog uses another yet.
     </p>
     <div th:unless="${view.isEmpty}" style="overflow-x: auto;" data-testid="catalog-graph">
-        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Catalog dependency graph"
+        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Catalog dependency graph" th:aria-label="#{ep.app.catalog-pages.catalog-dependency-graph}"
              th:attr="viewBox='0 0 ' + ${view.width} + ' ' + ${view.height},width=${view.width},height=${view.height}"
              style="max-width: none; font-family: inherit;">
             <defs>

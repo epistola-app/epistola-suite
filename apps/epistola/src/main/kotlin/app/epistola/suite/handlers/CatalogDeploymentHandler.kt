@@ -19,6 +19,7 @@ import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -30,7 +31,9 @@ import org.springframework.web.servlet.function.ServerResponse
 
 /** Deploying a catalog's releases to environments, and stopping them there. */
 @Component
-class CatalogDeploymentHandler {
+class CatalogDeploymentHandler(
+    private val translator: Translator,
+) {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -45,13 +48,13 @@ class CatalogDeploymentHandler {
         val catalog = request.catalog(tenantId)
         val environment = request.param("environmentId").orElse("").trim()
         val version = request.param("version").orElse("").trim()
-        if (environment.isEmpty() || version.isEmpty()) return deployments(request, error = "Choose an environment and a release to deploy.")
+        if (environment.isEmpty() || version.isEmpty()) return deployments(request, error = translator.t("ep.app.catalog-pages.choose-an-environment-and-a-release"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
         // A draft (`draft:<id>`) is deployed by its id and served live, beside the releases.
         val draft = version.removePrefix("draft:").takeIf { it != version }
-        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, error = "Choose a draft of this catalog to deploy.")
+        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, error = translator.t("ep.app.catalog-pages.choose-a-draft-of-this-catalog"))
         return try {
             DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, draft ?: version, includeDependencies, replace = replace && draft == null).execute()
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
@@ -79,7 +82,7 @@ class CatalogDeploymentHandler {
         val tenantId = request.tenantId()
         val catalog = request.catalog(tenantId)
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return deployments(request, error = "Choose a release to undeploy.")
+        if (version.isEmpty()) return deployments(request, error = translator.t("ep.app.catalog-pages.choose-a-release-to-undeploy"))
         UndeployCatalogRelease(EnvironmentId(EnvironmentKey.of(request.pathVariable("environmentId")), tenantId), catalog, version).execute()
         return redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
     }

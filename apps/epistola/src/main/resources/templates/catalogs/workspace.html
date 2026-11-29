@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* The context bar's status (docs/workspace-shell.md), loaded into the bar after the page: what
            the version the page works in has not published yet, and Publish; or, with nothing in
@@ -8,22 +8,22 @@
     <th:block th:fragment="bar-status"
               th:with="overview=${bar.onParallelWork} ? ${bar.draftPageHref} : @{/tenants/{t}/catalogs/{c}/browse(t=${tenantId},c=${bar.segment.address})}">
         <th:block th:if="${readiness == null}">
-            <span class="ws-status-text" data-testid="catalog-draft-none">Nothing in progress</span>
+            <span class="ws-status-text" data-testid="catalog-draft-none" th:text="#{ep.app.catalog-pages.nothing-in-progress}">Nothing in progress</span>
         </th:block>
         <th:block th:if="${readiness != null}">
             <a class="ws-status-text" th:href="@{${overview}}" data-testid="ws-pending"
                th:text="${bar.onParallelWork}
-                        ? (${readiness.changeCount == 0} ? 'No changes yet' : (${readiness.changeCount == 1} ? '1 change' : ${readiness.changeCount} + ' changes'))
-                        : (${readiness.nothingToPublish} ? 'Everything is published'
-                        : (${bar.latestPublished == null} ? 'Not published yet'
-                        : (${readiness.onlyOthersChanged} ? 'Changes from other catalogs'
-                        : (${readiness.changeCount == 1} ? '1 change not published' : ${readiness.changeCount} + ' changes not published'))))">2 changes not published</a>
+                        ? (${readiness.changeCount == 0} ? #{ep.app.catalog-pages.no-changes-yet} : #{ep.app.catalog-pages.changes-count(${readiness.changeCount})})
+                        : (${readiness.nothingToPublish} ? #{ep.app.catalog-pages.everything-is-published}
+                        : (${bar.latestPublished == null} ? #{ep.app.catalog-pages.not-published-yet}
+                        : (${readiness.onlyOthersChanged} ? #{ep.app.catalog-pages.others-changed-short}
+                        : #{ep.app.catalog-pages.changes-not-published(${readiness.changeCount})})))">2 changes not published</a>
             <button th:if="${readiness.offerPublish}" type="button" class="ep-btn ep-btn-primary ep-btn-sm"
                     data-testid="catalog-bar-publish"
                     th:hx-get="@{/tenants/{t}/catalogs/{c}/release(t=${tenantId},c=${bar.segmentValue})}"
-                    hx-target="#release-dialog-container" hx-swap="innerHTML">Publish…</button>
+                    hx-target="#release-dialog-container" hx-swap="innerHTML" th:text="#{ep.app.catalog-pages.publish}">Publish…</button>
             <span th:if="${bar.publishWithheld and !readiness.nothingToPublish}" class="ws-status-text"
-                  data-testid="catalog-bar-publish-withheld">Publishing needs the publisher role</span>
+                  data-testid="catalog-bar-publish-withheld" th:text="#{ep.app.catalog-pages.publishing-needs-the-publisher-role-2}">Publishing needs the publisher role</span>
         </th:block>
     </th:block>
 </body>

@@ -272,17 +272,19 @@ data class CatalogReleaseReadiness(
         private val REASON = Regex("""^(\S+) '([^']+)': (.+)$""")
 
         /** A resource type as people say it. */
-        fun typeLabel(type: String): String = when (type) {
-            "template" -> "Template"
-            "theme" -> "Theme"
-            "stencil" -> "Stencil"
-            "codeList" -> "Code list"
-            "attribute" -> "Attribute"
-            "font" -> "Font"
-            "image" -> "Image"
-            "catalog" -> "Catalog setting"
-            "catalogDependency" -> "Dependency"
-            else -> type.replaceFirstChar { it.uppercase() }
+        fun typeLabel(type: String): String = CatalogViews.text.let { text ->
+            when (type) {
+                "template" -> text.t("ep.app.catalog-pages.type-template")
+                "theme" -> text.t("ep.app.catalog-pages.type-theme")
+                "stencil" -> text.t("ep.app.catalog-pages.type-stencil")
+                "codeList" -> text.t("ep.app.catalog-pages.type-code-list")
+                "attribute" -> text.t("ep.app.catalog-pages.type-attribute")
+                "font" -> text.t("ep.app.catalog-pages.type-font")
+                "image" -> text.t("ep.app.catalog-pages.type-image")
+                "catalog" -> text.t("ep.app.catalog-pages.type-catalog")
+                "catalogDependency" -> text.t("ep.app.catalog-pages.type-dependency")
+                else -> type.replaceFirstChar { it.uppercase() }
+            }
         }
 
         /**

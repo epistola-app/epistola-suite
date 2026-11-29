@@ -23,6 +23,7 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.wantsFragmentResponse
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.requirePermission
@@ -34,7 +35,9 @@ import org.springframework.web.servlet.function.ServerResponse
 import java.net.URI
 
 @Component
-class CatalogHandler {
+class CatalogHandler(
+    private val translator: Translator,
+) {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -43,7 +46,7 @@ class CatalogHandler {
         val tenantKey = request.tenantId().key
         requirePermission(tenantKey, Permission.CATALOG_VIEW)
         return ServerResponse.ok().page("catalogs/graph") {
-            "pageTitle" to "Catalog dependencies - Epistola"
+            "pageTitle" to translator.t("ep.app.catalog-pages.catalog-dependencies-epistola")
             "activeNavSection" to "catalogs"
             "tenantId" to tenantKey
             "graph" to catalogGraph(tenantKey, focus = null)

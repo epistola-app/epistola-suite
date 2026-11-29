@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* The published releases a draft lacks (ADR 0032), from one place for the catalog's page
            (catalogs/overview.html) and the draft's page (catalogs/next-release.html), so the two
@@ -21,17 +21,17 @@
                 <p style="margin: 0;" data-testid="catalog-draft-behind-release" th:data-version="${row.version}">
                     <a th:href="@{${row.href}}"><strong th:text="'v' + ${row.version}">v1.0.1</strong></a>
                     <span th:text="${row.summary}">was made on v1.0.0 and is not in the next release: it changed Invoice.</span>
-                    <th:block th:if="${readiness.offerMerge}">Merge it to bring its changes in, or make the same change here yourself.</th:block>
-                    <th:block th:unless="${readiness.offerMerge}">Make the same change here if it belongs in it too.</th:block>
+                    <th:block th:if="${readiness.offerMerge}" th:text="#{ep.app.catalog-pages.merge-it-to-bring-its-changes}">Merge it to bring its changes in, or make the same change here yourself.</th:block>
+                    <th:block th:unless="${readiness.offerMerge}" th:text="#{ep.app.catalog-pages.make-the-same-change-here-if}">Make the same change here if it belongs in it too.</th:block>
                     <!--/* Merging is alpha: it opens a dialog that shows what it would do first. */-->
                     <button th:if="${readiness.offerMerge}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                             style="margin-left: var(--ep-space-2);"
                             th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/merge(tenantId=${tenantId},catalogId=${catalogId},release=${row.version})}"
                             hx-target="#dialog-mount" hx-swap="innerHTML"
-                            data-testid="catalog-merge-open" th:data-version="${row.version}">Merge…</button>
+                            data-testid="catalog-merge-open" th:data-version="${row.version}" th:text="#{ep.app.catalog-pages.merge}">Merge…</button>
                 </p>
                 <p th:if="${readiness.mergeWithheld}" class="form-hint" style="margin: var(--ep-space-1) 0 0;"
-                   data-testid="catalog-merge-withheld">
+                   data-testid="catalog-merge-withheld" th:text="#{ep.app.catalog-pages.merging-a-published-release-into-this}">
                     Merging a published release into this draft needs the content author role.
                 </p>
             </div>
@@ -46,8 +46,8 @@
                 <div class="alert-title" data-testid="catalog-draft-behind-title" th:text="${missing.title}">2 releases are not in the next release yet</div>
                 <p style="margin: 0;">
                     <th:block th:text="${missing.why}">They were published from separate work on earlier releases and never taken into the next release.</th:block>
-                    <th:block th:if="${readiness.offerMerge}">Merge the ones that belong in it.</th:block>
-                    <th:block th:unless="${readiness.offerMerge}">Make the same changes here for the ones that belong in it.</th:block>
+                    <th:block th:if="${readiness.offerMerge}" th:text="#{ep.app.catalog-pages.merge-the-ones-that-belong-in}">Merge the ones that belong in it.</th:block>
+                    <th:block th:unless="${readiness.offerMerge}" th:text="#{ep.app.catalog-pages.make-the-same-changes-here-for}">Make the same changes here for the ones that belong in it.</th:block>
                 </p>
 
                 <div th:replace="~{catalogs/behind :: diagram(view=${missing.diagram})}"></div>
@@ -58,17 +58,17 @@
                         <div style="min-width: 0;">
                             <a th:href="@{${row.href}}"><strong th:text="'v' + ${row.version}">v1.0.1</strong></a>
                             <span data-testid="catalog-draft-behind-made-on" th:text="${row.madeOn}">made on v1.0.0</span><th:block th:if="${row.publishedAt != null}"> ·
-                            <span th:text="'published ' + ${#temporals.format(row.publishedAt, 'yyyy-MM-dd')}">published 2026-10-01</span></th:block>
+                            <span th:text="#{ep.app.catalog-pages.published-0-2(${#temporals.format(row.publishedAt, 'yyyy-MM-dd')})}">published 2026-10-01</span></th:block>
                             <div th:if="${row.changed != null}" th:text="${#strings.capitalize(row.changed)}">Changed Invoice</div>
                         </div>
                         <button th:if="${readiness.offerMerge}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/merge(tenantId=${tenantId},catalogId=${catalogId},release=${row.version})}"
                                 hx-target="#dialog-mount" hx-swap="innerHTML"
-                                data-testid="catalog-merge-open" th:data-version="${row.version}">Merge…</button>
+                                data-testid="catalog-merge-open" th:data-version="${row.version}" th:text="#{ep.app.catalog-pages.merge}">Merge…</button>
                     </li>
                 </ul>
                 <p th:if="${readiness.mergeWithheld}" class="form-hint" style="margin: var(--ep-space-1) 0 0;"
-                   data-testid="catalog-merge-withheld">
+                   data-testid="catalog-merge-withheld" th:text="#{ep.app.catalog-pages.merging-a-published-release-into-this}">
                     Merging a published release into this draft needs the content author role.
                 </p>
             </div>
@@ -80,7 +80,7 @@
            release merged in above, joined where it was taken in. Its box scrolls sideways when the
            drawing is wider than the page. `view` is a BehindDiagram, or null for none. */-->
     <th:block th:fragment="diagram(view)">
-        <div th:if="${view != null}" role="region" aria-label="Where these releases were made" tabindex="0"
+        <div th:if="${view != null}" role="region" aria-label="Where these releases were made" th:aria-label="#{ep.app.catalog-pages.where-these-releases-were-made}" tabindex="0"
              style="overflow-x: auto; margin: var(--ep-space-3) 0 var(--ep-space-1); background: var(--ep-card); border: 1px solid var(--ep-amber-200); border-radius: var(--ep-radius-md);"
              data-testid="catalog-draft-behind-diagram">
             <svg xmlns="http://www.w3.org/2000/svg" role="img"
