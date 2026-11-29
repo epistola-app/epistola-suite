@@ -20,6 +20,7 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParamInt
 import app.epistola.suite.htmx.redirect
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.loadtest.commands.CancelLoadTest
 import app.epistola.suite.loadtest.commands.StartLoadTest
 import app.epistola.suite.loadtest.model.LoadTestRunKey
@@ -45,6 +46,7 @@ import java.util.UUID
 @Component
 class LoadTestHandler(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
 ) {
     /**
      * List all load test runs for a tenant.
@@ -55,7 +57,7 @@ class LoadTestHandler(
         val runs = ListLoadTestRuns(tenantId = tenantKey, limit = 50).query()
 
         return ServerResponse.ok().page("loadtest/list") {
-            "pageTitle" to "Load tests - Epistola"
+            "pageTitle" to translator.t("ep.app.loadtest-handler.load-tests-epistola")
             "tenant" to tenant
             "tenantId" to tenantKey
             "runs" to runs
@@ -90,7 +92,7 @@ class LoadTestHandler(
             return request.htmx {
                 onFullPage {
                     page("loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
+                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                         "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -138,7 +140,7 @@ class LoadTestHandler(
         return request.htmx {
             onFullPage {
                 page("loadtest/new") {
-                    "pageTitle" to "Start load test - Epistola"
+                    "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
                     "tenantId" to tenantKey
                     "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -176,14 +178,14 @@ class LoadTestHandler(
         }
 
         if (form.hasErrors()) {
-            val errorMessage = form.errors.values.firstOrNull() ?: "Form validation failed"
+            val errorMessage = form.errors.values.firstOrNull() ?: translator.t("ep.app.loadtest-handler.form-validation-failed")
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
                 onFullPage {
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
+                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -234,7 +236,7 @@ class LoadTestHandler(
                 redirect(url)
             }
         } catch (e: Exception) {
-            val errorMessage = e.message ?: "Failed to start load test"
+            val errorMessage = e.message ?: translator.t("ep.app.loadtest-handler.failed-to-start-load-test")
 
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
@@ -242,7 +244,7 @@ class LoadTestHandler(
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
+                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -268,7 +270,7 @@ class LoadTestHandler(
         val template = GetDocumentTemplate(id = templateId, catalogVersion = null).query()
 
         return ServerResponse.ok().page("loadtest/detail") {
-            "pageTitle" to "Load test details - Epistola"
+            "pageTitle" to translator.t("ep.app.loadtest-handler.load-test-details-epistola")
             "tenantId" to tenantKey
             "run" to run
             "template" to template
@@ -315,7 +317,7 @@ class LoadTestHandler(
         ).query()
 
         return ServerResponse.ok().page("loadtest/requests") {
-            "pageTitle" to "Load test request log - Epistola"
+            "pageTitle" to translator.t("ep.app.loadtest-handler.load-test-request-log-epistola")
             "tenantId" to tenantKey
             "run" to run
             "requests" to requests
