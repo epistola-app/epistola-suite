@@ -6,6 +6,7 @@ package app.epistola.suite.handlers
 
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.security.Permission
 
 /**
@@ -73,7 +74,7 @@ data class CatalogLink(val key: String, val name: String, val editable: Boolean,
 data class BackLink(val href: String, val label: String)
 
 /** A link in a side nav; [icon] names an icon in the sprite. */
-data class NavLink(val key: String, val label: String, val href: String, val icon: String, val active: Boolean)
+data class NavLink(val key: String, val label: UiText, val href: String, val icon: String, val active: Boolean)
 
 /**
  * Being inside a catalog: which version the page works in, and the catalog's nav.
@@ -113,16 +114,16 @@ data class VersionLink(val label: String, val detail: String?, val href: String,
 /** What a catalog's side nav is built from; kept apart so its links and gating are tested alone. */
 object CatalogNav {
 
-    private data class Part(val key: String, val label: String, val area: String, val icon: String, val permission: Permission)
+    private data class Part(val key: String, val label: String, val text: UiText, val area: String, val icon: String, val permission: Permission)
 
     /** The parts templates are built from, in the order people reach for them. */
     private val PARTS = listOf(
-        Part("stencils", "Stencils", "stencils", "layers", Permission.STENCIL_VIEW),
-        Part("themes", "Themes", "themes", "palette", Permission.THEME_VIEW),
-        Part("images", "Images", "images", "image", Permission.TEMPLATE_VIEW),
-        Part("fonts", "Fonts", "fonts", "type", Permission.REFERENCE_VIEW),
-        Part("attributes", "Attributes", "attributes", "tag", Permission.REFERENCE_VIEW),
-        Part("code-lists", "Code lists", "code-lists", "list", Permission.REFERENCE_VIEW),
+        Part("stencils", "Stencils", UiText("ep.app.catalog-nav.stencils"), "stencils", "layers", Permission.STENCIL_VIEW),
+        Part("themes", "Themes", UiText("ep.app.catalog-nav.themes"), "themes", "palette", Permission.THEME_VIEW),
+        Part("images", "Images", UiText("ep.app.catalog-nav.images"), "images", "image", Permission.TEMPLATE_VIEW),
+        Part("fonts", "Fonts", UiText("ep.app.catalog-nav.fonts"), "fonts", "type", Permission.REFERENCE_VIEW),
+        Part("attributes", "Attributes", UiText("ep.app.catalog-nav.attributes"), "attributes", "tag", Permission.REFERENCE_VIEW),
+        Part("code-lists", "Code lists", UiText("ep.app.catalog-nav.code-lists"), "code-lists", "list", Permission.REFERENCE_VIEW),
     )
 
     /**
@@ -138,24 +139,24 @@ object CatalogNav {
         // The catalog's address without a draft (ADR 0034, section 9), for what is the same in every version.
         val address = bar.segment.at(null).value
         val active = activeKey(path, address)
-        fun link(key: String, label: String, href: String, icon: String) = NavLink(key, label, href, icon, active == key)
+        fun link(key: String, label: UiText, href: String, icon: String) = NavLink(key, label, href, icon, active == key)
 
         val overview = if (bar.onParallelWork) bar.draftPageHref else CatalogPages.browse(TenantId(bar.tenantKey), bar.segment)
         val first = buildList {
-            add(link("overview", "Overview", overview, "house"))
+            add(link("overview", UiText("ep.app.catalog-nav.overview"), overview, "house"))
             // Quality findings are about this catalog's templates (alpha, behind its feature).
-            if (qualityAvailable && may(Permission.TEMPLATE_VIEW)) add(link("quality", "Quality", "$tenant/catalogs/$address/quality", "scan"))
+            if (qualityAvailable && may(Permission.TEMPLATE_VIEW)) add(link("quality", UiText("ep.app.catalog-nav.quality"), "$tenant/catalogs/$address/quality", "scan"))
         }
         // What the catalog holds, templates first: what documents are made from, then what they are built from.
         val parts = buildList {
-            if (may(Permission.TEMPLATE_VIEW)) add(link("templates", "Templates", "$tenant/catalogs/$segment/templates", "file-text"))
-            addAll(PARTS.filter { may(it.permission) }.map { link(it.key, it.label, "$tenant/catalogs/$segment/${it.area}", it.icon) })
+            if (may(Permission.TEMPLATE_VIEW)) add(link("templates", UiText("ep.app.catalog-nav.templates"), "$tenant/catalogs/$segment/templates", "file-text"))
+            addAll(PARTS.filter { may(it.permission) }.map { link(it.key, it.text, "$tenant/catalogs/$segment/${it.area}", it.icon) })
         }
         val catalog = listOf(
-            link("versions", "Releases", "$tenant/catalogs/$address/releases", "history"),
-            link("deployments", "Deployments", "$tenant/catalogs/$address/deployments", "radio"),
-            link("dependencies", "Dependencies", "$tenant/catalogs/$segment/dependencies", "link"),
-            link("settings", "Settings", "$tenant/catalogs/$segment/settings", "settings"),
+            link("versions", UiText("ep.app.catalog-nav.releases"), "$tenant/catalogs/$address/releases", "history"),
+            link("deployments", UiText("ep.app.catalog-nav.deployments"), "$tenant/catalogs/$address/deployments", "radio"),
+            link("dependencies", UiText("ep.app.catalog-nav.dependencies"), "$tenant/catalogs/$segment/dependencies", "link"),
+            link("settings", UiText("ep.app.catalog-nav.settings"), "$tenant/catalogs/$segment/settings", "settings"),
         )
         return listOf(first, parts, catalog).filter { it.isNotEmpty() }
     }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
       Raising a finding by hand. The same ledger a checker submits into, deliberately: a reviewer's
@@ -15,8 +15,8 @@
     */-->
     <th:block th:fragment="content">
         <div class="ep-dialog-header">
-            <h2>Raise a finding</h2>
-            <button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" data-close-dialog aria-label="Close">
+            <h2 th:text="#{ep.quality.manual.title}">Raise a finding</h2>
+            <button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" data-close-dialog th:aria-label="#{ep.common.close}" aria-label="Close">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='x', class='ep-icon')}" />
             </button>
         </div>
@@ -27,11 +27,11 @@
             <div th:replace="~{epistola-web/form-error :: form-error(id='quality-manual-error')}"></div>
             <div class="ep-dialog-body ep-stack ep-gap-4">
                 <p class="text-muted" style="margin: 0; font-size: var(--ep-text-sm);">
-                    For something a check cannot see — tone, factual errors, a review remark.
+                    <th:block th:text="#{ep.quality.manual.intro}">For something a check cannot see — tone, factual errors, a review remark.</th:block>
                 </p>
 
                 <div class="form-group">
-                    <label class="ep-label" for="manual-template">Template</label>
+                    <label class="ep-label" for="manual-template" th:text="#{ep.quality.finding.template}">Template</label>
                     <!--/* catalogKey/templateKey — unique only as a pair, so they travel as one
                            value and are split server-side. Choosing one loads its variants. */-->
                     <select id="manual-template" name="template" class="ep-select" required
@@ -40,7 +40,7 @@
                             hx-target="#manual-variant"
                             hx-swap="innerHTML"
                             hx-trigger="change">
-                        <option value="" disabled selected>Select...</option>
+                        <option value="" disabled selected th:text="#{ep.quality.manual.select}">Select...</option>
                         <option th:each="t : ${templates}"
                                 th:value="${t.catalogKey + '/' + t.id}"
                                 th:text="${t.name}">Invoice</option>
@@ -48,15 +48,15 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="ep-label" for="manual-variant">Variant</label>
+                    <label class="ep-label" for="manual-variant" th:text="#{ep.quality.finding.variant}">Variant</label>
                     <select id="manual-variant" name="variantKey" class="ep-select" required
                             data-testid="quality-manual-variant">
-                        <option value="" disabled selected>Choose a template first...</option>
+                        <option value="" disabled selected th:text="#{ep.quality.manual.variant.placeholder}">Choose a template first...</option>
                     </select>
                 </div>
 
                 <div class="form-group">
-                    <label class="ep-label" for="manual-severity">Severity</label>
+                    <label class="ep-label" for="manual-severity" th:text="#{ep.quality.finding.severity}">Severity</label>
                     <select id="manual-severity" name="severity" class="ep-select" required
                             data-testid="quality-manual-severity">
                         <option th:each="s : ${severities}" th:value="${s.name()}" th:text="${#labels.of(s)}"
@@ -65,16 +65,16 @@
                 </div>
 
                 <div class="form-group">
-                    <label class="ep-label" for="manual-message">What is wrong?</label>
+                    <label class="ep-label" for="manual-message" th:text="#{ep.quality.manual.message}">What is wrong?</label>
                     <textarea id="manual-message" name="message" class="ep-textarea" rows="3" required
                               data-testid="quality-manual-message"
-                              placeholder="Describe the problem..."></textarea>
+                              th:placeholder="#{ep.quality.manual.message.placeholder}" placeholder="Describe the problem..."></textarea>
                 </div>
             </div>
 
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog>Cancel</button>
-                <button type="submit" class="ep-btn ep-btn-primary" data-testid="quality-manual-submit">Raise finding</button>
+                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-primary" data-testid="quality-manual-submit" th:text="#{ep.quality.manual.submit}">Raise finding</button>
             </div>
         </form>
     </th:block>
@@ -82,7 +82,7 @@
     <!--/* Swapped into the variant select when a template is chosen — QualityHandler.variantOptions.
            Kept outside the content fragment so it never rides along into the dialog. */-->
     <th:block th:fragment="variant-options">
-        <option value="" th:if="${#lists.isEmpty(variants)}" disabled selected>No variants</option>
+        <option value="" th:if="${#lists.isEmpty(variants)}" disabled selected th:text="#{ep.quality.manual.variants.none}">No variants</option>
         <option th:each="v : ${variants}" th:value="${v.id}" th:text="${v.title}">Default</option>
     </th:block>
 </body>

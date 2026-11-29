@@ -32,6 +32,7 @@ import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.variantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.quality.EffectiveQualityStatus
@@ -76,6 +77,7 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class QualityHandler(
     private val registry: QualitySourceRegistry,
+    private val translator: Translator,
 ) {
     /** The editor's panel, for the version the editor has open (`letters@<draft>`), else the next one. */
     fun editorFindings(request: ServerRequest): ServerResponse {
@@ -112,7 +114,7 @@ class QualityHandler(
         val page = filters.toQuery(tenantId).query()
 
         return ServerResponse.ok().page("quality/list") {
-            "pageTitle" to "Quality - Epistola"
+            "pageTitle" to translator.t("ep.quality.list.page-title")
             "tenant" to tenant
             "activeNavSection" to "quality"
             // The page is inside the catalog: the shell shows that catalog's bar and nav.
@@ -151,7 +153,7 @@ class QualityHandler(
         val tenant = GetTenant(tenantId.key).query()
 
         return ServerResponse.ok().page("quality/detail") {
-            "pageTitle" to "${finding.ruleId} - Quality - Epistola"
+            "pageTitle" to translator.t("ep.quality.detail.page-title", finding.ruleId)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "activeNavSection" to "quality"
@@ -221,7 +223,7 @@ class QualityHandler(
 
         val form = request.form { field("body") { required() } }
         // Only spaces passes the browser's `required`: say so by the box.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", "Write a comment first.") }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", translator.t("ep.quality.comments.empty")) }
 
         AddFindingComment(tenantId.key, findingKey, form["body"]).execute()
         val finding = GetQualityFinding(tenantId.key, findingKey).query() ?: return ServerResponse.notFound().build()
@@ -304,7 +306,7 @@ class QualityHandler(
             field("severity") { required() }
         }
         // A message of only spaces passes the browser's `required`; the other fields are pickers.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", "Fill in the template, variant, severity and message.") }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", translator.t("ep.quality.manual.incomplete")) }
 
         // `template` carries catalogKey/templateKey as one value; a malformed pair is a crafted
         // request, not something the form can produce.
@@ -383,7 +385,7 @@ class QualityHandler(
      * `displayName` to look up. Showing the raw id beats showing nothing.
      */
     private fun sourceName(sourceId: QualitySourceId): String = when (sourceId) {
-        QualitySourceId.MANUAL -> "Raised by hand"
+        QualitySourceId.MANUAL -> translator.t("ep.quality.source.manual")
         else -> registry.displayName(sourceId) ?: sourceId.value
     }
 
