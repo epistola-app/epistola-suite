@@ -47,12 +47,18 @@ Out of scope, and English:
 
 - **The REST API and MCP.** Their callers are systems and language models. REST already carries a
   machine-readable `code`; a localized `detail` can be added later through `Accept-Language`
-  without breaking anyone.
+  without breaking anyone. MCP is fed English wherever its text comes from, including the editor's
+  component registry (section 7).
 - **Log messages.** They stay constant English patterns (`LogMessageTemplateTest`).
-- **Bundled catalog content** (system and demo templates, code-list labels). That is data, and the
-  language of a document is already a variant's concern.
+- **Catalog resources**, bundled or authored (templates, themes, code lists and their labels).
+  They are values, never translated; the language of a document is already a variant's concern.
+- **The in-app changelog**, for now.
 - **Dates on screen** keep their ISO form (`yyyy-MM-dd HH:mm`), which reads the same in both
   languages.
+
+The **help page** is prose, not labels, so it is not cut into keys: it has an English and a Dutch
+copy (`help.html`, `help_nl.html`), and the handler serves the one for the resolved locale, English
+when there is no copy.
 
 ### 2. Text lives in the module that owns it
 
@@ -66,6 +72,9 @@ src/main/resources/i18n/<bundle>_nl.properties    Dutch
 The bundle is named after the module (`quality`, `support`, `support-requests`). Every key starts
 with the bundle name (`quality.findings.title`), so a key's owner is visible and two modules cannot
 collide. Files are UTF-8.
+
+**Keys are internal.** A key may be renamed or removed in any release, and an installation cannot
+override a message; offering overrides would make every key a stable surface.
 
 - **`common`**, in `epistola-web`, holds words every screen uses (Save, Cancel, Delete, Close).
 - **`core`**, in `epistola-core`, holds the domain's error messages, since core owns the errors.
@@ -134,22 +143,25 @@ work in several tenants or none (the login page).
 
 The interface language is resolved per request, in this order, considering only offered languages:
 
-1. **The language cookie**, written by the language switch.
-2. **The browser's `Accept-Language`**, matched against the offered languages.
-3. **`default-locale`.**
+1. **An explicit locale**, passed by the caller (an embedding host's configuration). It wins over
+   every other source: the host knows its user's language, and a cookie set inside another
+   application's page may be blocked as third-party. Nothing embeds the editor yet; this fixes the
+   order before something does.
+2. **The language cookie**, written by the language switch.
+3. **The browser's `Accept-Language`**, matched against the offered languages.
+4. **`default-locale`.**
 
 A person's choice is stored in **`users.ui_locale`** (a new nullable column), set by the switch in
 the user menu and on the profile page, and copied into the cookie at login. So the choice follows a
 person to another device, while each request reads only the cookie: no database lookup per request,
 and no change to the serialized `EpistolaPrincipal`. A stored or cookie language that is no longer
-offered is skipped. The switch is a form posting to a UI route (never `/api/**`); it is hidden when
-only one language is offered, and the login page carries it too.
+offered is skipped. The switch is a form posting to a UI route (never `/api/**`), answered with a
+full page reload (`HX-Refresh`) so no fragment or editor state is left in the old language. It is
+hidden when only one language is offered, and the login page carries it too.
 
 This is Spring's `localeResolver` bean (the name `TenantLocaleResolver` deliberately avoids). It is
 separate from `tenants.default_locale` and the render chain: a tenant's documents being Dutch says
 nothing about the language of the person editing them. `<html lang>` follows the resolved locale.
-The embedded editor takes the host's language from its embed configuration, when the host passes
-one that is offered.
 
 ### 6. Kotlin hands keys to the screen, not text
 
@@ -167,6 +179,15 @@ one that is offered.
 - **`#labels.of(…)`** looks up `label.<EnumSimpleName>.<CONSTANT>`, falling back to today's
   generated English, so a screen never shows a constant.
 
+**Only errors a person can act on are translated.** That is what the UI already shows:
+`UiExceptionFilter` maps known errors to a message (validation, access denied, a value too long or
+not storable, a catalog version missing, released, held or read-only) and turns everything else
+into "An unexpected error occurred", with the detail in the log. The known errors get keys, the
+domain exceptions behind them (`CatalogReleaseNotFoundException` and its siblings) carry a key as
+`ValidationException` does, and the generic message is translated. Nothing else changes: an
+unexpected error shows no detail in any language, and the messages of `require`, `check` and
+`error()` stay English, for logs and developers only.
+
 ### 7. Browser code gets its text from the same bundles
 
 - **Static JS** reads its strings from a JSON block (`<script type="application/json">`) that the
@@ -177,30 +198,56 @@ one that is offered.
 - **The editor** compiles its two `.properties` files into the bundle at build time through a Vite
   plugin, so the dev server and embedded use need no server round trip. It takes the language from
   `#editor-config` and looks text up through one `t(key, ...args)` helper.
+- **The component registry** (`dump-component-registry.ts`, written to `component-registry.json`
+  and served by MCP's component tools) resolves the components' labels and descriptions in English
+  when it is dumped, so MCP keeps receiving text, never keys.
 
 ### 8. Translators get one file
 
 `pnpm i18n:export` writes every key of every bundle to one CSV (key, bundle, English, Dutch) that a
 translator or reviewer can edit in a spreadsheet. `pnpm i18n:import` writes their changes back into
-the module files. Developers still add English and Dutch in the same pull request; the export is
-for review and for catching up in bulk. A Dutch glossary (`docs/i18n-glossary.md`) fixes the words
-for the suite's own terms (template, stencil, catalog, release, variant, tenant) so every screen
-uses the same ones.
+the module files. The export is for review and for catching up in bulk.
 
-### 9. A guard keeps it that way
+**Every pull request that adds text adds its Dutch.** A translation generated by a language model
+is fine; the author reviews it against the glossary. The guard (section 9) fails a pull request
+whose Dutch falls behind.
 
-A guard in `modules/guards` checks every bundle:
+**Dutch screens keep the suite's English terms.** Template, stencil, catalog, release, variant,
+tenant and the like stay English in Dutch text ("Template publiceren", not "Sjabloon publiceren"),
+matching the training, the guides on epistola.app and what customers already say. A glossary
+(`docs/i18n-glossary.md`) lists which terms stay English and the Dutch for the rest, so every screen
+and every generated translation uses the same words.
 
-- English has every key; another language has no key English lacks, and its missing keys may only
-  go down (a ratchet), so new text comes in both languages while older gaps are filled over time;
-- every key starts with its bundle's name (or is a `label.` key), and no key is defined twice;
-- every key is used; a key built at runtime is covered by a prefix the code declares;
-- no message holds a single `'`;
-- no template holds bare text, ratcheted: an allow-list of today's offenders that may only shrink,
-  as `DriftRatchetTest` does for logging.
+### 9. A key index, and a guard built on it
 
-Tests run in English, so the existing assertions on English text keep working. Each page gets one
-Dutch smoke test that fails if an unresolved key is shown.
+Checking keys only works if every use of a key can be found, so the design makes uses findable
+instead of guessing at them:
+
+- **Keys are literals where they are used**: `#{quality.findings.title}` in a template,
+  `UiText("quality.findings.title")` or `t("quality.findings.title")` in Kotlin,
+  `t('editor.blocks.table')` in TypeScript. A key built at runtime is allowed only through a
+  declared family: enum labels (`label.<Enum>.<CONSTANT>`, expanded from the enum's constants) and
+  families a module declares in one place, with the values they expand to.
+- **One indexer** reads every bundle and every source (Thymeleaf through its own parser rather than
+  a regular expression, Kotlin and TypeScript at their `UiText`, `t` and `#{…}` call sites) and builds
+  an index: each key, where it is defined, in which languages, and every file and line that uses it.
+- **`pnpm i18n:report`** writes that index as a report: per key its definition and uses, keys used
+  but not defined, keys defined but unused, Dutch missing per bundle, and calls the indexer could
+  not read as a literal.
+- **The guard** in `modules/guards` asserts on the same index, so the report and the guard never
+  disagree:
+  - English has every key used; another language has no key English lacks, and its missing keys
+    may only go down (a ratchet), which with section 8 means a pull request adds its Dutch;
+  - every key starts with its bundle's name (or is a `label.` key), and no key is defined twice;
+  - every key is used, and every key used is defined;
+  - every key at a call site is a literal or belongs to a declared family;
+  - no message holds a single `'`;
+  - no template holds bare text, ratcheted: an allow-list of today's offenders that may only
+    shrink, as `DriftRatchetTest` does for logging.
+
+Tests run in English, so the existing assertions on English text keep working. Each section of the
+UI gets a Dutch smoke test that fails if an unresolved key is shown, and each translated REST error
+gets a test that its English `detail` is unchanged.
 
 ## Options considered
 
@@ -231,11 +278,19 @@ Dutch smoke test that fails if an unresolved key is shown.
 - **The interface language from the tenant.** Rejected: a tenant's default locale is the language of
   its documents, and people in one tenant may read different languages.
 - **Localizing REST and MCP.** Deferred, see section 1. Additive when wanted.
+- **Overriding messages per installation.** Rejected: every key would become a stable surface.
+- **Translating the suite's own terms into Dutch** ("sjabloon" for template). Rejected: training,
+  guides and customers use the English terms, and a screen that differs from all of them confuses
+  more than it helps.
+- **Detecting keys with regular expressions.** Rejected: runtime-built keys and HTML make the result
+  unreliable, and a guard that raises false alarms gets ignored. Literal keys and declared families
+  make every use findable.
 
 ## Consequences
 
-- **Every change that shows text adds it twice**, in English and Dutch, and the guard refuses
-  Dutch falling further behind.
+- **Every change that shows text adds it twice**, in English and Dutch (generated Dutch is fine),
+  and the guard refuses a pull request whose Dutch falls behind. That includes outside
+  contributors.
 - **Partly translated screens are visible.** Most Dutch users have a Dutch browser, so they see
   Dutch, with English in its gaps, as soon as Dutch bundles ship. An operator who does not want that
   drops `nl` from `locales`.
@@ -255,19 +310,22 @@ Dutch smoke test that fails if an unresolved key is shown.
 
 ## Delivery
 
-Estimated at 35–55 person-days in total.
+Estimated at 35–55 person-days of hand work. The extraction is mechanical and suits a language model
+(Sonnet-class) working module by module, with the key index and the guard as the check on its work;
+the pilot measures how much that saves before the rest is planned.
 
-| Step | What                                                                                                                                                                                                                                | Days  |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1    | Foundation and pilot: message source, `Translator`, `UiText`, locale resolver with the two properties and the cookie, the switch, `common` bundle, guard with its ratchets, `<html lang>`; `epistola-quality` translated end to end | 5–7   |
-| 2    | `users.ui_locale`, once the pilot has settled the design, and the rest of the templates, per module                                                                                                                                 | 10–15 |
-| 3    | Kotlin text, navigation labels and `ValidationException` keys                                                                                                                                                                       | 5–8   |
-| 4    | Static JS, piloted on `epistola-support-requests`                                                                                                                                                                                   | 1–2   |
-| 5    | The editor: `t()`, the Vite plugin, registry labels, shortcuts, the walkthrough                                                                                                                                                     | 8–12  |
-| 6    | Dutch: glossary, translation, review; the export and import commands                                                                                                                                                                | 4–6   |
-| 7    | Layout pass and Dutch smoke tests                                                                                                                                                                                                   | 4–6   |
+| Step | What                                                                                                                                                                                                                                                                                          | Days  |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1    | Foundation and pilot: message source, `Translator`, `UiText`, locale resolver with the two properties and the cookie, the switch, `common` bundle, the glossary; the key indexer, `pnpm i18n:report` and the guard with its ratchets; `<html lang>`; `epistola-quality` translated end to end | 8–11  |
+| 2    | `users.ui_locale`, once the pilot has settled the design, and the rest of the templates, per module, with their Dutch; the Dutch help page                                                                                                                                                    | 10–15 |
+| 3    | Kotlin text, navigation labels, `ValidationException` and the known domain errors                                                                                                                                                                                                             | 5–8   |
+| 4    | Static JS, piloted on `epistola-support-requests`                                                                                                                                                                                                                                             | 1–2   |
+| 5    | The editor: `t()`, the Vite plugin, registry labels (dumped in English for MCP), shortcuts, the walkthrough                                                                                                                                                                                   | 8–12  |
+| 6    | The export and import commands; a review of all Dutch against the glossary                                                                                                                                                                                                                    | 2–3   |
+| 7    | Layout pass and the Dutch smoke tests                                                                                                                                                                                                                                                         | 4–6   |
 
 `epistola-quality` is the pilot because it is small (five templates), alpha, and still exercises
 enum labels, validation errors and a plural (`Page 1 of 3 (42 findings)`). The pilot keeps the
 choice in the cookie only: a migration is permanent, so the column waits until the design holds.
-Steps 2 to 5 can run in parallel once step 1 has landed.
+The glossary comes first because every generated translation depends on it. Steps 2 to 5 can run in
+parallel once step 1 has landed.
