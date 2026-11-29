@@ -50,6 +50,7 @@ import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.variantId
 import app.epistola.suite.i18n.TenantLocaleResolver
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -164,6 +165,7 @@ class DocumentTemplateHandler(
     private val jsonSchemaValidator: JsonSchemaValidator,
     private val detailHelper: TemplateDetailHelper,
     private val localeResolver: TenantLocaleResolver,
+    private val translator: Translator,
 ) {
     private val log = org.slf4j.LoggerFactory.getLogger(javaClass)
 
@@ -178,7 +180,7 @@ class DocumentTemplateHandler(
         val model = templateListModel(request, tenantId, segment)
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId.key, s) { "/tenants/${tenantId.key}/catalogs/${it.value}/templates" } }
         return ServerResponse.ok().page("templates/list") {
-            "pageTitle" to "Templates - Epistola"
+            "pageTitle" to translator.t("ep.app.templates.page-title")
             "catalogs" to catalogs
             "draftBar" to bar
             putAll(model)
@@ -282,7 +284,7 @@ class DocumentTemplateHandler(
         tenantId: TenantId,
         catalogs: List<Catalog>,
     ) {
-        "pageTitle" to "Templates - Epistola"
+        "pageTitle" to translator.t("ep.app.templates.page-title")
         "catalogs" to catalogs
         // Behind the create dialog (no HTMX): the list of the catalog the dialog names.
         putAll(templateListModel(request, tenantId, request.catalogParam()))
@@ -470,10 +472,12 @@ class DocumentTemplateHandler(
             editorCanSave -> null
 
             !draftBar.editable ->
-                "You can see how this template is built, but not change it here. " +
-                    (draftBar.readOnlyExplanation ?: "This catalog cannot be changed here.")
+                translator.t(
+                    "ep.app.templates.read-only-note",
+                    draftBar.readOnlyReason?.let { translator.explain(it) } ?: translator.t("ep.app.templates.cannot-change-here"),
+                )
 
-            else -> "You can see how this template is built, but changing templates needs the author role."
+            else -> translator.t("ep.app.templates.read-only-note-role")
         }
 
         return ServerResponse.ok().render(

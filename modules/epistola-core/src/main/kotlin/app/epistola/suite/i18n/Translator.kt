@@ -36,6 +36,14 @@ class Translator(
     /** [key] in the current request's language, or [default] (the English kept where a text is declared) when [key] is null or undefined. */
     fun tOrDefault(key: String?, default: String, vararg args: Any?): String = key?.let { tOrNull(currentLocale(), it, *args) } ?: default
 
+    /** The label of a declared enum constant (`ep.label.<Enum>.<CONSTANT>`) in the current language, or null. */
+    fun label(value: Enum<*>): String? = tOrNull(currentLocale(), labelKey(value))
+
+    /** The longer text beside that label (`….explanation`), or null. */
+    fun explain(value: Enum<*>): String? = tOrNull(currentLocale(), labelKey(value) + ".explanation")
+
+    private fun labelKey(value: Enum<*>): String = "ep.label.${value.declaringJavaClass.simpleName}.${value.name}"
+
     /** The language of the current request, or the installation default outside one. */
     fun currentLocale(): Locale = LocaleContextHolder.getLocaleContext()?.locale ?: properties.default
 

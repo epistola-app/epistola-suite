@@ -29,6 +29,7 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.variantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -57,7 +58,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * Extracted from DocumentTemplateHandler for better separation of concerns.
  */
 @Component
-class VariantRouteHandler {
+class VariantRouteHandler(
+    private val translator: Translator,
+) {
 
     fun createVariant(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -171,7 +174,7 @@ class VariantRouteHandler {
             ).execute()
         } catch (_: ResourceModifiedException) {
             // What was typed stays in the dialog; reopening it shows the other change to apply it to.
-            return variantFormError(request, tenantId, templateId, "edit-variant-error", "Someone else changed this variant since you opened it. Close this and open it again to see their change, then make yours.")
+            return variantFormError(request, tenantId, templateId, "edit-variant-error", translator.t("ep.app.templates.variant-changed"))
         }
 
         return renderVariantsSection(request, tenantId, templateId)
@@ -199,7 +202,7 @@ class VariantRouteHandler {
         try {
             DeleteVariant(variantId = variantId, catalogVersion = request.catalogVersion()).execute()
         } catch (_: DefaultVariantDeletionException) {
-            return renderVariantsSection(request, tenantId, templateId, "Cannot delete the default variant")
+            return renderVariantsSection(request, tenantId, templateId, translator.t("ep.app.templates.cannot-delete-the-default-variant"))
         }
 
         return renderVariantsSection(request, tenantId, templateId)

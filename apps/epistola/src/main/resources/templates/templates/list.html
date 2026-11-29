@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <!--/* searchUrl omits sort/dir on purpose: they change via HTMX without
                re-rendering this header, so the search box reads the live values
                from the [data-search-param] hidden inputs in #template-table. */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Templates',
-            pageDescription='The templates in this catalog.',
-            searchPlaceholder='Search templates...',
+            pageTitle=#{ep.app.templates.templates},
+            pageDescription=#{ep.app.templates.the-templates-in-this-catalog},
+            searchPlaceholder=#{ep.app.templates.search-templates},
             searchUrl=@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},catalog=${selectedCatalog})},
             searchTargetId='template-table',
             searchableTotal=${total},
@@ -31,31 +31,31 @@
                         <div class="empty-state-icon">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='search', class='ep-icon ep-icon-xl')}" />
                         </div>
-                        <div class="empty-state-title">No matching templates</div>
-                        <div class="empty-state-description">No templates match your search.</div>
+                        <div class="empty-state-title" th:text="#{ep.app.templates.no-matching-templates}">No matching templates</div>
+                        <div class="empty-state-description" th:text="#{ep.app.templates.no-templates-match-your-search}">No templates match your search.</div>
                     </th:block>
                     <!--/* No search: this catalog has no templates. */-->
                     <th:block th:if="${searchTerm == ''}">
                         <div class="empty-state-icon">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
                         </div>
-                        <div class="empty-state-title">No templates in this catalog</div>
+                        <div class="empty-state-title" th:text="#{ep.app.templates.no-templates-in-this-catalog}">No templates in this catalog</div>
                         <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? 'This catalog is read-only here, so no templates are added to it.' : 'This catalog has no templates yet. Create one here.'">This catalog has no templates yet. Create one here.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.templates.empty-read-only} : #{ep.app.templates.empty-create}">This catalog has no templates yet. Create one here.</div>
                         <button th:if="${auth.has('TEMPLATE_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                                 class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/templates/new(tenantId=${tenantId},catalogSeg=${selectedCatalog})}"
                                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                                 data-testid="template-create-open-filtered">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                            New template
+                            <th:block th:text="#{ep.app.templates.new-template}">New template</th:block>
                         </button>
                     </th:block>
                 </div>
 
                 <div th:if="${total > 0}"
-                     class="ep-table-scroll" role="region" aria-label="Templates table" tabindex="0"
+                     class="ep-table-scroll" role="region" aria-label="Templates table" th:aria-label="#{ep.app.templates.templates-table}" tabindex="0"
                      data-testid="fixed-table-scroll">
                 <table class="ep-table ep-table-fixed">
                     <colgroup>
@@ -68,7 +68,7 @@
                     <thead>
                         <tr>
                             <th th:replace="~{templates/list :: sort-header('Name', 'name')}"></th>
-                            <th>ID</th>
+                            <th th:text="#{ep.app.templates.id}">ID</th>
                             <th th:replace="~{templates/list :: sort-header('Variants', 'variants')}"></th>
                             <th th:replace="~{templates/list :: sort-header('Last modified', 'updated')}"></th>
                             <th></th>
@@ -95,7 +95,7 @@
                 </table>
                 </div>
 
-                <nav th:if="${totalPages > 1}" class="ep-pagination" aria-label="Templates pagination" data-testid="template-pagination">
+                <nav th:if="${totalPages > 1}" class="ep-pagination" aria-label="Templates pagination" th:aria-label="#{ep.app.templates.templates-pagination}" data-testid="template-pagination">
                     <a th:if="${hasPrev}"
                        class="ep-btn ep-btn-ghost ep-btn-sm"
                        data-testid="pagination-prev"
@@ -103,10 +103,10 @@
                        th:hx-get="@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},page=${prevPage},sort=${sort},dir=${sortDir},catalog=${selectedCatalog})}"
                        hx-include="[name='q']"
                        hx-target="#template-table"
-                       hx-swap="innerHTML">Previous</a>
-                    <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Previous</span>
+                       hx-swap="innerHTML" th:text="#{ep.app.templates.previous}">Previous</a>
+                    <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.app.templates.previous}">Previous</span>
 
-                    <span class="ep-pagination-info" th:text="'Page ' + ${page} + ' of ' + ${totalPages}"></span>
+                    <span class="ep-pagination-info" th:text="#{ep.app.templates.page-of(${page},${totalPages})}"></span>
 
                     <a th:if="${hasNext}"
                        class="ep-btn ep-btn-ghost ep-btn-sm"
@@ -115,8 +115,8 @@
                        th:hx-get="@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},page=${nextPage},sort=${sort},dir=${sortDir},catalog=${selectedCatalog})}"
                        hx-include="[name='q']"
                        hx-target="#template-table"
-                       hx-swap="innerHTML">Next</a>
-                    <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Next</span>
+                       hx-swap="innerHTML" th:text="#{ep.app.templates.next}">Next</a>
+                    <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.app.templates.next}">Next</span>
                 </nav>
             </th:block>
         </div>
@@ -174,7 +174,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="template-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New template
+            <th:block th:text="#{ep.app.templates.new-template}">New template</th:block>
         </button>
     </th:block>
 

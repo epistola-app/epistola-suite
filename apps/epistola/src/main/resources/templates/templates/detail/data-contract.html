@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="tab-content">
         <!-- Validation errors alert (rendered above the status bar so it's visible without scrolling) -->
@@ -18,8 +18,8 @@
                     <div class="empty-state-icon">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='database', class='ep-icon ep-icon-xl')}" />
                     </div>
-                    <div class="empty-state-title">Start with the data</div>
-                    <div class="empty-state-description">
+                    <div class="empty-state-title" th:text="#{ep.app.templates.start-with-the-data}">Start with the data</div>
+                    <div class="empty-state-description" th:text="#{ep.app.templates.describe-what-your-application-sends-such}">
                         Describe what your application sends, such as a name, an address or the lines of an
                         invoice. The editor then offers those fields as you write, and the preview fills them in
                         from your examples.
@@ -27,20 +27,20 @@
                     <div class="ep-row" style="justify-content: center; margin-top: var(--ep-space-4);">
                         <!--/* Not boosted: the contract editor and the template editor are entered by a full page load. */-->
                         <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/data-contract(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},edit=true)}"
-                           class="ep-btn ep-btn-primary" hx-boost="false" data-testid="contract-start-describe">Describe the data</a>
+                           class="ep-btn ep-btn-primary" hx-boost="false" data-testid="contract-start-describe" th:text="#{ep.app.templates.describe-the-data}">Describe the data</a>
                         <a th:if="${editorHref != null}" th:href="@{${editorHref}}"
-                           class="ep-btn ep-btn-outline" hx-boost="false" data-testid="contract-start-editor">Open editor</a>
+                           class="ep-btn ep-btn-outline" hx-boost="false" data-testid="contract-start-editor" th:text="#{ep.app.templates.open-editor}">Open editor</a>
                     </div>
                 </div>
             </section>
             <div th:unless="${startWithData}" class="ep-panel detail-section">
                 <div class="detail-section-header">
-                    <h3 style="font-size: var(--ep-text-base); margin: 0;">Schema</h3>
+                    <h3 style="font-size: var(--ep-text-base); margin: 0;" th:text="#{ep.app.templates.schema}">Schema</h3>
                 </div>
                 <div class="detail-section-body">
                     <th:block th:if="${!#lists.isEmpty(schemaFields)}">
                         <table class="ep-table" style="font-size: var(--ep-text-sm); width: 100%;">
-                            <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+                            <thead><tr><th th:text="#{ep.app.templates.field}">Field</th><th th:text="#{ep.app.templates.type}">Type</th><th th:text="#{ep.app.templates.required}">Required</th><th th:text="#{ep.app.templates.description}">Description</th></tr></thead>
                             <tbody>
                                 <tr th:each="field : ${schemaFields}">
                                     <td>
@@ -48,8 +48,8 @@
                                     </td>
                                     <td><span class="badge badge-outline" th:text="${field.type}"></span></td>
                                     <td>
-                                        <span th:if="${field.required}" style="color: var(--ep-red-600);">Required</span>
-                                        <span th:unless="${field.required}" class="text-muted">Optional</span>
+                                        <span th:if="${field.required}" style="color: var(--ep-red-600);" th:text="#{ep.app.templates.required}">Required</span>
+                                        <span th:unless="${field.required}" class="text-muted" th:text="#{ep.app.templates.optional}">Optional</span>
                                     </td>
                                     <td class="text-muted" th:text="${field.description ?: ''}"></td>
                                 </tr>
@@ -58,9 +58,9 @@
                     </th:block>
                     <th:block th:if="${#lists.isEmpty(schemaFields)}">
                         <p class="text-muted" style="text-align: center; padding: var(--ep-space-4);">
-                            No schema defined yet.
+                            <th:block th:text="#{ep.app.templates.no-schema-defined-yet}">No schema defined yet.</th:block>
                             <th:block th:if="${editable}">
-                                Click <strong>Edit</strong> above to define one.
+                                <th:block th:text="#{ep.app.templates.click}">Click</th:block> <strong th:text="#{ep.app.templates.edit}">Edit</strong> <th:block th:text="#{ep.app.templates.above-define}">above to define one.</th:block>
                             </th:block>
                         </p>
                     </th:block>
@@ -72,7 +72,7 @@
                 <div class="ep-panel detail-section">
                     <div class="detail-section-header">
                         <h3 style="font-size: var(--ep-text-base); margin: 0;">
-                            Examples
+                            <th:block th:text="#{ep.app.templates.examples}">Examples</th:block>
                             <span class="text-muted" th:text="'(' + ${contractDataExamples.size()} + ')'"></span>
                         </h3>
                     </div>

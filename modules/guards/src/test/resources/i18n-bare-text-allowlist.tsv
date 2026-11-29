@@ -58,17 +58,6 @@
 29	apps/epistola/src/main/resources/templates/stencils/detail.html
 9	apps/epistola/src/main/resources/templates/stencils/list.html
 12	apps/epistola/src/main/resources/templates/stencils/new.html
-15	apps/epistola/src/main/resources/templates/templates/detail.html
-32	apps/epistola/src/main/resources/templates/templates/detail/application.html
-4	apps/epistola/src/main/resources/templates/templates/detail/contract-status-bar.html
-16	apps/epistola/src/main/resources/templates/templates/detail/data-contract.html
-11	apps/epistola/src/main/resources/templates/templates/detail/generate.html
-36	apps/epistola/src/main/resources/templates/templates/detail/job.html
-17	apps/epistola/src/main/resources/templates/templates/detail/settings.html
-34	apps/epistola/src/main/resources/templates/templates/detail/variants.html
-2	apps/epistola/src/main/resources/templates/templates/editor.html
-12	apps/epistola/src/main/resources/templates/templates/list.html
-9	apps/epistola/src/main/resources/templates/templates/new.html
 4	apps/epistola/src/main/resources/templates/themes/detail.html
 20	apps/epistola/src/main/resources/templates/themes/list.html
 9	apps/epistola/src/main/resources/templates/themes/new.html

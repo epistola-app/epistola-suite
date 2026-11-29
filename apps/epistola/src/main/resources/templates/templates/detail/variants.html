@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="tab-content">
         <!-- Button to open create variant dialog -->
         <div th:if="${auth.has('TEMPLATE_EDIT') and editable}" style="margin-bottom: var(--ep-space-4);">
-            <button type="button" class="ep-btn ep-btn-primary ep-btn-sm" data-open-dialog="create-variant-dialog" data-testid="variant-create-open">+ New variant</button>
+            <button type="button" class="ep-btn ep-btn-primary ep-btn-sm" data-open-dialog="create-variant-dialog" data-testid="variant-create-open" th:text="#{ep.app.templates.new-variant}">+ New variant</button>
         </div>
 
         <!-- Create variant dialog -->
         <dialog th:if="${auth.has('TEMPLATE_EDIT') and editable}" id="create-variant-dialog" class="ep-dialog">
             <div class="ep-dialog-header">
-                <h3>Create variant</h3>
+                <h3 th:text="#{ep.app.templates.create-variant}">Create variant</h3>
             </div>
             <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                   hx-target="#variants-section"
@@ -19,14 +19,14 @@
                 <div th:replace="~{epistola-web/form-error :: form-error(id='create-variant-error')}"></div>
                 <div class="ep-dialog-body">
                     <div class="form-group">
-                        <label class="ep-label" for="title">Title</label>
-                        <input type="text" id="title" name="title" class="ep-input" required maxlength="100" placeholder="English Newsletter" data-slug-source="slug">
+                        <label class="ep-label" for="title" th:text="#{ep.app.templates.title}">Title</label>
+                        <input type="text" id="title" name="title" class="ep-input" required maxlength="100" placeholder="English Newsletter" th:placeholder="#{ep.app.templates.english-newsletter}" data-slug-source="slug">
                     </div>
                     <div class="form-group">
-                        <label class="ep-label" for="slug">Slug (ID)</label>
+                        <label class="ep-label" for="slug" th:text="#{ep.app.templates.slug-id}">Slug (ID)</label>
                         <input type="text" id="slug" name="slug" class="ep-input" required
-                               pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="3" maxlength="50" placeholder="english-newsletter">
-                        <span class="form-hint">URL-safe identifier (lowercase, hyphens allowed)</span>
+                               pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="3" maxlength="50" placeholder="english-newsletter" th:placeholder="#{ep.app.templates.english-newsletter-2}">
+                        <span class="form-hint" th:text="#{ep.app.templates.url-safe-identifier-lowercase-hyphens-allowed}">URL-safe identifier (lowercase, hyphens allowed)</span>
                     </div>
                     <div th:if="${attributeDescriptors != null and !#lists.isEmpty(attributeDescriptors)}"
                          id="create-attr-rows" data-attr-rows>
@@ -45,7 +45,7 @@
                             </label>
                             <select th:id="'create-attr_' + ${d.qualifiedKey}"
                                     th:name="'attr_' + ${d.qualifiedKey}" class="ep-select">
-                                <option value="">- Not set -</option>
+                                <option value="" th:text="#{ep.app.templates.not-set}">- Not set -</option>
                                 <option th:each="opt : ${d.options}"
                                         th:value="${opt.code}"
                                         th:text="${opt.code == opt.label ? opt.code : (opt.code + ' — ' + opt.label)}"></option>
@@ -53,16 +53,16 @@
                         </div>
                         <!-- Add-attribute picker. -->
                         <div class="form-group" data-add-attr-picker>
-                            <label class="ep-label" for="create-add-attr">Add attribute</label>
+                            <label class="ep-label" for="create-add-attr" th:text="#{ep.app.templates.add-attribute}">Add attribute</label>
                             <div class="ep-row">
                                 <select id="create-add-attr" class="ep-select" data-add-attr-select th:data-declare-url="${attributeDeclareUrl}">
-                                    <option value="">— Choose an attribute to add —</option>
+                                    <option value="" th:text="#{ep.app.templates.choose-an-attribute-to-add}">— Choose an attribute to add —</option>
                                     <option th:each="d : ${attributeDescriptors}"
                                             th:value="${d.qualifiedKey}"
                                             th:text="${d.displayName + '  (' + d.qualifiedKey + ')'}"></option>
                                     <!-- Attributes of catalogs this one does not declare: adding one asks to add the dependency
                                          first (data-declares, catalog-dependencies.js). -->
-                                    <optgroup th:if="${otherAttributeDescriptors != null and !otherAttributeDescriptors.isEmpty()}" label="Other catalogs (adds a dependency)">
+                                    <optgroup th:if="${otherAttributeDescriptors != null and !otherAttributeDescriptors.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.templates.other-catalogs-adds-a-dependency}">
                                         <option th:each="d : ${otherAttributeDescriptors}"
                                                 th:value="${d.qualifiedKey}"
                                                 th:text="${d.displayName + '  (' + d.qualifiedKey + ')'}"
@@ -70,14 +70,14 @@
                                                 th:data-declares-name="${d.declaresName}"></option>
                                     </optgroup>
                                 </select>
-                                <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-add-attr-button>Add</button>
+                                <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-add-attr-button th:text="#{ep.app.templates.add}">Add</button>
                             </div>
                         </div>
                     </div>
                 </div>
                 <div class="ep-dialog-footer">
-                    <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="create-variant-dialog">Cancel</button>
-                    <button type="submit" class="ep-btn ep-btn-primary" data-testid="variant-create-submit">Create variant</button>
+                    <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="create-variant-dialog" th:text="#{ep.app.templates.cancel}">Cancel</button>
+                    <button type="submit" class="ep-btn ep-btn-primary" data-testid="variant-create-submit" th:text="#{ep.app.templates.create-variant}">Create variant</button>
                 </div>
             </form>
         </dialog>
@@ -94,7 +94,7 @@
                     </label>
                     <select class="ep-select" th:id="'attr-filter-' + ${d.qualifiedKey}"
                             th:data-filter-key="${d.qualifiedKey}">
-                        <option value="">All</option>
+                        <option value="" th:text="#{ep.app.templates.all}">All</option>
                         <option th:each="opt : ${d.options}"
                                 th:value="${opt.code}"
                                 th:text="${opt.code == opt.label ? opt.code : (opt.code + ' — ' + opt.label)}"></option>
@@ -104,7 +104,7 @@
             <div th:if="${offerMarkAllReady}" style="margin-bottom: var(--ep-space-4);">
                 <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/ready(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                       hx-target="#variants-section" hx-swap="outerHTML" style="display: inline;">
-                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="template-mark-ready">Mark all variants ready</button>
+                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="template-mark-ready" th:text="#{ep.app.templates.mark-all-variants-ready}">Mark all variants ready</button>
                 </form>
             </div>
             <div th:if="${error != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);">
@@ -119,7 +119,7 @@
                             <span class="variant-card-title" th:text="${variant.title}"></span>
                             <code class="variant-card-slug" th:text="${variant.id}"></code>
                         </div>
-                        <span th:if="${variant.isDefault}" class="badge badge-primary">Default</span>
+                        <span th:if="${variant.isDefault}" class="badge badge-primary" th:text="#{ep.app.templates.default}">Default</span>
                     </div>
                     <div class="variant-card-body">
                         <!-- variant.entries carries the resolved
@@ -140,10 +140,10 @@
                         <!--/* A ready variant is reviewed as it is now and may be released with its
                                catalog; an edit makes the mark stale. */-->
                         <div class="badge-list">
-                            <span th:if="${variant.ready}" class="badge badge-success" data-testid="variant-ready">Ready</span>
+                            <span th:if="${variant.ready}" class="badge badge-success" data-testid="variant-ready" th:text="#{ep.app.templates.ready}">Ready</span>
                             <!--/* Optional: publishing checks and marks it, so it is not shown as a warning. */-->
                             <span th:unless="${variant.ready}" class="badge badge-outline" data-testid="variant-not-ready"
-                                  title="Publishing checks it and marks it ready. Marking it ready now checks it early.">Not checked yet</span>
+                                  title="Publishing checks it and marks it ready. Marking it ready now checks it early." th:title="#{ep.app.templates.publishing-checks-it-and-marks-it}" th:text="#{ep.app.templates.not-checked-yet}">Not checked yet</span>
                         </div>
                     </div>
                     <div class="variant-card-footer">
@@ -152,14 +152,14 @@
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/editor(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
                            class="ep-btn ep-btn-primary ep-btn-sm" hx-boost="false" data-testid="variant-open-editor">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil', class='ep-icon ep-icon-sm')}" />
-                            <span>Open editor</span>
+                            <span th:text="#{ep.app.templates.open-editor}">Open editor</span>
                         </a>
                         <!--/* Where it cannot be changed here, the editor still shows how it is built; it saves nothing. */-->
                         <a th:unless="${auth.has('TEMPLATE_EDIT') and editable}"
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/editor(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
                            class="ep-btn ep-btn-outline ep-btn-sm" hx-boost="false" data-testid="variant-view-in-editor">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='eye', class='ep-icon ep-icon-sm')}" />
-                            <span>View in editor</span>
+                            <span th:text="#{ep.app.templates.view-in-editor}">View in editor</span>
                         </a>
                         <form th:if="${variant.offerMarkReady}"
                               th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/ready(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
@@ -168,7 +168,7 @@
                               style="display: inline;">
                             <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="variant-mark-ready">
                                 <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon ep-icon-sm')}" />
-                            <span>Mark ready</span>
+                            <span th:text="#{ep.app.templates.mark-ready}">Mark ready</span>
                             </button>
                         </form>
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
@@ -177,46 +177,46 @@
                                 th:data-test-data="${contractDataExamples != null and !#lists.isEmpty(contractDataExamples) ? contractDataExamples[0].data : '{}'}"
                                 data-pdf-preview data-testid="variant-preview">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='eye', class='ep-icon ep-icon-sm')}" />
-                            <span>Preview</span>
+                            <span th:text="#{ep.app.templates.preview}">Preview</span>
                         </button>
                         <button th:if="${auth.has('TEMPLATE_EDIT') and editable}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/edit(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
                                 hx-target="#edit-variant-dialog-body" hx-swap="innerHTML"
-                                data-open-dialog="edit-variant-dialog" title="Edit variant">
+                                data-open-dialog="edit-variant-dialog" title="Edit variant" th:title="#{ep.app.templates.edit-variant}">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='settings', class='ep-icon ep-icon-sm')}" />
-                            <span>Settings</span>
+                            <span th:text="#{ep.app.templates.settings}">Settings</span>
                         </button>
                         <form th:if="${auth.has('TEMPLATE_EDIT') and editable}" th:unless="${variant.isDefault}"
                               th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/set-default(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
                               hx-target="#variants-section" hx-swap="outerHTML" hx-confirm="Make this the default variant?">
-                            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Set as default"
+                            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Set as default" th:title="#{ep.app.templates.set-as-default}"
                                     data-testid="variant-set-default">
                                 <th:block th:replace="~{epistola-web/icon :: icon(name='star', class='ep-icon ep-icon-sm')}" />
-                            <span>Make default</span>
+                            <span th:text="#{ep.app.templates.make-default}">Make default</span>
                             </button>
                         </form>
                         <button th:if="${auth.has('TEMPLATE_EDIT') and editable}" th:unless="${variant.isDefault}" type="button"
                                 class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
-                                data-confirm-title="Delete variant"
-                                th:attr="data-confirm-message='Delete variant &quot;' + ${variant.title} + '&quot;? This action cannot be undone.',data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/delete(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
+                                data-confirm-title="Delete variant" th:data-confirm-title="#{ep.app.templates.delete-variant}"
+                                th:attr="data-confirm-message=#{ep.app.templates.delete-variant-confirm(${variant.title})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/delete(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id},variantId=${variant.id})}"
                                 data-confirm-target="#variants-section" data-confirm-swap="outerHTML">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
-                            <span>Delete</span>
+                            <span th:text="#{ep.app.templates.delete}">Delete</span>
                         </button>
                         <button th:if="${auth.has('TEMPLATE_EDIT') and variant.isDefault}" type="button"
-                                class="ep-btn ep-btn-outline ep-btn-sm" disabled title="Cannot delete the default variant">
+                                class="ep-btn ep-btn-outline ep-btn-sm" disabled title="Cannot delete the default variant" th:title="#{ep.app.templates.cannot-delete-the-default-variant}">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
-                            <span>Delete</span>
+                            <span th:text="#{ep.app.templates.delete}">Delete</span>
                         </button>
                     </div>
                 </div>
-                <div class="variant-no-matches" id="variant-no-matches">No variants match the selected filters.</div>
+                <div class="variant-no-matches" id="variant-no-matches" th:text="#{ep.app.templates.no-variants-match-the-selected-filters}">No variants match the selected filters.</div>
             </div>
             <div th:if="${#lists.isEmpty(variants)}" class="ep-panel detail-section">
                 <div class="detail-section-body">
                     <div class="empty-state" style="padding: var(--ep-space-8);">
-                        <div class="empty-state-title">No variants yet</div>
-                        <div class="empty-state-description">Create a variant to start designing your template.</div>
+                        <div class="empty-state-title" th:text="#{ep.app.templates.no-variants-yet}">No variants yet</div>
+                        <div class="empty-state-description" th:text="#{ep.app.templates.create-a-variant-to-start-designing}">Create a variant to start designing your template.</div>
                     </div>
                 </div>
             </div>
