@@ -4,8 +4,8 @@
 - **Date:** 2026-11-29
 - **Deciders:** Epistola team
 - **Tags:** i18n, ui, editor, errors
-- **Related:** `TenantLocaleResolver` (the locale a document renders in, which this ADR leaves
-  alone), [`docs/feature-toggles.md`](../feature-toggles.md)
+- **Related:** [`docs/locale.md`](../locale.md) and `TenantLocaleResolver` (the locale a document
+  renders in, which this ADR leaves alone)
 
 ## Context
 
@@ -83,8 +83,10 @@ locale suffix and uses those as its bundles. Spring's own `spring.messages.basen
 list, and a fixed list would have to know which optional modules an installation includes. With
 the scan, a module on the classpath brings its text and a module left out takes it away.
 
-A key missing in Dutch falls back to English. A key missing in English is an error: tests fail on
-it, and production shows the key itself rather than an empty string.
+The `.properties` file without a suffix is English and complete. A key missing in another language
+falls back to English, so a partly translated language shows English where it has gaps. A key
+missing in English is an error: tests fail on it, and production shows the key itself rather than an
+empty string.
 
 ### 4. One message format
 
@@ -100,22 +102,58 @@ rewritten once.
 The editor and static JS format the same subset (positional arguments and `choice`) with a small
 formatter of their own, so a message reads the same on either side.
 
-### 5. A person chooses the interface language
+### 5. The installation offers languages; a person picks one
 
-The interface language is resolved per request, in this order:
+Two installation-wide properties, beside the existing `epistola.i18n.default-locale` (the document
+locale, which they do not touch):
 
-1. **`users.ui_locale`**, a new nullable column (`en` or `nl`), set on the profile page.
-2. **The browser's `Accept-Language`**, matched against the supported languages.
-3. **English.**
+```yaml
+epistola:
+  i18n:
+    ui:
+      languages: [en, nl] # the interface languages people may choose
+      default-language: en # for anyone who has not chosen and whose browser matches none
+```
+
+- **`languages`** turns a language off without a release: an operator drops a work-in-progress
+  language and nobody is offered it or served it. Each entry needs bundles on the classpath, and
+  `default-language` must be one of them; the application refuses to start otherwise, so a typo
+  fails loudly. English stays the fallback for missing keys even when it is not offered.
+- **`default-language`** lets a Dutch installation start everyone in Dutch.
+
+There is no feature toggle. A language that is offered is offered whole, with English filling its
+gaps, and a toggle would be per tenant while the interface language belongs to a person, who may
+work in several tenants or none (the login page).
+
+The interface language is resolved per request, in this order, considering only offered languages:
+
+1. **The language cookie**, written by the language switch.
+2. **The browser's `Accept-Language`**, matched against the offered languages.
+3. **`default-language`.**
+
+A person's choice is stored in **`users.ui_locale`** (a new nullable column), set by the switch in
+the user menu and on the profile page, and copied into the cookie at login. So the choice follows a
+person to another device, while each request reads only the cookie: no database lookup per request,
+and no change to the serialized `EpistolaPrincipal`. A stored or cookie language that is no longer
+offered is skipped. The switch is a form posting to a UI route (never `/api/**`); it is hidden when
+only one language is offered, and the login page carries it too.
 
 This is Spring's `localeResolver` bean (the name `TenantLocaleResolver` deliberately avoids). It is
 separate from `tenants.default_locale` and the render chain: a tenant's documents being Dutch says
 nothing about the language of the person editing them. `<html lang>` follows the resolved locale.
-The embedded editor takes the host's language from its embed configuration.
+The embedded editor takes the host's language from its embed configuration, when the host passes
+one that is offered.
 
 ### 6. Kotlin hands keys to the screen, not text
 
-- **Handlers** put a message key and its arguments in the model, and the template resolves them.
+- **A `Translator`** (in `epistola-core`) wraps the message source: `t(key, vararg args)` in the
+  current request's language, or in an explicit locale for REST, MCP and work done outside a request
+  (an HTMX trigger sent from the background has no request to take a language from).
+- **Handlers** put a `UiText` (a key and its arguments) in the model instead of a finished string,
+  and the template resolves it (`#text.of(…)`, next to `#labels`). Page titles, `"error" to …`
+  entries and form errors (`FormBinder`) all go this way.
+- **Navigation** labels contributed through `NavContributor` (`NavGroup.label`, `NavItem.label`)
+  become keys, resolved when the menu renders.
 - **`ValidationException`** gains a message key and arguments beside its `code` and `field`. The
   UI resolves them in the person's language. REST and MCP resolve them in English, and the English
   bundle carries today's wording, so no REST `detail` changes.
@@ -125,7 +163,9 @@ The embedded editor takes the host's language from its embed configuration.
 ### 7. Browser code gets its text from the same bundles
 
 - **Static JS** reads its strings from a JSON block (`<script type="application/json">`) that the
-  page chrome renders with the keys the page needs, in the resolved language. The editor's
+  page chrome renders with every `js.*` key, in the resolved language, and looks them up through one
+  `t(key, ...args)` in a shared `i18n.js`. The message source of section 3 can list keys by prefix,
+  which Spring's own cannot. The editor's
   `#editor-config` block already works this way, so no inline script is added under the CSP.
 - **The editor** compiles its two `.properties` files into the bundle at build time through a Vite
   plugin, so the dev server and embedded use need no server round trip. It takes the language from
@@ -144,7 +184,8 @@ uses the same ones.
 
 A guard in `modules/guards` checks every bundle:
 
-- English and Dutch have the same keys;
+- English has every key; another language has no key English lacks, and its missing keys may only
+  go down (a ratchet), so new text comes in both languages while older gaps are filled over time;
 - every key starts with its bundle's name (or is a `label.` key), and no key is defined twice;
 - every key is used; a key built at runtime is covered by a prefix the code declares;
 - no message holds a single `'`;
@@ -172,39 +213,51 @@ Dutch smoke test that fails if an unresolved key is shown.
   natively, and one format on both sides is the point. The Vite plugin reads `.properties` too.
 - **ICU MessageFormat now.** Deferred: it pays off with plural rules English and Dutch do not have,
   and ICU4J is a large dependency for that.
+- **A feature toggle for Dutch.** Rejected: toggles are per tenant, the interface language is per
+  person, and the login page has no tenant. The `languages` property turns a language off for a
+  whole installation, which is what an operator needs.
+- **Hiding Dutch until it is complete.** Rejected: English filling the gaps is acceptable, and the
+  `languages` property removes a language that is not.
 - **The interface language from the tenant.** Rejected: a tenant's default locale is the language of
   its documents, and people in one tenant may read different languages.
 - **Localizing REST and MCP.** Deferred, see section 1. Additive when wanted.
 
 ## Consequences
 
-- **Every change that shows text adds it twice**, in English and Dutch, and the guard refuses one
-  without the other.
+- **Every change that shows text adds it twice**, in English and Dutch, and the guard refuses
+  Dutch falling further behind.
+- **Partly translated screens are visible.** Most Dutch users have a Dutch browser, so they see
+  Dutch, with English in its gaps, as soon as Dutch bundles ship. An operator who does not want that
+  drops `nl` from `languages`.
 - **`users` gains a nullable column.** It is additive; an older release ignores it, so the
   migration is rollback-compatible.
-- **No stable surface changes.** REST and MCP text stays English and unchanged, no configuration
-  property is added, and the stored content of catalogs is untouched.
+- **Two configuration properties are added**, documented in `docs/locale.md` and the Helm chart.
+  Adding them is additive; renaming them later would be a break.
+- **No other stable surface changes.** REST and MCP text stays English and unchanged, and the stored
+  content of catalogs is untouched.
+- **`NavContributor` changes shape.** It is an SPI inside the suite, used by its own modules only;
+  every contributor moves to keys in the same change.
 - **Dutch runs 15–30% longer**, and its long compound words overflow buttons, tabs and table
   headers. Layout needs a pass, not only the text.
 - **`ValidationException` gets a key at about 300 sites.** This is the messiest part of the work:
   messages are built from values and most have no code. Leaving it for later means Dutch screens
   showing English errors.
-- **The Dutch option stays behind a feature toggle** until every screen is covered, so no one sees
-  a half-translated interface.
 
 ## Delivery
 
 Estimated at 35–55 person-days in total.
 
-| Step | What                                                                                                                                                                                       | Days  |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
-| 1    | Foundation: message source, locale resolver, `users.ui_locale` and the profile switch behind a toggle, `common` bundle, guard with its ratchet, `<html lang>`; one page section end to end | 3–5   |
-| 2    | Templates, per module                                                                                                                                                                      | 10–15 |
-| 3    | Kotlin text and `ValidationException` keys                                                                                                                                                 | 5–8   |
-| 4    | Static JS                                                                                                                                                                                  | 1–2   |
-| 5    | The editor: `t()`, the Vite plugin, registry labels, shortcuts, the walkthrough                                                                                                            | 8–12  |
-| 6    | Dutch: glossary, translation, review; the export and import commands                                                                                                                       | 4–6   |
-| 7    | Layout pass and Dutch smoke tests; the toggle comes off                                                                                                                                    | 4–6   |
+| Step | What                                                                                                                                                                                                                                | Days  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1    | Foundation and pilot: message source, `Translator`, `UiText`, locale resolver with the two properties and the cookie, the switch, `common` bundle, guard with its ratchets, `<html lang>`; `epistola-quality` translated end to end | 5–7   |
+| 2    | `users.ui_locale`, once the pilot has settled the design, and the rest of the templates, per module                                                                                                                                 | 10–15 |
+| 3    | Kotlin text, navigation labels and `ValidationException` keys                                                                                                                                                                       | 5–8   |
+| 4    | Static JS, piloted on `epistola-support-requests`                                                                                                                                                                                   | 1–2   |
+| 5    | The editor: `t()`, the Vite plugin, registry labels, shortcuts, the walkthrough                                                                                                                                                     | 8–12  |
+| 6    | Dutch: glossary, translation, review; the export and import commands                                                                                                                                                                | 4–6   |
+| 7    | Layout pass and Dutch smoke tests                                                                                                                                                                                                   | 4–6   |
 
-Step 1 settles the pattern on one section before the bulk of the work starts. Steps 2 to 5 can run
-in parallel once it has landed.
+`epistola-quality` is the pilot because it is small (five templates), alpha, and still exercises
+enum labels, validation errors and a plural (`Page 1 of 3 (42 findings)`). The pilot keeps the
+choice in the cookie only: a migration is permanent, so the column waits until the design holds.
+Steps 2 to 5 can run in parallel once step 1 has landed.
