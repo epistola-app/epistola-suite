@@ -407,3 +407,47 @@ enum labels, validation errors and a plural (`Page 1 of 3 (42 findings)`). The p
 choice in the session only: a migration is permanent, so the column waits until the design holds.
 The glossary comes first because every generated translation depends on it. Steps 2 to 5 can run in
 parallel once step 1 has landed.
+
+## As built (pilot and rollout)
+
+The foundation and the `epistola-quality` pilot landed in #1474, the rest of the server-rendered
+interface in #1475. Where the build differs from the decision above, or settles what it left open:
+
+- **Page titles and the shell's form error stay Strings.** The shared shell writes `${pageTitle}` for
+  every page, so handlers resolve those with `Translator`; everything else a view model shows is a
+  `UiText`, translated only at the edge (templates through `#text.of`, handlers for the shell's
+  Strings, `ErrorTexts`). A guard refuses a `Translator` default parameter or a `Translator` held by a
+  data class in main code.
+- **Form and handler errors are `UiText`.** `FormData` errors, `globalFormError`, `dialogFormError`
+  and the error values pages show carry `UiText`; the form binder names the field by the key of the
+  label the form shows ("Tenant-ID is verplicht").
+- **The UI exception filter's own messages are ordinary keys** (`ep.app.error.*`), because several of
+  them share one problem code (`FORBIDDEN`, `BAD_REQUEST`) and a code lookup could not tell them apart.
+  The catalog errors are looked up by their problem-type code, as section 6 says.
+- **Enum labels can carry an explanation**: `ep.label.<Enum>.<CONSTANT>.explanation`, read with
+  `#labels.explain`. One helper (`EnumLabels`) implements the label key for every caller.
+- **Undeclared enums are not refused in tests.** `#labels.of` falls back to the humanised English
+  for an enum that is not `@ShownOnScreen`, in tests as in production; the guard checks that every
+  constant of a declared enum has a label in every finished language.
+- **The words global scripts say** (about twenty: confirm and delete defaults, request failed,
+  forbidden, copy results) are rendered by the shell as `data-*` attributes on one element
+  (`#ep-ui-texts`), already translated, and read with `window.epistolaText`. Text tied to one element
+  travels on that element, as section 7 says; these have no element of their own. No catalog of keys
+  reaches the browser.
+- **Locales match by language** when the tag is not exact: `nl-NL` finds the offered `nl`, for every
+  source the resolver reads.
+- **The public interactive form** speaks the language the generation request names
+  (`interactive.locale`), else the tenant's default locale, both matched by language, and only then
+  the normal chain.
+- **The help page** is chosen per locale (`help.html`, `help_nl.html`); a guard keeps the two in step
+  by their test ids and fragments.
+- **Key names have a shape**, enforced by the guard: `ep.<bundle>.<area>.<purpose>`, kebab-case, no
+  segment over four words, no numbered or repeated segment, at most 80 characters; generic words used
+  by several bundles live in `ep.common.*`.
+- **Finished languages are data**: every language with a bundle, except those listed in
+  `modules/guards/src/test/resources/i18n-unfinished-languages.txt`.
+- **A key-shaped string literal in Kotlin counts as a use**, so a key kept alive only by a stale
+  literal is not reported as unused.
+- **Still English on a Dutch page**, as `docs/locale.md` lists: the template, theme and stencil
+  editors and the JSON they read (the editor step), the changelog content, code-less domain exception
+  messages, what the support connection records about its own work, and REST, MCP and logs.
