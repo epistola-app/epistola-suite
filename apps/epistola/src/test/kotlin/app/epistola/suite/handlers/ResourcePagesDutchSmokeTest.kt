@@ -51,4 +51,14 @@ class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
         assertThat(dialog).contains("Weergavenaam", "Codelijst aanmaken", "Item toevoegen", "Annuleren").doesNotContain("Create code list", "Add entry")
         assertNoKeysOrMarkers(dialog)
     }
+
+    @Test
+    fun `the attributes list and dialog are Dutch`() {
+        val (list, dialog) = list("attributes")
+
+        assertThat(list).contains("Nieuw kenmerk", "Nog geen kenmerken").doesNotContain("New attribute", "No attributes yet")
+        assertNoKeysOrMarkers(list)
+        assertThat(dialog).contains("Kenmerk-ID", "Kenmerk aanmaken", "Waardebeperking", "Annuleren").doesNotContain("Create attribute", "Value constraint")
+        assertNoKeysOrMarkers(dialog)
+    }
 }

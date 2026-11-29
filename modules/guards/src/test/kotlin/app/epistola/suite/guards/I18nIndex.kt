@@ -60,7 +60,7 @@ internal class I18nIndex(
         private val VALID_KEY = Regex("""^ep\.[a-z][a-z0-9-]*\.[A-Za-z0-9._-]*[A-Za-z0-9]$""")
 
         /** Calls whose first key argument must be a literal; the receiver does not matter, the name does. */
-        private val KEY_CALLS = Regex("""\b(UiText|tOrNull|t)\(\s*(?:locale\s*,\s*)?([^)\n]{0,60})""")
+        private val KEY_CALLS = Regex("""\b(UiText|tOrNull|t)\(\s*(?:locale\s*,\s*)?([^)\n]{0,200})""")
 
         fun build(): I18nIndex {
             val definitions = RepoSources.i18nBundleFiles().flatMap { readBundle(it) }

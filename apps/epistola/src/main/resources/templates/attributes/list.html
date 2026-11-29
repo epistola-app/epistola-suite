@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Attributes',
+            pageTitle=#{ep.app.attributes.attributes},
             actions=~{::attribute-list-actions}
         )}"></div>
 
@@ -25,22 +25,22 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='tag', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No attributes yet</div>
+            <div class="empty-state-title" th:text="#{ep.app.attributes.no-attributes-yet}">No attributes yet</div>
             <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? 'This catalog is read-only here, so no attributes are added to it.' : 'Define attributes to classify template variants (e.g., language, brand, audience).'">Define attributes to classify template variants (e.g., language, brand, audience).</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.attributes.this-catalog-is-read-only-here} : #{ep.app.attributes.define-attributes-to-classify-template-variants}">Define attributes to classify template variants (e.g., language, brand, audience).</div>
             <button th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                     class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/attributes/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
                     hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                     data-testid="attribute-create-open">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                New attribute
+                <th:block th:text="#{ep.app.attributes.new-attribute}">New attribute</th:block>
             </button>
         </div>
 
         <div th:if="${!#lists.isEmpty(attributes)}"
-             class="ep-table-scroll" role="region" aria-label="Attributes table" tabindex="0"
+             class="ep-table-scroll" role="region" aria-label="Attributes table" th:aria-label="#{ep.app.attributes.attributes-table}" tabindex="0"
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
@@ -55,11 +55,11 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>ID</th>
-                    <th>Catalog</th>
-                    <th>Display name</th>
-                    <th>Allowed values</th>
-                    <th>Created</th>
+                    <th th:text="#{ep.app.attributes.id}">ID</th>
+                    <th th:text="#{ep.app.attributes.catalog}">Catalog</th>
+                    <th th:text="#{ep.app.attributes.display-name}">Display name</th>
+                    <th th:text="#{ep.app.attributes.allowed-values}">Allowed values</th>
+                    <th th:text="#{ep.app.attributes.created}">Created</th>
                     <th th:if="${auth.has('REFERENCE_EDIT')}"></th>
                 </tr>
             </thead>
@@ -73,7 +73,7 @@
                             <div th:if="${attr.codeListSlug != null}" class="badge-list">
                                 <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/code-lists/{slug}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.codeListId?.catalogId) ?: attr.codeListId?.catalogId?.address},slug=${attr.codeListSlug})}"
                                    class="badge badge-default"
-                                   th:title="'Bound to code list ' + ${attr.codeListCatalogKey} + '/' + ${attr.codeListSlug}"
+                                   th:title="#{ep.app.attributes.bound-to-code-list-0-1(${attr.codeListCatalogKey},${attr.codeListSlug})}"
                                    th:text="'→ ' + ${attr.codeListCatalogKey} + '/' + ${attr.codeListSlug}"></a>
                             </div>
                             <div th:if="${attr.codeListSlug == null and !attr.allowedValues.isEmpty()}" class="badge-list">
@@ -82,7 +82,7 @@
                                       th:title="${val}"
                                       th:text="${val}"></span>
                             </div>
-                            <span th:if="${attr.codeListSlug == null and attr.allowedValues.isEmpty()}" class="text-muted">Any value</span>
+                            <span th:if="${attr.codeListSlug == null and attr.allowedValues.isEmpty()}" class="text-muted" th:text="#{ep.app.attributes.any-value}">Any value</span>
                         </td>
                         <td th:text="${#temporals.format(attr.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${attr.createdAt}" th:title="${#temporals.format(attr.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
                         <td class="actions" th:if="${auth.has('REFERENCE_EDIT')}">
@@ -92,12 +92,12 @@
                                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/edit(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
                                         hx-target="#edit-attribute-dialog-body"
                                         hx-swap="innerHTML"
-                                        data-open-dialog="edit-attribute-dialog">Edit</button>
+                                        data-open-dialog="edit-attribute-dialog" th:text="#{ep.app.attributes.edit}">Edit</button>
                                 <button type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
-                                        data-confirm-title="Delete attribute"
-                                        th:attr="data-confirm-message='Delete attribute &quot;' + ${attr.displayName} + '&quot;? Existing variant attributes using this key will not be affected.',data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
-                                        data-confirm-target="#attribute-list" data-confirm-swap="outerHTML">Delete</button>
+                                        data-confirm-title="Delete attribute" th:data-confirm-title="#{ep.app.attributes.delete-attribute}"
+                                        th:attr="data-confirm-message=#{ep.app.attributes.delete-attribute-0-existing-variant-attributes(${attr.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
+                                        data-confirm-target="#attribute-list" data-confirm-swap="outerHTML" th:text="#{ep.app.attributes.delete}">Delete</button>
                             </th:block>
                         </td>
                     </tr>
@@ -136,7 +136,7 @@
     <!-- Fragment: edit attribute form (loaded into dialog via HTMX) -->
     <th:block th:fragment="edit-attribute-form">
         <div class="ep-dialog-header">
-            <h3>Edit attribute: <code th:text="${attribute.id}"></code></h3>
+            <h3><th:block th:text="#{ep.app.attributes.edit-attribute}">Edit attribute</th:block>: <code th:text="${attribute.id}"></code></h3>
         </div>
         <!-- data-radio-panes: the constraintKind radios toggle the matching
              [data-constraint-pane] visibility; initial state is applied on the
@@ -151,27 +151,27 @@
             <input type="hidden" name="expectedRevision" th:value="${attribute.revision}" />
             <div class="ep-dialog-body">
                 <div class="form-group">
-                    <label class="ep-label" for="edit-attr-displayName">Display name</label>
+                    <label class="ep-label" for="edit-attr-displayName" th:text="#{ep.app.attributes.display-name}">Display name</label>
                     <input type="text" id="edit-attr-displayName" name="displayName" class="ep-input" maxlength="100"
-                           required th:value="${attribute.displayName}" placeholder="e.g. Language">
+                           required th:value="${attribute.displayName}" placeholder="e.g. Language" th:placeholder="#{ep.app.attributes.e-g-language}">
                 </div>
                 <div class="form-group">
-                    <label class="ep-label">Value constraint</label>
+                    <label class="ep-label" th:text="#{ep.app.attributes.value-constraint}">Value constraint</label>
                     <div role="radiogroup" class="constraint-radio-group">
                         <label>
                             <input type="radio" name="constraintKind" value="free"
                                    th:checked="${attribute.codeListSlug == null and #lists.isEmpty(attribute.allowedValues)}">
-                            Free format
+                            <th:block th:text="#{ep.app.attributes.free-format}">Free format</th:block>
                         </label>
                         <label>
                             <input type="radio" name="constraintKind" value="inline"
                                    th:checked="${attribute.codeListSlug == null and !#lists.isEmpty(attribute.allowedValues)}">
-                            Inline values
+                            <th:block th:text="#{ep.app.attributes.inline-values}">Inline values</th:block>
                         </label>
                         <label>
                             <input type="radio" name="constraintKind" value="code-list"
                                    th:checked="${attribute.codeListSlug != null}">
-                            Bound to code list
+                            <th:block th:text="#{ep.app.attributes.bound-to-code-list}">Bound to code list</th:block>
                         </label>
                     </div>
                 </div>
@@ -199,16 +199,16 @@
                     }
                 </style>
                 <div class="form-group constraint-pane" data-constraint-pane="inline">
-                    <label class="ep-label" for="edit-attr-allowedValues">Allowed values (one per line)</label>
+                    <label class="ep-label" for="edit-attr-allowedValues" th:text="#{ep.app.attributes.allowed-values-one-per-line}">Allowed values (one per line)</label>
                     <textarea id="edit-attr-allowedValues" name="allowedValues" class="ep-textarea" rows="4"
-                              placeholder="dutch&#10;english&#10;german"
+                              placeholder="dutch&#10;english&#10;german" th:placeholder="#{ep.app.attributes.dutch-english-german}"
                               th:text="${attribute.allowedValues != null ? #strings.listJoin(attribute.allowedValues, '&#10;') : ''}"></textarea>
                 </div>
                 <div class="form-group constraint-pane" data-constraint-pane="code-list">
-                    <label class="ep-label" for="edit-attr-codeList">Code list</label>
+                    <label class="ep-label" for="edit-attr-codeList" th:text="#{ep.app.attributes.code-list}">Code list</label>
                     <select id="edit-attr-codeList" name="codeList" class="ep-select"
                             th:data-declare-url="${codeListDeclareUrl}">
-                        <option value="">&mdash; Select a code list &mdash;</option>
+                        <option value="" th:text="#{ep.app.attributes.select-a-code-list}">&mdash; Select a code list &mdash;</option>
                         <th:block th:each="cl : ${codeLists}">
                             <option th:value="${cl.catalogId.address + '/' + cl.slug}"
                                     th:text="${cl.catalogKey + ' / ' + cl.displayName}"
@@ -216,7 +216,7 @@
                         </th:block>
                         <!-- A code list of a catalog this one does not declare asks to add the dependency first
                              (data-declares, catalog-dependencies.js). -->
-                        <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)">
+                        <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.attributes.other-catalogs-adds-a-dependency}">
                             <option th:each="cl : ${otherCodeLists}"
                                     th:value="${cl.catalogId.address + '/' + cl.slug}"
                                     th:text="${cl.catalogKey + ' / ' + cl.displayName}"
@@ -228,8 +228,8 @@
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost"
-                        data-close-dialog="edit-attribute-dialog">Cancel</button>
-                <button type="submit" class="ep-btn ep-btn-primary">Save</button>
+                        data-close-dialog="edit-attribute-dialog" th:text="#{ep.app.attributes.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.attributes.save}">Save</button>
             </div>
         </form>
     </th:block>
@@ -239,7 +239,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="attribute-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New attribute
+            <th:block th:text="#{ep.app.attributes.new-attribute}">New attribute</th:block>
         </button>
     </th:block>
 

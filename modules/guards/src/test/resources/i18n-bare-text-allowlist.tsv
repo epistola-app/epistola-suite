@@ -12,8 +12,6 @@
 9	apps/epistola/src/main/resources/templates/applications/new-key.html
 11	apps/epistola/src/main/resources/templates/applications/new.html
 11	apps/epistola/src/main/resources/templates/applications/return-urls.html
-26	apps/epistola/src/main/resources/templates/attributes/list.html
-18	apps/epistola/src/main/resources/templates/attributes/new.html
 37	apps/epistola/src/main/resources/templates/authorities.html
 9	apps/epistola/src/main/resources/templates/catalogs/behind.html
 73	apps/epistola/src/main/resources/templates/catalogs/browse.html
