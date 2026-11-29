@@ -22,7 +22,7 @@
         <div class="detail-section-body">
             <div th:if="${nextReleaseError != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-3);"
                  data-testid="catalog-next-release-error">
-                <span th:text="${nextReleaseError}"></span>
+                <span th:text="${#text.of(nextReleaseError)}"></span>
             </div>
 
             <!--/* Published releases the next release lacks, as the draft's page shows them (catalogs/behind.html). */-->
@@ -236,13 +236,13 @@
                     Adding templates needs a role that may edit them.</p>
                 <button th:if="${contents.templates.mayCreate}" type="button" class="ep-btn ep-btn-primary"
                         th:hx-get="@{${contents.templates.newHref}}" hx-target="#dialog-mount" hx-swap="innerHTML"
-                        data-testid="catalog-counts-new-template" th:text="${contents.templates.newLabel}">New template</button>
+                        data-testid="catalog-counts-new-template" th:text="${#text.of(contents.templates.newLabel)}">New template</button>
             </div>
             <div th:unless="${contents.isEmpty}" class="ep-auto-grid catalog-counts">
                 <a th:each="group : ${contents.groups}" th:href="@{${group.listHref}}" class="ep-panel stat-card"
                    data-testid="catalog-count" th:attr="data-type=${group.type}">
                     <div class="stat-card-value" th:text="${group.count}">5</div>
-                    <div class="stat-card-label" th:text="${group.countLabel}">Templates</div>
+                    <div class="stat-card-label" th:text="${#text.of(group.countLabel)}">Templates</div>
                     <div th:if="${group.changedCount > 0}" class="stat-card-label catalog-count-changed"
                          th:text="#{ep.app.catalog-pages.0-not-published-yet(${group.changedCount})}">2 not published yet</div>
                 </a>

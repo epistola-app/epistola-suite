@@ -273,7 +273,7 @@
                               th:placeholder="#{ep.quality.detail.ignore.placeholder}" placeholder="Why does this not apply?" required
                               th:text="${formData != null} ? ${formData['reason']} : ''"></textarea>
                     <span class="form-error" th:if="${errors != null && errors['reason'] != null}"
-                          data-testid="quality-ignore-error" th:text="${errors['reason']}">Required</span>
+                          data-testid="quality-ignore-error" th:text="${#text.of(errors['reason'])}">Required</span>
                 </div>
             </div>
 

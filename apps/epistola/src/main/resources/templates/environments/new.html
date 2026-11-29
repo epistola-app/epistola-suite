@@ -31,7 +31,7 @@
                 <input type="text" id="name" name="name" class="ep-input"
                        required maxlength="100" placeholder="Production" th:placeholder="#{ep.app.operations.production}" data-slug-source="slug"
                        th:value="${formData?.name}">
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
                 <label class="ep-label" for="slug" th:text="#{ep.app.operations.environment-id}">Environment ID</label>
@@ -41,7 +41,7 @@
                        placeholder="production" th:placeholder="#{ep.app.operations.production-2}"
                        th:value="${formData?.slug}">
                 <span class="form-hint" th:text="#{ep.app.operations.3-30-characters-lowercase-letters-numbers}">3-30 characters, lowercase letters, numbers, and hyphens only</span>
-                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
             <div class="form-group">
                 <label>

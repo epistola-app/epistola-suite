@@ -143,7 +143,7 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
                     template = "catalogs/merge",
                     fragmentName = "merge-form",
                     formTarget = "#catalog-merge-form",
-                    formData = FormData(emptyMap(), mapOf("merge" to "refused")),
+                    formData = FormData(emptyMap(), mapOf("merge" to UiText.verbatim(""))),
                 ) {
                     mergeModel(tenantId, segment, preview, choices, error = message)
                 }

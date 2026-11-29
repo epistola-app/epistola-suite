@@ -21,7 +21,7 @@
                     <div class="detail-section-body">
                         <div th:if="${readinessError != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);"
                              data-testid="stencil-readiness-error">
-                            <span th:text="${readinessError}"></span>
+                            <span th:text="${#text.of(readinessError)}"></span>
                         </div>
                         <dl class="description-list">
                             <dt th:text="#{ep.app.stencils.id}">ID</dt>

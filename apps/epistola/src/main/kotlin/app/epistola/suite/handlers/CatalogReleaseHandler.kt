@@ -21,6 +21,7 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.FormData
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogNamed
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.form
@@ -58,7 +59,7 @@ class CatalogReleaseHandler {
             MarkCatalogReady(segment.catalogIn(tenantId.key), catalogVersion = segment.ref(tenantId.key)).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         return nextRelease(request, tenantId, segment, error)
     }
@@ -96,7 +97,7 @@ class CatalogReleaseHandler {
         // Which submitted row each declaration came from, so an error lands on the row it is about.
         val declared = rows.withIndex().filter { it.value.catalog.isNotEmpty() }
 
-        fun reRender(errors: Map<String, String>): ServerResponse = request.htmx {
+        fun reRender(errors: Map<String, UiText>): ServerResponse = request.htmx {
             dialogFieldErrors(
                 template = "catalogs/next-release",
                 fragmentName = "dependencies-form",
@@ -109,7 +110,7 @@ class CatalogReleaseHandler {
         }
 
         val dependencies = declared.map { (index, row) ->
-            parseDependency(tenantId, row) ?: return reRender(mapOf("dependencies[$index]" to "Choose a catalog from the list."))
+            parseDependency(tenantId, row) ?: return reRender(mapOf("dependencies[$index]" to UiText("ep.app.catalog-release-handler.choose-a-catalog-from-the-list")))
         }
 
         try {
@@ -119,10 +120,10 @@ class CatalogReleaseHandler {
             val declarationIndex = Regex("""^dependencies\[(\d+)]""").find(e.field)?.groupValues?.get(1)?.toIntOrNull()
             val rowIndex = declarationIndex?.let { declared.getOrNull(it)?.index }
             return if (rowIndex != null) {
-                reRender(mapOf("dependencies[$rowIndex]" to e.message))
+                reRender(mapOf("dependencies[$rowIndex]" to UiText.error(e)))
             } else {
                 request.htmx {
-                    dialogFormError("catalog-dependencies-error", e.message)
+                    dialogFormError("catalog-dependencies-error", UiText.error(e))
                     onFullPage { redirect(browseUrl(tenantId, segment)) }
                 }
             }
@@ -144,7 +145,7 @@ class CatalogReleaseHandler {
             UpgradeCatalogDependencies(segment.catalogIn(tenantId.key), catalogVersion = segment.ref(tenantId.key)).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         return nextRelease(request, tenantId, segment, error)
     }
@@ -181,7 +182,7 @@ class CatalogReleaseHandler {
         try {
             RemoveUnusedCatalogDependencies(segment.catalogIn(tenantId.key), aliases, catalogVersion = segment.ref(tenantId.key)).execute()
         } catch (e: ValidationException) {
-            return nextRelease(request, tenantId, segment, e.message)
+            return nextRelease(request, tenantId, segment, UiText.error(e))
         }
         val draftPage = CatalogPages.draft(tenantId, segment)
         return request.htmx {
@@ -222,7 +223,7 @@ class CatalogReleaseHandler {
 
     // ── Shared ─────────────────────────────────────────────────────────────
 
-    private fun nextRelease(request: ServerRequest, tenantId: TenantId, segment: CatalogSegment, error: String?): ServerResponse = request.htmx {
+    private fun nextRelease(request: ServerRequest, tenantId: TenantId, segment: CatalogSegment, error: UiText?): ServerResponse = request.htmx {
         fragment("catalogs/next-release", "next-release") {
             nextReleaseModel(tenantId, segment)
             if (error != null) "nextReleaseError" to error

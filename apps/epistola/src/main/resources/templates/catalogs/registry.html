@@ -71,7 +71,7 @@
     <!-- The versions a registry holds of one catalog, and the form that gets one. -->
     <th:block th:fragment="releases">
         <div th:if="${releasesError != null}" class="alert alert-error" data-testid="registry-releases-error"
-             th:text="${releasesError}">The registry could not be asked.</div>
+             th:text="${#text.of(releasesError)}">The registry could not be asked.</div>
         <th:block th:if="${found != null}">
             <div th:if="${found.conflict != null}" class="alert alert-error" data-testid="registry-conflict"
                  th:text="${found.conflict}"></div>

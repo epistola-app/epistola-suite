@@ -30,6 +30,7 @@ import app.epistola.suite.handlers.TenantContentCaching
 import app.epistola.suite.handlers.offersDeclaring
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
@@ -231,7 +232,7 @@ class AssetHandler(
         // Accumulate field → message (the OOB per-field error track). Two keys:
         // `catalog`, and `file` — every file-related failure (missing, no content
         // type, unsupported, too large) folds into the one `file` span.
-        val errors = LinkedHashMap<String, String>()
+        val errors = LinkedHashMap<String, UiText>()
 
         // The catalog the dialog was opened in, or one of its drafts (`letters@<draft>`), from the path.
         val catalogSegment = request.catalogSegment()
@@ -242,18 +243,18 @@ class AssetHandler(
         var originalFilename: String? = null
         var mediaType: AssetMediaType? = null
         if (filePart == null) {
-            errors["file"] = "No file provided"
+            errors["file"] = UiText("ep.app.asset-handler.no-file-provided")
         } else {
             contentBytes = filePart.inputStream.use { it.readAllBytes() }
             originalFilename = filePart.submittedFileName ?: "unnamed"
             val contentType = filePart.contentType
             if (contentType == null) {
-                errors["file"] = "No content type on uploaded file"
+                errors["file"] = UiText("ep.app.asset-handler.no-content-type-on-uploaded-file")
             } else {
                 try {
                     mediaType = assetTypeCatalog.require(contentType)
                 } catch (e: UnsupportedAssetTypeException) {
-                    errors["file"] = e.message ?: "Unsupported asset media type"
+                    errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.unsupported-asset-media-type")
                 }
             }
         }
@@ -280,12 +281,12 @@ class AssetHandler(
                     catalogVersion = catalogSegment.ref(tenantId),
                 ).execute()
             } catch (e: AssetTooLargeException) {
-                errors["file"] = e.message ?: "That image is too large."
+                errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.that-image-is-too-large")
             } catch (e: CatalogReadOnlyException) {
-                errors["catalog"] = e.message ?: "Catalog is read-only"
+                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.catalog-is-read-only")
             } catch (e: ValidationException) {
                 // Bad file name (markup/control chars #644, over-long #692) → file field, not a 500.
-                errors["file"] = e.message
+                errors["file"] = UiText.error(e)
             }
         }
 
@@ -307,7 +308,7 @@ class AssetHandler(
             // Editor / non-HTMX JSON contract (unchanged): first error message.
             return ServerResponse.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(mapOf("error" to errors.values.first()))
+                .body(mapOf("error" to errors.values.first().resolve(translator, translator.currentLocale())))
         }
 
         val created = asset!!

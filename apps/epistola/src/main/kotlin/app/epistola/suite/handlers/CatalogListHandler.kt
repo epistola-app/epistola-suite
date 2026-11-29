@@ -17,6 +17,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogPageModel
 import app.epistola.suite.handlers.CatalogViews.listWithError
 import app.epistola.suite.handlers.CatalogViews.section
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
@@ -83,14 +84,14 @@ class CatalogListHandler(
         requirePermission(tenantId.key, Permission.CATALOG_MANAGE)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.catalogs.catalog-id") {
                 required()
                 pattern("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
                 minLength(3)
                 maxLength(50)
                 asCatalogId()
             }
-            field("name") {
+            field("name", label = "ep.app.catalogs.name") {
                 required()
             }
         }
@@ -181,14 +182,14 @@ class CatalogListHandler(
         requirePermission(tenantId.key, Permission.CATALOG_MANAGE)
 
         val form = request.form {
-            field("sourceUrl") {
+            field("sourceUrl", label = "ep.app.catalogs.catalog-url") {
                 required()
                 maxLength(2000)
             }
         }
 
         if (form.hasErrors()) {
-            return registerError(request, "Catalog URL is required.")
+            return registerError(request, UiText("ep.app.catalog-list-handler.catalog-url-is-required"))
         }
 
         val sourceUrl = form.formData["sourceUrl"]!!
@@ -217,10 +218,10 @@ class CatalogListHandler(
             }
         } catch (e: ValidationException) {
             // The URL itself was refused (scheme, file roots, address): say why, it is the user's input.
-            registerError(request, "Failed to register catalog: ${e.message}")
+            registerError(request, UiText("ep.app.catalog-list-handler.failed-to-register-catalog", e.message))
         } catch (e: Exception) {
             log.warn("Failed to register catalog reason=\"{}\"", e.message, e)
-            registerError(request, "Failed to register catalog. Check that the URL points to a valid catalog manifest.")
+            registerError(request, UiText("ep.app.catalog-list-handler.failed-to-register-catalog-check-that"))
         }
     }
 
@@ -230,7 +231,7 @@ class CatalogListHandler(
      * dialogFieldErrors would re-render the body and reset the authType <select>
      * / credential toggle, so we keep the operational failure text-only here.
      */
-    private fun registerError(request: ServerRequest, message: String): ServerResponse = request.htmx {
+    private fun registerError(request: ServerRequest, message: UiText): ServerResponse = request.htmx {
         dialogFormError("subscribe-catalog-error", message)
         // The subscribe form keeps a real no-JS fallback (method="post" th:action),
         // so this branch is reachable — re-embed the dialog rather than dropping the
@@ -269,7 +270,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))))
             } else {
-                listWithError(request, translator, e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))
+                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-is-in-use-by-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)
@@ -278,7 +279,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))))
             } else {
-                listWithError(request, translator, e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))
+                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.failed-to-remove-catalog"))
             }
         }
     }

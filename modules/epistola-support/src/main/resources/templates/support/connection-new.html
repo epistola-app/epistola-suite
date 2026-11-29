@@ -23,7 +23,7 @@
           data-testid="support-connection-add">
         <div th:replace="~{epistola-web/form-error :: form-error(id='add-connection-error')}"></div>
         <div class="ep-dialog-body ep-stack">
-            <div class="alert alert-error" role="alert" th:if="${addError != null}" data-testid="support-connection-add-error" th:text="${addError}">The token is required.</div>
+            <div class="alert alert-error" role="alert" th:if="${addError != null}" data-testid="support-connection-add-error" th:text="${#text.of(addError)}">The token is required.</div>
             <div class="form-group">
                 <label class="ep-label" for="support-add-domain">Look up a domain</label>
                 <div class="ep-row ep-gap-1">

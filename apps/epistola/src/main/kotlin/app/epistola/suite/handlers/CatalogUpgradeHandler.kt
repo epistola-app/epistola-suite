@@ -14,6 +14,7 @@ import app.epistola.suite.catalog.sources.ListAvailableCatalogReleases
 import app.epistola.suite.exchange.ExchangeSourceUri
 import app.epistola.suite.handlers.CatalogViews.catalogListModel
 import app.epistola.suite.handlers.CatalogViews.refusedDialog
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.htmx
@@ -71,7 +72,7 @@ class CatalogUpgradeHandler {
         )
     }
 
-    private fun upgradeDialog(request: ServerRequest, catalog: app.epistola.suite.common.ids.CatalogId, error: String? = null, refused: Boolean = false): ServerResponse {
+    private fun upgradeDialog(request: ServerRequest, catalog: app.epistola.suite.common.ids.CatalogId, error: UiText? = null, refused: Boolean = false): ServerResponse {
         val tenantId = catalog.tenantId
         val catalogKey = catalog.key
         val model = HashMap<String, Any?>()
@@ -83,7 +84,7 @@ class CatalogUpgradeHandler {
         } catch (e: Exception) {
             log.warn("Listing the available releases failed catalog={} reason=\"{}\"", catalogKey, e.message)
             model["available"] = null
-            if (error == null) model["error"] = e.message ?: "The catalog's source could not be asked. It may be unavailable."
+            if (error == null) model["error"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.the-catalog-s-source-could-not")
         }
         // A refused upgrade says so with a 422; the preview is a plain 200.
         if (refused) return refusedDialog(request, "upgrade-dialog", model)
@@ -101,7 +102,7 @@ class CatalogUpgradeHandler {
         val catalog = request.catalog(tenantId)
 
         val releaseVersion = request.param("releaseVersion").orElse("").trim().ifEmpty { null }
-            ?: return upgradeDialog(request, catalog, "Choose a release to install.", refused = true)
+            ?: return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade-handler.choose-a-release-to-install"), refused = true)
 
         return try {
             val result = InstallCatalogRelease(catalog, releaseVersion).execute()
@@ -110,7 +111,7 @@ class CatalogUpgradeHandler {
                 val failed = result.results
                     .filter { it.status == InstallStatus.FAILED }
                     .joinToString(", ") { "${it.type}/${it.slug}" }
-                return upgradeDialog(request, catalog, "Installing v$releaseVersion stopped: these resources failed to install, and nothing was changed: $failed", refused = true)
+                return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade-handler.installing-v-stopped-these-resources-failed", releaseVersion, failed), refused = true)
             }
 
             request.htmx {
@@ -124,10 +125,10 @@ class CatalogUpgradeHandler {
                 }
             }
         } catch (e: CatalogUpgradeConflictException) {
-            upgradeDialog(request, catalog, e.message ?: "Installing it is blocked: resources are still in use.", refused = true)
+            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.installing-it-is-blocked-resources-are"), refused = true)
         } catch (e: Exception) {
             log.warn("Failed to install a release of catalog reason=\"{}\"", e.message, e)
-            upgradeDialog(request, catalog, e.message ?: "Failed to install the release.", refused = true)
+            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.failed-to-install-the-release"), refused = true)
         }
     }
 }

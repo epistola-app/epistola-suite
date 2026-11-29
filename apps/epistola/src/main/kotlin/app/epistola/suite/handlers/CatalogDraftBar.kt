@@ -120,12 +120,6 @@ data class CatalogDraftBar(
     /** Nothing on the page changes the catalog: it cannot be changed here ([readOnlyReason]). */
     val readOnly: Boolean get() = !editable
 
-    /** A short reason the catalog is read-only, for a badge or the bar: "Supplied by Epistola". */
-    val readOnlyLabel: String? get() = readOnlyReason?.label
-
-    /** The reason in a sentence, for a tooltip or a note. */
-    val readOnlyExplanation: String? get() = readOnlyReason?.explanation
-
     /** The version messages on this page name; null for the next version. */
     val ref: CatalogReleaseRef? get() = segment.ref(tenantKey)
 

@@ -15,6 +15,7 @@ import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.home.HomeNoticeResolver
@@ -144,13 +145,13 @@ class TenantHandler(
     fun create(request: ServerRequest): ServerResponse {
         val auth = AuthContext.platformOnly(SecurityContext.current())
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.tenants.tenant-id") {
                 required()
                 pattern("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
                 minLength(3)
                 maxLength(63)
             }
-            field("name") {
+            field("name", label = "ep.app.tenants.name") {
                 required()
                 maxLength(100)
             }
@@ -172,7 +173,7 @@ class TenantHandler(
         if (form.hasErrors()) return refused(form)
 
         val tenantId = TenantKey.validateOrNull(form["slug"])
-        if (tenantId == null) return refused(FormData(form.formData, mapOf("slug" to translator.t("ep.app.tenants.invalid-id"))))
+        if (tenantId == null) return refused(FormData(form.formData, mapOf("slug" to UiText("ep.app.tenants.invalid-id"))))
 
         val name = form["name"]
 

@@ -115,12 +115,12 @@ class EnvironmentHandler(
         requirePermission(tenantId.key, Permission.TENANT_SETTINGS)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.operations.environment-id") {
                 required()
                 asEnvironmentId()
                 newResourceKey("Environment")
             }
-            field("name") {
+            field("name", label = "ep.app.operations.name") {
                 required()
                 maxLength(100)
             }
@@ -211,7 +211,7 @@ class EnvironmentHandler(
      */
     fun detail(request: ServerRequest): ServerResponse = detail(request, error = null)
 
-    private fun detail(request: ServerRequest, error: String?, refusal: DeployRefusalView? = null): ServerResponse {
+    private fun detail(request: ServerRequest, error: UiText?, refusal: DeployRefusalView? = null): ServerResponse {
         val tenantId = request.tenantId()
         val environmentId = request.environmentId(tenantId) ?: return ServerResponse.notFound().build()
         val environment = GetEnvironment(environmentId).query() ?: return ServerResponse.notFound().build()
@@ -332,7 +332,7 @@ class EnvironmentHandler(
         // `[namespace/]catalog@version`: a catalog whose key another shares is named by namespace too (ADR 0034).
         val catalog = resolve(tenantId, CatalogSegment.parseOrNull(release.substringBefore('@', missingDelimiterValue = "")))
         val version = release.substringAfter('@', missingDelimiterValue = "")
-        if (catalog == null || version.isEmpty()) return detail(request, error = translator.t("ep.app.operations.choose-deploy"))
+        if (catalog == null || version.isEmpty()) return detail(request, error = UiText("ep.app.operations.choose-deploy"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
@@ -340,7 +340,7 @@ class EnvironmentHandler(
             DeployCatalogRelease(environmentId, catalog, version, includeDependencies, replace = replace).execute()
             redirectTo(environmentId)
         } catch (failure: ReleaseNotDeployableException) {
-            detail(request, error = failure.message)
+            detail(request, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ReleaseDependenciesMissingException) {
             detail(
                 request,
@@ -376,7 +376,7 @@ class EnvironmentHandler(
             UpdateEnvironment(environmentId, environment.name, production = request.param("production").orElse("") == "true").execute()
             redirectTo(environmentId)
         } catch (e: EnvironmentDeploymentRefusedException) {
-            detail(request, error = e.message)
+            detail(request, error = e.message?.let { UiText.verbatim(it) })
         }
     }
 
@@ -399,7 +399,7 @@ class EnvironmentHandler(
         val environmentId = request.environmentId(tenantId) ?: return ServerResponse.notFound().build()
         val catalog = pathCatalog(request, tenantId) ?: return ServerResponse.notFound().build()
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return detail(request, error = translator.t("ep.app.operations.choose-undeploy"))
+        if (version.isEmpty()) return detail(request, error = UiText("ep.app.operations.choose-undeploy"))
         UndeployCatalogRelease(environmentId, catalog, version).execute()
         return redirectTo(environmentId)
     }
@@ -420,10 +420,10 @@ class EnvironmentHandler(
         val released = choice.substringAfter('@', missingDelimiterValue = "")
         val version = released.substringBefore('/', missingDelimiterValue = "")
         val templateKey = TemplateKey.validateOrNull(released.substringAfter('/', missingDelimiterValue = ""))
-        if (catalog == null || catalogKey == null || version.isEmpty() || templateKey == null) return detail(request, error = translator.t("ep.app.operations.choose-template"))
+        if (catalog == null || catalogKey == null || version.isEmpty() || templateKey == null) return detail(request, error = UiText("ep.app.operations.choose-template"))
 
         val template = GetReleasedResource(catalog, version, "template", templateKey.value).query() as? TemplateResource
-            ?: return detail(request, error = translator.t("ep.app.operations.release-no-template", version, catalogKey.value, templateKey.value))
+            ?: return detail(request, error = UiText("ep.app.operations.release-no-template", version, catalogKey.value, templateKey.value))
         val data = template.dataExamples?.firstOrNull()?.data?.let { objectMapper.valueToTree<ObjectNode>(it) } ?: objectMapper.createObjectNode()
         val pdf = try {
             PreviewDocument(
@@ -435,7 +435,7 @@ class EnvironmentHandler(
                 catalogVersion = null,
             ).query()
         } catch (e: RuntimeException) {
-            return detail(request, error = translator.t("ep.app.operations.document-failed", e.message))
+            return detail(request, error = UiText("ep.app.operations.document-failed", e.message))
         }
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_PDF)
@@ -469,7 +469,7 @@ class EnvironmentHandler(
         /** When the last was; null when none was, so it may be safe to undeploy. */
         val lastUsedAt: OffsetDateTime? = null,
         /** How much it is used, as people read it. */
-        val usage: String = DeploymentUsageText.of(documentsRequested, lastUsedAt),
+        val usage: UiText = DeploymentUsageText.of(documentsRequested, lastUsedAt),
         /** What a request naming no version gets here. */
         val latest: Boolean = false,
     )

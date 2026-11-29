@@ -10,7 +10,7 @@
         <div class="alert alert-success" th:if="${saved}" data-testid="alert-success" th:text="#{ep.app.catalogs.catalog-settings-updated-successfully}">
             Catalog settings updated successfully.
         </div>
-        <div class="alert alert-error" th:if="${error != null}" th:text="${error}"></div>
+        <div class="alert alert-error" th:if="${error != null}" th:text="${#text.of(error)}"></div>
 
         <!-- Single, always-present swap region for every list mutation
              (create / remove / release / upgrade). It contains *either* the

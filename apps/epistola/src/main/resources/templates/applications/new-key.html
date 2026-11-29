@@ -35,14 +35,14 @@
                        th:value="${formData?.name}"
                        autofocus>
                 <span class="form-hint" th:text="#{ep.app.applications.a-short-label-so-you-can}">A short label so you can tell this key apart when rotating it. Max 100 characters.</span>
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('expiresAt')} ? 'error' : ''">
                 <label class="ep-label" for="expiresAt" th:text="#{ep.app.applications.expires-optional}">Expires (optional)</label>
                 <input type="date" id="expiresAt" name="expiresAt" class="ep-input"
                        th:value="${formData?.expiresAt}">
                 <span class="form-hint" th:text="#{ep.app.applications.leave-blank-for-a-key-that}">Leave blank for a key that never expires.</span>
-                <span class="form-error" th:if="${errors?.containsKey('expiresAt')}" th:text="${errors.expiresAt}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('expiresAt')}" th:text="${#text.of(errors.expiresAt)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">

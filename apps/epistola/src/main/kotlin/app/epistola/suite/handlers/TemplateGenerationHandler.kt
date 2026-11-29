@@ -29,6 +29,7 @@ import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
 import app.epistola.suite.generation.release.EnvironmentUsesDraftException
 import app.epistola.suite.htmx.FormData
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
@@ -126,9 +127,9 @@ class TemplateGenerationHandler(
         val variant = form.getVariantId("variant")?.takeIf { key -> choices.variants.any { it.id == key } }
         val outcome = when {
             form.hasErrors() -> Refused(form)
-            target == null -> Refused(form.withError("target", "Choose where to generate from."))
-            variant == null -> Refused(form.withError("variant", "Choose a variant of this template."))
-            data == null -> Refused(form.withError("data", "Enter the data as a JSON object, such as {\"name\": \"Jane\"}."))
+            target == null -> Refused(form.withError("target", UiText("ep.app.generation-handler.choose-where-to-generate-from")))
+            variant == null -> Refused(form.withError("variant", UiText("ep.app.generation-handler.choose-a-variant-of-this-template")))
+            data == null -> Refused(form.withError("data", UiText("ep.app.generation-handler.enter-the-data-as-a-json")))
             else -> start(ctx, catalog, choices, form, target, variant, data)
         }
 
@@ -176,7 +177,7 @@ class TemplateGenerationHandler(
             ).execute()
             Started(started.interactive?.url ?: jobPage(ctx, token))
         } catch (e: ValidationException) {
-            Refused(form.withError(e.field.takeIf { it in FIELDS } ?: "target", e.message))
+            Refused(form.withError(e.field.takeIf { it in FIELDS } ?: "target", UiText.error(e)))
         } catch (e: RuntimeException) {
             Refused(form.withError("target", generationProblem(e) ?: throw e))
         }
@@ -255,9 +256,9 @@ class TemplateGenerationHandler(
         val catalog: CatalogId = request.catalog(request.tenantId())
         val environments = ListDeployments(ctx.templateId.tenantKey, catalog).query()
             .distinctBy { it.environmentKey }
-            .map { GenerateChoices.Target("$ENVIRONMENT${it.environmentKey.value}", it.environmentKey.value, it.version, it.environmentKey, it.draftName) }
+            .map { GenerateChoices.Target("$ENVIRONMENT${it.environmentKey.value}", UiText.verbatim(it.environmentKey.value), it.version, it.environmentKey, it.draftName) }
         val latest = ctx.draftBar?.latestPublished
-        val targets = listOfNotNull(latest?.let { GenerateChoices.Target(LATEST, "Latest release", it) }) + environments
+        val targets = listOfNotNull(latest?.let { GenerateChoices.Target(LATEST, UiText("ep.app.generation-handler.latest-release"), it) }) + environments
         val variants = GetVariantSummaries(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()
         val formsAvailable = interactiveProperties.publicBaseUrl != null &&
             ResolveFeatureToggles(ctx.templateId.tenantKey).query()[KnownFeatures.INTERACTIVE_GENERATION] == true
@@ -286,10 +287,10 @@ class TemplateGenerationHandler(
         null
     }
 
-    private fun generationProblem(e: RuntimeException): String? = when (e) {
+    private fun generationProblem(e: RuntimeException): UiText? = when (e) {
         is CatalogNotReleasedException, is ReleaseNotFoundException, is NoReleaseDeployedException,
         is EnvironmentNotFoundException, is EnvironmentUsesDraftException, is TemplateNotInReleaseException,
-        -> e.message
+        -> e.message?.let { UiText.verbatim(it) }
 
         else -> null
     }
@@ -300,7 +301,7 @@ class TemplateGenerationHandler(
 
     private fun absolute(path: String): String = requireNotNull(interactiveProperties.publicBaseUrl).trimEnd('/') + path
 
-    private fun FormData.withError(field: String, message: String): FormData = FormData(formData, errors + (field to message))
+    private fun FormData.withError(field: String, message: UiText): FormData = FormData(formData, errors + (field to message))
 
     private companion object {
         const val DIALOG = "templates/detail/generate"
@@ -314,9 +315,9 @@ class TemplateGenerationHandler(
         val TOKEN_GRACE: Duration = Duration.ofDays(1)
 
         val TRIGGERS = listOf(
-            GenerateChoices.Trigger("", "No, generate straight away"),
-            GenerateChoices.Trigger(InteractiveTrigger.INCOMPLETE.name, "When data is missing or invalid"),
-            GenerateChoices.Trigger(InteractiveTrigger.ALWAYS.name, "Always"),
+            GenerateChoices.Trigger("", UiText("ep.app.generation-handler.no-generate-straight-away")),
+            GenerateChoices.Trigger(InteractiveTrigger.INCOMPLETE.name, UiText("ep.app.generation-handler.when-data-is-missing-or-invalid")),
+            GenerateChoices.Trigger(InteractiveTrigger.ALWAYS.name, UiText("ep.app.generation-handler.always")),
         )
     }
 }
@@ -332,9 +333,9 @@ data class GenerateChoices(
      * Where to generate from: the catalog's latest release, or what an environment serves — its
      * highest release, or the draft it follows ([draftName]; [version] null), rendered live.
      */
-    data class Target(val value: String, val label: String, val version: String?, val environment: EnvironmentKey? = null, val draftName: String? = null)
+    data class Target(val value: String, val label: UiText, val version: String?, val environment: EnvironmentKey? = null, val draftName: String? = null)
 
-    data class Trigger(val value: String, val label: String)
+    data class Trigger(val value: String, val label: UiText)
 
     /** Nothing to generate from: no release, and no environment serving the catalog. */
     val nothingToGenerate: Boolean get() = targets.isEmpty()

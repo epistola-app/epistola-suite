@@ -5,6 +5,7 @@
 package app.epistola.suite.support.ui
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
@@ -387,7 +388,7 @@ class SupportSharingHandler(
             "defaultsEditing" to editing
             "defaultsChosen" to chosen
             "defaultsNotice" to notice
-            "defaultsError" to error
+            "defaultsError" to error?.let { UiText.verbatim(it) }
         }
         onFullPage { redirect("/platform/support/connections/$connectionId") }
     }
@@ -404,7 +405,7 @@ class SupportSharingHandler(
                 "connectionSharing" to connectionSharing(tenantKey)
                 "epistolaOff" to epistolaOff()
                 "connectionErrorId" to connectionError?.first
-                "connectionError" to connectionError?.second
+                "connectionError" to connectionError?.second?.let { UiText.verbatim(it) }
             }
             onFullPage { redirect("/tenants/${tenantKey.value}/support") }
         }

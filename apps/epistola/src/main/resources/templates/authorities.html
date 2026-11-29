@@ -18,7 +18,7 @@
         <section id="authorities-section" th:fragment="authorities-section"
                  th:attr="hx-swap-oob=${oob} ? 'outerHTML' : null" data-testid="authorities-section">
             <div th:if="${revokeError != null}" class="alert alert-error" role="alert" data-testid="namespace-revoke-error"
-                 th:text="${revokeError}">acme is not removed: the catalog letters is named in it.</div>
+                 th:text="${#text.of(revokeError)}">acme is not removed: the catalog letters is named in it.</div>
 
             <!--/* local: always there, never granted, never leaves the organisation. */-->
             <div class="ep-panel detail-section" data-testid="authority-local">
@@ -193,7 +193,7 @@
                     <option th:each="domain : ${domainNames}" th:value="${domain}"></option>
                 </datalist>
                 <span class="form-hint" th:text="#{ep.app.exchange.your-organisation-s-domain-which-vouches}">Your organisation's domain, which vouches that the namespace is yours. Namespaces on Epistola Exchange come from the Exchange connection instead.</span>
-                <span class="form-error" th:if="${errors?.containsKey('authority')}" th:text="${errors.authority}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('authority')}" th:text="${#text.of(errors.authority)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('namespace')} ? 'error' : ''">
                 <label class="ep-label" for="grantNamespace" th:text="#{ep.app.exchange.namespace}">Namespace</label>
@@ -202,7 +202,7 @@
                        placeholder="acme" th:placeholder="#{ep.app.exchange.acme}" data-testid="namespace-grant-namespace"
                        th:value="${formData?.get('namespace')}">
                 <span class="form-hint"><th:block th:text="#{ep.app.exchange.middle-part}">The middle part of a catalog's name:</th:block> <code th:text="#{ep.app.exchange.acme}">acme</code> <th:block th:text="#{ep.app.exchange.middle-in}">in</th:block> <code th:text="#{ep.app.exchange.gemeente-x-nl-acme-letters}">gemeente-x.nl/acme/letters</code>. <th:block th:text="#{ep.app.exchange.middle-rules}">3-63 characters, lowercase letters, numbers and single hyphens, starting with a letter.</th:block></span>
-                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${errors.namespace}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${#text.of(errors.namespace)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">

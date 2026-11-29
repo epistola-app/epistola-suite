@@ -11,6 +11,7 @@ import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
@@ -81,7 +82,7 @@ class DefaultsHandler(
                 "entries" to entries
                 "effectiveLocale" to localeResolver.resolve(tenant)
                 "applicationDefault" to localeResolver.applicationDefault
-                "error" to translator.t("ep.app.tenants.unknown-locale", e.locale)
+                "error" to UiText("ep.app.tenants.unknown-locale", e.locale)
             }
         }
 

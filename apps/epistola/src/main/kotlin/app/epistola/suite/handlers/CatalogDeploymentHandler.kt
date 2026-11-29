@@ -15,6 +15,7 @@ import app.epistola.suite.environments.commands.DeployCatalogRelease
 import app.epistola.suite.environments.commands.UndeployCatalogRelease
 import app.epistola.suite.environments.queries.ListDraftDeployments
 import app.epistola.suite.handlers.CatalogViews.deployments
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
@@ -48,22 +49,22 @@ class CatalogDeploymentHandler(
         val catalog = request.catalog(tenantId)
         val environment = request.param("environmentId").orElse("").trim()
         val version = request.param("version").orElse("").trim()
-        if (environment.isEmpty() || version.isEmpty()) return deployments(request, translator, error = translator.t("ep.app.catalog-pages.choose-an-environment-and-a-release"))
+        if (environment.isEmpty() || version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-an-environment-and-a-release"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
         // A draft (`draft:<id>`) is deployed by its id and served live, beside the releases.
         val draft = version.removePrefix("draft:").takeIf { it != version }
-        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, translator, error = translator.t("ep.app.catalog-pages.choose-a-draft-of-this-catalog"))
+        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-a-draft-of-this-catalog"))
         return try {
             DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, draft ?: version, includeDependencies, replace = replace && draft == null).execute()
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
         } catch (failure: EnvironmentDeploymentRefusedException) {
-            deployments(request, translator, error = failure.message)
+            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ReleaseNotDeployableException) {
-            deployments(request, translator, error = failure.message)
+            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: EnvironmentNotFoundException) {
-            deployments(request, translator, error = failure.message)
+            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ReleaseDependenciesMissingException) {
             deployments(
                 request,
@@ -83,7 +84,7 @@ class CatalogDeploymentHandler(
         val tenantId = request.tenantId()
         val catalog = request.catalog(tenantId)
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return deployments(request, translator, error = translator.t("ep.app.catalog-pages.choose-a-release-to-undeploy"))
+        if (version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-a-release-to-undeploy"))
         UndeployCatalogRelease(EnvironmentId(EnvironmentKey.of(request.pathVariable("environmentId")), tenantId), catalog, version).execute()
         return redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
     }

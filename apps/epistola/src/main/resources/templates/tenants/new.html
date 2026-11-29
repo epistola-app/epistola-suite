@@ -29,7 +29,7 @@
                 <input type="text" id="name" name="name" class="ep-input" required maxlength="100"
                        data-slug-source="slug"
                        th:value="${formData?.name}">
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
                 <label class="ep-label" for="slug" th:text="#{ep.app.tenants.tenant-id}">Tenant ID</label>
@@ -37,7 +37,7 @@
                        pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$" minlength="3" maxlength="63"
                        th:value="${formData?.slug}">
                 <span class="form-hint" th:text="#{ep.app.tenants.3-63-characters-lowercase-letters-numbers}">3-63 characters, lowercase letters, numbers, and hyphens only.</span>
-                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">

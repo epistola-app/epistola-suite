@@ -37,7 +37,7 @@
                 <input type="text" id="catalogName" name="name" class="ep-input" maxlength="100"
                        required placeholder="My Templates" th:placeholder="#{ep.app.catalogs.my-templates}" data-slug-source="catalogSlug"
                        th:value="${formData?.name}">
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
                 <label class="ep-label" for="catalogSlug" th:text="#{ep.app.catalogs.catalog-id}">Catalog ID</label>
@@ -47,7 +47,7 @@
                        placeholder="my-templates" th:placeholder="#{ep.app.catalogs.my-templates-2}"
                        th:value="${formData?.slug}">
                 <span class="form-hint" th:text="#{ep.app.catalogs.3-50-characters-lowercase-letters-numbers}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
-                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
             <!--/* Where it is named (ADR 0034, section 3): a namespace the tenant holds, preselected when
                    there is one to take, or local with a namespace of its own. Local is always offered,
@@ -76,7 +76,7 @@
                 <span class="form-hint" th:if="${#lists.isEmpty(namespaces.held)}" data-testid="catalog-namespace-none-held" th:text="#{ep.app.catalogs.this-tenant-holds-no-namespace-yet}">
                     This tenant holds no namespace yet; a platform administrator can grant one.
                 </span>
-                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${errors.namespace}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${#text.of(errors.namespace)}"></span>
             </fieldset>
         </div>
         <div class="ep-dialog-footer">

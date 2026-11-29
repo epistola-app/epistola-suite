@@ -9,9 +9,9 @@
             pageDescription='Published releases never change. Change the next release and publish it; keep a large change apart as parallel work until it is ready.'
         )}"></div>
         <div id="catalog-alert"></div>
-        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-versions-error" th:text="${publicationError}"></div>
+        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-versions-error" th:text="${#text.of(publicationError)}"></div>
         <div th:if="${nextReleaseError != null}" class="alert alert-error" data-testid="catalog-next-release-error">
-            <span th:text="${nextReleaseError}"></span>
+            <span th:text="${#text.of(nextReleaseError)}"></span>
         </div>
         <div th:replace="~{catalogs/overview :: versions}"></div>
         <div id="dialog-mount" data-dialog-mount></div>

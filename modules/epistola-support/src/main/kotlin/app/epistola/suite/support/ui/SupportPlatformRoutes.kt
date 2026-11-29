@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.ui
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
@@ -278,12 +279,12 @@ class SupportPlatformHandler(
 
     /** The dialog's error slot says [message] and the form keeps what was entered; a full page shows the dialog again. */
     private fun addFailed(request: ServerRequest, message: String, form: Map<String, String>): ServerResponse = request.htmx {
-        dialogFormError("add-connection-error", message)
+        dialogFormError("add-connection-error", UiText.verbatim(message))
         onFullPage {
             page(422, "support/platform") {
                 listModel(request).forEach { (k, v) -> k to v }
                 "openDialog" to true
-                "addError" to message
+                "addError" to UiText.verbatim(message)
                 "addForm" to form
             }
         }

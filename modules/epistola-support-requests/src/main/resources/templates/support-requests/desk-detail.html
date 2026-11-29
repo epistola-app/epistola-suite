@@ -9,7 +9,7 @@
             backLinkLabel='Support requests'
         )}"></div>
 
-        <div th:if="${error != null}" class="alert alert-error" role="alert" data-testid="desk-error" th:text="${error}">Error</div>
+        <div th:if="${error != null}" class="alert alert-error" role="alert" data-testid="desk-error" th:text="${#text.of(error)}">Error</div>
 
         <div class="ep-row ep-row-wrap ep-gap-3" style="margin-bottom: var(--ep-space-6);">
             <th:block th:insert="~{support-requests/fragments/badges :: status-badge(${req.status})}" />

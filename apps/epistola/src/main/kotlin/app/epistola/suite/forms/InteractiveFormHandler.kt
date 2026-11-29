@@ -22,6 +22,7 @@ import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
 import app.epistola.suite.embedding.EmbeddingProperties
 import app.epistola.suite.htmx.UiLocaleResolver
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query

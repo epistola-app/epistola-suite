@@ -35,10 +35,10 @@
                     <select id="generate-target" name="target" class="ep-select" required data-testid="generate-target">
                         <option th:each="t : ${choices.targets}" th:value="${t.value}"
                                 th:selected="${formData?.target == t.value}"
-                                th:text="${t.version != null} ? #{ep.app.templates.choice-version(${t.label},${t.version})} : (${t.draftName != null} ? #{ep.app.templates.choice-draft(${t.label},${t.draftName})} : #{ep.app.templates.choice-draft-unnamed(${t.label})})">Latest release</option>
+                                th:text="${t.version != null} ? #{ep.app.templates.choice-version(${#text.of(t.label)},${t.version})} : (${t.draftName != null} ? #{ep.app.templates.choice-draft(${#text.of(t.label)},${t.draftName})} : #{ep.app.templates.choice-draft-unnamed(${#text.of(t.label)})})">Latest release</option>
                     </select>
                     <span class="form-hint" data-testid="generate-draft-hint" th:text="#{ep.app.templates.an-environment-renders-the-release-deployed}">An environment renders the release deployed there, or the draft it follows. To generate from a draft, deploy it to a test environment.</span>
-                    <span class="form-error" th:if="${errors?.containsKey('target')}" th:text="${errors.target}"></span>
+                    <span class="form-error" th:if="${errors?.containsKey('target')}" th:text="${#text.of(errors.target)}"></span>
                 </div>
 
                 <div class="form-group" th:classappend="${errors?.containsKey('variant')} ? 'error' : ''">
@@ -48,7 +48,7 @@
                                 th:selected="${formData?.variant == #strings.toString(v.id)}"
                                 th:text="${v.isDefault} ? #{ep.app.templates.variant-default(${v.title})} : ${v.title}">Default</option>
                     </select>
-                    <span class="form-error" th:if="${errors?.containsKey('variant')}" th:text="${errors.variant}"></span>
+                    <span class="form-error" th:if="${errors?.containsKey('variant')}" th:text="${#text.of(errors.variant)}"></span>
                 </div>
 
                 <div class="form-group" th:classappend="${errors?.containsKey('data')} ? 'error' : ''">
@@ -57,7 +57,7 @@
                               spellcheck="false" style="font-family: var(--ep-font-mono);"
                               data-testid="generate-data" th:text="${formData?.data}">{}</textarea>
                     <span class="form-hint" th:text="#{ep.app.templates.json-starting-from-the-template-s}">JSON, starting from the template's first data example.</span>
-                    <span class="form-error" th:if="${errors?.containsKey('data')}" th:text="${errors.data}"></span>
+                    <span class="form-error" th:if="${errors?.containsKey('data')}" th:text="${#text.of(errors.data)}"></span>
                 </div>
 
                 <!--/* Only while the tenant has interactive generation on (alpha). */-->
@@ -65,10 +65,10 @@
                     <label class="ep-label" for="generate-trigger" th:text="#{ep.app.templates.ask-for-the-data-in-a}">Ask for the data in a form</label>
                     <select id="generate-trigger" name="trigger" class="ep-select" data-testid="generate-trigger">
                         <option th:each="t : ${triggers}" th:value="${t.value}"
-                                th:selected="${formData?.trigger == t.value}" th:text="${t.label}">No</option>
+                                th:selected="${formData?.trigger == t.value}" th:text="${#text.of(t.label)}">No</option>
                     </select>
                     <span class="form-hint" th:text="#{ep.app.templates.the-form-opens-here-submitting-or}">The form opens here; submitting or cancelling it brings you back to this page.</span>
-                    <span class="form-error" th:if="${errors?.containsKey('trigger')}" th:text="${errors.trigger}"></span>
+                    <span class="form-error" th:if="${errors?.containsKey('trigger')}" th:text="${#text.of(errors.trigger)}"></span>
                 </div>
             </th:block>
         </div>

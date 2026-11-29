@@ -13,6 +13,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.environments.queries.ListEnvironments
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.htmxTriggerName
@@ -167,18 +168,18 @@ class LoadTestHandler(
         val tenantId = TenantId(tenantKey)
 
         val form = request.form {
-            field("templateId") {
+            field("templateId", label = "ep.app.loadtest.template") {
                 required()
                 // No asTemplateId() — value is composite "catalogKey/templateKey", parsed manually below
             }
-            field("variantId") {
+            field("variantId", label = "ep.app.loadtest.variant") {
                 required()
                 asVariantId()
             }
         }
 
         if (form.hasErrors()) {
-            val errorMessage = form.errors.values.firstOrNull() ?: translator.t("ep.app.loadtest-handler.form-validation-failed")
+            val errorMessage = form.errors.values.firstOrNull() ?: UiText("ep.app.loadtest-handler.form-validation-failed")
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
                 onFullPage {
@@ -236,7 +237,7 @@ class LoadTestHandler(
                 redirect(url)
             }
         } catch (e: Exception) {
-            val errorMessage = e.message ?: translator.t("ep.app.loadtest-handler.failed-to-start-load-test")
+            val errorMessage = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.loadtest-handler.failed-to-start-load-test")
 
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)

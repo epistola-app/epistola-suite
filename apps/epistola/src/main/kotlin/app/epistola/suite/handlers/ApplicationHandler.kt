@@ -81,25 +81,25 @@ class ApplicationHandler(
         requirePermission(tenantKey, Permission.CREDENTIALS_MANAGE)
 
         val form = request.form {
-            field("name") {
+            field("name", label = "ep.app.applications.name") {
                 required()
                 maxLength(100)
             }
-            field("description") { maxLength(MAX_APPLICATION_DESCRIPTION_LENGTH) }
+            field("description", label = "ep.common.form.description") { maxLength(MAX_APPLICATION_DESCRIPTION_LENGTH) }
         }
         val selectedRoleNames = request.params()["roles"].orEmpty()
         val roles = selectedRoleNames.mapNotNull { name -> runCatching { TenantRole.valueOf(name) }.getOrNull() }.toSet()
         val seesAllDocuments = request.param("seesAllDocuments").map { it == "true" }.orElse(false)
 
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = translator.t("ep.app.application-handler.select-at-least-one-role")
-        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = translator.t("ep.app.application-handler.you-can-only-grant-roles-you")
+        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application-handler.select-at-least-one-role")
+        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = UiText("ep.app.application-handler.you-can-only-grant-roles-you")
 
         val created = if (errors.isEmpty()) {
             try {
                 CreateApplication(tenantKey, form["name"], form["description"], roles, seesAllDocuments).execute()
             } catch (e: ValidationException) {
-                errors[e.field] = e.message
+                errors[e.field] = UiText.error(e)
                 null
             }
         } else {
@@ -183,21 +183,21 @@ class ApplicationHandler(
         val application = application(request) ?: return ServerResponse.notFound().build()
 
         val form = request.form {
-            field("name") {
+            field("name", label = "ep.app.applications.name") {
                 required()
                 maxLength(100)
             }
-            field("description") { maxLength(MAX_APPLICATION_DESCRIPTION_LENGTH) }
+            field("description", label = "ep.common.form.description") { maxLength(MAX_APPLICATION_DESCRIPTION_LENGTH) }
         }
         val selectedRoleNames = request.params()["roles"].orEmpty()
         val roles = selectedRoleNames.mapNotNull { name -> runCatching { TenantRole.valueOf(name) }.getOrNull() }.toSet()
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = translator.t("ep.app.application-handler.select-at-least-one-role")
+        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application-handler.select-at-least-one-role")
         if (errors.isEmpty()) {
             try {
                 UpdateApplication(tenantKey, application.id, form["name"], form["description"], application.seesAllDocuments, roles).execute()
             } catch (e: ValidationException) {
-                errors[e.field] = e.message
+                errors[e.field] = UiText.error(e)
             }
         }
 
@@ -255,7 +255,7 @@ class ApplicationHandler(
             try {
                 SetApplicationReturnUrls(tenantKey, application.id, urls).execute()
             } catch (e: ValidationException) {
-                errors["urls"] = e.message
+                errors["urls"] = UiText.error(e)
             }
         }
         if (errors.isNotEmpty()) {
@@ -338,7 +338,7 @@ class ApplicationHandler(
         val application = application(request) ?: return ServerResponse.notFound().build()
 
         val form = request.form {
-            field("name") {
+            field("name", label = "ep.app.applications.name") {
                 required()
                 maxLength(100)
             }
@@ -348,7 +348,7 @@ class ApplicationHandler(
         val errors = form.errors.toMutableMap()
         expiry.errorOrNull()?.let { errors["expiresAt"] = it }
         if ((application.roles - grantableRoles(tenantKey)).isNotEmpty()) {
-            errors["name"] = translator.t("ep.app.application-handler.this-application-acts-with-roles-you")
+            errors["name"] = UiText("ep.app.application-handler.this-application-acts-with-roles-you")
         }
 
         if (errors.isNotEmpty()) {
@@ -490,9 +490,9 @@ class ApplicationHandler(
 
     private sealed class ParsedExpiry {
         data class Ok(val value: java.time.Instant?) : ParsedExpiry()
-        data class Err(val message: String) : ParsedExpiry()
+        data class Err(val message: UiText) : ParsedExpiry()
 
-        fun errorOrNull(): String? = (this as? Err)?.message
+        fun errorOrNull(): UiText? = (this as? Err)?.message
     }
 
     private fun parseExpiresAt(raw: String): ParsedExpiry {
@@ -500,7 +500,7 @@ class ApplicationHandler(
         return try {
             ParsedExpiry.Ok(LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant())
         } catch (_: DateTimeParseException) {
-            ParsedExpiry.Err(translator.t("ep.app.application-handler.expires-must-be-a-valid-date"))
+            ParsedExpiry.Err(UiText("ep.app.application-handler.expires-must-be-a-valid-date"))
         }
     }
 

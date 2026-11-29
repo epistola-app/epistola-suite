@@ -25,6 +25,7 @@ import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
@@ -80,7 +81,7 @@ class CatalogDraftHandler(
             field("name") { maxLength(FieldLimits.MAX_NAME_LENGTH) }
         }
 
-        fun refused(field: String, message: String): ServerResponse = request.htmx {
+        fun refused(field: String, message: UiText): ServerResponse = request.htmx {
             dialogFieldErrors(
                 template = "catalogs/drafts",
                 fragmentName = "create-form",
@@ -93,16 +94,16 @@ class CatalogDraftHandler(
             onFullPage { redirect(CatalogPages.browse(tenantId, segment)) }
         }
 
-        if (form.hasErrors()) return refused("name", "A name is at most ${FieldLimits.MAX_NAME_LENGTH} characters.")
+        if (form.hasErrors()) return refused("name", UiText("ep.app.draft-handler.a-name-is-at-most-characters", FieldLimits.MAX_NAME_LENGTH))
         val from = form.formData["from"]?.trim()?.ifBlank { null }
         val created = try {
             CreateCatalogDraft(segment.catalogIn(tenantId.key), form.formData["name"].orEmpty(), from).execute()
         } catch (e: CatalogDraftNameInUseException) {
-            return refused("name", "Other work is called that already. Choose another name.")
+            return refused("name", UiText("ep.app.draft-handler.other-work-is-called-that-already"))
         } catch (e: CatalogReleaseNotFoundException) {
-            return refused("from", e.message ?: "There is no such release or draft to start from.")
+            return refused("from", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft-handler.there-is-no-such-release-or"))
         } catch (e: ValidationException) {
-            return refused(if (e.field == "from") "from" else "name", e.message)
+            return refused(if (e.field == "from") "from" else "name", UiText.error(e))
         }
         val target = CatalogPages.draft(tenantId, segment.at(created.versionId))
         return request.htmx {
@@ -132,7 +133,7 @@ class CatalogDraftHandler(
             }
             redirect(back)
         } catch (e: CatalogReleaseHeldException) {
-            catalogs.browseWithError(request, segment, e.message ?: "The draft cannot be discarded.")
+            catalogs.browseWithError(request, segment, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft-handler.the-draft-cannot-be-discarded"))
         }
     }
 
@@ -186,7 +187,7 @@ class CatalogDraftHandler(
             request.htmx {
                 fragment("catalogs/drafts", "follow-dialog") {
                     followModel(tenantId, segment, bar)
-                    "error" to e.message
+                    "error" to e.message?.let { UiText.verbatim(it) }
                 }
                 reswap(HxSwap.INNER_HTML)
                 status(422)

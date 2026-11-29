@@ -24,6 +24,7 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute

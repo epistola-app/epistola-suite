@@ -26,7 +26,7 @@
         <div class="detail-section-body">
             <div th:if="${nextReleaseError != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-3);"
                  data-testid="catalog-next-release-error">
-                <span th:text="${nextReleaseError}"></span>
+                <span th:text="${#text.of(nextReleaseError)}"></span>
             </div>
 
             <th:block th:if="${readiness.hasDraft}">
@@ -247,7 +247,7 @@
                                     th:selected="${option.value == row.catalog}"></option>
                         </select>
                         <span class="form-error" th:if="${errors?.containsKey('dependencies[' + stat.index + ']')}"
-                              th:text="${errors.get('dependencies[' + stat.index + ']')}" data-testid="catalog-dependency-error"></span>
+                              th:text="${#text.of(errors.get('dependencies[' + stat.index + ']'))}" data-testid="catalog-dependency-error"></span>
                     </div>
                     <!--/* No version to choose here: a row keeps the release it is tied to, and a new one is tied to
                            the latest (docs/workspace-shell.md). */-->

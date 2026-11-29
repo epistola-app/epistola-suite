@@ -5,8 +5,11 @@
 package app.epistola.suite.htmx
 
 import app.epistola.suite.i18n.EnumLabels
+import app.epistola.suite.i18n.ErrorTexts
 import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.i18n.Translator
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
 import java.util.Locale
 
 /**
@@ -24,11 +27,15 @@ import java.util.Locale
  * It cannot be printed by accident: a template that writes `${error}` instead of `#text.of(error)`
  * shows [toString]'s marker, which the Dutch smoke tests fail on.
  */
-class UiText(val key: String, vararg args: Any?) {
-    val args: List<Any?> = args.toList()
+class UiText private constructor(val key: String, val args: List<Any?>, private val fallback: String?) {
+    constructor(key: String, vararg args: Any?) : this(key, args.toList(), null)
 
     /** This text in [locale]; an argument that is itself a [UiText] is resolved first, and a list of them is resolved and joined with ", ". */
-    fun resolve(translator: Translator, locale: Locale): String = translator.t(locale, key, *args.map { resolveArg(it, translator, locale) }.toTypedArray())
+    fun resolve(translator: Translator, locale: Locale): String {
+        val resolved = args.map { resolveArg(it, translator, locale) }.toTypedArray()
+        // A text with a fallback is the English kept at a throw site: shown when the language has no translation of the key.
+        return if (fallback != null) translator.tOrNull(locale, key, *resolved) ?: fallback else translator.t(locale, key, *resolved)
+    }
 
     private fun resolveArg(arg: Any?, translator: Translator, locale: Locale): Any? = when {
         arg is UiText -> arg.resolve(translator, locale)
@@ -36,15 +43,25 @@ class UiText(val key: String, vararg args: Any?) {
         else -> arg
     }
 
-    override fun equals(other: Any?): Boolean = other is UiText && other.key == key && other.args == args
+    override fun equals(other: Any?): Boolean = other is UiText && other.key == key && other.args == args && other.fallback == fallback
 
-    override fun hashCode(): Int = 31 * key.hashCode() + args.hashCode()
+    override fun hashCode(): Int = 31 * (31 * key.hashCode() + args.hashCode()) + (fallback?.hashCode() ?: 0)
 
     override fun toString(): String = "$UNTRANSLATED_OPEN$key$UNTRANSLATED_CLOSE"
 
     companion object {
         /** [text] as it is, for a value that is data rather than words (a name, a message the domain wrote); say it in a [UiText] argument or alone. */
         fun verbatim(text: String): UiText = UiText("ep.common.verbatim", text)
+
+        /**
+         * What the UI shows for [error]: its `ep.error.<code>` translation with its arguments, and the English
+         * message where the language has none (the rule of `ErrorTexts`). A generic error is never translated.
+         */
+        fun error(error: ValidationException): UiText = if (error.code == ValidationCode.GENERIC) {
+            verbatim(error.message)
+        } else {
+            UiText(ErrorTexts.PREFIX + error.code.wire, error.args, error.message)
+        }
 
         /** The label of an enum constant declared [ShownOnScreen] (`ep.label.<Enum>.<CONSTANT>`). */
         fun label(value: Enum<*>): UiText = UiText(EnumLabels.key(value))

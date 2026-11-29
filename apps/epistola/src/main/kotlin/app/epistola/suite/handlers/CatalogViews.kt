@@ -39,6 +39,7 @@ import app.epistola.suite.handlers.CatalogHandler.ServedReleaseView
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
@@ -124,13 +125,13 @@ internal object CatalogViews {
     }
 
     /** The Deployments page with [error] or a refused deploy shown, for a deploy that did not go through. */
-    internal fun deployments(request: ServerRequest, translator: Translator, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, translator, "catalogs/deployments", error, deployRefusal)
+    internal fun deployments(request: ServerRequest, translator: Translator, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, translator, "catalogs/deployments", error, deployRefusal)
 
     /**
      * One of the catalog's own pages ([template]) with [error] shown: where an action taken there
      * that did not go through lands, with the reason.
      */
-    internal fun section(request: ServerRequest, translator: Translator, template: String, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse {
+    internal fun section(request: ServerRequest, translator: Translator, template: String, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().at(null)
         return catalogPage(request, translator, template, segment, draftBar(tenantId, segment), error, deployRefusal)
@@ -145,9 +146,9 @@ internal object CatalogViews {
         template: String,
         segment: CatalogSegment,
         drafts: CatalogDraftBar,
-        error: String?,
+        error: UiText?,
         deployRefusal: DeployRefusalView? = null,
-        draftError: String? = null,
+        draftError: UiText? = null,
         unusedAfterMerge: UnusedAfterMerge? = null,
     ): ServerResponse {
         val tenantId = request.tenantId()
@@ -269,7 +270,7 @@ internal object CatalogViews {
             }
         } catch (e: Exception) {
             log.warn("Failed to browse catalog reason=\"{}\"", e.message, e)
-            listWithError(request, translator, translator.t("ep.app.catalog-pages.failed-to-fetch-catalog"))
+            listWithError(request, translator, UiText("ep.app.catalog-pages.failed-to-fetch-catalog"))
         }
     }
 
@@ -302,8 +303,8 @@ internal object CatalogViews {
         request: ServerRequest,
         translator: Translator,
         catalog: app.epistola.suite.common.ids.CatalogId,
-        successMessage: String? = null,
-        errorMessage: String? = null,
+        successMessage: UiText? = null,
+        errorMessage: UiText? = null,
     ): ServerResponse {
         val tenantId = request.tenantId()
         val result = BrowseCatalog(catalog = catalog, catalogVersion = null).query()
@@ -376,7 +377,7 @@ internal object CatalogViews {
         catalogListModel(request)
     }
 
-    internal fun listWithError(request: ServerRequest, translator: Translator, error: String): ServerResponse = ServerResponse.ok().page("catalogs/list") {
+    internal fun listWithError(request: ServerRequest, translator: Translator, error: UiText): ServerResponse = ServerResponse.ok().page("catalogs/list") {
         "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(request)

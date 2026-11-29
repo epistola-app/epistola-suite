@@ -45,7 +45,7 @@
         <div class="detail-section-body">
             <div th:each="group : ${parts.filled}" data-testid="catalog-contents-group" th:attr="data-type=${group.type}" class="ep-row"
                  style="gap: var(--ep-space-4); align-items: baseline; padding: var(--ep-space-2) 0; border-bottom: 1px solid var(--ep-border-color);">
-                <strong style="flex: 0 0 8rem;" th:text="${group.label}">Themes</strong>
+                <strong style="flex: 0 0 8rem;" th:text="${#text.of(group.label)}">Themes</strong>
                 <div style="flex: 1;">
                     <th:block th:each="item, stat : ${group.items}"
                               th:with="count=${usageCounts != null ? usageCounts.getOrDefault(item.type + ':' + item.slug, 0) : 0}"><a
@@ -61,18 +61,18 @@
                 </div>
                 <button th:if="${group.mayCreate}" type="button" class="ep-btn ep-btn-ghost ep-btn-sm"
                         th:hx-get="@{${group.newHref}}" hx-target="#dialog-mount" hx-swap="innerHTML"
-                        data-testid="catalog-contents-new" th:attr="data-type=${group.type}" th:text="${group.newLabel}">New theme</button>
+                        data-testid="catalog-contents-new" th:attr="data-type=${group.type}" th:text="${#text.of(group.newLabel)}">New theme</button>
             </div>
             <div th:unless="${parts.addable.isEmpty()}" class="ep-row" style="gap: var(--ep-space-2); align-items: center; flex-wrap: wrap; margin-top: var(--ep-space-3);"
                  data-testid="catalog-contents-add">
                 <span class="text-muted" th:text="${parts.filled.isEmpty()} ? #{ep.app.catalog-pages.add} : #{ep.app.catalog-pages.add-something-else}">Add:</span>
                 <button th:each="group : ${parts.addable}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{${group.newHref}}" hx-target="#dialog-mount" hx-swap="innerHTML"
-                        data-testid="catalog-contents-new" th:attr="data-type=${group.type}" th:text="${group.newLabel}">New stencil</button>
+                        data-testid="catalog-contents-new" th:attr="data-type=${group.type}" th:text="${#text.of(group.newLabel)}">New stencil</button>
             </div>
             <p th:unless="${parts.withheldLabels.isEmpty()}" class="form-hint" style="margin-bottom: 0;"
                data-testid="catalog-contents-new-withheld"
-               th:text="#{ep.app.catalog-pages.adding-0-needs-a-role-that(${#strings.listJoin(parts.withheldLabels, ', ')})}">Adding code lists needs a role that may edit them.</p>
+               th:text="#{ep.app.catalog-pages.adding-0-needs-a-role-that(${#text.list(parts.withheldLabels, ', ')})}">Adding code lists needs a role that may edit them.</p>
             <p th:if="${readiness.borrowing.catalogs.isEmpty() and !readiness.borrowing.others.isEmpty()}" class="form-hint" style="margin-bottom: 0;"
                data-testid="catalog-borrowed-others">
                 <th:block th:text="#{ep.app.catalog-pages.themes-stencils-images-fonts-and-code}">Themes, stencils, images, fonts and code lists of other catalogs can be used too:</th:block>

@@ -8,7 +8,7 @@
         <div class="detail-section-header"><h3 th:text="#{ep.app.catalog-releases.default-theme-and-presets}">Default theme and presets</h3></div>
         <div class="detail-section-body">
             <div th:if="${saved}" class="alert alert-success" data-testid="catalog-theme-settings-saved" th:text="#{ep.app.catalog-releases.saved-it-goes-out-with-the}">Saved. It goes out with the next release you publish.</div>
-            <div th:if="${error != null}" class="alert alert-error" th:text="${error}">Preset keys must be unique</div>
+            <div th:if="${error != null}" class="alert alert-error" th:text="${#text.of(error)}">Preset keys must be unique</div>
 
             <th:block th:unless="${editable}">
                 <p style="margin-top: 0;">

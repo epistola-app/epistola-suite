@@ -8,6 +8,7 @@ import app.epistola.suite.common.PageRequest
 import app.epistola.suite.common.ids.SupportRequestAssetKey
 import app.epistola.suite.common.ids.SupportRequestKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.mediator.execute
@@ -194,7 +195,7 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
             "serverLogs" to serverLogView.of(view.request)
             "statuses" to SupportRequestStatus.entries
             "priorities" to SupportRequestPriority.entries
-            "error" to error
+            "error" to error?.let { UiText.verbatim(it) }
         }
     }
 

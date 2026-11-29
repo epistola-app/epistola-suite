@@ -31,9 +31,6 @@ class CatalogEditingView(private val tenantKey: TenantKey) {
     /** Whether any catalog of the tenant can be changed here. */
     fun anyEditable(): Boolean = all.editableCatalogs.isNotEmpty()
 
-    /** The short reason a catalog cannot be changed here ("Supplied by Epistola"); null when it can. */
-    fun readOnlyLabel(catalogKey: Any?): String? = editability(catalogKey)?.reason?.label
-
     /** Why the catalog cannot be changed here, for `#labels.of`; null when it can. */
     fun reason(catalogKey: Any?): app.epistola.suite.catalog.queries.CatalogReadOnlyReason? = editability(catalogKey)?.reason
 

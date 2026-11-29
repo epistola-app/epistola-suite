@@ -32,7 +32,7 @@
                        th:value="${formData?.name}"
                        autofocus>
                 <span class="form-hint" th:text="#{ep.app.applications.the-system-that-calls-this-tenant}">The system that calls this tenant. Max 100 characters.</span>
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('description')} ? 'error' : ''">
                 <label class="ep-label" for="description" th:text="#{ep.app.applications.description-optional}">Description (optional)</label>
@@ -40,7 +40,7 @@
                        maxlength="500"
                        placeholder="e.g. Sends letters for permit applications" th:placeholder="#{ep.app.applications.e-g-sends-letters-for-permit}"
                        th:value="${formData?.description}">
-                <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${errors.description}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${#text.of(errors.description)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('roles')} ? 'error' : ''">
                 <label class="ep-label" th:text="#{ep.app.applications.roles}">Roles</label>
@@ -55,7 +55,7 @@
                         </span>
                     </label>
                 </div>
-                <span class="form-error" th:if="${errors?.containsKey('roles')}" th:text="${errors.roles}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('roles')}" th:text="${#text.of(errors.roles)}"></span>
             </div>
             <div class="form-group">
                 <label class="role-option">

@@ -29,6 +29,7 @@ import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.catalogVersion
@@ -112,7 +113,7 @@ class CodeListHandler(
         requirePermission(tenantId.key, Permission.REFERENCE_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.codelists.slug") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -124,13 +125,13 @@ class CodeListHandler(
                 asCodeListId()
                 newResourceKey("Code list")
             }
-            field("displayName") {
+            field("displayName", label = "ep.app.codelists.display-name") {
                 required()
                 maxLength(100)
             }
-            field("description") { maxLength(2000) }
+            field("description", label = "ep.common.form.description") { maxLength(2000) }
             field("sourceType") { required() }
-            field("sourceUrl") { maxLength(2000) }
+            field("sourceUrl", label = "ep.app.codelists.source-url") { maxLength(2000) }
             field("entriesJson") {}
         }
 
@@ -145,7 +146,7 @@ class CodeListHandler(
         val slug = CodeListKey.validateOrNull(form["slug"])!!
         val catalog = catalogSegment.catalogIn(request.tenantId())
         val sourceType = runCatching { CodeListSource.valueOf(form["sourceType"]) }.getOrNull()
-            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to "Unknown source type")), tenantId)
+            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to UiText("ep.app.code-list-handler.unknown-source-type"))), tenantId)
 
         val entries = if (sourceType == CodeListSource.INLINE) {
             parseInlineEntries(request.params().getFirst("entriesJson").orEmpty())
@@ -272,7 +273,7 @@ class CodeListHandler(
                     "entries" to ListCodeListEntries(codeListId, catalogVersion = request.catalogVersion()).query()
                     "editable" to IsCatalogEditable(codeListId.catalogId).query()
                     "includeHidden" to false
-                    "error" to (e.message ?: translator.t("ep.app.codelists.cannot-delete"))
+                    "error" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.codelists.cannot-delete"))
                 }
             }
         }

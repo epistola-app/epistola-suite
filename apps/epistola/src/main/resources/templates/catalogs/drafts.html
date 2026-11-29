@@ -30,7 +30,7 @@
                 <input type="text" id="create-draft-name" name="name" class="ep-input" required maxlength="100"
                        placeholder="Redesign 2027" th:placeholder="#{ep.app.catalog-releases.redesign-2027}" th:value="${formData?.get('name')}" data-testid="create-draft-name">
                 <span class="form-hint" th:text="#{ep.app.catalog-releases.what-your-team-calls-this-work}">What your team calls this work.</span>
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"
                       data-testid="create-draft-error"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('from')} ? 'error' : ''">
@@ -40,7 +40,7 @@
                     <option th:each="option : ${bar.createFromOptions}" th:value="${option}" th:text="#{ep.app.catalog-releases.published-v-0(${option})}"
                             th:selected="${formData != null and option == formData.get('from')}">Published v1.0.0</option>
                 </select>
-                <span class="form-error" th:if="${errors?.containsKey('from')}" th:text="${errors.from}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('from')}" th:text="${#text.of(errors.from)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
@@ -63,7 +63,7 @@
 
     <div th:fragment="follow-body" id="follow-body">
         <div class="ep-dialog-body">
-            <div th:if="${error != null}" class="alert alert-error" data-testid="follow-error" th:text="${error}"></div>
+            <div th:if="${error != null}" class="alert alert-error" data-testid="follow-error" th:text="${#text.of(error)}"></div>
             <p style="margin-top: 0;">
                 <th:block th:text="#{ep.app.catalog-releases.env-follows}">An environment that follows</th:block> <strong th:text="${draftName}">Next release</strong> <th:block th:text="#{ep.app.catalog-releases.env-follows-then}">makes its documents from it as it is changed, without publishing. Documents made there are marked as a preview.</th:block>
             </p>

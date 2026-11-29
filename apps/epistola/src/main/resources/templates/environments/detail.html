@@ -9,7 +9,7 @@
             pageDescription=#{ep.app.operations.the-catalog-releases-this-environment-serves}
         )}"></div>
 
-        <div class="alert alert-error" th:if="${error != null}" th:text="${error}" data-testid="environment-error"></div>
+        <div class="alert alert-error" th:if="${error != null}" th:text="${#text.of(error)}" data-testid="environment-error"></div>
 
         <!--/* Production uses only published versions: it cannot follow work in progress. */-->
         <div class="ep-panel detail-section" data-testid="environment-production">
@@ -94,7 +94,7 @@
                                       title="The highest served: requests without a version get it" th:title="#{ep.app.operations.the-highest-served-requests-without-a}" th:text="#{ep.app.operations.latest-here}">Latest here</span>
                             </td>
                             <td th:text="${#temporals.format(row.deployedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${row.deployedAt}"></td>
-                            <td data-testid="environment-usage" th:text="${row.usage}">Not used since it was deployed</td>
+                            <td data-testid="environment-usage" th:text="${#text.of(row.usage)}">Not used since it was deployed</td>
                             <td class="actions" th:if="${canDeploy}">
                                 <form method="post" style="display: inline;"
                                       th:action="@{/tenants/{tenantId}/environments/{environmentId}/deployments/{catalogId}/undeploy(tenantId=${tenantId},environmentId=${environment.id},catalogId=${row.catalogKey})}">

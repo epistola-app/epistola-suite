@@ -22,8 +22,8 @@
          class="alert alert-error form-global-error"
          data-form-error
          role="alert"
-         th:hidden="${error == null || #strings.isEmpty(error)}"
-         th:text="${error}"></div>
+         th:hidden="${error == null}"
+         th:text="${#text.of(error)}"></div>
 
     <!-- OOB variant: replaces the slot in shaped error responses (globalFormError). -->
     <div th:fragment="form-error-oob(id, message)"
@@ -32,7 +32,7 @@
          data-form-error
          role="alert"
          hx-swap-oob="outerHTML"
-         th:text="${message}"></div>
+         th:text="${#text.of(message)}"></div>
 
     <!--
     Per-FIELD inline error span (the upload family's error track).
@@ -61,6 +61,6 @@
           th:id="${id}"
           class="form-error"
           th:attr="hx-swap-oob=${oob} ? 'outerHTML' : null"
-          th:text="${message}"></span>
+          th:text="${#text.of(message)}"></span>
 </body>
 </html>

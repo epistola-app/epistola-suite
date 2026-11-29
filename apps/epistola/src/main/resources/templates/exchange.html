@@ -7,7 +7,7 @@
         pageDescription=#{ep.app.exchange.authorize-this-tenant-to-publish-catalog}
     )}"></div>
 
-    <div class="alert alert-error" th:if="${error != null}" th:text="${error}"></div>
+    <div class="alert alert-error" th:if="${error != null}" th:text="${#text.of(error)}"></div>
 
     <div class="alert alert-warning" th:if="${!settings.deploymentEnabled}">
         <div>

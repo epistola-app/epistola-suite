@@ -230,7 +230,7 @@
 
             <form th:if="${defaultsEditing}" th:attr="hx-post=@{/platform/support/connections/{id}/defaults(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML"
                   th:action="@{/platform/support/connections/{id}/defaults(id=${connectionId})}" method="post" class="ep-stack" data-testid="support-defaults-form">
-                <div class="alert alert-error" th:if="${defaultsError != null}" role="alert" data-testid="support-defaults-error" th:text="${defaultsError}">Agree first.</div>
+                <div class="alert alert-error" th:if="${defaultsError != null}" role="alert" data-testid="support-defaults-error" th:text="${#text.of(defaultsError)}">Agree first.</div>
                 <fieldset th:each="view : ${defaults}" class="form-group"
                           style="border: 0; border-top: 1px solid var(--ep-border-color); padding: var(--ep-space-4) 0 0; margin: 0;"
                           th:attr="data-testid='sharing-default-' + ${view.section.key}"

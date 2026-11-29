@@ -224,7 +224,7 @@ class QualityHandler(
 
         val form = request.form { field("body") { required() } }
         // Only spaces passes the browser's `required`: say so by the box.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", translator.t("ep.quality.comments.empty")) }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", UiText("ep.quality.comments.empty")) }
 
         AddFindingComment(tenantId.key, findingKey, form["body"]).execute()
         val finding = GetQualityFinding(tenantId.key, findingKey).query() ?: return ServerResponse.notFound().build()
@@ -307,7 +307,7 @@ class QualityHandler(
             field("severity") { required() }
         }
         // A message of only spaces passes the browser's `required`; the other fields are pickers.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", translator.t("ep.quality.manual.incomplete")) }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", UiText("ep.quality.manual.incomplete")) }
 
         // `template` carries catalogKey/templateKey as one value; a malformed pair is a crafted
         // request, not something the form can produce.

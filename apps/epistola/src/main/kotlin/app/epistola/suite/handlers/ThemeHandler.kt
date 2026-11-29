@@ -24,6 +24,7 @@ import app.epistola.suite.handlers.FromOtherCatalog
 import app.epistola.suite.handlers.FromOtherCatalogs
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
@@ -163,7 +164,7 @@ class ThemeHandler(
         requirePermission(tenantId.key, Permission.THEME_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.themes.theme-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -175,7 +176,7 @@ class ThemeHandler(
                 asThemeId()
                 newResourceKey("Theme")
             }
-            field("name") {
+            field("name", label = "ep.app.themes.name") {
                 required()
                 maxLength(100)
             }
@@ -386,7 +387,7 @@ class ThemeHandler(
         } catch (e: ThemeInUseException) {
             if (fromDetail) {
                 return request.htmx {
-                    globalFormError("delete-theme-error", e.message ?: "The theme is in use.")
+                    globalFormError("delete-theme-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.theme-handler.the-theme-is-in-use"))
                     onFullPage { redirect(request.path().removeSuffix("/delete")) }
                 }
             }

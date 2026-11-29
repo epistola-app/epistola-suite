@@ -112,6 +112,7 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
             "epistola-core/src/main/kotlin/app/epistola/suite/i18n/ErrorTexts.kt" to "ep.error.<code>, a declared family",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/LabelsDialect.kt" to "ep.label.<Enum>.<CONSTANT>, a declared family",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/TextDialect.kt" to "#text.of resolves a UiText, whose key was a literal where it was built",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/FormBinder.kt" to "a field message names the field by the key of the label the form shows, a literal at the field() call",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/UiText.kt" to "UiText.resolve resolves a UiText, whose key was a literal where it was built",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/nav/NavMenuAggregator.kt" to "nav labels are keys, literal where the NavGroup/NavItem is built",
         )

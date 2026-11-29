@@ -327,7 +327,7 @@ class DocumentTemplateHandler(
         requirePermission(tenantId.key, Permission.TEMPLATE_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.templates.slug-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -340,7 +340,7 @@ class DocumentTemplateHandler(
                 asTemplateId()
                 newResourceKey("Template")
             }
-            field("name") {
+            field("name", label = "ep.app.templates.name") {
                 required()
             }
             // Optional; its ceiling is counted in code points, as the command counts it.

@@ -28,6 +28,7 @@ import app.epistola.suite.handlers.FromOtherCatalogs
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.attributeId
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogNamed
@@ -95,7 +96,7 @@ class AttributeHandler(
 
         val form = request.form {
             field("constraintKind") {}
-            field("slug") {
+            field("slug", label = "ep.app.attributes.attribute-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -106,7 +107,7 @@ class AttributeHandler(
                 asAttributeId()
                 newResourceKey("Attribute")
             }
-            field("displayName") {
+            field("displayName", label = "ep.app.attributes.display-name") {
                 required()
                 maxLength(100)
             }
@@ -226,7 +227,7 @@ class AttributeHandler(
             ?: return ServerResponse.badRequest().build()
 
         val form = request.form {
-            field("displayName") {
+            field("displayName", label = "ep.app.attributes.display-name") {
                 required()
                 maxLength(100)
             }
@@ -268,14 +269,14 @@ class AttributeHandler(
                     "otherCodeLists" to codeLists.otherCodeLists
                     "codeListDeclareUrl" to codeLists.declareUrl
                     "draftSegment" to draftSegment
-                    "error" to translator.t("ep.app.attributes.someone-else-changed-this-attribute-since")
+                    "error" to UiText("ep.app.attributes.someone-else-changed-this-attribute-since")
                 }
                 retarget("#edit-attribute-dialog-body")
                 reswap(HxSwap.INNER_HTML)
                 status(409)
             }
         } catch (e: Exception) {
-            return request.htmx { globalFormError("edit-attribute-error", e.message ?: "Update failed") }
+            return request.htmx { globalFormError("edit-attribute-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.attribute-handler.update-failed")) }
         }
 
         // Back to the list as it was shown: the draft's attributes when it was filtered to one.

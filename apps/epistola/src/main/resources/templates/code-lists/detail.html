@@ -25,7 +25,7 @@
             </div>
 
             <div th:if="${error != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);">
-                <span th:text="${error}"></span>
+                <span th:text="${#text.of(error)}"></span>
             </div>
 
             <div th:if="${codeList.lastRefreshedAt != null}" class="text-xs text-muted" style="margin-bottom: var(--ep-space-3);">

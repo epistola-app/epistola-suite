@@ -31,14 +31,14 @@
                        th:value="${formData != null ? formData.name : app.name}"
                        autofocus>
                 <span class="form-hint" th:text="#{ep.app.applications.max-100-characters-renaming-changes-no}">Max 100 characters. Renaming changes no key and no document.</span>
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('description')} ? 'error' : ''">
                 <label class="ep-label" for="edit-description" th:text="#{ep.app.applications.description-optional}">Description (optional)</label>
                 <input type="text" id="edit-description" name="description" class="ep-input"
                        maxlength="500"
                        th:value="${formData != null ? formData.description : app.description}">
-                <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${errors.description}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${#text.of(errors.description)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('roles')} ? 'error' : ''">
                 <label class="ep-label" th:text="#{ep.app.applications.roles}">Roles</label>
@@ -53,7 +53,7 @@
                         </span>
                     </label>
                 </div>
-                <span class="form-error" th:if="${errors?.containsKey('roles')}" th:text="${errors.roles}"></span>
+                <span class="form-error" th:if="${errors?.containsKey('roles')}" th:text="${#text.of(errors.roles)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">

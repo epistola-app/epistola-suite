@@ -9,7 +9,7 @@
             pageDescription='Which release of ' + ${catalog.name} + ' each environment uses. An application gets documents from the release deployed to its environment.'
         )}"></div>
         <div id="catalog-alert"></div>
-        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-live-error" th:text="${publicationError}"></div>
+        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-live-error" th:text="${#text.of(publicationError)}"></div>
         <div th:replace="~{catalogs/browse :: live-section}"></div>
     </th:block>
 </body>

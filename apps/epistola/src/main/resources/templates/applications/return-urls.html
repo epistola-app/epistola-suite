@@ -34,7 +34,7 @@
                     <th:block th:text="#{ep.app.applications.rule-1}">A form may send the person to a URL that starts with one of these: the same scheme, host and port, and a path under the one given.</th:block> <code th:text="#{ep.app.applications.https-cases-example-org}">https://cases.example.org</code> <th:block th:text="#{ep.app.applications.rule-2}">allows every page there;</th:block> <code th:text="#{ep.app.applications.https-cases-example-org-zaken}">https://cases.example.org/zaken</code> <th:block th:text="#{ep.app.applications.rule-3}">only pages under</th:block>
                     <code th:text="#{ep.app.applications.zaken}">/zaken</code><th:block th:text="#{ep.app.applications.rule-4}">. No query or fragment. At most 20.</th:block>
                 </span>
-                <span class="form-error" th:if="${errors?.containsKey('urls')}" th:text="${errors.urls}" data-testid="return-urls-error-text"></span>
+                <span class="form-error" th:if="${errors?.containsKey('urls')}" th:text="${#text.of(errors.urls)}" data-testid="return-urls-error-text"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
