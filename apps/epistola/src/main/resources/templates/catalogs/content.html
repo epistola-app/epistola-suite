@@ -277,7 +277,7 @@
                     <div class="catalog-detail-heading">
                         <h2 th:text="#{ep.app.catalog-pages.catalog-details}">Catalog details</h2>
                         <span th:unless="${catalogEditing.editable(catalog.id)}" class="badge badge-default" data-testid="catalog-details-read-only"
-                              th:text="${catalogEditing.readOnlyLabel(catalog.id)}">Supplied by Epistola</span>
+                              th:text="${#labels.of(catalogEditing.reason(catalog.id))}">Supplied by Epistola</span>
                     </div>
                     <p class="text-muted text-sm" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalog-pages.identity-discovery-presentation-and-usage-terms}">Identity, discovery, presentation, and usage terms.</p>
                 </div>

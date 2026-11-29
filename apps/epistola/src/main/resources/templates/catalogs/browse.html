@@ -15,7 +15,7 @@
             <span th:each="keyword : ${keywords}" class="badge badge-outline" th:text="${keyword}">letters</span>
             <th:block th:if="${draftBar.readOnly}">
                 <span class="badge badge-default" data-testid="catalog-read-only-reason"
-                      th:title="${draftBar.readOnlyExplanation}" th:text="${draftBar.readOnlyLabel}">Supplied by Epistola</span>
+                      th:title="${#labels.explain(draftBar.readOnlyReason)}" th:text="${#labels.of(draftBar.readOnlyReason)}">Supplied by Epistola</span>
                 <span class="text-muted text-sm" data-testid="catalog-shown-release"
                       th:text="${draftBar.shown != null} ? 'On v' + ${draftBar.shown.version} : #{ep.app.catalog-pages.no-release-yet}">On v2.0.0</span>
             </th:block>

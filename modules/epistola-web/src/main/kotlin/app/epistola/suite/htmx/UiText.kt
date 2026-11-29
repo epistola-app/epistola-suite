@@ -4,6 +4,9 @@
 
 package app.epistola.suite.htmx
 
+import app.epistola.suite.i18n.Translator
+import java.util.Locale
+
 /**
  * Text for a screen, as a key and its arguments rather than a finished string (ADR 0055 §6): a handler
  * puts a [UiText] in the model and the template resolves it in the person's language with
@@ -21,6 +24,9 @@ package app.epistola.suite.htmx
  */
 class UiText(val key: String, vararg args: Any?) {
     val args: List<Any?> = args.toList()
+
+    /** This text in [locale]; an argument that is itself a [UiText] is resolved first (a joined list of names, say). */
+    fun resolve(translator: Translator, locale: Locale): String = translator.t(locale, key, *args.map { if (it is UiText) it.resolve(translator, locale) else it }.toTypedArray())
 
     override fun equals(other: Any?): Boolean = other is UiText && other.key == key && other.args == args
 

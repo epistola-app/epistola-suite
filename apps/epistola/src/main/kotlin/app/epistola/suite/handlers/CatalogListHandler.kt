@@ -69,7 +69,7 @@ class CatalogListHandler(
             // dialog embedded in its mount (openDialog=true), opened on load by JS.
             onFullPage {
                 page("catalogs/list") {
-                    catalogPageModel(request)
+                    catalogPageModel(request, translator)
                     "namespaces" to namespaces
                     "openDialog" to true
                     "openDialogFragment" to "catalogs/new :: dialog"
@@ -134,7 +134,7 @@ class CatalogListHandler(
                 }
                 onFullPage {
                     page(422, "catalogs/list") {
-                        catalogPageModel(request)
+                        catalogPageModel(request, translator)
                         "namespaces" to namespaces
                         "openDialog" to true
                         "openDialogFragment" to "catalogs/new :: dialog"
@@ -168,7 +168,7 @@ class CatalogListHandler(
             // dialog embedded in its mount (openDialog=true), opened on load by JS.
             onFullPage {
                 page("catalogs/list") {
-                    catalogPageModel(request)
+                    catalogPageModel(request, translator)
                     "openDialog" to true
                     "openDialogFragment" to "catalogs/subscribe :: dialog"
                 }
@@ -240,7 +240,7 @@ class CatalogListHandler(
         // instead of only in the list banner behind the modal backdrop.
         onFullPage {
             page(422, "catalogs/list") {
-                catalogPageModel(request)
+                catalogPageModel(request, translator)
                 "openDialog" to true
                 "openDialogFragment" to "catalogs/subscribe :: dialog"
                 "error" to message
@@ -269,7 +269,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))))
             } else {
-                listWithError(request, e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))
+                listWithError(request, translator, e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)
@@ -278,7 +278,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))))
             } else {
-                listWithError(request, e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))
+                listWithError(request, translator, e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))
             }
         }
     }

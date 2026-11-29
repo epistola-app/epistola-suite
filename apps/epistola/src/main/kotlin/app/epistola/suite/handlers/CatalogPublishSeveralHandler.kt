@@ -16,6 +16,7 @@ import app.epistola.suite.environments.queries.ListEnvironments
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -41,7 +42,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * deploying in environments; this page is where the two meet.
  */
 @Component
-class CatalogPublishSeveralHandler {
+class CatalogPublishSeveralHandler(
+    private val translator: Translator,
+) {
     private val log = LoggerFactory.getLogger(CatalogPublishSeveralHandler::class.java)
 
     /** One catalog with something to publish: what it becomes, and what stops it, in words; null when nothing does. */
@@ -162,7 +165,7 @@ class CatalogPublishSeveralHandler {
                 val segment = CatalogSegment(catalog.id, namespace = catalog.namespace)
                 val bar = CatalogDraftBar.of(tenantId.key, segment) { CatalogPages.browse(tenantId, it) }
                 if (!bar.editable || bar.chosen == null) return@mapNotNull null
-                val readiness = CatalogReleaseReadiness.of(bar)
+                val readiness = CatalogReleaseReadiness.of(bar, translator)
                 if (!readiness.publishable || readiness.nothingToPublish) return@mapNotNull null
                 // An empty catalog never published has a first version, but nothing in it to publish:
                 // what a new catalog starts with (the system catalog declared) is not something added.

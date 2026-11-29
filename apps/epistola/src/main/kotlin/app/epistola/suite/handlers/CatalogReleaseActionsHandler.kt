@@ -47,6 +47,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -61,7 +62,9 @@ import java.util.UUID
 
 /** Releasing a catalog's draft, a release's own page, and deleting or publishing a release. */
 @Component
-class CatalogReleaseActionsHandler {
+class CatalogReleaseActionsHandler(
+    private val translator: Translator,
+) {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -80,7 +83,7 @@ class CatalogReleaseActionsHandler {
         val version = request.pathVariable("version")
 
         val release = GetCatalogReleaseDetail(catalog, version).query()
-            ?: return listWithError(request, "Catalog '${catalogKey.value}' has no release $version.")
+            ?: return listWithError(request, translator, "Catalog '${catalogKey.value}' has no release $version.")
 
         // What may be done with it: the same decisions the catalog page used to make per row.
         val publication = GetCatalogPublicationState(catalog).query()
@@ -143,7 +146,7 @@ class CatalogReleaseActionsHandler {
         afterwards: String = "stay",
         keepAs: String? = null,
     ): Map<String, Any?> {
-        val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment))
+        val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment), translator)
         val status = GetLatestCatalogRelease(segment.catalogIn(tenantId.key)).query()
         val live = PublishLiveChoice(
             environments = deploymentRows(segment.catalogIn(tenantId)).map { PublishLiveChoice.Target(it.environmentKey, it.environmentName, it.served.map { s -> s.version }, it.production) },
@@ -239,7 +242,7 @@ class CatalogReleaseActionsHandler {
             }
             // Publishing marks the changes ready itself (docs/catalog-workspace-navigation.md): to the
             // person, publishing is the decision that they are ready. Only for someone who may mark.
-            val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment))
+            val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment), translator)
             if (readiness.marksReadyOnPublish) {
                 MarkCatalogReady(catalog, catalogVersion = segment.ref(tenantId.key)).execute()
                 // So are the drafts of other catalogs it builds on, which publishing publishes first.
@@ -315,7 +318,7 @@ class CatalogReleaseActionsHandler {
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Cancelling a publication was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/settings", failure.message)
+            section(request, translator, "catalogs/settings", failure.message)
         }
     }
 
@@ -328,10 +331,10 @@ class CatalogReleaseActionsHandler {
             DeleteCatalogRelease(catalog, request.pathVariable("version")).execute()
             redirect(CatalogPages.releases(catalog))
         } catch (failure: ReleaseInUseException) {
-            section(request, "catalogs/releases", failure.message)
+            section(request, translator, "catalogs/releases", failure.message)
         } catch (failure: ValidationException) {
             log.warn("Deleting a release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/releases", failure.message)
+            section(request, translator, "catalogs/releases", failure.message)
         }
     }
 
@@ -356,7 +359,7 @@ class CatalogReleaseActionsHandler {
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Publishing the current release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/settings", failure.message)
+            section(request, translator, "catalogs/settings", failure.message)
         }
     }
 }

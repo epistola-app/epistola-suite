@@ -26,6 +26,7 @@ import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -69,7 +70,10 @@ data class MergeSideView(val label: String, val json: String?, val testId: Strin
  * ([GetDraftMergeSides]), read-only: combining them is for MCP and REST, as merged content.
  */
 @Component
-class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
+class CatalogMergeHandler(
+    private val objectMapper: ObjectMapper,
+    private val translator: Translator,
+) {
 
     /** `GET /{catalogId}/merge?release=1.1.0`: the preview, as a dialog. */
     fun mergeDialog(request: ServerRequest): ServerResponse {
@@ -110,9 +114,9 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
         return request.htmx {
             fragment("catalogs/merge", "merge-compare") {
                 "sides" to listOf(
-                    MergeSideView(sides.mergeBase?.let { "When both started (v$it)" } ?: "When both started", sides.base?.let(pretty::writeValueAsString), "catalog-merge-compare-base"),
-                    MergeSideView("Yours", sides.draft?.let(pretty::writeValueAsString), "catalog-merge-compare-draft"),
-                    MergeSideView("v$release’s", sides.release?.let(pretty::writeValueAsString), "catalog-merge-compare-release"),
+                    MergeSideView(sides.mergeBase?.let { translator.t("ep.app.catalog-pages.merge-both-started-version", it) } ?: translator.t("ep.app.catalog-pages.merge-both-started"), sides.base?.let(pretty::writeValueAsString), "catalog-merge-compare-base"),
+                    MergeSideView(translator.t("ep.app.catalog-pages.merge-yours"), sides.draft?.let(pretty::writeValueAsString), "catalog-merge-compare-draft"),
+                    MergeSideView(translator.t("ep.app.catalog-pages.merge-release-side", release), sides.release?.let(pretty::writeValueAsString), "catalog-merge-compare-release"),
                 )
             }
             onFullPage { redirect(CatalogPages.draft(tenantId, segment)) }
@@ -199,7 +203,7 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
         error: String?,
     ) {
         val release = "v${preview.release}"
-        val words = preview.resources.associate { Pair(it.contentKey, "${it.name ?: it.key} (${CatalogReleaseReadiness.typeLabel(it.type)})") }
+        val words = preview.resources.associate { Pair(it.contentKey, "${it.name ?: it.key} (${CatalogReleaseReadiness.typeLabel(it.type, translator)})") }
         fun rowOf(resource: MergeResource, what: String) = row(resource, what, resource.needs.mapNotNull(words::get))
         "tenantId" to tenantId.key
         "catalogId" to segment.value
@@ -213,12 +217,12 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
             if (moved != null) {
                 rowOf(conflict, "You moved it to ${moved.catalogKey} as ${moved.key}, and it was ${changeWord(conflict.theirs)} in $release: apply that change there, or leave it").copy(
                     keepLabel = "Leave it in ${moved.catalogKey}",
-                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) "Remove it, as $release did" else "Bring $release’s back here",
+                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-remove-as", release) else translator.t("ep.app.catalog-pages.merge-bring-back", release),
                 )
             } else {
                 rowOf(conflict, "${oursWords(conflict.ours)}, and it was ${changeWord(conflict.theirs)} in $release").copy(
-                    keepLabel = if (conflict.ours == MergeChange.REMOVED) "Keep it removed" else "Keep yours",
-                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) "Remove it, as $release did" else "Take $release’s",
+                    keepLabel = if (conflict.ours == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-keep-removed") else translator.t("ep.app.catalog-pages.merge-keep-yours"),
+                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-remove-as", release) else translator.t("ep.app.catalog-pages.merge-take", release),
                 )
             }
         }
@@ -230,7 +234,7 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
 
     private fun row(resource: MergeResource, what: String, goesWith: List<String>) = MergeRowView(
         contentKey = resource.contentKey,
-        kind = CatalogReleaseReadiness.typeLabel(resource.type),
+        kind = CatalogReleaseReadiness.typeLabel(resource.type, translator),
         name = resource.name ?: resource.key,
         what = what,
         goesWith = goesWith,
@@ -243,9 +247,9 @@ class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
     }
 
     private fun oursWords(change: MergeChange?): String = when (change) {
-        MergeChange.ADDED -> "You added it here"
-        MergeChange.REMOVED -> "You removed it here"
-        else -> "You changed it here"
+        MergeChange.ADDED -> translator.t("ep.app.catalog-pages.merge-you-added")
+        MergeChange.REMOVED -> translator.t("ep.app.catalog-pages.merge-you-removed")
+        else -> translator.t("ep.app.catalog-pages.merge-you-changed")
     }
 
     private fun changeWord(change: MergeChange?): String = when (change) {

@@ -209,7 +209,7 @@
                                     <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                             data-testid="catalog-version-remove"
                                             data-confirm-submit
-                                            th:attr="data-confirm-submit-title=${row.draft} ? #{ep.app.catalog-pages.discard-this-draft} : #{ep.app.catalog-pages.delete-this-release},data-confirm-submit-message=${row.draft} ? ${row.discardMessage} : #{ep.app.catalog-pages.v-0-is-removed-entirely-with(${row.version})},data-confirm-submit-label=${row.draft} ? #{ep.app.catalog-pages.discard-draft} : #{ep.app.catalog-pages.delete-release}"
+                                            th:attr="data-confirm-submit-title=${row.draft} ? #{ep.app.catalog-pages.discard-this-draft} : #{ep.app.catalog-pages.delete-this-release},data-confirm-submit-message=${row.draft} ? ${#text.of(row.discardMessage)} : #{ep.app.catalog-pages.v-0-is-removed-entirely-with(${row.version})},data-confirm-submit-label=${row.draft} ? #{ep.app.catalog-pages.discard-draft} : #{ep.app.catalog-pages.delete-release}"
                                             data-confirm-submit-class="ep-btn-destructive"
                                             th:text="${row.draft} ? #{ep.app.catalog-pages.discard} : #{ep.app.catalog-pages.delete}">Delete</button>
                                 </form>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
 <dialog th:fragment="dialog" id="catalog-metadata-dialog" class="ep-dialog ep-dialog-lg">
     <div class="ep-dialog-header">
@@ -13,19 +13,19 @@
 
             <th:block th:if="${section == 'details'}">
                 <div class="form-group">
-                    <label class="ep-label" for="catalog-metadata-name">Name</label>
+                    <label class="ep-label" for="catalog-metadata-name" th:text="#{ep.app.catalog-releases.name}">Name</label>
                     <input id="catalog-metadata-name" class="ep-input" name="name" required maxlength="100"
                            th:value="${catalog.name}" />
                 </div>
                 <div class="form-group">
-                    <label class="ep-label" for="catalog-metadata-description">Description</label>
+                    <label class="ep-label" for="catalog-metadata-description" th:text="#{ep.app.catalog-releases.description}">Description</label>
                     <textarea id="catalog-metadata-description" class="ep-input" name="description" rows="3"
                               th:text="${catalog.description}"></textarea>
                 </div>
             </th:block>
 
             <div th:if="${section == 'attributes'}">
-                <p class="form-hint">Select the locale advertised to catalog consumers.</p>
+                <p class="form-hint" th:text="#{ep.app.catalog-releases.select-the-locale-advertised-to-catalog}">Select the locale advertised to catalog consumers.</p>
                 <div th:each="field : ${attributeFields}" style="margin-top: var(--ep-space-2);">
                     <label class="ep-label"
                            th:for="${'catalog-attribute-' + field.descriptor.qualifiedKey}"
@@ -33,7 +33,7 @@
                     <select th:if="${!field.descriptor.options.isEmpty()}" class="ep-input"
                             th:id="${'catalog-attribute-' + field.descriptor.qualifiedKey}"
                             th:name="${'attribute_' + field.descriptor.qualifiedKey}">
-                        <option value="">Not set</option>
+                        <option value="" th:text="#{ep.app.catalog-releases.not-set}">Not set</option>
                         <option th:each="option : ${field.descriptor.options}" th:value="${option.code}"
                                 th:text="${option.label}" th:selected="${option.code == field.value}"></option>
                     </select>
@@ -41,18 +41,18 @@
                            th:id="${'catalog-attribute-' + field.descriptor.qualifiedKey}"
                            th:name="${'attribute_' + field.descriptor.qualifiedKey}" th:value="${field.value}" />
                 </div>
-                <p th:if="${attributeFields.isEmpty()}" class="text-muted">The system locale attribute is not installed.</p>
+                <p th:if="${attributeFields.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-releases.the-system-locale-attribute-is-not}">The system locale attribute is not installed.</p>
             </div>
 
             <div th:if="${section == 'keywords'}" class="form-group">
                 <!--/* Same order as the badges on the page behind this dialog, so opening it never
                        reshuffles them. maxlength is the whole field's worst case - the per-keyword
                        and count limits are enforced on the server, which reports them per field. */-->
-                <textarea id="catalog-keywords" class="ep-input" name="keywords" rows="4" aria-label="Keywords"
+                <textarea id="catalog-keywords" class="ep-input" name="keywords" rows="4" aria-label="Keywords" th:aria-label="#{ep.app.catalog-releases.keywords}"
                           th:attr="maxlength=${maxKeywords * (maxKeywordLength + 1)}"
                           th:text="${#strings.listJoin(keywords, '&#10;')}"></textarea>
                 <span class="form-hint"
-                      th:text="'One keyword per line, at most ' + ${maxKeywords} + ' of ' + ${maxKeywordLength} + ' characters. Case is preserved.'">
+                      th:text="#{ep.app.catalog-releases.one-keyword-per-line-at-most(${maxKeywords},${maxKeywordLength})}">
                     One keyword per line. Case is preserved.
                 </span>
             </div>
@@ -65,57 +65,57 @@
                   (.agents/rules/ui-affordances.md).
                 -->
                 <p th:if="${images.isEmpty()}" class="text-muted">
-                    This catalog has no images yet. Add one under
-                    <a th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/images(tenantId=${tenantId},catalogSeg=${catalogId})}">Images</a>,
-                    then choose an icon or build a gallery here.
+                    <th:block th:text="#{ep.app.catalog-releases.no-images}">This catalog has no images yet. Add one under</th:block>
+                    <a th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/images(tenantId=${tenantId},catalogSeg=${catalogId})}" th:text="#{ep.app.catalog-releases.images}">Images</a>,
+                    <th:block th:text="#{ep.app.catalog-releases.no-images-then}">, then choose an icon or build a gallery here.</th:block>
                 </p>
             </div>
 
             <div th:if="${section == 'presentation' && !images.isEmpty()}">
-                <label class="ep-label" for="catalog-icon">Icon</label>
+                <label class="ep-label" for="catalog-icon" th:text="#{ep.app.catalog-releases.icon}">Icon</label>
                 <select id="catalog-icon" class="ep-input" name="iconAssetSlug">
-                    <option value="">No icon</option>
+                    <option value="" th:text="#{ep.app.catalog-releases.no-icon}">No icon</option>
                     <option th:each="image : ${images}" th:value="${image.id}" th:text="${image.name}"
                             th:selected="${catalog.catalogMetadata.presentation != null and image.id.toString() == catalog.catalogMetadata.presentation.iconImageKey}"></option>
                 </select>
 
                 <div style="margin-top: var(--ep-space-3);">
-                    <span class="ep-label">Ordered gallery</span>
+                    <span class="ep-label" th:text="#{ep.app.catalog-releases.ordered-gallery}">Ordered gallery</span>
                     <div data-catalog-gallery class="ep-stack" style="margin-top: var(--ep-space-1);">
                         <div th:each="slug : ${gallerySlugs}" class="ep-row" data-catalog-gallery-row>
                             <select class="ep-input" name="imageAssetSlugs">
-                                <option value="">Select an image</option>
+                                <option value="" th:text="#{ep.app.catalog-releases.select-an-image}">Select an image</option>
                                 <option th:each="image : ${images}" th:value="${image.id}" th:text="${image.name}"
                                         th:selected="${image.id.toString() == slug}"></option>
                             </select>
-                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-move="up" aria-label="Move image up">↑</button>
-                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-move="down" aria-label="Move image down">↓</button>
-                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-remove aria-label="Remove image">Remove</button>
+                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-move="up" aria-label="Move image up" th:aria-label="#{ep.app.catalog-releases.move-image-up}">↑</button>
+                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-move="down" aria-label="Move image down" th:aria-label="#{ep.app.catalog-releases.move-image-down}">↓</button>
+                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-gallery-remove aria-label="Remove image" th:aria-label="#{ep.app.catalog-releases.remove-image}" th:text="#{ep.app.catalog-releases.remove}">Remove</button>
                         </div>
                     </div>
                     <button type="button" class="ep-btn ep-btn-outline ep-btn-sm" style="margin-top: var(--ep-space-2);"
-                            data-gallery-add>Add image</button>
+                            data-gallery-add th:text="#{ep.app.catalog-releases.add-image}">Add image</button>
                 </div>
             </div>
 
             <div th:if="${section == 'license'}" class="ep-stack">
-                <label class="ep-label" for="catalog-license-name">Name</label>
+                <label class="ep-label" for="catalog-license-name" th:text="#{ep.app.catalog-releases.name}">Name</label>
                 <input id="catalog-license-name" class="ep-input" name="licenseName"
                        th:value="${catalog.catalogMetadata.license?.name}" />
-                <label class="ep-label" for="catalog-license-spdx">SPDX expression</label>
+                <label class="ep-label" for="catalog-license-spdx" th:text="#{ep.app.catalog-releases.spdx-expression}">SPDX expression</label>
                 <input id="catalog-license-spdx" class="ep-input" name="licenseSpdx"
-                       th:value="${catalog.catalogMetadata.license?.spdxExpression}" placeholder="CC-BY-4.0" />
-                <span class="form-hint">For example: CC-BY-4.0 or MIT OR Apache-2.0.</span>
-                <label class="ep-label" for="catalog-license-url">License URL</label>
+                       th:value="${catalog.catalogMetadata.license?.spdxExpression}" placeholder="CC-BY-4.0" th:placeholder="#{ep.app.catalog-releases.cc-by-4-0}" />
+                <span class="form-hint" th:text="#{ep.app.catalog-releases.for-example-cc-by-4-0}">For example: CC-BY-4.0 or MIT OR Apache-2.0.</span>
+                <label class="ep-label" for="catalog-license-url" th:text="#{ep.app.catalog-releases.license-url}">License URL</label>
                 <input id="catalog-license-url" class="ep-input" type="url" name="licenseUrl"
                        th:value="${catalog.catalogMetadata.license?.url}" />
-                <label class="ep-label" for="catalog-license-copyright">Copyright</label>
+                <label class="ep-label" for="catalog-license-copyright" th:text="#{ep.app.catalog-releases.copyright}">Copyright</label>
                 <textarea id="catalog-license-copyright" class="ep-input" name="licenseCopyright" rows="2"
                           th:text="${catalog.catalogMetadata.license?.copyrightText}"></textarea>
             </div>
 
             <div th:if="${section == 'publication' && publication != null}" class="ep-stack">
-                <label class="ep-label" for="catalog-publication-policy">Release policy</label>
+                <label class="ep-label" for="catalog-publication-policy" th:text="#{ep.app.catalog-releases.release-policy}">Release policy</label>
                 <select id="catalog-publication-policy" class="ep-input" name="publicationPolicy">
                     <option th:each="option : ${publication.policyOptions}"
                             th:value="${option.name()}" th:selected="${option == publication.policy}"
@@ -128,36 +128,36 @@
                   (.agents/rules/ui-affordances.md).
                 -->
                 <th:block th:if="${publication.canPublish && publication.availableNamespaces.isEmpty()}">
-                    <label class="ep-label">Exchange namespace</label>
-                    <p class="text-muted" th:if="${!publication.connected}">
+                    <label class="ep-label" th:text="#{ep.app.catalog-releases.exchange-namespace}">Exchange namespace</label>
+                    <p class="text-muted" th:if="${!publication.connected}" th:text="#{ep.app.catalog-releases.this-tenant-is-not-connected-to}">
                         This tenant is not connected to Epistola Exchange, so there is no namespace to
                         choose yet. Connect it under Settings &rarr; Exchange.
                     </p>
-                    <p class="text-muted" th:if="${publication.connected}">
+                    <p class="text-muted" th:if="${publication.connected}" th:text="#{ep.app.catalog-releases.this-tenant-s-exchange-organization-has}">
                         This tenant's Exchange organization has not granted it a namespace yet. Once it
                         grants one, it can be chosen here.
                     </p>
                 </th:block>
                 <th:block th:if="${publication.canPublish && !publication.namespaceLocked && !publication.availableNamespaces.isEmpty()}">
-                    <label class="ep-label" for="catalog-exchange-namespace">Namespace</label>
+                    <label class="ep-label" for="catalog-exchange-namespace" th:text="#{ep.app.catalog-releases.namespace}">Namespace</label>
                     <select id="catalog-exchange-namespace" class="ep-select" name="chosenNamespace">
                         <option th:each="option : ${publication.availableNamespaces}"
                                 th:value="${option}" th:text="${option}"
                                 th:selected="${option == publication.suggestedNamespace}">community</option>
                     </select>
-                    <p class="form-hint">
+                    <p class="form-hint" th:text="#{ep.app.catalog-releases.the-catalog-s-namespace-and-where}">
                         The catalog's namespace, and where it publishes on Exchange. It can still be changed
                         until a release reaches Exchange; then it is fixed.
                     </p>
                 </th:block>
                 <p th:if="${publication.namespaceLocked}" class="form-hint" data-testid="catalog-namespace-fixed">
-                    Namespace <code th:text="${publication.namespace}">namespace</code>, fixed: a release reached Exchange under it.
+                    <th:block th:text="#{ep.app.catalog-releases.namespace-label}">Namespace</th:block> <code th:text="${publication.namespace}">namespace</code><th:block th:text="#{ep.app.catalog-releases.namespace-fixed}">, fixed: a release reached Exchange under it.</th:block>
                 </p>
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-metadata-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary">Save changes</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-metadata-dialog" th:text="#{ep.app.catalog-releases.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.catalog-releases.save-changes}">Save changes</button>
         </div>
     </form>
 </dialog>

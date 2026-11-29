@@ -20,6 +20,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.environments.queries.ListDraftDeployments
 import app.epistola.suite.environments.queries.ListEnvironments
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.tenantId
@@ -87,33 +88,28 @@ data class CatalogDraftBar(
     val offerFollow: Boolean get() = editable && chosen != null && mayDeploy
 
     /** "Test and Acceptance follow it", or null when no environment does. */
-    val followedByText: String? get() = followedBy.takeIf { it.isNotEmpty() }?.let { names ->
-        joined(names) + (if (names.size == 1) " follows it" else " follow it")
+    val followedByText: UiText? get() = followedBy.takeIf { it.isNotEmpty() }?.let { names ->
+        if (names.size == 1) UiText("ep.app.catalog-pages.follows-one", joined(names)) else UiText("ep.app.catalog-pages.follows-many", joined(names))
     }
 
     /** What discarding [chosen] does, for its confirmation; null when nothing is chosen. */
-    val discardMessage: String? get() = chosen?.let(::discardMessageFor)
+    val discardMessage: UiText? get() = chosen?.let(::discardMessageFor)
 
     /**
      * What discarding [draft] does, said before it is done: its changes go, and every environment
      * serving it stops (contract ADR 0003), serving nothing of the catalog until a release is deployed
      * there. Discarding cannot be refused for that, so the confirmation is where it is said.
      */
-    private fun discardMessageFor(draft: CatalogRelease): String {
-        val what = if (draft.isNext) {
-            "Every change in the next release is thrown away; it starts again from the latest published release. " +
-                "Published releases and parallel work are not affected."
-        } else {
-            "${draft.label} is discarded with every change made in it. Published releases and the next release are not affected."
-        }
+    private fun discardMessageFor(draft: CatalogRelease): UiText {
+        val what = if (draft.isNext) UiText("ep.app.catalog-pages.discard-next") else UiText("ep.app.catalog-pages.discard-draft-sentence", draft.label)
         val serving = draftFollowers[draft.versionId].orEmpty().takeIf { it.isNotEmpty() }?.let { names ->
-            " " + joined(names) + (if (names.size == 1) " uses it" else " use it") +
-                " and will serve nothing of this catalog until a release is deployed there."
-        }.orEmpty()
-        return "$what$serving This cannot be undone."
+            if (names.size == 1) UiText("ep.app.catalog-pages.discard-serving-one", joined(names)) else UiText("ep.app.catalog-pages.discard-serving-many", joined(names))
+        }
+        return if (serving == null) UiText("ep.app.catalog-pages.discard-full", what) else UiText("ep.app.catalog-pages.discard-full-serving", what, serving)
     }
 
-    private fun joined(names: List<String>): String = if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
+    /** Names as a sentence reads them: one name as it is, several as "A, B and C" in the viewer's language. */
+    private fun joined(names: List<String>): Any = if (names.size == 1) names.single() else UiText("ep.app.list.last", names.dropLast(1).joinToString(", "), names.last())
 
     /** The catalog's current version: its next version, or the release a read-only catalog is on. */
     val current: CatalogRelease? get() = if (editable) drafts.firstOrNull { it.isNext } else installed
@@ -232,7 +228,7 @@ data class CatalogDraftBar(
         /** Where removing it posts: a draft is discarded at its segment, a published version deleted. */
         val removeAction: String = "",
         /** For a draft, what discarding it does, environments that stop serving it included; null for a published version. */
-        val discardMessage: String? = null,
+        val discardMessage: UiText? = null,
     )
 
     /** Some row's removal is withheld, so the Versions page says what it needs. */

@@ -47,6 +47,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -61,13 +62,6 @@ import org.springframework.web.servlet.function.ServerResponse
  * catalogs list model and the release dialogs' shared parts.
  */
 internal object CatalogViews {
-    /**
-     * The words of the pages this object builds. The object has no constructor to inject into, so
-     * [CatalogViewsTexts] sets the application's translator at startup; before that (a unit test) it
-     * reads the English bundle.
-     */
-    @Volatile
-    internal var text: app.epistola.suite.i18n.Translator = app.epistola.suite.handlers.EnglishTexts.translator
 
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
@@ -130,16 +124,16 @@ internal object CatalogViews {
     }
 
     /** The Deployments page with [error] or a refused deploy shown, for a deploy that did not go through. */
-    internal fun deployments(request: ServerRequest, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, "catalogs/deployments", error, deployRefusal)
+    internal fun deployments(request: ServerRequest, translator: Translator, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, translator, "catalogs/deployments", error, deployRefusal)
 
     /**
      * One of the catalog's own pages ([template]) with [error] shown: where an action taken there
      * that did not go through lands, with the reason.
      */
-    internal fun section(request: ServerRequest, template: String, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse {
+    internal fun section(request: ServerRequest, translator: Translator, template: String, error: String?, deployRefusal: DeployRefusalView? = null): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().at(null)
-        return catalogPage(request, template, segment, draftBar(tenantId, segment), error, deployRefusal)
+        return catalogPage(request, translator, template, segment, draftBar(tenantId, segment), error, deployRefusal)
     }
 
     internal fun draftBar(tenantId: TenantId, segment: CatalogSegment): CatalogDraftBar = CatalogDraftBar.of(tenantId.key, segment) { CatalogPages.draft(tenantId, it) }
@@ -147,6 +141,7 @@ internal object CatalogViews {
     /** The catalog page or a draft's page ([template]): both show the catalog at [segment]. */
     internal fun catalogPage(
         request: ServerRequest,
+        translator: Translator,
         template: String,
         segment: CatalogSegment,
         drafts: CatalogDraftBar,
@@ -196,7 +191,7 @@ internal object CatalogViews {
             val hasUninstalledResources = result.resources.any { it.status == ResourceStatus.AVAILABLE }
             // Only a catalog that can be changed here has a next release to prepare.
             val editable = drafts.editable
-            val readiness = if (editable) CatalogReleaseReadiness.of(drafts) else null
+            val readiness = if (editable) CatalogReleaseReadiness.of(drafts, translator) else null
             val auth = AuthContext.from(SecurityContext.current(), tenantId.key)
             // From a new catalog to an application generating from it; until something is live.
             val gettingStarted = if (editable) {
@@ -223,12 +218,12 @@ internal object CatalogViews {
             val editsDependencies = editable && drafts.chosen != null
             ServerResponse.ok().page(template) {
                 "pageTitle" to when (template) {
-                    "catalogs/draft" -> text.t("ep.app.catalog-pages.title-draft", drafts.draftTitle, result.catalog.name)
-                    "catalogs/releases" -> text.t("ep.app.catalog-pages.title-releases", result.catalog.name)
-                    "catalogs/deployments" -> text.t("ep.app.catalog-pages.title-deployments", result.catalog.name)
-                    "catalogs/dependencies" -> text.t("ep.app.catalog-pages.title-dependencies", result.catalog.name)
-                    "catalogs/settings" -> text.t("ep.app.catalog-pages.title-settings", result.catalog.name)
-                    else -> text.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
+                    "catalogs/draft" -> translator.t("ep.app.catalog-pages.title-draft", drafts.draftTitle, result.catalog.name)
+                    "catalogs/releases" -> translator.t("ep.app.catalog-pages.title-releases", result.catalog.name)
+                    "catalogs/deployments" -> translator.t("ep.app.catalog-pages.title-deployments", result.catalog.name)
+                    "catalogs/dependencies" -> translator.t("ep.app.catalog-pages.title-dependencies", result.catalog.name)
+                    "catalogs/settings" -> translator.t("ep.app.catalog-pages.title-settings", result.catalog.name)
+                    else -> translator.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
                 }
                 "tenantId" to tenantId.key
                 "activeNavSection" to "catalogs"
@@ -274,7 +269,7 @@ internal object CatalogViews {
             }
         } catch (e: Exception) {
             log.warn("Failed to browse catalog reason=\"{}\"", e.message, e)
-            listWithError(request, "Failed to fetch catalog. The remote server may be unavailable or the URL may be incorrect.")
+            listWithError(request, translator, translator.t("ep.app.catalog-pages.failed-to-fetch-catalog"))
         }
     }
 
@@ -305,6 +300,7 @@ internal object CatalogViews {
 
     internal fun browseFragment(
         request: ServerRequest,
+        translator: Translator,
         catalog: app.epistola.suite.common.ids.CatalogId,
         successMessage: String? = null,
         errorMessage: String? = null,
@@ -339,7 +335,7 @@ internal object CatalogViews {
             trigger("installComplete")
             onFullPage {
                 page("catalogs/browse") {
-                    "pageTitle" to text.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
+                    "pageTitle" to translator.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
                     "tenantId" to tenantId.key
                     "activeNavSection" to "catalogs"
                     "catalog" to result.catalog
@@ -374,14 +370,14 @@ internal object CatalogViews {
      * branches so the list renders behind the embedded create dialog. Adds the
      * page chrome the host list page needs on top of [catalogListModel].
      */
-    internal fun ModelBuilder.catalogPageModel(request: ServerRequest) {
-        "pageTitle" to text.t("ep.app.catalogs.catalogs-epistola")
+    internal fun ModelBuilder.catalogPageModel(request: ServerRequest, translator: Translator) {
+        "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(request)
     }
 
-    internal fun listWithError(request: ServerRequest, error: String): ServerResponse = ServerResponse.ok().page("catalogs/list") {
-        "pageTitle" to text.t("ep.app.catalogs.catalogs-epistola")
+    internal fun listWithError(request: ServerRequest, translator: Translator, error: String): ServerResponse = ServerResponse.ok().page("catalogs/list") {
+        "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
         "activeNavSection" to "catalogs"
         catalogListModel(request)
         "error" to error

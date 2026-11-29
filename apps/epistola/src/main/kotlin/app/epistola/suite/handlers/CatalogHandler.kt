@@ -77,7 +77,7 @@ class CatalogHandler(
         val segment = request.catalogSegment()
         val bar = draftBar(tenantId, segment)
         if (bar.chosen == null) return redirect(CatalogPages.browse(tenantId, segment))
-        return catalogPage(request, "catalogs/draft", segment, bar, error = null, unusedAfterMerge = unusedAfterMerge(request, tenantId, segment, bar))
+        return catalogPage(request, translator, "catalogs/draft", segment, bar, error = null, unusedAfterMerge = unusedAfterMerge(request, tenantId, segment, bar))
     }
 
     /**
@@ -123,7 +123,7 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().let { if (catalogWide) it.at(null) else it }
         val bar = draftBar(tenantId, segment)
-        return catalogPage(request, template, segment, bar, error = null)
+        return catalogPage(request, translator, template, segment, bar, error = null)
     }
 
     /**
@@ -135,7 +135,7 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
         val bar = draftBar(tenantId, segment)
-        val readiness = if (bar.editable && bar.chosen != null) CatalogReleaseReadiness.of(bar) else null
+        val readiness = if (bar.editable && bar.chosen != null) CatalogReleaseReadiness.of(bar, translator) else null
         return request.htmx {
             fragment("catalogs/workspace", "bar-status") {
                 "tenantId" to tenantId.key
@@ -155,9 +155,9 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val bar = draftBar(tenantId, segment)
         return if (bar.chosen != null) {
-            catalogPage(request, "catalogs/draft", segment, bar, error = null, draftError = message)
+            catalogPage(request, translator, "catalogs/draft", segment, bar, error = null, draftError = message)
         } else {
-            catalogPage(request, "catalogs/browse", segment.at(null), draftBar(tenantId, segment.at(null)), error = null, draftError = message)
+            catalogPage(request, translator, "catalogs/browse", segment.at(null), draftBar(tenantId, segment.at(null)), error = null, draftError = message)
         }
     }
 
@@ -168,7 +168,7 @@ class CatalogHandler(
     ): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().at(null)
-        return catalogPage(request, "catalogs/browse", segment, draftBar(tenantId, segment), error, deployRefusal)
+        return catalogPage(request, translator, "catalogs/browse", segment, draftBar(tenantId, segment), error, deployRefusal)
     }
 
     data class CatalogMetadataAttributeField(val descriptor: AttributeDescriptor, val value: String?)

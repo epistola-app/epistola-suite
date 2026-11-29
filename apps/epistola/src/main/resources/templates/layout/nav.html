@@ -124,7 +124,7 @@
                                     hx-target="#ws-dialog-mount" hx-swap="innerHTML">
                                 <span class="ws-menu-text">
                                     <span th:text="#{ep.app.shell.follow.start}">Try it on an environment…</span>
-                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText} ?: #{ep.app.shell.follow.detail}">Documents there use it as it is changed</span>
+                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText != null} ? ${#text.of(scope.bar.followedByText)} : #{ep.app.shell.follow.detail}">Documents there use it as it is changed</span>
                                 </span>
                             </button>
                         </th:block>
@@ -245,7 +245,7 @@
          data-testid="catalog-parallel-banner" th:attr="data-catalog=${bar.catalogKey},data-draft=${bar.chosen.versionId}">
         <span>
             <span th:text="#{ep.app.shell.side-strip(${bar.chosen.label})}">You are changing Redesign 2027.</span>
-            <strong th:if="${bar.followedByText != null}" data-testid="catalog-parallel-followed" th:text="${bar.followedByText} + '.'">Test follows it.</strong>
+            <strong th:if="${bar.followedByText != null}" data-testid="catalog-parallel-followed" th:text="${#text.of(bar.followedByText)} + '.'">Test follows it.</strong>
         </span>
         <span class="ep-row" style="gap: var(--ep-space-2);">
             <a class="ep-btn ep-btn-outline ep-btn-sm" th:href="@{${bar.workHref}}" data-testid="catalog-parallel-back" th:text="#{ep.app.shell.back-to-next}">Back to the next release</a>

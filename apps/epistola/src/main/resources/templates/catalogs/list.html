@@ -62,7 +62,7 @@
                         <!--/* Whether it can be changed here, not where its releases come from (ADR 0032). */-->
                         <span th:if="${catalogEditing.editable(catalog)}" class="badge badge-info" data-testid="catalog-list-editable" th:text="#{ep.app.catalogs.can-be-changed}">Can be changed</span>
                         <span th:unless="${catalogEditing.editable(catalog)}" class="badge badge-default" data-testid="catalog-list-read-only"
-                              th:text="${catalogEditing.readOnlyLabel(catalog)}">Supplied by Epistola</span>
+                              th:text="${#labels.of(catalogEditing.reason(catalog))}">Supplied by Epistola</span>
                     </td>
                     <td>
                         <!--/* Without a source: its highest release, and whether it has changed since. */-->

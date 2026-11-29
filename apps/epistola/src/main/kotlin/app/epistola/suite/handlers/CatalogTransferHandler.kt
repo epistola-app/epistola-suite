@@ -14,6 +14,7 @@ import app.epistola.suite.handlers.CatalogViews.browseFragment
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import org.slf4j.LoggerFactory
@@ -23,7 +24,9 @@ import org.springframework.web.servlet.function.ServerResponse
 
 /** Exporting a catalog as an archive and installing a release from a catalog listing. */
 @Component
-class CatalogTransferHandler {
+class CatalogTransferHandler(
+    private val translator: Translator,
+) {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -97,10 +100,10 @@ class CatalogTransferHandler {
                 "Resources ${parts.joinToString(", ")}." to null
             }
 
-            browseFragment(request, catalog, message.first, message.second)
+            browseFragment(request, translator, catalog, message.first, message.second)
         } catch (e: Exception) {
             log.warn("Failed to install from catalog reason=\"{}\"", e.message, e)
-            browseFragment(request, catalog, errorMessage = e.message ?: "Failed to install resources from catalog.")
+            browseFragment(request, translator, catalog, errorMessage = e.message ?: "Failed to install resources from catalog.")
         }
     }
 

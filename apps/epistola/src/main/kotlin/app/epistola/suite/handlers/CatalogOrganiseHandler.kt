@@ -25,6 +25,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
 import app.epistola.suite.htmx.htmx
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -50,7 +51,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * graph included) can hand off here with it already selected.
  */
 @Component
-class CatalogOrganiseHandler {
+class CatalogOrganiseHandler(
+    private val translator: Translator,
+) {
     fun page(request: ServerRequest): ServerResponse {
         if (!request.relocationEnabled()) return ServerResponse.notFound().build()
         val tenantKey = request.tenantKey()
@@ -58,7 +61,7 @@ class CatalogOrganiseHandler {
             "layout/shell",
             mapOf(
                 "contentView" to "catalogs/organise",
-                "pageTitle" to "Create a shared catalog - Epistola",
+                "pageTitle" to translator.t("ep.app.catalog-pages.organise-page-title"),
                 "tenantId" to tenantKey.value,
                 "tenant" to GetTenant(tenantKey).query(),
                 "activeNavSection" to "catalogs",
@@ -95,9 +98,9 @@ class CatalogOrganiseHandler {
         // Which of the two the reader chose (Rename… or Move to another catalog…); both when neither.
         val mode = request.param("mode").orElse("").takeIf { it == "rename" || it == "move" }.orEmpty()
         val title = when (mode) {
-            "rename" -> "Rename"
-            "move" -> "Move to another catalog"
-            else -> "Rename or move"
+            "rename" -> translator.t("ep.app.catalog-pages.organise-rename")
+            "move" -> translator.t("ep.app.catalog-pages.organise-move")
+            else -> translator.t("ep.app.catalog-pages.organise-rename-or-move")
         }
         return request.htmx {
             fragment("catalogs/organise-move", "dialog") {
@@ -110,7 +113,7 @@ class CatalogOrganiseHandler {
             }
             onFullPage {
                 page("catalogs/organise-move") {
-                    "pageTitle" to "$title - Epistola"
+                    "pageTitle" to translator.t("ep.app.catalog-pages.organise-title-epistola", title)
                     "tenant" to GetTenant(tenantKey).query()
                     "activeNavSection" to "catalogs"
                     "tenantId" to tenantKey.value
@@ -181,7 +184,7 @@ class CatalogOrganiseHandler {
         return try {
             json(previewDto(MoveCatalogResources(request.tenantKey(), relocations, body.planFingerprint.orEmpty(), body.workingDraft(request.tenantKey())).execute()))
         } catch (_: StaleCatalogResourceMovePlanException) {
-            conflict(mapOf("code" to "stale-plan", "message" to "Something changed since you previewed; preview again"))
+            conflict(mapOf("code" to "stale-plan", "message" to translator.t("ep.app.catalog-pages.organise-stale")))
         } catch (exception: CatalogResourceMoveBlockedException) {
             conflict(mapOf("code" to "move-blocked", "blockers" to exception.blockers))
         }

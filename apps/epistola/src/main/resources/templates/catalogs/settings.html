@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* A catalog's details (docs/workspace-shell.md): its name, description and how it is shown to
            people who install it, which go out with each version; its key; and where it publishes on
            Epistola Exchange. Model: the catalog page's, at the version the page works in. */-->
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Settings',
+            pageTitle=#{ep.app.catalog-releases.settings},
             pageDescription=${draftBar.editable} ? 'Published with each release: change them here, and the next release you publish carries them.' : 'The details its current release was published with.'
         )}"></div>
         <div id="catalog-alert"></div>
@@ -18,22 +18,22 @@
                the suite installs it in every tenant. A refusal (still used, served or pinned) lands on
                the catalog list with its reason (CatalogHandler.deleteCatalog). */-->
         <div th:if="${auth.has('CATALOG_MANAGE')}" class="ep-panel detail-section danger-zone" data-testid="catalog-delete-section">
-            <div class="detail-section-header"><h3>Danger zone</h3></div>
+            <div class="detail-section-header"><h3 th:text="#{ep.app.catalog-releases.danger-zone}">Danger zone</h3></div>
             <div class="detail-section-body">
-                <p th:if="${catalog.id == 'system'}" class="text-muted" style="margin: 0;">
+                <p th:if="${catalog.id == 'system'}" class="text-muted" style="margin: 0;" th:text="#{ep.app.catalog-releases.the-system-catalog-cannot-be-deleted}">
                     The system catalog cannot be deleted: the suite installs it in every tenant.
                 </p>
                 <th:block th:unless="${catalog.id == 'system'}">
                     <p class="text-muted" style="margin-bottom: var(--ep-space-4); font-size: var(--ep-text-sm);"
-                       th:text="'Permanently delete this catalog with all its releases, templates, themes, stencils and other resources. It is refused while another catalog uses it or an environment serves one of its releases.'">
+                       th:text="#{ep.app.catalog-releases.permanently-delete-this-catalog-with-all}">
                         Permanently delete this catalog.</p>
                     <form th:action="@{/tenants/{t}/catalogs/{c}/delete(t=${tenantId},c=${catalog.address})}"
                           method="post" hx-boost="false" data-testid="catalog-delete-form">
                         <button type="button" class="ep-btn ep-btn-destructive ep-btn-sm" data-testid="catalog-delete"
                                 data-confirm-submit
-                                data-confirm-submit-title="Delete catalog"
-                                th:attr="data-confirm-submit-message='Delete ' + ${catalog.name} + ' and all its releases and resources? This cannot be undone.'"
-                                data-confirm-submit-label="Delete">Delete catalog</button>
+                                data-confirm-submit-title="Delete catalog" th:data-confirm-submit-title="#{ep.app.catalog-releases.delete-catalog}"
+                                th:attr="data-confirm-submit-message=#{ep.app.catalog-releases.delete-0-and-all-its-releases(${catalog.name})}"
+                                data-confirm-submit-label="Delete" th:data-confirm-submit-label="#{ep.app.catalog-releases.delete}" th:text="#{ep.app.catalog-releases.delete-catalog}">Delete catalog</button>
                     </form>
                 </th:block>
             </div>
