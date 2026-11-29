@@ -155,7 +155,7 @@
             <div class="ep-dialog-header">
                 <h3 id="release-dialog-title" th:text="#{ep.app.catalogs.publish-0(${readiness.drafts.catalogName})}">Publish Letters</h3>
                 <p th:if="${!readiness.nothingToPublish and readiness.changeSummary != null}" class="release-dialog-summary"
-                   data-testid="publish-summary" th:text="${readiness.changeSummary} + '.'">16 changes: 13 added, 3 changed.</p>
+                   data-testid="publish-summary" th:text="${#text.of(readiness.changeSummary)} + '.'">16 changes: 13 added, 3 changed.</p>
             </div>
             <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/release(tenantId=${tenantId},catalogId=${catalogId})}"
                   hx-target="#release-dialog-container" hx-swap="innerHTML">
@@ -214,7 +214,7 @@
                             <div class="alert-title" th:text="#{ep.app.catalogs.merged-content}">Merged content</div>
                             <p style="margin: var(--ep-space-1) 0 0;"
                                data-testid="publish-merged-names"
-                               th:text="#{ep.app.catalogs.these-were-merged-review-them-0(${#strings.listJoin(readiness.mergedForPeople.![name + ' (' + kind + ')'], ', ')})}">
+                               th:text="#{ep.app.catalogs.these-were-merged-review-them-0(${#strings.listJoin(readiness.mergedForPeople.![name + ' (' + #text.of(kind) + ')'], ', ')})}">
                                 These were merged, review them: Brand (Theme).</p>
                             <p th:if="${readiness.marksReadyOnPublish}" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.publishing-marks-them-ready-as-they}">
                                 Publishing marks them ready as they are now.</p>
@@ -230,7 +230,7 @@
                                 before this release is deployed:
                             </p>
                             <ul style="margin: var(--ep-space-1) 0 0; padding-left: var(--ep-space-4);">
-                                <li th:each="reason : ${readiness.impactReasons}" th:text="${reason}">template 'invoice': variant 'en' removed</li>
+                                <li th:each="reason : ${readiness.impactReasons}" th:text="${#text.of(reason)}">template 'invoice': variant 'en' removed</li>
                             </ul>
                         </div>
                     </div>
@@ -262,7 +262,7 @@
                         <th:block th:if="${!readiness.onlyOthersChanged}">
                             <div th:each="group : ${readiness.changesByKind}" class="release-change-group" data-testid="publish-change-group">
                                 <div class="release-change-group-heading">
-                                    <span th:text="${group.heading}">Templates</span>
+                                    <span th:text="${#text.of(group.heading)}">Templates</span>
                                     <span class="text-muted" th:text="${group.changes.size()}">13</span>
                                 </div>
                                 <ul class="release-change-list">
@@ -271,7 +271,7 @@
                                         <span th:case="'REMOVED'" class="badge badge-default" th:text="#{ep.app.catalogs.removed}">Removed</span>
                                         <span th:case="*" class="badge badge-outline" th:text="#{ep.app.catalogs.changed}">Changed</span>
                                         <strong th:text="${change.name}">Invoice</strong>
-                                        <span th:if="${change.detail != null}" class="text-muted" th:text="'— ' + ${change.detail}">— locked to v1.0.0</span>
+                                        <span th:if="${change.detail != null}" class="text-muted" th:text="'— ' + ${#text.of(change.detail)}">— locked to v1.0.0</span>
                                         <span th:if="${change.mergedForReview}" class="badge badge-warning" data-testid="publish-change-merged" th:text="#{ep.app.catalogs.merged-review-before-publishing}">Merged, review before publishing</span>
                                     </li>
                                 </ul>

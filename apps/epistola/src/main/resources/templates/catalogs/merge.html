@@ -33,7 +33,7 @@
     <div th:fragment="merge-compare" data-testid="catalog-merge-compare-sides"
          style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--ep-space-2); margin-top: var(--ep-space-1);">
         <div th:each="side : ${sides}" th:attr="data-testid=${side.testId}" style="min-width: 0;">
-            <span class="ep-label" th:text="${side.label}">Yours</span>
+            <span class="ep-label" th:text="${#text.of(side.label)}">Yours</span>
             <pre th:if="${side.json != null}" th:text="${side.json}" style="overflow: auto; max-height: 20rem; margin: 0; font-size: 0.8em;">{}</pre>
             <p th:if="${side.json == null}" class="text-muted" style="margin: 0;" th:text="#{ep.app.catalog-releases.not-there}">Not there</p>
         </div>
@@ -54,7 +54,7 @@
             </p>
 
             <div th:if="${mergeError != null}" class="alert alert-error" data-testid="catalog-merge-refused">
-                <span th:text="${mergeError}">Choose which one to keep.</span>
+                <span th:text="${#text.of(mergeError)}">Choose which one to keep.</span>
             </div>
 
             <p th:if="${preview.alreadyMerged}" class="text-muted" data-testid="catalog-merge-already">
@@ -85,11 +85,11 @@
                          data-testid="catalog-merge-conflict" th:data-resource="${row.contentKey}">
                         <p style="margin: 0;">
                             <strong th:text="${row.name}">Brand</strong>
-                            <span class="text-muted" th:text="'(' + ${row.kind} + ')'">(Theme)</span>:
-                            <span th:text="${row.what}">You changed it here, and it was changed in v1.1.0</span>.
+                            <span class="text-muted" th:text="'(' + ${#text.of(row.kind)} + ')'">(Theme)</span>:
+                            <span th:text="${#text.of(row.what)}">You changed it here, and it was changed in v1.1.0</span>.
                         </p>
                         <p th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="margin: 0;" data-testid="catalog-merge-goes-with"
-                           th:text="#{ep.app.catalog-releases.goes-with-0-choose-them-together(${#strings.listJoin(row.goesWith, ', ')})}">
+                           th:text="#{ep.app.catalog-releases.goes-with-0-choose-them-together(${#text.list(row.goesWith, ', ')})}">
                             Goes with shared (Dependency): choose them together.</p>
                         <!--/* Read-only: the three sides as JSON, loaded when asked for. */-->
                         <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="catalog-merge-compare"
@@ -99,12 +99,12 @@
                         <label style="display: flex; gap: var(--ep-space-2); margin-top: var(--ep-space-1);">
                             <input type="radio" th:name="${row.field}" value="OURS" required
                                    th:checked="${choices.get(row.field) == 'OURS'}" data-testid="catalog-merge-keep-ours">
-                            <span th:text="${row.keepLabel}">Keep yours</span>
+                            <span th:text="${#text.of(row.keepLabel)}">Keep yours</span>
                         </label>
                         <label style="display: flex; gap: var(--ep-space-2);">
                             <input type="radio" th:name="${row.field}" value="THEIRS" required
                                    th:checked="${choices.get(row.field) == 'THEIRS'}" data-testid="catalog-merge-take-theirs">
-                            <span th:text="${row.takeLabel}">Take v1.1.0’s</span>
+                            <span th:text="${#text.of(row.takeLabel)}">Take v1.1.0’s</span>
                         </label>
                     </div>
                 </div>
@@ -117,11 +117,11 @@
                                 <tr th:each="row : ${taken}" data-testid="catalog-merge-taken-row" th:data-resource="${row.contentKey}">
                                     <td>
                                         <span th:text="${row.name}">Brand</span>
-                                        <span class="text-muted" th:text="'(' + ${row.kind} + ')'">(Theme)</span>
+                                        <span class="text-muted" th:text="'(' + ${#text.of(row.kind)} + ')'">(Theme)</span>
                                         <span th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="display: block;" data-testid="catalog-merge-goes-with"
-                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#strings.listJoin(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
+                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
                                     </td>
-                                    <td class="text-muted" th:text="${row.what}">Changed in v1.1.0</td>
+                                    <td class="text-muted" th:text="${#text.of(row.what)}">Changed in v1.1.0</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -136,11 +136,11 @@
                                 <tr th:each="row : ${kept}" data-testid="catalog-merge-kept-row" th:data-resource="${row.contentKey}">
                                     <td>
                                         <span th:text="${row.name}">Footer</span>
-                                        <span class="text-muted" th:text="'(' + ${row.kind} + ')'">(Stencil)</span>
+                                        <span class="text-muted" th:text="'(' + ${#text.of(row.kind)} + ')'">(Stencil)</span>
                                         <span th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="display: block;" data-testid="catalog-merge-goes-with"
-                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#strings.listJoin(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
+                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
                                     </td>
-                                    <td class="text-muted" th:text="${row.what}">You changed it here</td>
+                                    <td class="text-muted" th:text="${#text.of(row.what)}">You changed it here</td>
                                 </tr>
                             </tbody>
                         </table>

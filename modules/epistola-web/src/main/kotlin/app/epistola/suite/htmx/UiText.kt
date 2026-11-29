@@ -25,8 +25,14 @@ import java.util.Locale
 class UiText(val key: String, vararg args: Any?) {
     val args: List<Any?> = args.toList()
 
-    /** This text in [locale]; an argument that is itself a [UiText] is resolved first (a joined list of names, say). */
-    fun resolve(translator: Translator, locale: Locale): String = translator.t(locale, key, *args.map { if (it is UiText) it.resolve(translator, locale) else it }.toTypedArray())
+    /** This text in [locale]; an argument that is itself a [UiText] is resolved first, and a list of them is resolved and joined with ", ". */
+    fun resolve(translator: Translator, locale: Locale): String = translator.t(locale, key, *args.map { resolveArg(it, translator, locale) }.toTypedArray())
+
+    private fun resolveArg(arg: Any?, translator: Translator, locale: Locale): Any? = when {
+        arg is UiText -> arg.resolve(translator, locale)
+        arg is List<*> && arg.all { it is UiText } -> arg.joinToString(", ") { (it as UiText).resolve(translator, locale) }
+        else -> arg
+    }
 
     override fun equals(other: Any?): Boolean = other is UiText && other.key == key && other.args == args
 
@@ -35,6 +41,16 @@ class UiText(val key: String, vararg args: Any?) {
     override fun toString(): String = "$UNTRANSLATED_OPEN$key$UNTRANSLATED_CLOSE"
 
     companion object {
+        /** [text] as it is, for a value that is data rather than words (a name, a message the domain wrote); say it in a [UiText] argument or alone. */
+        fun verbatim(text: String): UiText = UiText("ep.common.verbatim", text)
+
+        /** Names as a sentence reads them: "Letters", "Letters and Invoices", "Letters, Invoices and Memos". */
+        fun names(names: List<String>): UiText = when (names.size) {
+            0 -> verbatim("")
+            1 -> verbatim(names.single())
+            else -> UiText("ep.common.list-and", names.dropLast(1).joinToString(", "), names.last())
+        }
+
         const val UNTRANSLATED_OPEN = "⟦untranslated:"
         const val UNTRANSLATED_CLOSE = "⟧"
     }

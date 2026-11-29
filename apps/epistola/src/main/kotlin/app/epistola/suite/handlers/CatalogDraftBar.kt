@@ -109,7 +109,7 @@ data class CatalogDraftBar(
     }
 
     /** Names as a sentence reads them: one name as it is, several as "A, B and C" in the viewer's language. */
-    private fun joined(names: List<String>): Any = if (names.size == 1) names.single() else UiText("ep.app.list.last", names.dropLast(1).joinToString(", "), names.last())
+    private fun joined(names: List<String>): UiText = UiText.names(names)
 
     /** The catalog's current version: its next version, or the release a read-only catalog is on. */
     val current: CatalogRelease? get() = if (editable) drafts.firstOrNull { it.isNext } else installed

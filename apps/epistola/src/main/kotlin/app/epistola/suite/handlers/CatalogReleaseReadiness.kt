@@ -21,7 +21,7 @@ import app.epistola.suite.catalog.releases.CatalogRelease
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.DraftNumberAssessment
 import app.epistola.suite.common.ids.CatalogKey
-import app.epistola.suite.i18n.Translator
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
@@ -58,8 +58,6 @@ data class CatalogReleaseReadiness(
     val borrowing: CatalogBorrowing = CatalogBorrowing(emptyList(), emptyList()),
     /** Whether the tenant holds the catalog's namespace, which releasing needs (ADR 0034, section 2); null when not read. */
     val namespaceHolding: CatalogNamespaceHolding? = null,
-    /** The viewer's language for the sentences this model builds; English where nobody passes one (tests). */
-    val translator: Translator = EnglishTexts.translator,
 ) {
     /**
      * Why this tenant cannot release the catalog: it does not hold its namespace. In words, naming who
@@ -166,12 +164,12 @@ data class CatalogReleaseReadiness(
      * Why the impact is what it is, breaking first, with each resource named as people know it:
      * `Code list Languages: entry 'nl' removed` rather than the evaluator's `codeList 'languages': …`.
      */
-    val impactReasons: List<String>
+    val impactReasons: List<UiText>
         get() = numbering?.reasons.orEmpty().map { reason ->
-            val match = REASON.matchEntire(reason) ?: return@map reason
+            val match = REASON.matchEntire(reason) ?: return@map UiText.verbatim(reason)
             val (type, key, text) = match.destructured
             val name = changes.resources.firstOrNull { it.type == type && it.slug == key }?.name ?: key
-            "${typeLabel(type, translator)} $name: $text"
+            UiText("ep.app.catalog-pages.impact-reason", typeLabel(type), name, text)
         }
 
     /** Ready marks are set as part of publishing: the viewer may set them, so they are no reason to stop. */
@@ -195,23 +193,23 @@ data class CatalogReleaseReadiness(
 
     /** The changed resources, then the catalog settings that changed, with a readable kind, for the "what changes" list. */
     val changedForPeople: List<PublishedChange>
-        get() = changed.map { PublishedChange(typeLabel(it.type, translator), it.name ?: it.slug, it.state, it.mergedForReview, typeKey = it.type) } + settingChangesForPeople
+        get() = changed.map { PublishedChange(typeLabel(it.type), it.name ?: it.slug, it.state, it.mergedForReview, typeKey = it.type) } + settingChangesForPeople
 
     /** [settingChanges] in words: `Shared (Dependency) — locked to v1.0.0`, `Default theme (Catalog setting)`. */
     val settingChangesForPeople: List<PublishedChange>
-        get() = settingChanges.map { PublishedChange(typeLabel(it.type, translator), it.name, it.state, detail = detailOf(it, translator), entry = it.entry, typeKey = it.type) }
+        get() = settingChanges.map { PublishedChange(typeLabel(it.type), it.name, it.state, detail = detailOf(it), entry = it.entry, typeKey = it.type) }
 
     /** A resource type as people say it, for templates. */
-    fun labelOf(type: String): String = typeLabel(type, translator)
+    fun labelOf(type: String): UiText = typeLabel(type)
 
     /** [changedForPeople] by kind, for the publish dialog's grouped list: "Templates (13)", "Themes (3)". */
-    val changesByKind: List<ChangeGroup> get() = groupByKind(changedForPeople, translator)
+    val changesByKind: List<ChangeGroup> get() = groupByKind(changedForPeople)
 
     /** How many changes and of which sort, for the publish dialog's summary: "16 changes: 13 added, 3 changed". */
-    val changeSummary: String? get() = summarize(changedForPeople, translator)
+    val changeSummary: UiText? get() = summarize(changedForPeople)
 
     /** One kind of change in the grouped list, headed by its plural. */
-    data class ChangeGroup(val heading: String, val changes: List<PublishedChange>)
+    data class ChangeGroup(val heading: UiText, val changes: List<PublishedChange>)
 
     /** The [changedForPeople] a merge wrote as merged content, for "these were merged, review them". */
     val mergedForPeople: List<PublishedChange> get() = changedForPeople.filter { it.mergedForReview }
@@ -222,11 +220,11 @@ data class CatalogReleaseReadiness(
      * entry (`catalogDependency/shared`) and, for a dependency, what it is locked to now ([detail]).
      */
     data class PublishedChange(
-        val kind: String,
+        val kind: UiText,
         val name: String,
         val state: CatalogResourceState,
         val mergedForReview: Boolean = false,
-        val detail: String? = null,
+        val detail: UiText? = null,
         val entry: String? = null,
         /** The resource type as stored (`theme`), which names the plural of [kind] in a heading. */
         val typeKey: String = "",
@@ -253,53 +251,56 @@ data class CatalogReleaseReadiness(
 
     companion object {
         /** [changes] by kind, kinds in the order they first appear (resources before catalog settings). */
-        fun groupByKind(changes: List<PublishedChange>, translator: Translator = EnglishTexts.translator): List<ChangeGroup> = changes.groupBy { it.kind }.map { (kind, inKind) -> ChangeGroup(pluralOf(kind, inKind.first().typeKey, translator), inKind) }
+        fun groupByKind(changes: List<PublishedChange>): List<ChangeGroup> = changes.groupBy { it.kind }.map { (kind, inKind) -> ChangeGroup(pluralOf(inKind.first().typeKey), inKind) }
 
         /** "16 changes: 13 added, 3 changed"; "1 change: 1 removed"; null when there is none. */
-        fun summarize(changes: List<PublishedChange>, translator: Translator = EnglishTexts.translator): String? {
+        fun summarize(changes: List<PublishedChange>): UiText? {
             if (changes.isEmpty()) return null
             val added = changes.count { it.state == CatalogResourceState.NEW }
             val changed = changes.count { it.state == CatalogResourceState.MODIFIED }
             val removed = changes.count { it.state == CatalogResourceState.REMOVED }
+            val total = UiText("ep.app.catalog-pages.summary-total", changes.size)
             val sorts = listOfNotNull(
-                added.takeIf { it > 0 }?.let { translator.t("ep.app.catalog-pages.summary-added", it) },
-                changed.takeIf { it > 0 }?.let { translator.t("ep.app.catalog-pages.summary-changed", it) },
-                removed.takeIf { it > 0 }?.let { translator.t("ep.app.catalog-pages.summary-removed", it) },
+                added.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-added", it) },
+                changed.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-changed", it) },
+                removed.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-removed", it) },
             )
-            val total = translator.t("ep.app.catalog-pages.summary-total", changes.size)
-            return if (sorts.isEmpty()) total else translator.t("ep.app.catalog-pages.summary-with", total, sorts.joinToString(", "))
+            return when (sorts.size) {
+                0 -> total
+                1 -> UiText("ep.app.catalog-pages.summary-with-1", total, sorts[0])
+                2 -> UiText("ep.app.catalog-pages.summary-with-2", total, sorts[0], sorts[1])
+                else -> UiText("ep.app.catalog-pages.summary-with-3", total, sorts[0], sorts[1], sorts[2])
+            }
         }
 
-        private fun pluralOf(kind: String, typeKey: String, translator: Translator): String = when (typeKey) {
-            "template" -> translator.t("ep.app.catalog-pages.plural-template")
-            "theme" -> translator.t("ep.app.catalog-pages.plural-theme")
-            "stencil" -> translator.t("ep.app.catalog-pages.plural-stencil")
-            "codeList" -> translator.t("ep.app.catalog-pages.plural-code-list")
-            "attribute" -> translator.t("ep.app.catalog-pages.plural-attribute")
-            "font" -> translator.t("ep.app.catalog-pages.plural-font")
-            "image" -> translator.t("ep.app.catalog-pages.plural-image")
-            "catalog" -> translator.t("ep.app.catalog-pages.plural-catalog")
-            "catalogDependency" -> translator.t("ep.app.catalog-pages.plural-dependency")
-            else -> if (kind.endsWith("y")) kind.dropLast(1) + "ies" else kind + "s"
+        private fun pluralOf(typeKey: String): UiText = when (typeKey) {
+            "template" -> UiText("ep.app.catalog-pages.plural-template")
+            "theme" -> UiText("ep.app.catalog-pages.plural-theme")
+            "stencil" -> UiText("ep.app.catalog-pages.plural-stencil")
+            "codeList" -> UiText("ep.app.catalog-pages.plural-code-list")
+            "attribute" -> UiText("ep.app.catalog-pages.plural-attribute")
+            "font" -> UiText("ep.app.catalog-pages.plural-font")
+            "image" -> UiText("ep.app.catalog-pages.plural-image")
+            "catalog" -> UiText("ep.app.catalog-pages.plural-catalog")
+            "catalogDependency" -> UiText("ep.app.catalog-pages.plural-dependency")
+            else -> UiText.verbatim(typeKey.replaceFirstChar { it.uppercase() } + "s")
         }
 
         /** `type 'key': reason`, as `ChangeReason` words it. */
         private val REASON = Regex("""^(\S+) '([^']+)': (.+)$""")
 
         /** A resource type as people say it. */
-        fun typeLabel(type: String, text: Translator = EnglishTexts.translator): String = text.let { text ->
-            when (type) {
-                "template" -> text.t("ep.app.catalog-pages.type-template")
-                "theme" -> text.t("ep.app.catalog-pages.type-theme")
-                "stencil" -> text.t("ep.app.catalog-pages.type-stencil")
-                "codeList" -> text.t("ep.app.catalog-pages.type-code-list")
-                "attribute" -> text.t("ep.app.catalog-pages.type-attribute")
-                "font" -> text.t("ep.app.catalog-pages.type-font")
-                "image" -> text.t("ep.app.catalog-pages.type-image")
-                "catalog" -> text.t("ep.app.catalog-pages.type-catalog")
-                "catalogDependency" -> text.t("ep.app.catalog-pages.type-dependency")
-                else -> type.replaceFirstChar { it.uppercase() }
-            }
+        fun typeLabel(type: String): UiText = when (type) {
+            "template" -> UiText("ep.app.catalog-pages.type-template")
+            "theme" -> UiText("ep.app.catalog-pages.type-theme")
+            "stencil" -> UiText("ep.app.catalog-pages.type-stencil")
+            "codeList" -> UiText("ep.app.catalog-pages.type-code-list")
+            "attribute" -> UiText("ep.app.catalog-pages.type-attribute")
+            "font" -> UiText("ep.app.catalog-pages.type-font")
+            "image" -> UiText("ep.app.catalog-pages.type-image")
+            "catalog" -> UiText("ep.app.catalog-pages.type-catalog")
+            "catalogDependency" -> UiText("ep.app.catalog-pages.type-dependency")
+            else -> UiText.verbatim(type.replaceFirstChar { it.uppercase() })
         }
 
         /**
@@ -307,23 +308,29 @@ data class CatalogReleaseReadiness(
          * `now locked to v1.1.0 (was v1.0.0)` when moved, `was locked to v1.0.0` when removed. The
          * other catalog settings need no more than their name.
          */
-        fun detailOf(change: CatalogSettingChange, translator: Translator = EnglishTexts.translator): String? {
-            if (!change.isDependency) return change.description
-            fun DependencyLock.words() = when {
-                releaseVersion != null -> translator.t("ep.app.catalog-pages.lock-version", releaseVersion)
-                draftName != null -> translator.t("ep.app.catalog-pages.lock-draft", draftName)
-                else -> translator.t("ep.app.catalog-pages.lock-chosen")
+        fun detailOf(change: CatalogSettingChange): UiText? {
+            if (!change.isDependency) return change.description?.let { UiText.verbatim(it) }
+            fun DependencyLock.words(): UiText = when {
+                releaseVersion != null -> UiText("ep.app.catalog-pages.lock-version", releaseVersion)
+                draftName != null -> UiText("ep.app.catalog-pages.lock-draft", draftName)
+                else -> UiText("ep.app.catalog-pages.lock-chosen")
             }
             return when (change.state) {
                 CatalogResourceState.NEW -> change.lock?.words()
-                CatalogResourceState.MODIFIED -> change.lock?.words()?.let { now -> translator.t("ep.app.catalog-pages.lock-now", now) + change.baseLock?.releaseVersion?.let { " " + translator.t("ep.app.catalog-pages.lock-was", it) }.orEmpty() }
-                CatalogResourceState.REMOVED -> change.baseLock?.releaseVersion?.let { translator.t("ep.app.catalog-pages.lock-was-locked", it) }
+
+                CatalogResourceState.MODIFIED -> change.lock?.words()?.let { now ->
+                    val was = change.baseLock?.releaseVersion
+                    if (was == null) UiText("ep.app.catalog-pages.lock-now", now) else UiText("ep.app.catalog-pages.lock-now-was", now, was)
+                }
+
+                CatalogResourceState.REMOVED -> change.baseLock?.releaseVersion?.let { UiText("ep.app.catalog-pages.lock-was-locked", it) }
+
                 CatalogResourceState.RELEASED -> null
             }
         }
 
         /** Reads the readiness of the draft [drafts] works in, for the current principal. */
-        fun of(drafts: CatalogDraftBar, translator: Translator = EnglishTexts.translator): CatalogReleaseReadiness {
+        fun of(drafts: CatalogDraftBar): CatalogReleaseReadiness {
             val tenantKey = drafts.tenantKey
             val catalogKey = drafts.catalogKey
             val catalog = drafts.catalog
@@ -347,7 +354,6 @@ data class CatalogReleaseReadiness(
                 numbering = draft?.draftRef?.let { AssessDraftNumber(catalog, it).query() },
                 borrowing = if (draft == null) CatalogBorrowing(emptyList(), emptyList()) else GetCatalogBorrowing(catalog, catalogVersion = drafts.ref).query(),
                 namespaceHolding = GetCatalogNamespaceHolding(catalog).query(),
-                translator = translator,
             )
         }
     }

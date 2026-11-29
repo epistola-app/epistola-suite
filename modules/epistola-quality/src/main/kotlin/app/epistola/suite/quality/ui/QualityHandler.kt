@@ -20,6 +20,7 @@ import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.form
@@ -161,7 +162,7 @@ class QualityHandler(
             "catalogSegment" to segment.value
             "finding" to finding
             "comments" to GetFindingComments(tenantId.key, findingKey).query()
-            "sourceName" to sourceName(finding.sourceId)
+            "sourceName" to sourceNameText(finding.sourceId)
         }
     }
 
@@ -360,7 +361,7 @@ class QualityHandler(
                 "catalogSegment" to finding.catalogAddress
                 "finding" to finding
                 "comments" to GetFindingComments(tenantKey, findingKey).query()
-                "sourceName" to sourceName(finding.sourceId)
+                "sourceName" to sourceNameText(finding.sourceId)
             }
             onFullPage { redirect(detailPath(tenantKey, finding)) }
         }
@@ -384,6 +385,12 @@ class QualityHandler(
      * source that made them and a remote checker has no bean here at all, so there is frequently no
      * `displayName` to look up. Showing the raw id beats showing nothing.
      */
+    private fun sourceNameText(sourceId: QualitySourceId): UiText = when (sourceId) {
+        QualitySourceId.MANUAL -> UiText("ep.quality.source.manual")
+        else -> UiText.verbatim(registry.displayName(sourceId) ?: sourceId.value)
+    }
+
+    /** [sourceNameText] as text, for the JSON the editor panel reads: the script cannot resolve a [UiText]. */
     private fun sourceName(sourceId: QualitySourceId): String = when (sourceId) {
         QualitySourceId.MANUAL -> translator.t("ep.quality.source.manual")
         else -> registry.displayName(sourceId) ?: sourceId.value

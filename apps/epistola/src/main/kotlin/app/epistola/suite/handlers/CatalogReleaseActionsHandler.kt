@@ -146,7 +146,7 @@ class CatalogReleaseActionsHandler(
         afterwards: String = "stay",
         keepAs: String? = null,
     ): Map<String, Any?> {
-        val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment), translator)
+        val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment))
         val status = GetLatestCatalogRelease(segment.catalogIn(tenantId.key)).query()
         val live = PublishLiveChoice(
             environments = deploymentRows(segment.catalogIn(tenantId)).map { PublishLiveChoice.Target(it.environmentKey, it.environmentName, it.served.map { s -> s.version }, it.production) },
@@ -242,7 +242,7 @@ class CatalogReleaseActionsHandler(
             }
             // Publishing marks the changes ready itself (docs/catalog-workspace-navigation.md): to the
             // person, publishing is the decision that they are ready. Only for someone who may mark.
-            val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment), translator)
+            val readiness = CatalogReleaseReadiness.of(draftBar(tenantId, segment))
             if (readiness.marksReadyOnPublish) {
                 MarkCatalogReady(catalog, catalogVersion = segment.ref(tenantId.key)).execute()
                 // So are the drafts of other catalogs it builds on, which publishing publishes first.

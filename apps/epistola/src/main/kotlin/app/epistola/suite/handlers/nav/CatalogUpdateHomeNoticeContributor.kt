@@ -9,9 +9,9 @@ import app.epistola.suite.catalog.UpstreamAvailability
 import app.epistola.suite.catalog.queries.GetCatalogUpstreamStates
 import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.home.HomeNotice
 import app.epistola.suite.htmx.home.HomeNoticeContributor
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import org.springframework.stereotype.Component
@@ -27,9 +27,7 @@ import org.springframework.stereotype.Component
  * one number.
  */
 @Component
-class CatalogUpdateHomeNoticeContributor(
-    private val translator: Translator,
-) : HomeNoticeContributor {
+class CatalogUpdateHomeNoticeContributor : HomeNoticeContributor {
 
     override fun notices(context: UiRequestContext): List<HomeNotice> {
         if (!context.hasPermission(Permission.CATALOG_VIEW)) return emptyList()
@@ -56,7 +54,7 @@ class CatalogUpdateHomeNoticeContributor(
             HomeNotice(
                 template = "catalogs/home-notice",
                 fragment = "banner",
-                data = CatalogUpdatesNoticeData(context.tenantKey.value, updates, translator),
+                data = CatalogUpdatesNoticeData(context.tenantKey.value, updates),
                 // After the version-check banner: an out-of-support Epistola outranks a catalog.
                 order = 20,
             ),
@@ -73,14 +71,13 @@ class CatalogUpdateHomeNoticeContributor(
 data class CatalogUpdatesNoticeData(
     val tenantId: String,
     val updates: List<CatalogUpdateNotice>,
-    private val translator: Translator,
 ) {
     val withdrawn: List<CatalogUpdateNotice> get() = updates.filter { it.withdrawn }
     val available: List<CatalogUpdateNotice> get() = updates.filterNot { it.withdrawn }
 
-    val withdrawnHeadline: String get() = translator.t("ep.app.home.notice.withdrawn", withdrawn.size)
+    val withdrawnHeadline: UiText get() = UiText("ep.app.home.notice.withdrawn", withdrawn.size)
 
-    val availableHeadline: String get() = translator.t("ep.app.nav.catalogs-updates", available.size)
+    val availableHeadline: UiText get() = UiText("ep.app.nav.catalogs-updates", available.size)
 
     val withdrawnSummary: String get() = withdrawn.joinToString(", ") { it.catalogName }
 

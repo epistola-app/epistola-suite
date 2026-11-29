@@ -23,10 +23,10 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -42,25 +42,25 @@ import tools.jackson.databind.ObjectMapper
  */
 data class MergeRowView(
     val contentKey: String,
-    val kind: String,
+    val kind: UiText,
     val name: String,
     /** What happened to it, as a short sentence (`Changed in v1.1.0`). */
-    val what: String,
+    val what: UiText,
     /** For a conflict, the choice that takes the published version's side, in words. */
-    val takeLabel: String? = null,
+    val takeLabel: UiText? = null,
     /** For a conflict, the choice that keeps the draft's side, in words. */
-    val keepLabel: String? = null,
+    val keepLabel: UiText? = null,
     /**
      * The other rows it goes with, in words (`shared (Dependency)`): what its values refer to that
      * the merge also changes ([MergeResource.needs]), so both are chosen with each other in view.
      */
-    val goesWith: List<String> = emptyList(),
+    val goesWith: List<UiText> = emptyList(),
 ) {
     val field: String get() = "${CatalogMergeHandler.RESOLUTION_PREFIX}$contentKey]"
 }
 
 /** One side of a conflict as the merge dialog compares it: what it is called, and its content as formatted JSON, or null. */
-data class MergeSideView(val label: String, val json: String?, val testId: String)
+data class MergeSideView(val label: UiText, val json: String?, val testId: String)
 
 /**
  * Merging a published version into the draft a page works in (ADR 0032, section 5; alpha), from
@@ -70,10 +70,7 @@ data class MergeSideView(val label: String, val json: String?, val testId: Strin
  * ([GetDraftMergeSides]), read-only: combining them is for MCP and REST, as merged content.
  */
 @Component
-class CatalogMergeHandler(
-    private val objectMapper: ObjectMapper,
-    private val translator: Translator,
-) {
+class CatalogMergeHandler(private val objectMapper: ObjectMapper) {
 
     /** `GET /{catalogId}/merge?release=1.1.0`: the preview, as a dialog. */
     fun mergeDialog(request: ServerRequest): ServerResponse {
@@ -114,9 +111,9 @@ class CatalogMergeHandler(
         return request.htmx {
             fragment("catalogs/merge", "merge-compare") {
                 "sides" to listOf(
-                    MergeSideView(sides.mergeBase?.let { translator.t("ep.app.catalog-pages.merge-both-started-version", it) } ?: translator.t("ep.app.catalog-pages.merge-both-started"), sides.base?.let(pretty::writeValueAsString), "catalog-merge-compare-base"),
-                    MergeSideView(translator.t("ep.app.catalog-pages.merge-yours"), sides.draft?.let(pretty::writeValueAsString), "catalog-merge-compare-draft"),
-                    MergeSideView(translator.t("ep.app.catalog-pages.merge-release-side", release), sides.release?.let(pretty::writeValueAsString), "catalog-merge-compare-release"),
+                    MergeSideView(sides.mergeBase?.let { UiText("ep.app.catalog-pages.merge-both-started-version", it) } ?: UiText("ep.app.catalog-pages.merge-both-started"), sides.base?.let(pretty::writeValueAsString), "catalog-merge-compare-base"),
+                    MergeSideView(UiText("ep.app.catalog-pages.merge-yours"), sides.draft?.let(pretty::writeValueAsString), "catalog-merge-compare-draft"),
+                    MergeSideView(UiText("ep.app.catalog-pages.merge-release-side", release), sides.release?.let(pretty::writeValueAsString), "catalog-merge-compare-release"),
                 )
             }
             onFullPage { redirect(CatalogPages.draft(tenantId, segment)) }
@@ -139,14 +136,14 @@ class CatalogMergeHandler(
         val choices = resolutions(request)
         val token = request.param("token").orElse("").trim().ifEmpty { null }
 
-        fun reRender(message: String): ServerResponse {
+        fun reRender(message: UiText): ServerResponse {
             val preview = PreviewDraftMerge(segment.catalogIn(tenantId.key), release, segment.ref(tenantId.key)).query()
             return request.htmx {
                 dialogFieldErrors(
                     template = "catalogs/merge",
                     fragmentName = "merge-form",
                     formTarget = "#catalog-merge-form",
-                    formData = FormData(emptyMap(), mapOf("merge" to message)),
+                    formData = FormData(emptyMap(), mapOf("merge" to "refused")),
                 ) {
                     mergeModel(tenantId, segment, preview, choices, error = message)
                 }
@@ -157,23 +154,19 @@ class CatalogMergeHandler(
         try {
             MergeReleaseIntoDraft(segment.catalogIn(tenantId.key), release, choices, segment.ref(tenantId.key), expectedToken = token).execute()
         } catch (e: MergePreviewOutdatedException) {
-            return reRender("Something changed in this draft or in v$release since you opened this. Check the merge below again, then merge.")
+            return reRender(UiText("ep.app.catalog-pages.merge-outdated", release))
         } catch (e: MergeConflictsUnresolvedException) {
             return reRender(
-                if (e.conflicts.size == 1) {
-                    "Choose which one to keep for the change made on both sides."
-                } else {
-                    "Choose which one to keep for each of the ${e.conflicts.size} changes made on both sides."
-                },
+                if (e.conflicts.size == 1) UiText("ep.app.catalog-pages.merge-choose-one") else UiText("ep.app.catalog-pages.merge-choose-many", e.conflicts.size),
             )
         } catch (e: MergeBaseMissingException) {
-            return reRender(e.message ?: "This installation does not have the release both come from.")
+            return reRender(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-pages.merge-base-missing"))
         } catch (e: MergeRefusedException) {
-            return reRender(e.message)
+            return reRender(UiText.verbatim(e.message))
         } catch (e: MergeNotApplicableException) {
-            return reRender(e.message)
+            return reRender(UiText.verbatim(e.message))
         } catch (e: CatalogReadOnlyException) {
-            return reRender(e.message ?: "This catalog cannot be changed here.")
+            return reRender(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-pages.merge-read-only"))
         }
 
         // The draft's own page, rebuilt: what was taken shows among its changes, and the version is
@@ -200,11 +193,11 @@ class CatalogMergeHandler(
         segment: CatalogSegment,
         preview: DraftMergePreview,
         choices: Map<String, MergeResolution>,
-        error: String?,
+        error: UiText?,
     ) {
         val release = "v${preview.release}"
-        val words = preview.resources.associate { Pair(it.contentKey, "${it.name ?: it.key} (${CatalogReleaseReadiness.typeLabel(it.type, translator)})") }
-        fun rowOf(resource: MergeResource, what: String) = row(resource, what, resource.needs.mapNotNull(words::get))
+        val words = preview.resources.associate { Pair(it.contentKey, UiText("ep.app.catalog-pages.goes-with-item", it.name ?: it.key, CatalogReleaseReadiness.typeLabel(it.type))) }
+        fun rowOf(resource: MergeResource, what: UiText) = row(resource, what, resource.needs.mapNotNull(words::get))
         "tenantId" to tenantId.key
         "catalogId" to segment.value
         "preview" to preview
@@ -215,14 +208,14 @@ class CatalogMergeHandler(
             // Moved rather than removed (ADR 0042): the release's change belongs where it went.
             val moved = conflict.movedTo
             if (moved != null) {
-                rowOf(conflict, "You moved it to ${moved.catalogKey} as ${moved.key}, and it was ${changeWord(conflict.theirs)} in $release: apply that change there, or leave it").copy(
-                    keepLabel = "Leave it in ${moved.catalogKey}",
-                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-remove-as", release) else translator.t("ep.app.catalog-pages.merge-bring-back", release),
+                rowOf(conflict, UiText("ep.app.catalog-pages.merge-moved", moved.catalogKey, moved.key, changeWord(conflict.theirs), release)).copy(
+                    keepLabel = UiText("ep.app.catalog-pages.merge-leave-in", moved.catalogKey),
+                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) UiText("ep.app.catalog-pages.merge-remove-as", release) else UiText("ep.app.catalog-pages.merge-bring-back", release),
                 )
             } else {
-                rowOf(conflict, "${oursWords(conflict.ours)}, and it was ${changeWord(conflict.theirs)} in $release").copy(
-                    keepLabel = if (conflict.ours == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-keep-removed") else translator.t("ep.app.catalog-pages.merge-keep-yours"),
-                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) translator.t("ep.app.catalog-pages.merge-remove-as", release) else translator.t("ep.app.catalog-pages.merge-take", release),
+                rowOf(conflict, UiText("ep.app.catalog-pages.merge-conflict-sentence", oursWords(conflict.ours), changeWord(conflict.theirs), release)).copy(
+                    keepLabel = if (conflict.ours == MergeChange.REMOVED) UiText("ep.app.catalog-pages.merge-keep-removed") else UiText("ep.app.catalog-pages.merge-keep-yours"),
+                    takeLabel = if (conflict.theirs == MergeChange.REMOVED) UiText("ep.app.catalog-pages.merge-remove-as", release) else UiText("ep.app.catalog-pages.merge-take", release),
                 )
             }
         }
@@ -232,30 +225,30 @@ class CatalogMergeHandler(
         "mergeError" to error
     }
 
-    private fun row(resource: MergeResource, what: String, goesWith: List<String>) = MergeRowView(
+    private fun row(resource: MergeResource, what: UiText, goesWith: List<UiText>) = MergeRowView(
         contentKey = resource.contentKey,
-        kind = CatalogReleaseReadiness.typeLabel(resource.type, translator),
+        kind = CatalogReleaseReadiness.typeLabel(resource.type),
         name = resource.name ?: resource.key,
         what = what,
         goesWith = goesWith,
     )
 
-    private fun theirsWords(change: MergeChange?, release: String): String = when (change) {
-        MergeChange.ADDED -> "Added in $release"
-        MergeChange.REMOVED -> "Removed in $release"
-        else -> "Changed in $release"
+    private fun theirsWords(change: MergeChange?, release: String): UiText = when (change) {
+        MergeChange.ADDED -> UiText("ep.app.catalog-pages.merge-added-in", release)
+        MergeChange.REMOVED -> UiText("ep.app.catalog-pages.merge-removed-in", release)
+        else -> UiText("ep.app.catalog-pages.merge-changed-in", release)
     }
 
-    private fun oursWords(change: MergeChange?): String = when (change) {
-        MergeChange.ADDED -> translator.t("ep.app.catalog-pages.merge-you-added")
-        MergeChange.REMOVED -> translator.t("ep.app.catalog-pages.merge-you-removed")
-        else -> translator.t("ep.app.catalog-pages.merge-you-changed")
+    private fun oursWords(change: MergeChange?): UiText = when (change) {
+        MergeChange.ADDED -> UiText("ep.app.catalog-pages.merge-you-added")
+        MergeChange.REMOVED -> UiText("ep.app.catalog-pages.merge-you-removed")
+        else -> UiText("ep.app.catalog-pages.merge-you-changed")
     }
 
-    private fun changeWord(change: MergeChange?): String = when (change) {
-        MergeChange.ADDED -> "added"
-        MergeChange.REMOVED -> "removed"
-        else -> "changed"
+    private fun changeWord(change: MergeChange?): UiText = when (change) {
+        MergeChange.ADDED -> UiText("ep.app.catalog-pages.merge-word-added")
+        MergeChange.REMOVED -> UiText("ep.app.catalog-pages.merge-word-removed")
+        else -> UiText("ep.app.catalog-pages.merge-word-changed")
     }
 
     companion object {

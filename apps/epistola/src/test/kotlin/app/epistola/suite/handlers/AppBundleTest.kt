@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.i18n.EpistolaMessageSource
 import app.epistola.suite.i18n.Translator
 import app.epistola.suite.i18n.UiLocaleProperties
@@ -22,10 +23,10 @@ class AppBundleTest {
 
     @Test
     fun `names are joined as a sentence reads them, in each language`() {
-        assertThat(en.names(listOf("Letters"))).isEqualTo("Letters")
-        assertThat(en.names(listOf("Letters", "Invoices"))).isEqualTo("Letters and Invoices")
-        assertThat(en.names(listOf("A", "B", "C"))).isEqualTo("A, B and C")
-        assertThat(nl.names(listOf("A", "B", "C"))).isEqualTo("A, B en C")
+        assertThat(UiText.names(listOf("Letters")).resolve(en, Locale.ENGLISH)).isEqualTo("Letters")
+        assertThat(UiText.names(listOf("Letters", "Invoices")).resolve(en, Locale.ENGLISH)).isEqualTo("Letters and Invoices")
+        assertThat(UiText.names(listOf("A", "B", "C")).resolve(en, Locale.ENGLISH)).isEqualTo("A, B and C")
+        assertThat(UiText.names(listOf("A", "B", "C")).resolve(nl, Locale.forLanguageTag("nl"))).isEqualTo("A, B en C")
     }
 
     @Test
@@ -53,10 +54,10 @@ class AppBundleTest {
 
     @Test
     fun `the way back names the catalog and the parallel work, in the language it is shown in`() {
-        assertThat(WorkspaceBuilder.backLabel("Letters", null, en)).isEqualTo("Back to the Letters catalog")
-        assertThat(WorkspaceBuilder.backLabel("Letters", "Redesign", en)).isEqualTo("Back to the Letters catalog, Redesign")
-        assertThat(WorkspaceBuilder.backLabel("Epistola Demo Catalog", null, en)).isEqualTo("Back to Epistola Demo Catalog")
-        assertThat(WorkspaceBuilder.backLabel("Letters", "Redesign", nl)).isEqualTo("Terug naar de Letters catalog, Redesign")
+        assertThat(WorkspaceBuilder.backLabel("Letters", null).resolve(en, Locale.ENGLISH)).isEqualTo("Back to the Letters catalog")
+        assertThat(WorkspaceBuilder.backLabel("Letters", "Redesign").resolve(en, Locale.ENGLISH)).isEqualTo("Back to the Letters catalog, Redesign")
+        assertThat(WorkspaceBuilder.backLabel("Epistola Demo Catalog", null).resolve(en, Locale.ENGLISH)).isEqualTo("Back to Epistola Demo Catalog")
+        assertThat(WorkspaceBuilder.backLabel("Letters", "Redesign").resolve(nl, Locale.forLanguageTag("nl"))).isEqualTo("Terug naar de Letters catalog, Redesign")
         assertThat(nl.t(Locale.forLanguageTag("nl"), "ep.app.workspace.based-on", "1.2.0")).isEqualTo("Gebaseerd op v1.2.0")
     }
 }

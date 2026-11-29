@@ -17,7 +17,7 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong th:text="${notice.data.withdrawnHeadline}">A catalog release you are using has been withdrawn</strong>
+                        <strong th:text="${#text.of(notice.data.withdrawnHeadline)}">A catalog release you are using has been withdrawn</strong>
                     </span>
                     <span class="version-update-summary" th:text="${notice.data.withdrawnSummary}">Invoices</span>
                 </div>
@@ -35,7 +35,7 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='circle-arrow-up', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong th:text="${notice.data.availableHeadline}">1 catalog has an update available</strong>
+                        <strong th:text="${#text.of(notice.data.availableHeadline)}">1 catalog has an update available</strong>
                     </span>
                     <span class="version-update-summary" th:text="${notice.data.availableSummary}">Invoices v1.1.0</span>
                 </div>

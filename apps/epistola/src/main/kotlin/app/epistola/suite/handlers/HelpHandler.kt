@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.i18n.Translator
@@ -35,7 +36,7 @@ class HelpHandler(
             "tenantId" to tenantId.key
             "tenant" to tenant
             // What the context bar calls this page, which no nav item names (WorkspaceBuilder).
-            "workspaceSection" to translator.t("ep.app.shell.help")
+            "workspaceSection" to UiText("ep.app.shell.help")
         }
     }
 

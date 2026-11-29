@@ -38,7 +38,7 @@ data class Workspace(
     val recentCatalogs: List<CatalogLink> = emptyList(),
     val catalog: CatalogScope?,
     val back: BackLink?,
-    val section: String?,
+    val section: UiText?,
     /** The page is the tenant's home. */
     val atHome: Boolean = false,
 ) {
@@ -52,7 +52,7 @@ data class Workspace(
             tenantKey.value,
             tenantName,
             catalogs,
-            catalog?.let { listOf(it.bar.segmentValue, it.name, it.versionLabel, it.sideWork, it.readOnly, it.readOnlyLabel, it.versions, it.statusHref, it.versionsHref) },
+            catalog?.let { listOf(it.bar.segmentValue, it.name, it.versionLabel, it.sideWork, it.readOnly, it.bar.readOnlyReason, it.versions, it.statusHref, it.versionsHref) },
             back,
             section,
         ).hashCode().toUInt().toString(36)
@@ -75,13 +75,12 @@ data class CatalogLink(
     val editable: Boolean,
     val href: String,
     val current: Boolean,
-    val readOnlyLabel: String? = null,
     /** Why it cannot be changed here; a template says it in the viewer's language with `#labels.of`. */
     val readOnlyReason: CatalogReadOnlyReason? = null,
 )
 
 /** Back to the catalog someone came from, named with the version they were in. */
-data class BackLink(val href: String, val label: String)
+data class BackLink(val href: String, val label: UiText)
 
 /** A link in a side nav; [icon] names an icon in the sprite. */
 data class NavLink(val key: String, val label: UiText, val href: String, val icon: String, val active: Boolean)
@@ -101,7 +100,7 @@ data class NavLink(val key: String, val label: UiText, val href: String, val ico
  */
 data class CatalogScope(
     val bar: CatalogDraftBar,
-    val versionLabel: String,
+    val versionLabel: UiText,
     val sideWork: Boolean,
     val sections: List<List<NavLink>>,
     val versions: List<VersionLink>,
@@ -111,15 +110,12 @@ data class CatalogScope(
     val name: String get() = bar.catalogName
     val readOnly: Boolean get() = bar.readOnly
 
-    /** Why the catalog cannot be changed here, short; null when it can. */
-    val readOnlyLabel: String? get() = bar.readOnlyLabel
-
     /** The version menu has something to switch to or start, beyond the published versions. */
     val offerVersionMenu: Boolean get() = bar.editable
 }
 
 /** A draft in the version menu. [detail] says what it is based on. */
-data class VersionLink(val label: String, val detail: String?, val href: String, val current: Boolean)
+data class VersionLink(val label: UiText, val detail: UiText?, val href: String, val current: Boolean)
 
 /** What a catalog's side nav is built from; kept apart so its links and gating are tested alone. */
 object CatalogNav {

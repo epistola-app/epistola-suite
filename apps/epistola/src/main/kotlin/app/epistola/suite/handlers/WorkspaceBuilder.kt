@@ -16,8 +16,8 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveAvailableFeatures
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.nav.NavModel
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import jakarta.servlet.http.HttpServletRequest
@@ -30,9 +30,7 @@ import org.springframework.stereotype.Component
  * the way back to it. It is written only when it changes; sessions are stored in the database.
  */
 @Component
-class WorkspaceBuilder(
-    private val translator: Translator,
-) {
+class WorkspaceBuilder {
 
     fun build(
         tenantKey: TenantKey,
@@ -71,15 +69,15 @@ class WorkspaceBuilder(
 
         if (bar != null) {
             val quality = ResolveAvailableFeatures(tenantKey).query()[KnownFeatures.QUALITY] == true
-            val scope = scope(bar, model["workspaceVersion"] as? String, path, { auth.has(it) }, quality, translator)
-            remember(request, tenantKey, BackTarget(path + (request.queryString?.let { "?$it" } ?: ""), scope.name, scope.versionLabel.takeIf { scope.sideWork }))
+            val scope = scope(bar, model["workspaceVersion"] as? String, path, { auth.has(it) }, quality)
+            remember(request, tenantKey, BackTarget(path + (request.queryString?.let { "?$it" } ?: ""), scope.name, bar.draftTitle.takeIf { scope.sideWork }))
             return Workspace(tenantKey, tenantName, catalogs, recent, scope, back = null, section = null)
         }
         // The active nav item names the page; a page no item leads to (Help) names itself.
-        val section = nav.groups.flatMap { it.items }.firstOrNull { it.active }?.label
-            ?: model["workspaceSection"] as? String
+        val section = nav.groups.flatMap { it.items }.firstOrNull { it.active }?.label?.let { UiText.verbatim(it) }
+            ?: model["workspaceSection"] as? UiText
         val atHome = path.trimEnd('/') == "/tenants/${tenantKey.value}"
-        return Workspace(tenantKey, tenantName, catalogs, recent, catalog = null, back = recall(request, tenantKey)?.let { BackLink(it.href, backLabel(it.catalogName, it.versionLabel, translator)) }, section = section, atHome = atHome)
+        return Workspace(tenantKey, tenantName, catalogs, recent, catalog = null, back = recall(request, tenantKey)?.let { BackLink(it.href, backLabel(it.catalogName, it.versionLabel)) }, section = section, atHome = atHome)
     }
 
     companion object {
@@ -87,7 +85,7 @@ class WorkspaceBuilder(
         fun catalogLink(tenantKey: TenantKey, catalog: Catalog, editability: CatalogEditabilities, current: Boolean): CatalogLink {
             val reason = editability.of(catalog.catalogId)?.reason
             val segment = CatalogSegment(catalog.id, namespace = catalog.namespace)
-            return CatalogLink(catalog.id.value, catalog.name, editability.editable(catalog.catalogId), CatalogPages.browse(TenantId(tenantKey), segment), current, reason?.label, reason)
+            return CatalogLink(catalog.id.value, catalog.name, editability.editable(catalog.catalogId), CatalogPages.browse(TenantId(tenantKey), segment), current, reason)
         }
 
         private const val LAST_CATALOG = "epistola.workspace.lastCatalog"
@@ -97,20 +95,20 @@ class WorkspaceBuilder(
          * Being inside the catalog [bar] shows. [publishedVersion] is set by a published version's
          * page, which is not a draft: the bar then names that version instead of the work.
          */
-        fun scope(bar: CatalogDraftBar, publishedVersion: String?, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false, translator: Translator = English): CatalogScope {
+        fun scope(bar: CatalogDraftBar, publishedVersion: String?, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false): CatalogScope {
             val tenant = "/tenants/${bar.tenantKey.value}"
-            val label = when {
-                publishedVersion != null -> publishedVersion
-                !bar.editable -> bar.shown?.let { "v${it.version}" } ?: translator.t("ep.app.workspace.no-release")
-                else -> bar.draftTitle?.takeIf { !bar.isNext } ?: translator.t("ep.app.workspace.next-release")
+            val label: UiText = when {
+                publishedVersion != null -> UiText.verbatim(publishedVersion)
+                !bar.editable -> bar.shown?.let { UiText.verbatim("v${it.version}") } ?: UiText("ep.app.workspace.no-release")
+                else -> bar.draftTitle?.takeIf { !bar.isNext }?.let { UiText.verbatim(it) } ?: UiText("ep.app.workspace.next-release")
             }
             val versions = if (bar.editable) {
                 bar.draftLinks.map { link ->
                     VersionLink(
-                        label = if (link.next) translator.t("ep.app.workspace.next-release") else link.label,
+                        label = if (link.next) UiText("ep.app.workspace.next-release") else UiText.verbatim(link.label),
                         detail = when {
-                            link.next -> link.base?.let { translator.t("ep.app.workspace.based-on", it) }
-                            else -> link.base?.let { translator.t("ep.app.workspace.parallel-from", it) } ?: translator.t("ep.app.workspace.parallel")
+                            link.next -> link.base?.let { UiText("ep.app.workspace.based-on", it) }
+                            else -> link.base?.let { UiText("ep.app.workspace.parallel-from", it) } ?: UiText("ep.app.workspace.parallel")
                         },
                         // The same page in that version (VersionSwitch). The link is the same on every
                         // page, so the bar is not sent again while moving around in a version.
@@ -137,22 +135,17 @@ class WorkspaceBuilder(
          * when it was that. Saying "catalog" matters for a name like Default, which alone reads as a
          * setting; a name that already ends in it ("Epistola Demo Catalog") is not given a second one.
          */
-        fun backLabel(scope: CatalogScope, translator: Translator = English): String = backLabel(scope.name, if (scope.sideWork) scope.versionLabel else null, translator)
+        fun backLabel(scope: CatalogScope): UiText = backLabel(scope.name, if (scope.sideWork) scope.bar.draftTitle else null)
 
         /** [versionLabel] is the parallel work someone was in, or null when it was the next version. */
-        fun backLabel(catalogName: String, versionLabel: String?, translator: Translator = English): String {
-            val back = if (catalogName.trimEnd().endsWith("catalog", ignoreCase = true)) {
-                translator.t("ep.app.workspace.back-to-named", catalogName)
-            } else {
-                translator.t("ep.app.workspace.back-to", catalogName)
+        fun backLabel(catalogName: String, versionLabel: String?): UiText {
+            val named = catalogName.trimEnd().endsWith("catalog", ignoreCase = true)
+            return when {
+                versionLabel == null && named -> UiText("ep.app.workspace.back-to-named", catalogName)
+                versionLabel == null -> UiText("ep.app.workspace.back-to", catalogName)
+                named -> UiText("ep.app.workspace.back-to-named-in", catalogName, versionLabel)
+                else -> UiText("ep.app.workspace.back-to-in", catalogName, versionLabel)
             }
-            return back + (versionLabel?.let { translator.t("ep.app.workspace.back-in", it) } ?: "")
-        }
-
-        /** English, for a caller with no request: the base bundle read as it is (tests, tools). */
-        private val English: Translator by lazy {
-            val properties = app.epistola.suite.i18n.UiLocaleProperties()
-            Translator(app.epistola.suite.i18n.EpistolaMessageSource(properties), properties)
         }
 
         /** Where someone was, kept by its parts, so the way back is worded in the language of the page it is shown on. */

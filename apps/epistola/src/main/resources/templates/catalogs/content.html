@@ -113,7 +113,7 @@
                         <td data-testid="catalog-borrowed-alias"><code th:text="${borrowed.alias}">shared</code></td>
                         <td data-testid="catalog-borrowed-uses">
                             <th:block th:if="${borrowed.used}" th:each="used, stat : ${borrowed.uses}"><span th:text="${used.name ?: used.key}">Brand</span>
-                                <span class="text-muted" th:text="'(' + ${readiness.labelOf(used.type)} + ')'">(Theme)</span><th:block th:unless="${stat.last}">, </th:block></th:block>
+                                <span class="text-muted" th:text="'(' + ${#text.of(readiness.labelOf(used.type))} + ')'">(Theme)</span><th:block th:unless="${stat.last}">, </th:block></th:block>
                             <span th:unless="${borrowed.used}" class="text-muted" th:text="#{ep.app.catalog-pages.recorded-not-used-yet}">Recorded, not used yet</span>
                         </td>
                         <td>

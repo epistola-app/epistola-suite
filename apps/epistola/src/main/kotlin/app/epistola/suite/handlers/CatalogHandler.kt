@@ -135,7 +135,7 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
         val bar = draftBar(tenantId, segment)
-        val readiness = if (bar.editable && bar.chosen != null) CatalogReleaseReadiness.of(bar, translator) else null
+        val readiness = if (bar.editable && bar.chosen != null) CatalogReleaseReadiness.of(bar) else null
         return request.htmx {
             fragment("catalogs/workspace", "bar-status") {
                 "tenantId" to tenantId.key

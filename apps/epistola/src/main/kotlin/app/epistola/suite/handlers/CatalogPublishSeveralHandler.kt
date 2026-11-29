@@ -165,7 +165,7 @@ class CatalogPublishSeveralHandler(
                 val segment = CatalogSegment(catalog.id, namespace = catalog.namespace)
                 val bar = CatalogDraftBar.of(tenantId.key, segment) { CatalogPages.browse(tenantId, it) }
                 if (!bar.editable || bar.chosen == null) return@mapNotNull null
-                val readiness = CatalogReleaseReadiness.of(bar, translator)
+                val readiness = CatalogReleaseReadiness.of(bar)
                 if (!readiness.publishable || readiness.nothingToPublish) return@mapNotNull null
                 // An empty catalog never published has a first version, but nothing in it to publish:
                 // what a new catalog starts with (the system catalog declared) is not something added.

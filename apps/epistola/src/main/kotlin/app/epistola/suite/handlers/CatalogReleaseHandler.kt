@@ -236,7 +236,7 @@ class CatalogReleaseHandler(
     private fun app.epistola.suite.htmx.ModelBuilder.nextReleaseModel(tenantId: TenantId, segment: CatalogSegment) {
         "tenantId" to tenantId.key
         "catalogId" to segment.value
-        "readiness" to CatalogReleaseReadiness.of(drafts(tenantId, segment), translator)
+        "readiness" to CatalogReleaseReadiness.of(drafts(tenantId, segment))
     }
 
     private fun drafts(tenantId: TenantId, segment: CatalogSegment): CatalogDraftBar = CatalogDraftBar.of(tenantId.key, segment) { browseUrl(tenantId, it) }

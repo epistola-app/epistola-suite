@@ -191,7 +191,7 @@ internal object CatalogViews {
             val hasUninstalledResources = result.resources.any { it.status == ResourceStatus.AVAILABLE }
             // Only a catalog that can be changed here has a next release to prepare.
             val editable = drafts.editable
-            val readiness = if (editable) CatalogReleaseReadiness.of(drafts, translator) else null
+            val readiness = if (editable) CatalogReleaseReadiness.of(drafts) else null
             val auth = AuthContext.from(SecurityContext.current(), tenantId.key)
             // From a new catalog to an application generating from it; until something is live.
             val gettingStarted = if (editable) {
