@@ -3,8 +3,8 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.audit.audit.audit},
-            pageDescription=#{ep.audit.audit.who-did-what-when-a-privacy}
+            pageTitle=#{ep.audit.list.audit},
+            pageDescription=#{ep.audit.list.who-did-what}
         )}"></div>
 
         <style>
@@ -33,42 +33,42 @@
             <!-- Filters: changing any control re-renders #audit-results with a fresh newest-first page. -->
             <form id="audit-filters" class="audit-filters">
                 <div class="audit-filter">
-                    <label for="audit-filter-action" th:text="#{ep.audit.audit.action}">Action</label>
+                    <label for="audit-filter-action" th:text="#{ep.audit.list.action}">Action</label>
                     <input id="audit-filter-action" class="ep-input ep-input-sm" type="search" name="action"
-                           placeholder="e.g. CreateTheme" th:placeholder="#{ep.audit.audit.e-g-createtheme}" th:value="${actionFilter}" style="width: 18rem;"
+                           placeholder="e.g. CreateTheme" th:placeholder="#{ep.audit.list.createtheme}" th:value="${actionFilter}" style="width: 18rem;"
                            hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                            hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters"
                            hx-trigger="search, keyup changed delay:400ms" />
                 </div>
                 <div class="audit-filter">
-                    <label for="audit-filter-operation" th:text="#{ep.audit.audit.type}">Type</label>
+                    <label for="audit-filter-operation" th:text="#{ep.audit.list.type}">Type</label>
                     <select id="audit-filter-operation" class="ep-input ep-input-sm" name="operation"
                             hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                             hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters" hx-trigger="change">
-                        <option value="" th:text="#{ep.audit.audit.all-reads-writes}">All (reads + writes)</option>
-                        <option th:each="op : ${operations}" th:value="${op}" th:text="${op == 'READ'} ? #{ep.audit.audit.reads} : #{ep.audit.audit.writes}"
+                        <option value="" th:text="#{ep.audit.list.reads-writes}">All (reads + writes)</option>
+                        <option th:each="op : ${operations}" th:value="${op}" th:text="${op == 'READ'} ? #{ep.audit.list.reads} : #{ep.audit.list.writes}"
                                 th:selected="${selectedOperation != null && selectedOperation == op}">TYPE</option>
                     </select>
                 </div>
                 <div class="audit-filter">
-                    <label for="audit-filter-outcome" th:text="#{ep.audit.audit.outcome}">Outcome</label>
+                    <label for="audit-filter-outcome" th:text="#{ep.audit.list.outcome}">Outcome</label>
                     <select id="audit-filter-outcome" class="ep-input ep-input-sm" name="outcome"
                             hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                             hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters" hx-trigger="change">
-                        <option value="" th:text="#{ep.audit.audit.all-outcomes}">All outcomes</option>
+                        <option value="" th:text="#{ep.audit.list.outcomes}">All outcomes</option>
                         <option th:each="o : ${outcomes}" th:value="${o}" th:text="${o}"
                                 th:selected="${selectedOutcome != null && selectedOutcome == o}">OUTCOME</option>
                     </select>
                 </div>
                 <div class="audit-filter">
-                    <label for="audit-filter-from" th:text="#{ep.audit.audit.from}">From</label>
+                    <label for="audit-filter-from" th:text="#{ep.audit.list.text}">From</label>
                     <input id="audit-filter-from" class="ep-input ep-input-sm" type="datetime-local" name="from"
                            th:value="${fromValue}"
                            hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                            hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters" hx-trigger="change" />
                 </div>
                 <div class="audit-filter">
-                    <label for="audit-filter-to" th:text="#{ep.audit.audit.to}">To</label>
+                    <label for="audit-filter-to" th:text="#{ep.audit.list.text-text}">To</label>
                     <input id="audit-filter-to" class="ep-input ep-input-sm" type="datetime-local" name="to"
                            th:value="${toValue}"
                            hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
@@ -81,8 +81,8 @@
             <div id="audit-results">
                 <th:block th:fragment="results">
                     <div th:if="${!hasRows}" class="empty-state">
-                        <div class="empty-state-title" th:text="#{ep.audit.audit.no-audit-entries}">No audit entries</div>
-                        <div class="empty-state-description" th:text="#{ep.audit.audit.nothing-matches-the-current-filters}">Nothing matches the current filters.</div>
+                        <div class="empty-state-title" th:text="#{ep.audit.list.no-audit-entries}">No audit entries</div>
+                        <div class="empty-state-description" th:text="#{ep.audit.list.nothing-matches-current}">Nothing matches the current filters.</div>
                     </div>
 
                     <table th:if="${hasRows}" class="ep-table audit-table">
@@ -97,13 +97,13 @@
                         </colgroup>
                         <thead>
                             <tr>
-                                <th th:text="#{ep.audit.audit.time}">Time</th>
-                                <th th:text="#{ep.audit.audit.action}">Action</th>
-                                <th th:text="#{ep.audit.audit.actor}">Actor</th>
-                                <th th:text="#{ep.audit.audit.entity}">Entity</th>
-                                <th th:text="#{ep.audit.audit.outcome}">Outcome</th>
-                                <th th:text="#{ep.audit.audit.tenant}">Tenant</th>
-                                <th th:text="#{ep.audit.audit.instance}">Instance</th>
+                                <th th:text="#{ep.audit.list.time}">Time</th>
+                                <th th:text="#{ep.audit.list.action}">Action</th>
+                                <th th:text="#{ep.audit.list.actor}">Actor</th>
+                                <th th:text="#{ep.audit.list.entity}">Entity</th>
+                                <th th:text="#{ep.audit.list.outcome}">Outcome</th>
+                                <th th:text="#{ep.common.tenant}">Tenant</th>
+                                <th th:text="#{ep.audit.list.instance}">Instance</th>
                             </tr>
                         </thead>
                         <tbody id="audit-rows">
@@ -138,10 +138,10 @@
     <tbody th:fragment="audit-rows(entries)" th:remove="tag">
         <tr th:each="entry : ${entries}">
             <td class="audit-time" th:data-ts="${entry.occurredAt}"
-                th:text="#{ep.audit.audit.0-utc(${#temporals.format(entry.occurredAt, 'yyyy-MM-dd HH:mm:ss')})}">2026-01-01 00:00:00 UTC</td>
+                th:text="#{ep.audit.list.utc(${#temporals.format(entry.occurredAt, 'yyyy-MM-dd HH:mm:ss')})}">2026-01-01 00:00:00 UTC</td>
             <td>
                 <span class="audit-action" th:text="${entry.action}">CreateTheme</span>
-                <span th:if="${entry.isRead}" class="audit-read-tag" title="Data access (read)" th:title="#{ep.audit.audit.data-access-read}">read</span>
+                <span th:if="${entry.isRead}" class="audit-read-tag" title="Data access (read)" th:title="#{ep.audit.list.data-access-read}">read</span>
                 <div th:unless="${entry.details.isEmpty()}" class="audit-details">
                     <span th:each="d : ${entry.details}" class="audit-detail"
                           th:text="${d.key} + ': ' + ${d.value}">key: value</span>
@@ -158,7 +158,7 @@
             </td>
             <td>
                 <span th:if="${entry.tenantKey != null}" th:text="${entry.tenantKey}">tenant</span>
-                <span th:if="${entry.tenantKey == null}" class="text-muted" title="System / root action" th:title="#{ep.audit.audit.system-root-action}">system</span>
+                <span th:if="${entry.tenantKey == null}" class="text-muted" title="System / root action" th:title="#{ep.audit.list.system-root-action}">system</span>
             </td>
             <td class="text-muted audit-entity" th:title="${entry.instanceId}" th:text="${entry.instanceId}">instance</td>
         </tr>
@@ -169,7 +169,7 @@
         <td colspan="7">
             <button type="button" class="ep-btn ep-btn-sm"
                     hx-get th:hx-get="@{/tenants/{tenantId}/audit/newer(tenantId=${tenantId}, ts=${newerCursorTs}, id=${newerCursorId})}"
-                    hx-include="#audit-filters" hx-target="#audit-load-newer" hx-swap="outerHTML" th:text="#{ep.audit.audit.load-newer}">
+                    hx-include="#audit-filters" hx-target="#audit-load-newer" hx-swap="outerHTML" th:text="#{ep.audit.list.load-newer}">
                 Load newer
             </button>
         </td>
@@ -180,7 +180,7 @@
         <td colspan="7">
             <button type="button" class="ep-btn ep-btn-sm"
                     hx-get th:hx-get="@{/tenants/{tenantId}/audit/older(tenantId=${tenantId}, ts=${olderCursorTs}, id=${olderCursorId})}"
-                    hx-include="#audit-filters" hx-target="#audit-load-older" hx-swap="outerHTML" th:text="#{ep.audit.audit.load-older}">
+                    hx-include="#audit-filters" hx-target="#audit-load-older" hx-swap="outerHTML" th:text="#{ep.audit.list.load-older}">
                 Load older
             </button>
         </td>
