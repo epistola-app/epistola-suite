@@ -115,4 +115,10 @@ class I18nKeysTest {
         }
         assertNone("Translator rules (a view model returns UiText; the template or the handler's edge translates)", problems)
     }
+
+    @Test
+    fun `a key names what its text is for, in a short kebab-case name`() = assertNone(
+        "Key names (shape ep.<bundle>.<area>.<purpose>: kebab-case, at most ${I18nFindings.MAX_SEGMENT_WORDS} words a segment, no trailing number, no repeated segment, at most ${I18nFindings.MAX_KEY_LENGTH} characters)",
+        findings.keyNameProblems.map { (def, why) -> "${def.key} ($why) at ${def.file}:${def.line}" },
+    )
 }

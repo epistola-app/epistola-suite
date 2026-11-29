@@ -45,6 +45,29 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
         !(it.key.startsWith("ep.${it.bundle}.") || it.key.startsWith(LABEL_PREFIX) || isErrorKey(it.key))
     }
 
+    /**
+     * English keys whose name is not `ep.<bundle>.<area>.<purpose>`: a segment is kebab-case with at most
+     * [MAX_SEGMENT_WORDS] words (a name, not a sentence), none ends in a number (`-0`, `-v-1`), none repeats the one
+     * before it or the bundle, and the whole key is at most [MAX_KEY_LENGTH] characters. The enum label and error
+     * families have their own shapes.
+     */
+    val keyNameProblems: List<Pair<KeyDefinition, String>> = index.definitions.filter { it.language == "en" && !it.key.startsWith(LABEL_PREFIX) && !isErrorKey(it.key) }
+        .mapNotNull { def -> keyNameProblem(def)?.let { def to it } }
+
+    private fun keyNameProblem(def: KeyDefinition): String? {
+        val segments = def.key.removePrefix("ep.${def.bundle}.").split('.')
+        val flat = def.bundle.replace("-", "")
+        return when {
+            def.key.length > MAX_KEY_LENGTH -> "longer than $MAX_KEY_LENGTH characters"
+            segments.any { !SEGMENT.matches(it) } -> "a segment is not kebab-case"
+            segments.any { it.split('-').size > MAX_SEGMENT_WORDS } -> "a segment is longer than $MAX_SEGMENT_WORDS words: name what the text is for, not the sentence"
+            segments.any { POSITION.containsMatchIn(it) } -> "a segment ends in a number"
+            segments.size > 1 && segments.first().replace("-", "") == flat -> "the area repeats the bundle"
+            segments.zipWithNext().any { (a, b) -> a == b } -> "a segment repeats the one before it"
+            else -> null
+        }
+    }
+
     /** A key defined twice in one language, across every bundle. */
     val duplicates: List<String> = index.definitions.groupBy { it.language to it.key }.filter { it.value.size > 1 }
         .map { (id, defs) -> "${id.second} (${id.first}): ${defs.joinToString { "${it.file}:${it.line}" }}" }
@@ -100,6 +123,10 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
 
     companion object {
         const val ERROR_PREFIX = "ep.error."
+        const val MAX_KEY_LENGTH = 80
+        const val MAX_SEGMENT_WORDS = 4
+        private val SEGMENT = Regex("[a-z0-9]+(-[a-z0-9]+)*")
+        private val POSITION = Regex("(^|-)(v-)?\\d+$")
         const val LABEL_PREFIX = "ep.label."
         private val SINGLE_APOSTROPHE = Regex("""(?<!')'(?!')""")
 

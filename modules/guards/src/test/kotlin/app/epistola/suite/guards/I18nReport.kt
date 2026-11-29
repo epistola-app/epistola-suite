@@ -59,6 +59,7 @@ internal fun summary(index: I18nIndex, f: I18nFindings): String {
         appendLine("Error codes: ${index.errorCodes.size}; with a Dutch translation: ${index.errorCodes.size - f.errorCodesWithoutTranslation("nl").size}")
         appendLine("Non-literal call sites refused: ${f.nonLiteralRefused.size} (declared and allowed: ${index.nonLiteralCalls.size - f.nonLiteralRefused.size})")
         appendLine("Single apostrophes: ${f.singleApostrophe.size}")
+        appendLine("Key names breaking the shape: ${f.keyNameProblems.size}")
         appendLine("Templates with bare text: ${f.bareCounts().size} files, ${f.bareCounts().values.sum()} texts (allow-list: ${f.bareAllowlist.size} files, ${f.bareAllowlist.values.sum()} texts)")
     }
 }

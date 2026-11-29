@@ -211,6 +211,14 @@ each language in itself. `<html lang>` follows the resolved language.
 `I18nKeysTest` and `pnpm i18n:report` check them ([`.agents/rules/i18n.md`](../.agents/rules/i18n.md)); the words
 to use in Dutch are in the [interface glossary](i18n-glossary.md).
 
+**Keys name what a text is for**: `ep.<bundle>.<area>.<purpose>` (`ep.version-check.sharing.off-version`), in short
+kebab-case segments; a word several modules share lives in `ep.common.*`. `I18nKeysTest` rejects a name that is a
+sentence, ends in a number or repeats a segment.
+
+**Texts for scripts.** Static scripts do not hold words. The shell writes the ones they say as data attributes on
+the hidden element `#ep-ui-texts` (`ep.app.js.*`, `layout/shell.html`), and scripts read them with
+`window.epistolaText(name, fallback)`; the English in a script is only the fallback for a page without the element.
+
 **REST, MCP, logs and catalog content stay English.** An error keeps its English where it is thrown; the UI
 looks up `ep.error.<code>` in the person's language and shows the English when there is none.
 
