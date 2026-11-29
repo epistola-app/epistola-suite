@@ -13,6 +13,7 @@ import app.epistola.suite.tenants.queries.GetTenant
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
+import org.springframework.web.servlet.support.RequestContextUtils
 
 /**
  * Help: what Epistola is for, the words its screens use, and where each thing is, for someone who
@@ -29,12 +30,15 @@ class HelpHandler(
         val tenantId = request.tenantId()
         requireTenantAccess(tenantId.key)
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
-        return ServerResponse.ok().page("help") {
-            "pageTitle" to "Help - Epistola"
+        return ServerResponse.ok().page(if (dutch(request)) "help_nl" else "help") {
+            "pageTitle" to translator.t("ep.app.help.page-title")
             "tenantId" to tenantId.key
             "tenant" to tenant
             // What the context bar calls this page, which no nav item names (WorkspaceBuilder).
             "workspaceSection" to translator.t("ep.app.shell.help")
         }
     }
+
+    /** The help is one template per language (ADR 0055): the Dutch twin for a Dutch interface. */
+    private fun dutch(request: ServerRequest): Boolean = RequestContextUtils.getLocale(request.servletRequest()).language == "nl"
 }

@@ -79,4 +79,16 @@ class I18nKeysTest {
 
     @Test
     fun `the converted templates hold no bare text at all`() = assertNone("Converted templates with bare text", findings.cleanViolations)
+
+    @Test
+    fun `a template kept once per language has its Dutch twin, with the same landmarks`() {
+        val landmark = Regex("""data-testid="([^"]+)"|th:fragment="([^"(]+)""")
+        fun landmarks(path: java.nio.file.Path) = landmark.findAll(java.nio.file.Files.readString(path)).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList().sorted()
+        for (english in I18nFindings.PER_LANGUAGE_TEMPLATES.keys) {
+            val en = RepoSources.repoRoot.resolve(english)
+            val nl = RepoSources.repoRoot.resolve(english.removeSuffix(".html") + "_nl.html")
+            assertTrue(java.nio.file.Files.exists(nl), "$english has no Dutch twin at $nl")
+            assertTrue(landmarks(en) == landmarks(nl), "$english and its Dutch twin differ in data-testid or fragment names")
+        }
+    }
 }

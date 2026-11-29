@@ -79,7 +79,7 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
     /** Codes with no translation in [language], for the report: translations are optional. */
     fun errorCodesWithoutTranslation(language: String): List<String> = index.errorCodes.sorted().filter { "$ERROR_PREFIX$it" !in index.definedIn(language) }
 
-    private val bareByFile: Map<String, Int> = index.bareText.groupingBy { it.file }.eachCount()
+    private val bareByFile: Map<String, Int> = index.bareText.filterNot { spot -> PER_LANGUAGE_TEMPLATES.keys.any { spot.file.endsWith(it) } || spot.file.endsWith("_nl.html") }.groupingBy { it.file }.eachCount()
 
     /** Files with more bare text than the allow-list grants. */
     val bareOverBaseline: List<String> = bareByFile.filter { (file, count) -> count > (bareAllowlist[file] ?: 0) }
@@ -113,6 +113,14 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/TextDialect.kt" to "#text.of resolves a UiText, whose key was a literal where it was built",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/UiText.kt" to "UiText.resolve resolves a UiText, whose key was a literal where it was built",
             "epistola-web/src/main/kotlin/app/epistola/suite/htmx/nav/NavMenuAggregator.kt" to "nav labels are keys, literal where the NavGroup/NavItem is built",
+        )
+
+        /**
+         * Long prose kept as one template per language rather than one key per sentence: the English template and why.
+         * Its Dutch twin is `<name>_nl.html`, served for `nl`; `PerLanguageTemplatesTest` holds the two together.
+         */
+        val PER_LANGUAGE_TEMPLATES = mapOf(
+            "apps/epistola/src/main/resources/templates/help.html" to "the help page is documentation prose, read from the top, not UI text",
         )
 
         /** Templates that hold no bare text; every other template is on the allow-list as it was. */
