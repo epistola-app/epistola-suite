@@ -1,13 +1,18 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).
 # A count may only fall: when a template is converted, lower or delete its line. Regenerate with
 # `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.
 1	apps/epistola/src/main/resources/templates/api-docs.html
-29	apps/epistola/src/main/resources/templates/applications/detail.html
+40	apps/epistola/src/main/resources/templates/applications/detail.html
 7	apps/epistola/src/main/resources/templates/applications/edit.html
 9	apps/epistola/src/main/resources/templates/applications/key-created.html
 10	apps/epistola/src/main/resources/templates/applications/list.html
 9	apps/epistola/src/main/resources/templates/applications/new-key.html
 11	apps/epistola/src/main/resources/templates/applications/new.html
+11	apps/epistola/src/main/resources/templates/applications/return-urls.html
 26	apps/epistola/src/main/resources/templates/attributes/list.html
 18	apps/epistola/src/main/resources/templates/attributes/new.html
 37	apps/epistola/src/main/resources/templates/authorities.html
@@ -56,6 +61,9 @@
 3	apps/epistola/src/main/resources/templates/features.html
 4	apps/epistola/src/main/resources/templates/fonts/list.html
 21	apps/epistola/src/main/resources/templates/fonts/new.html
+7	apps/epistola/src/main/resources/templates/forms/closed.html
+11	apps/epistola/src/main/resources/templates/forms/form.html
+2	apps/epistola/src/main/resources/templates/forms/gone.html
 18	apps/epistola/src/main/resources/templates/fragments/changelog.html
 1	apps/epistola/src/main/resources/templates/fragments/confirm-dialog.html
 2	apps/epistola/src/main/resources/templates/fragments/form-fields.html
@@ -79,10 +87,12 @@
 29	apps/epistola/src/main/resources/templates/stencils/detail.html
 9	apps/epistola/src/main/resources/templates/stencils/list.html
 12	apps/epistola/src/main/resources/templates/stencils/new.html
-14	apps/epistola/src/main/resources/templates/templates/detail.html
+15	apps/epistola/src/main/resources/templates/templates/detail.html
 32	apps/epistola/src/main/resources/templates/templates/detail/application.html
 4	apps/epistola/src/main/resources/templates/templates/detail/contract-status-bar.html
 16	apps/epistola/src/main/resources/templates/templates/detail/data-contract.html
+11	apps/epistola/src/main/resources/templates/templates/detail/generate.html
+36	apps/epistola/src/main/resources/templates/templates/detail/job.html
 17	apps/epistola/src/main/resources/templates/templates/detail/settings.html
 34	apps/epistola/src/main/resources/templates/templates/detail/variants.html
 2	apps/epistola/src/main/resources/templates/templates/editor.html

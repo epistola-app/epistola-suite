@@ -218,7 +218,7 @@ looks up `ep.error.<code>` in the person's language and shows the English when t
 
 The pilot is not complete. A Dutch session still shows English for:
 
-- every page except the quality pages (the bare-text allow-list `modules/guards/src/test/resources/i18n-bare-text.allowlist` lists the templates still to convert);
+- every page except the quality pages (the bare-text allow-list `modules/guards/src/test/resources/i18n-bare-text-allowlist.tsv` lists the templates still to convert);
 - the workspace chrome the app builds in Kotlin: the version bar ("Next release", "Fix of v…"), the section and platform page titles, the back link, the read-only reasons and the home-page titles;
 - the changelog dialog (`fragments/changelog.html`) and the session-expiry dialogs;
 - the confirm dialog's Cancel and Delete buttons, which static JS writes;

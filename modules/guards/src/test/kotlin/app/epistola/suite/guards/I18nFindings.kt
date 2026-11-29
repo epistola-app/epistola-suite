@@ -119,7 +119,7 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
             "modules/epistola-web/src/main/resources/templates/epistola-web/page-header.html",
         )
 
-        val ALLOWLIST_PATH = "modules/guards/src/test/resources/i18n-bare-text.allowlist"
+        val ALLOWLIST_PATH = "modules/guards/src/test/resources/i18n-bare-text-allowlist.tsv"
 
         fun readAllowlist(): Map<String, Int> {
             val file = RepoSources.repoRoot.resolve(ALLOWLIST_PATH)
@@ -130,7 +130,8 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
             }
         }
 
-        fun renderAllowlist(counts: Map<String, Int>): String = "# Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).\n" +
+        fun renderAllowlist(counts: Map<String, Int>): String = "# SPDX-FileCopyrightText: Epistola Nederland B.V.\n#\n# SPDX-License-Identifier: AGPL-3.0-only\n\n" +
+            "# Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).\n" +
             "# A count may only fall: when a template is converted, lower or delete its line. Regenerate with\n" +
             "# `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.\n" +
             counts.toSortedMap().entries.joinToString("") { "${it.value}\t${it.key}\n" }
