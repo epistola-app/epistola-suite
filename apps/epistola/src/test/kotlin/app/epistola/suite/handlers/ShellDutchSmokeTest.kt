@@ -12,7 +12,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * The shared chrome and the tenant home in Dutch (ADR 0055): the workspace bar the app builds in Kotlin, the way
+ * The shared chrome and the tenant home in Dutch (ADR 0057): the workspace bar the app builds in Kotlin, the way
  * back, the home page with its notices, the session dialogs and the changelog dialog.
  */
 class ShellDutchSmokeTest : DutchSmokeSupport() {

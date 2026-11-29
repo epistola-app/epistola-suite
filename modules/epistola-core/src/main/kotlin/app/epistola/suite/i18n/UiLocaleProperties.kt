@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import java.util.Locale
 
 /**
- * The languages the **interface** is offered in (ADR 0055), as opposed to [LocaleProperties], which
+ * The languages the **interface** is offered in (ADR 0057), as opposed to [LocaleProperties], which
  * is the language of generated documents. Values are BCP-47 language tags.
  *
  * ```yaml

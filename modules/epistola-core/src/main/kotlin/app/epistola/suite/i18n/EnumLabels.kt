@@ -5,7 +5,7 @@
 package app.epistola.suite.i18n
 
 /**
- * Where the text of an enum constant lives (ADR 0055): `ep.label.<Enum>.<CONSTANT>`, and
+ * Where the text of an enum constant lives (ADR 0057): `ep.label.<Enum>.<CONSTANT>`, and
  * `….explanation` for the longer text beside it, for an enum declared [ShownOnScreen]. The one place
  * that knows the shape of the key, so `Translator.label`, `#labels` and `UiText.label` agree.
  *

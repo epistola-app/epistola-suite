@@ -11,7 +11,7 @@ import app.epistola.suite.mediator.execute
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The catalog pages in Dutch (ADR 0055): the list and its dialogs. */
+/** The catalog pages in Dutch (ADR 0057): the list and its dialogs. */
 class CatalogPagesDutchSmokeTest : DutchSmokeSupport() {
 
     private fun tenantWithCatalog(): String {

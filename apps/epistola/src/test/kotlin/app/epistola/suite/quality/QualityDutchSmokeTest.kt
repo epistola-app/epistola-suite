@@ -22,7 +22,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 /**
- * Each quality page, rendered for a Dutch session (ADR 0055): the page is Dutch, shows no message key and
+ * Each quality page, rendered for a Dutch session (ADR 0057): the page is Dutch, shows no message key and
  * no untranslated marker, and none of its English texts. The English wording is covered by
  * [QualityHandlerHtmxTest], which runs in English.
  */

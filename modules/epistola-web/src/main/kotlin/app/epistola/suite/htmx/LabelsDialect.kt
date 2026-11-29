@@ -28,7 +28,7 @@ object Labels {
 }
 
 /**
- * `#labels` as a template sees it, for one request's [locale] (ADR 0055).
+ * `#labels` as a template sees it, for one request's [locale] (ADR 0057).
  *
  * `of(status)` looks up `ep.label.<EnumSimpleName>.<CONSTANT>` for an enum declared
  * [@ShownOnScreen][ShownOnScreen], and falls back to the generated English of [Labels.of] when the

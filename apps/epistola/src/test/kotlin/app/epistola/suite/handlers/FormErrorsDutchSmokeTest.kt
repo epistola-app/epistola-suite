@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** What a form says when it refuses a post, in Dutch (ADR 0055): a field's message names the field by its label. */
+/** What a form says when it refuses a post, in Dutch (ADR 0057): a field's message names the field by its label. */
 class FormErrorsDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

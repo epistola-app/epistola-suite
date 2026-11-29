@@ -5,7 +5,7 @@
 package app.epistola.suite.i18n
 
 /**
- * Declares that the constants of this enum reach a screen through `#labels.of(…)` (ADR 0055 §2).
+ * Declares that the constants of this enum reach a screen through `#labels.of(…)` (ADR 0057 §2).
  *
  * `#labels.of(status)` only learns the enum's type when the page renders, so no scan can tell which
  * enums are shown. A declared enum has a label `ep.label.<EnumSimpleName>.<CONSTANT>` for every

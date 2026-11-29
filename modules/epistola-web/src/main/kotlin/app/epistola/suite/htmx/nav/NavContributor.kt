@@ -35,7 +35,7 @@ interface NavContributor {
 /**
  * A dropdown group: stable identity ([key]) plus display [label] and [order]. The [label] is a
  * message key in the contributing module's bundle (`ep.<bundle>.nav.…`), resolved when the menu
- * renders (ADR 0055).
+ * renders (ADR 0057).
  */
 data class NavGroup(
     val key: String,

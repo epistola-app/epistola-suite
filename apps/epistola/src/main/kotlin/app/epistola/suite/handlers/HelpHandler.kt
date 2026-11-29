@@ -40,6 +40,6 @@ class HelpHandler(
         }
     }
 
-    /** The help is one template per language (ADR 0055): the Dutch twin for a Dutch interface. */
+    /** The help is one template per language (ADR 0057): the Dutch twin for a Dutch interface. */
     private fun dutch(request: ServerRequest): Boolean = RequestContextUtils.getLocale(request.servletRequest()).language == "nl"
 }

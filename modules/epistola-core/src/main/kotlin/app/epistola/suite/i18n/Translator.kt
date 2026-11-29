@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import java.util.Locale
 
 /**
- * Looks text up in the suite's bundles (ADR 0055 §6). Keys are literals where they are used
+ * Looks text up in the suite's bundles (ADR 0057 §6). Keys are literals where they are used
  * (`t("ep.quality.findings.title")`), so the key index can find every use.
  *
  * Without a request (a background job, a test) the language is the installation's interface default,

@@ -7,7 +7,7 @@ package app.epistola.suite.i18n
 import java.util.Locale
 
 /**
- * Startup check of [UiLocaleProperties] against the bundles on the classpath (ADR 0055 §5): a typo
+ * Startup check of [UiLocaleProperties] against the bundles on the classpath (ADR 0057 §5): a typo
  * fails loudly instead of offering a language nobody can be served.
  */
 object UiLocaleValidation {

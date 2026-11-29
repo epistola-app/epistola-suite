@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The help page is one template per language (ADR 0055): Dutch for a Dutch interface, English otherwise. */
+/** The help page is one template per language (ADR 0057): Dutch for a Dutch interface, English otherwise. */
 class HelpDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

@@ -23,7 +23,7 @@ internal data class KeyUse(val key: String, val file: String, val line: Int)
 internal data class SourceSpot(val file: String, val line: Int, val text: String)
 
 /**
- * Every message of the UI and every use of one, read off the sources (ADR 0055 section 9). The guard
+ * Every message of the UI and every use of one, read off the sources (ADR 0057 section 9). The guard
  * ([I18nKeysTest]) and `pnpm i18n:report` both assert on this one index, so they never disagree.
  *
  * Keys are literals where they are used, so a use is findable:

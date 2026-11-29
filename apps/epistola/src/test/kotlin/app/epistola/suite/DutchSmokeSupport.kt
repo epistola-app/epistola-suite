@@ -13,7 +13,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 /**
- * What a Dutch smoke test needs (ADR 0055): a session in Dutch, chosen through the language switch, and pages
+ * What a Dutch smoke test needs (ADR 0057): a session in Dutch, chosen through the language switch, and pages
  * fetched with it. A page in Dutch shows no message key and no untranslated marker, whatever else it says.
  *
  * It uses a plain JDK client, with no cookie jar and no redirect following, so a test sends only the cookie it

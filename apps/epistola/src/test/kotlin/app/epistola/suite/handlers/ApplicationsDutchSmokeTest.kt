@@ -11,7 +11,7 @@ import app.epistola.suite.security.TenantRole
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The application pages in Dutch (ADR 0055): the list, an application and its dialogs. */
+/** The application pages in Dutch (ADR 0057): the list, an application and its dialogs. */
 class ApplicationsDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

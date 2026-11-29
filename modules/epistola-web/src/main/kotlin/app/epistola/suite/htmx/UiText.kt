@@ -13,7 +13,7 @@ import app.epistola.suite.validation.ValidationException
 import java.util.Locale
 
 /**
- * Text for a screen, as a key and its arguments rather than a finished string (ADR 0055 §6): a handler
+ * Text for a screen, as a key and its arguments rather than a finished string (ADR 0057 §6): a handler
  * puts a [UiText] in the model and the template resolves it in the person's language with
  * `#text.of(…)`.
  *

@@ -1,6 +1,6 @@
 # Interface glossary (English and Dutch)
 
-> **Status:** Current (ADR 0055): every module of the application is translated. Extend it when a text brings a new concept.
+> **Status:** Current (ADR 0057): every module of the application is translated. Extend it when a text brings a new concept.
 
 Every Dutch interface text is written against this page, by a person or by a language model, so the same
 concept has the same word on every screen. A pull request that adds text adds its Dutch, and picks the
@@ -22,7 +22,7 @@ whole text is one of the six terms still gets its own Dutch entry: `ep.app.catal
 
 - **Informal "je" and "jouw"**, never "u": "Je hebt geen toegang tot deze tenant."
 - Sentence case, like the English: only the first word and proper names start with a capital.
-- A literal apostrophe is written `''` in a message (`Thema''s`), as in every bundle (ADR 0055 section 4).
+- A literal apostrophe is written `''` in a message (`Thema''s`), as in every bundle (ADR 0057 section 4).
 - Product names and acronyms stay as they are: Epistola, API, PDF, LanguageTool.
 - Compounds are written as one word, as Dutch does: "Kwaliteitsinstellingen", "Codelijsten".
   A compound with one of the six terms takes a hyphen: "Catalog-spiegel".

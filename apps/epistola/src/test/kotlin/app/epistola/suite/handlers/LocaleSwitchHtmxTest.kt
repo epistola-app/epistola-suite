@@ -14,7 +14,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
 /**
- * The interface language switch (ADR 0055): the choice goes into the session, the login page and the
+ * The interface language switch (ADR 0057): the choice goes into the session, the login page and the
  * navigation follow it, and a language that is not offered is refused.
  */
 class LocaleSwitchHtmxTest : BaseIntegrationTest() {

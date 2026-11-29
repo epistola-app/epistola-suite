@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
-    <!--/* The language switch (ADR 0055 §5). Posts to /ui/locale, which writes the session and refreshes
+    <!--/* The language switch (ADR 0057 §5). Posts to /ui/locale, which writes the session and refreshes
            the page. Each language is named in itself ("Nederlands"), without keys. Rendered only when the
            installation offers more than one language. */-->
     <form th:fragment="menu" th:if="${#languages.hasChoice()}" th:action="@{/ui/locale}" method="post"

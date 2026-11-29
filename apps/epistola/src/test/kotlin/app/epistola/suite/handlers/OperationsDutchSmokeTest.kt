@@ -13,7 +13,7 @@ import app.epistola.suite.mediator.execute
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The operations pages in Dutch (ADR 0055): environments, generation, logs, consumers and the cluster. */
+/** The operations pages in Dutch (ADR 0057): environments, generation, logs, consumers and the cluster. */
 class OperationsDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

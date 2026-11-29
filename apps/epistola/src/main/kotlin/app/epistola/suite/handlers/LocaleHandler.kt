@@ -13,7 +13,7 @@ import org.springframework.web.servlet.function.ServerResponse
 import java.net.URI
 
 /**
- * The language switch (ADR 0055 §5): `POST /ui/locale` with a `locale` form field. It is a UI route,
+ * The language switch (ADR 0057 §5): `POST /ui/locale` with a `locale` form field. It is a UI route,
  * reachable signed out too (the login page carries the switch), and CSRF-protected like any form.
  *
  * The choice goes into the session only for now; storing it on the user comes later. An HTMX request

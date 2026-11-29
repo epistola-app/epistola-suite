@@ -169,7 +169,7 @@ datetimes in **UTC**, while the renderer uses the configured render timezone
 
 ## Interface language
 
-The interface is available in English and Dutch (ADR 0055): every page, dialog and menu of the application is
+The interface is available in English and Dutch (ADR 0057): every page, dialog and menu of the application is
 translated, including the support, audit and version-check modules. The choice lives in the session only; a stored
 per-user choice (`users.ui_locale`) comes later.
 
@@ -226,7 +226,7 @@ looks up `ep.error.<code>` in the person's language and shows the English when t
 
 A Dutch session shows English for:
 
-- the template, theme and stencil editors (ADR 0055 leaves the editor module to its own pull request): the editor
+- the template, theme and stencil editors (ADR 0057 leaves the editor module to its own pull request): the editor
   panels, the quality panel inside the editor, the editor's save-conflict prompts and the JSON `detail` texts the
   editor script shows;
 - the changelog content (release notes are written in English);

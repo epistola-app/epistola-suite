@@ -48,7 +48,7 @@ sealed interface InteractiveFormView {
         val instructions: String?,
         val links: List<InteractiveLink>,
         val locale: String?,
-        /** The language the page speaks: the form's own [locale], else the tenant's default locale (ADR 0055). */
+        /** The language the page speaks: the form's own [locale], else the tenant's default locale (ADR 0057). */
         val pageLocale: String,
         val returnUrl: String?,
         val definition: FormDefinition,

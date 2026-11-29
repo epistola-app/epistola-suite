@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The load test pages in Dutch (ADR 0055). */
+/** The load test pages in Dutch (ADR 0057). */
 class LoadTestDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

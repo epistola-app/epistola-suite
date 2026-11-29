@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The tenants list, the tenant's settings pages, the profile and the platform banner in Dutch (ADR 0055). */
+/** The tenants list, the tenant's settings pages, the profile and the platform banner in Dutch (ADR 0057). */
 class TenantPagesDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

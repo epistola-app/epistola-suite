@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The pages of a catalog's resources in Dutch (ADR 0055): their lists and create dialogs. */
+/** The pages of a catalog's resources in Dutch (ADR 0057): their lists and create dialogs. */
 class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
 
     private fun inCatalog(area: String): Triple<String, String, String> {

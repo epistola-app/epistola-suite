@@ -13,7 +13,7 @@ import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The pages around a catalog's releases in Dutch (ADR 0055): drafts, publishing, a release, metadata and organising (the merge dialog needs a draft behind a release, which the merge handler test builds). */
+/** The pages around a catalog's releases in Dutch (ADR 0057): drafts, publishing, a release, metadata and organising (the merge dialog needs a draft behind a release, which the merge handler test builds). */
 class CatalogReleasePagesDutchSmokeTest : DutchSmokeSupport() {
 
     private lateinit var tenant: String

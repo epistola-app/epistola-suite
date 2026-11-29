@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The login page and the error pages in Dutch (ADR 0055). */
+/** The login page and the error pages in Dutch (ADR 0057). */
 class ErrorsAndLoginDutchSmokeTest : DutchSmokeSupport() {
 
     @Test

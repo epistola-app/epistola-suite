@@ -17,7 +17,7 @@ import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The template pages in Dutch (ADR 0055): the list, the new dialog, the detail tabs and the generate dialog. */
+/** The template pages in Dutch (ADR 0057): the list, the new dialog, the detail tabs and the generate dialog. */
 class TemplatePagesDutchSmokeTest : DutchSmokeSupport() {
 
     private data class Seeded(val tenant: String, val catalog: String, val template: String)

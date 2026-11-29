@@ -8,7 +8,7 @@ import app.epistola.suite.DutchSmokeSupport
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-/** The support, version-check and audit pages in Dutch (ADR 0055): no English left behind, no message key shown. */
+/** The support, version-check and audit pages in Dutch (ADR 0057): no English left behind, no message key shown. */
 class SupportAndAuditDutchSmokeTest : DutchSmokeSupport() {
 
     @Test
