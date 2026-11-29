@@ -12,7 +12,7 @@ import app.epistola.suite.i18n.UiLocaleProperties
 /** This text in English, from the base bundle: for a test or a tool that reads a [UiText] without a request. */
 internal fun UiText.english(): String = resolve(EnglishTexts.translator, java.util.Locale.ENGLISH)
 
-/** English from the base bundle, for a caller with no request and no injected translator (a test, a tool). */
+/** English from the base bundle: a test fixture, so no second message source exists in production code. */
 internal object EnglishTexts {
     val translator: Translator by lazy {
         val properties = UiLocaleProperties()
