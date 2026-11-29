@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  */
 class I18nKeysTest {
     private val index = I18nIndex.build()
-    private val findings = I18nFindings(index, I18nFindings.readAllowlist())
+    private val findings = I18nFindings(index, I18nFindings.readAllowlist(), I18nFindings.readUnfinishedLanguages())
 
     private fun assertNone(problem: String, lines: List<Any>) = assertTrue(lines.isEmpty(), "$problem:\n" + lines.joinToString("\n") { "  $it" })
 
@@ -90,5 +90,29 @@ class I18nKeysTest {
             assertTrue(java.nio.file.Files.exists(nl), "$english has no Dutch twin at $nl")
             assertTrue(landmarks(en) == landmarks(nl), "$english and its Dutch twin differ in data-testid or fragment names")
         }
+    }
+
+    @Test
+    fun `no Translator has a default and none is held by a data class, so text is translated at the edge`() {
+        val tail = Regex("""[A-Za-z.]*Translator\s*(\?\s*)?=""")
+        val problems = RepoSources.mainKotlinFiles().flatMap { file ->
+            val source = java.nio.file.Files.readString(file)
+            val name = RepoSources.repoRoot.relativize(file).toString()
+            val defaults = tail.findAll(source).map { "$name: a Translator with a default value" }.toList()
+            val held = Regex("""data class \w+\s*\(""").findAll(source).mapNotNull { match ->
+                var depth = 1
+                var at = match.range.last + 1
+                while (at < source.length && depth > 0) {
+                    when (source[at]) {
+                        '(' -> depth++
+                        ')' -> depth--
+                    }
+                    at++
+                }
+                "$name: a data class holding a Translator".takeIf { source.substring(match.range.last + 1, at).contains("Translator") }
+            }.toList()
+            defaults + held
+        }
+        assertNone("Translator rules (a view model returns UiText; the template or the handler's edge translates)", problems)
     }
 }

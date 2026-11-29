@@ -6,6 +6,7 @@ package app.epistola.suite
 
 import org.assertj.core.api.Assertions.assertThat
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -59,8 +60,18 @@ abstract class DutchSmokeSupport : BaseIntegrationTest() {
     /** No message key and no untranslated marker on the page. */
     protected fun assertNoKeysOrMarkers(page: String) {
         assertThat(page).doesNotContain("⟦untranslated")
-        assertThat(Regex("""\bep\.(quality|app|common|label|error|core|audit|support[a-z-]*|version-check)[.-][a-z]""").find(page)?.value)
+        assertThat(KEY_SHOWN.find(page)?.value)
             .`as`("a message key shown on the page")
             .isNull()
+    }
+
+    private companion object {
+        /** A message key: `ep.` and the name of a bundle found on the classpath (or `label`, `error`), then `.` or `-` and a letter. */
+        val KEY_SHOWN: Regex by lazy {
+            val bundles = PathMatchingResourcePatternResolver().getResources("classpath*:i18n/*.properties")
+                .mapNotNull { it.filename?.removeSuffix(".properties")?.substringBefore('_') }
+                .toSet() + setOf("label", "error")
+            Regex("""\bep\.(${bundles.joinToString("|") { Regex.escape(it) }})[.-][a-z]""")
+        }
     }
 }

@@ -17,7 +17,7 @@ import java.nio.file.Files
 fun main(args: Array<String>) {
     val index = I18nIndex.build()
     val allowlist = I18nFindings.readAllowlist()
-    val findings = I18nFindings(index, allowlist)
+    val findings = I18nFindings(index, allowlist, I18nFindings.readUnfinishedLanguages())
 
     // `--bare <path fragment>`: the bare texts left in the templates whose path contains it, with their lines.
     val bareAt = args.indexOf("--bare")

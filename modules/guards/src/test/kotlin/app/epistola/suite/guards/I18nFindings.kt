@@ -10,12 +10,13 @@ import java.nio.file.Files
  * What the key index says is wrong, as lists a guard asserts empty and `pnpm i18n:report` prints. One
  * computation for both, so the report and the guard never disagree (ADR 0055 section 9).
  */
-internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String, Int>) {
+internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String, Int>, val unfinishedLanguages: Set<String> = emptySet()) {
 
-    /** Languages that must have every English key. A language still being written is listed, not enforced. */
-    val finishedLanguages = setOf("nl")
-
-    val unfinishedLanguages: Set<String> = index.languages - "en" - finishedLanguages
+    /**
+     * Languages that must have every English key: every language with a bundle, unless it is declared
+     * unfinished in `i18n-unfinished-languages.txt` (still being written, listed in the report, not enforced).
+     */
+    val finishedLanguages: Set<String> = index.languages - "en" - unfinishedLanguages
 
     private val english = index.definedIn("en")
 
@@ -137,6 +138,14 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
         )
 
         val ALLOWLIST_PATH = "modules/guards/src/test/resources/i18n-bare-text-allowlist.tsv"
+        const val UNFINISHED_PATH = "modules/guards/src/test/resources/i18n-unfinished-languages.txt"
+
+        /** The languages declared unfinished, one tag per line; none when the file is absent or empty. */
+        fun readUnfinishedLanguages(): Set<String> {
+            val file = RepoSources.repoRoot.resolve(UNFINISHED_PATH)
+            if (!Files.exists(file)) return emptySet()
+            return Files.readAllLines(file).map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+        }
 
         fun readAllowlist(): Map<String, Int> {
             val file = RepoSources.repoRoot.resolve(ALLOWLIST_PATH)

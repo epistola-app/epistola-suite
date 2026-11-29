@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Epistola Nederland B.V.
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Interface languages that have a bundle but are still being written (ADR 0055 section 9): one tag per line.
+# Every other language with a bundle must have every English key (`I18nKeysTest`); a listed one is shown in
+# `pnpm i18n:report` and not enforced. An operator keeps it from people with `epistola.i18n.ui.locales`.
+# Empty: Dutch is finished.
