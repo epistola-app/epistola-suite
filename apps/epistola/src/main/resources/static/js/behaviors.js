@@ -292,11 +292,19 @@ document.addEventListener('click', function (event) {
   const form = formId ? document.getElementById(formId) : button.closest('form');
   if (!form) return;
   window
-    .epistolaConfirm(button.getAttribute('data-confirm-submit-message') || 'Are you sure?', {
-      title: button.getAttribute('data-confirm-submit-title') || 'Confirm',
-      confirmLabel: button.getAttribute('data-confirm-submit-label') || 'Delete',
-      confirmClass: button.getAttribute('data-confirm-submit-class') || 'ep-btn-destructive',
-    })
+    .epistolaConfirm(
+      button.getAttribute('data-confirm-submit-message') ||
+        window.epistolaText('confirm-default', 'Are you sure?'),
+      {
+        title:
+          button.getAttribute('data-confirm-submit-title') ||
+          window.epistolaText('confirm', 'Confirm'),
+        confirmLabel:
+          button.getAttribute('data-confirm-submit-label') ||
+          window.epistolaText('delete', 'Delete'),
+        confirmClass: button.getAttribute('data-confirm-submit-class') || 'ep-btn-destructive',
+      },
+    )
     .then(function (ok) {
       // requestSubmit, not submit(): it fires the submit event, so an HTMX form (hx-post) or a boosted
       // one goes through HTMX with its CSRF header and swap; submit() would post natively past both.
@@ -316,8 +324,11 @@ document.addEventListener('click', function (event) {
   function done(ok) {
     if (status) {
       status.textContent = ok
-        ? 'Copied to clipboard.'
-        : 'Copy failed — select the value and copy it manually.';
+        ? window.epistolaText('copied', 'Copied to clipboard.')
+        : window.epistolaText(
+            'copy-failed',
+            'Copy failed — select the value and copy it manually.',
+          );
     }
   }
 

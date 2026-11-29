@@ -16,6 +16,10 @@
        when it changed, the bar out of band (layout/boosted, ShellModelInterceptor). */-->
 <body class="app-shell" hx-boost="true">
 
+<!--/* The words the page's scripts say, in the viewer's language (static/js reads them with epistolaText). */-->
+<div id="ep-ui-texts" hidden th:attr="data-confirm=#{ep.app.js.confirm},data-delete=#{ep.app.js.delete},data-confirm-default=#{ep.app.js.confirm-default},data-error-generic=#{ep.app.js.error-generic},data-forbidden=#{ep.app.js.forbidden},data-unexpected=#{ep.app.js.unexpected},data-request-failed=#{ep.app.js.request-failed},data-copied=#{ep.app.js.copied},data-copy-failed=#{ep.app.js.copy-failed},data-pdf-failed=#{ep.app.js.pdf-failed},data-dependency-confirm-what=#{ep.app.js.dependency-confirm-what},data-dependency-confirm-from=#{ep.app.js.dependency-confirm-from},data-dependency-title=#{ep.app.js.dependency-title},data-dependency-label=#{ep.app.js.dependency-label},data-dependency-failed=#{ep.app.js.dependency-failed},data-contract-stale=#{ep.app.js.contract-stale},data-entry-code=#{ep.app.js.entry-code},data-entry-code-label=#{ep.app.js.entry-code-label},data-entry-label=#{ep.app.js.entry-label},data-entry-label-label=#{ep.app.js.entry-label-label},data-remove=#{ep.app.js.remove}"></div>
+
+
     <th:block th:replace="~{layout/nav :: nav}" />
 
     <div class="ws-body" th:classappend="${workspace == null} ? 'ws-body-plain' : ''">

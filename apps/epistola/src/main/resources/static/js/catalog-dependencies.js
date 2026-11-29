@@ -15,15 +15,22 @@
    * declined or it was refused (the refusal is shown).
    */
   window.epistolaDeclareDependency = async function (declareUrl, dependency, catalogName, what) {
-    const subject = what ? '“' + what + '”' : 'something from ' + catalogName;
-    const confirmed = await window.epistolaConfirm(
-      'Using ' +
-        subject +
-        ' makes this catalog depend on ' +
-        catalogName +
-        '. It is added to the catalog’s dependencies.',
-      { title: 'Add a dependency', confirmLabel: 'Add dependency', confirmClass: 'ep-btn-primary' },
-    );
+    const message = what
+      ? window
+          .epistolaText('dependency-confirm-what', 'Using “{0}” makes this catalog depend on {1}.')
+          .replace('{0}', what)
+          .replace('{1}', catalogName)
+      : window
+          .epistolaText(
+            'dependency-confirm-from',
+            'Using something from {1} makes this catalog depend on {1}.',
+          )
+          .replaceAll('{1}', catalogName);
+    const confirmed = await window.epistolaConfirm(message, {
+      title: window.epistolaText('dependency-title', 'Add a dependency'),
+      confirmLabel: window.epistolaText('dependency-label', 'Add dependency'),
+      confirmClass: 'ep-btn-primary',
+    });
     if (!confirmed) return false;
     const response = await fetch(declareUrl, {
       method: 'POST',
@@ -36,7 +43,10 @@
     }).catch(() => null);
     if (response && response.ok) return true;
     const problem = response ? await response.json().catch(() => ({})) : {};
-    window.alert(problem.detail || 'The dependency could not be added.');
+    window.alert(
+      problem.detail ||
+        window.epistolaText('dependency-failed', 'The dependency could not be added.'),
+    );
     return false;
   };
 
