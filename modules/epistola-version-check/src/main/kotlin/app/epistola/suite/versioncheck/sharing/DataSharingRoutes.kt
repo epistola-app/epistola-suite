@@ -6,6 +6,7 @@ package app.epistola.suite.versioncheck.sharing
 
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import org.springframework.context.annotation.Bean
@@ -33,10 +34,10 @@ class DataSharingRoutes(private val handler: DataSharingHandler) {
 }
 
 @Component
-class DataSharingHandler {
+class DataSharingHandler(private val translator: Translator) {
     fun show(request: ServerRequest): ServerResponse = ServerResponse.ok().page("versioncheck/sharing") {
-        "pageTitle" to "Shared with Epistola - Epistola"
-        "platformPage" to "Shared with Epistola"
+        "pageTitle" to translator.t("ep.version-check.sharing.page-title")
+        "platformPage" to translator.t("ep.version-check.sharing.title")
         "overview" to GetDataSharingOverview().query()
     }
 

@@ -13,6 +13,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
@@ -35,7 +36,7 @@ import java.util.UUID
  * Mirrors [LogsHandler] — the two viewers share the same incremental-paging shape.
  */
 @Component
-class AuditHandler {
+class AuditHandler(private val translator: Translator) {
 
     private companion object {
         const val PAGE_SIZE = 20
@@ -48,7 +49,7 @@ class AuditHandler {
         val filters = filters(request)
         val page = query(filters, AuditPageDirection.OLDER, cursor = null)
         return ServerResponse.ok().page("audit/list") {
-            "pageTitle" to "Audit - Epistola"
+            "pageTitle" to translator.t("ep.audit.page-title")
             "tenantId" to filters.tenantKey
             "outcomes" to OUTCOMES
             "selectedOutcome" to filters.outcome

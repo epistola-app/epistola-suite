@@ -5,7 +5,6 @@
 # Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).
 # A count may only fall: when a template is converted, lower or delete its line. Regenerate with
 # `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.
-21	modules/epistola-audit/src/main/resources/templates/audit/list.html
 72	modules/epistola-support-mirror/src/main/resources/templates/support/mirror/page.html
 24	modules/epistola-support-requests/src/main/resources/templates/support-requests/desk-detail.html
 28	modules/epistola-support-requests/src/main/resources/templates/support-requests/desk.html
@@ -21,5 +20,3 @@
 30	modules/epistola-support/src/main/resources/templates/support/overview.html
 152	modules/epistola-support/src/main/resources/templates/support/platform.html
 2	modules/epistola-support/src/main/resources/templates/support/usage.html
-16	modules/epistola-version-check/src/main/resources/templates/versioncheck/home-notice.html
-20	modules/epistola-version-check/src/main/resources/templates/versioncheck/sharing.html
