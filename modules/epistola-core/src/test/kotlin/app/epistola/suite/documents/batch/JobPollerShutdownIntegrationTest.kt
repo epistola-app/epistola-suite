@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.documents.JobPollingProperties
+import app.epistola.suite.documents.commands.CancelGenerationJob
 import app.epistola.suite.documents.commands.GenerateDocument
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.fonts.FontByteCache
@@ -19,6 +20,7 @@ import app.epistola.suite.generation.GenerationService
 import app.epistola.suite.generation.release.ReleaseRenderSource
 import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.Mediator
+import app.epistola.suite.mediator.execute
 import app.epistola.suite.storage.DocumentContentStore
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.testing.IntegrationTestBase
@@ -42,7 +44,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * How [JobPoller] treats in-flight renders when its instance stops (#1065).
+ * How [JobPoller] treats in-flight renders when its instance stops (#1065), and when the request is
+ * cancelled while it renders.
  *
  * Each test builds its own [JobPoller] from the context's beans, with a [GatedExecutor] that holds
  * a render until the test releases it, and drives the shutdown hooks on that instance directly —
@@ -148,6 +151,31 @@ class JobPollerShutdownIntegrationTest : IntegrationTestBase() {
         }
     }
 
+    @Test
+    fun `a render that fails after its request was cancelled leaves the request cancelled`() = scenario {
+        given {
+            pendingRequest("cancelled.pdf")
+        }.whenever { (tenantKey, requestId) ->
+            val gate = GatedExecutor.Gate(interruptible = false, failWith = "render broke")
+            val poller = poller(gate, drainTimeout = Duration.ofSeconds(5))
+            try {
+                poller.awaitDrain()
+                assertThat(gate.started.await(5, TimeUnit.SECONDS)).isTrue()
+                withMediator { CancelGenerationJob(tenantKey, requestId).execute() }
+
+                gate.release()
+                assertThat(gate.finished.await(5, TimeUnit.SECONDS)).isTrue()
+                // Returns only once the poller's failure handling has run too.
+                poller.awaitIdle(Duration.ofSeconds(5))
+                statusAndReason(requestId)
+            } finally {
+                poller.shutdown()
+            }
+        }.then { _, outcome ->
+            assertThat(outcome).isEqualTo("CANCELLED" to "CALLER")
+        }
+    }
+
     private data class Released(val status: String, val shutdownTook: Duration)
 
     private fun ScenarioBuilder.GivenScope.pendingRequest(filename: String): Pair<TenantKey, GenerationRequestKey> {
@@ -212,6 +240,13 @@ class JobPollerShutdownIntegrationTest : IntegrationTestBase() {
         )
     }
 
+    private fun statusAndReason(requestId: GenerationRequestKey): Pair<String, String?> = jdbi.withHandle<Pair<String, String?>, Exception> { handle ->
+        handle.createQuery("SELECT status, cancel_reason FROM document_generation_requests WHERE id = :id")
+            .bind("id", requestId)
+            .map { rs, _ -> rs.getString("status") to rs.getString("cancel_reason") }
+            .one()
+    }
+
     private fun statusOf(requestId: GenerationRequestKey): String = jdbi.withHandle<String, Exception> { handle ->
         handle.createQuery("SELECT status FROM document_generation_requests WHERE id = :id")
             .bind("id", requestId)
@@ -237,8 +272,11 @@ class JobPollerShutdownIntegrationTest : IntegrationTestBase() {
         jdbi, generationService, mediator, objectMapper, schemaValidator, contentStore, meterRegistry,
         localeResolver, releaseRenderSource, draftRenderer, retentionDays = 7, maxDocumentSizeMb = 50,
     ) {
-        /** [interruptible] false models a CPU-bound render that does not stop on interrupt. */
-        class Gate(val interruptible: Boolean) {
+        /**
+         * [interruptible] false models a CPU-bound render that does not stop on interrupt; [failWith]
+         * makes the render throw once released, as a broken render does.
+         */
+        class Gate(val interruptible: Boolean, val failWith: String? = null) {
             private val open = CountDownLatch(1)
             val started = CountDownLatch(1)
             val finished = CountDownLatch(1)
@@ -265,6 +303,7 @@ class JobPollerShutdownIntegrationTest : IntegrationTestBase() {
             gate.started.countDown()
             try {
                 gate.await()
+                gate.failWith?.let { throw IllegalStateException(it) }
                 delegate.execute(request)
             } finally {
                 gate.finished.countDown()

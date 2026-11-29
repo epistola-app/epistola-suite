@@ -514,7 +514,8 @@ class JobPoller(
     }
 
     /**
-     * Mark a request as failed when job execution throws an exception.
+     * Mark a request as failed when job execution throws an exception. A request cancelled while it
+     * rendered stays cancelled, as the executor's own failure path leaves it.
      */
     private fun markRequestFailed(requestId: GenerationRequestKey, errorMessage: String?) {
         jdbi.useHandle<Exception> { handle ->
@@ -525,6 +526,7 @@ class JobPoller(
                     error_message = :errorMessage,
                     completed_at = NOW()
                 WHERE id = :requestId
+                  AND status != 'CANCELLED'
                 """,
             )
                 .bind("requestId", requestId)
