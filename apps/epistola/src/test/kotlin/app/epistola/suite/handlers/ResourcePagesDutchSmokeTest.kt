@@ -31,4 +31,14 @@ class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
         assertThat(dialog).contains("Stencil-ID", "Stencil aanmaken", "Annuleren").doesNotContain("Create stencil")
         assertNoKeysOrMarkers(dialog)
     }
+
+    @Test
+    fun `the themes list and dialog are Dutch`() {
+        val (list, dialog) = list("themes")
+
+        assertThat(list).contains("Nieuw thema", "Nog geen thema&#39;s").doesNotContain("New theme", "No themes yet")
+        assertNoKeysOrMarkers(list)
+        assertThat(dialog).contains("Thema-ID", "Thema aanmaken", "Annuleren").doesNotContain("Create theme")
+        assertNoKeysOrMarkers(dialog)
+    }
 }

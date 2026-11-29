@@ -37,6 +37,7 @@ import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.themeId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -85,6 +86,7 @@ data class UpdateThemeRequest(
 @Component
 class ThemeHandler(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
 ) {
     fun list(request: ServerRequest): ServerResponse = ServerResponse.ok().page("themes/list") { themePageModel(request) }
 
@@ -119,7 +121,7 @@ class ThemeHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
         val bar = CatalogDraftBar.of(tenantId.key, segment) { "/tenants/${tenantId.key}/catalogs/${it.value}/themes" }
-        "pageTitle" to "Themes - Epistola"
+        "pageTitle" to translator.t("ep.app.themes.themes-epistola")
         "tenantId" to tenantId.key
         "tenant" to GetTenant(id = tenantId.key).query()
         "catalogs" to ListCatalogs(tenantId.key).query()
@@ -270,7 +272,7 @@ class ThemeHandler(
         val editable = draftBar.editable
 
         return ServerResponse.ok().page("themes/detail") {
-            "pageTitle" to "${theme.name} - Epistola"
+            "pageTitle" to translator.t("ep.app.themes.epistola", theme.name)
             "tenantId" to tenantId.key
             "catalogId" to catalogId.value
             "catalogSegment" to segment.value

@@ -55,10 +55,6 @@
 12	apps/epistola/src/main/resources/templates/loadtest/list.html
 45	apps/epistola/src/main/resources/templates/loadtest/new.html
 10	apps/epistola/src/main/resources/templates/loadtest/requests.html
-4	apps/epistola/src/main/resources/templates/themes/detail.html
-20	apps/epistola/src/main/resources/templates/themes/list.html
-9	apps/epistola/src/main/resources/templates/themes/new.html
-9	apps/epistola/src/main/resources/templates/themes/usage.html
 21	modules/epistola-audit/src/main/resources/templates/audit/list.html
 72	modules/epistola-support-mirror/src/main/resources/templates/support/mirror/page.html
 24	modules/epistola-support-requests/src/main/resources/templates/support-requests/desk-detail.html
