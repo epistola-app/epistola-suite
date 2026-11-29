@@ -22,8 +22,26 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    // The key index reads templates with Thymeleaf's own parser (attoparser), not a regular expression:
+    // `#{…}` sits in attributes, fragment arguments and inlined text (ADR 0055 section 9).
+    testImplementation("org.thymeleaf:thymeleaf")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.assertj:assertj-core")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// `pnpm i18n:report`: the key index as a report, written to build/reports/i18n/report.md. It runs the
+// indexer the guard asserts on, so the report and the guard never disagree. `-PwriteAllowlist=true`
+// regenerates the bare-text allow-list from today's templates (it may only ever shrink).
+tasks.register<JavaExec>("i18nReport") {
+    group = "verification"
+    description = "Writes the UI localization key index report to build/reports/i18n/report.md."
+    val test = sourceSets["test"]
+    classpath = test.runtimeClasspath
+    mainClass.set("app.epistola.suite.guards.I18nReportKt")
+    workingDir = rootProject.projectDir
+    dependsOn(tasks.named("testClasses"))
+    if (project.hasProperty("writeAllowlist")) args("--write-allowlist")
+    outputs.upToDateWhen { false }
 }

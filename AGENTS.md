@@ -65,6 +65,7 @@ Read the guide for the area you are touching first.
 - **Catalog, exchange, bundled catalogs** — [`catalog/AGENTS.md`](modules/epistola-core/src/main/kotlin/app/epistola/suite/catalog/AGENTS.md) — enforced by `CatalogExchangeIndependenceTest`, the fingerprint tests
 - **UI handlers, routes, page chrome** — [`apps/epistola/AGENTS.md`](apps/epistola/AGENTS.md) — enforced by `UiRestApiSeparationTest`, the markup guards
 - **Thymeleaf templates, static JS** — [`.agents/rules/ui-markup.md`](.agents/rules/ui-markup.md) — enforced by the markup guards, named in the card
+- **Interface text, message bundles, Dutch** — [`.agents/rules/i18n.md`](.agents/rules/i18n.md) — enforced by `I18nKeysTest`, `I18nIndexTest`
 - **Any test** — [`.agents/rules/tests.md`](.agents/rules/tests.md) — enforced by `UiTestHygieneTest`
 - **Flyway migrations** — [`.agents/rules/migrations.md`](.agents/rules/migrations.md) — enforced by `checkMigrationVersions`, `RollbackCompatibilityDeclarationTest`, plus the schema-drift guards
 - **Bundled system/demo catalogs** — [`.agents/rules/bundled-catalogs.md`](.agents/rules/bundled-catalogs.md) — enforced by the fingerprint tests

@@ -47,6 +47,15 @@ internal object RepoSources {
         path.name.endsWith(".kt") && "/src/test/" in relativize(path)
     }
 
+    /**
+     * The message bundles of the UI (ADR 0055): the properties files in a module's resources `i18n` folder, and the
+     * editor's own `src/main/i18n`. Listing them by path keeps config scans from picking them up as settings.
+     */
+    fun i18nBundleFiles(): List<Path> = sourceFiles { path ->
+        val relative = relativize(path)
+        path.name.endsWith(".properties") && ("/src/main/resources/i18n/" in relative || "/src/main/i18n/" in relative)
+    }
+
     /** All YAML/properties config files under apps and modules src (main + test), excluding build output. */
     fun configFiles(): List<Path> = sourceFiles { path ->
         CONFIG_EXTENSIONS.any { path.name.endsWith(it) } && "/src/" in relativize(path)

@@ -10,9 +10,11 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.Locale
-import java.util.Properties
 
-/** The real bundles of the app and its modules, as the application loads them. */
+/**
+ * The real bundles as the application loads them: how a message reads on screen. That every English key has
+ * its Dutch is `I18nKeysTest`'s rule, not this test's.
+ */
 @Tag("unit")
 class QualityBundleTest {
     private val messages = EpistolaMessageSource(UiLocaleProperties())
@@ -33,21 +35,5 @@ class QualityBundleTest {
     fun `the apostrophe of the ignore explanation is doubled in the file and single on screen`() {
         assertThat(messages.getMessage("ep.quality.detail.ignore.explanation", null, en)).contains("finding's fingerprint")
         assertThat(messages.getMessage("ep.app.shell.platform-pages", null, nl)).isEqualTo("Platformpagina's")
-    }
-
-    @Test
-    fun `every bundle has a Dutch entry for every English key`() {
-        messages.bundles.forEach { bundle ->
-            val english = load("i18n/$bundle.properties")
-            val dutch = load("i18n/${bundle}_nl.properties")
-            // Errors are translated by code and have no English entry (ADR 0055 section 6).
-            assertThat(english.stringPropertyNames().filterNot { it in dutch.stringPropertyNames() })
-                .`as`("keys of bundle $bundle without a Dutch entry")
-                .isEmpty()
-        }
-    }
-
-    private fun load(path: String): Properties = Properties().apply {
-        checkNotNull(QualityBundleTest::class.java.classLoader.getResourceAsStream(path)) { "no $path" }.reader(Charsets.UTF_8).use { load(it) }
     }
 }
