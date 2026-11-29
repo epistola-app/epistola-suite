@@ -131,9 +131,9 @@ data class TenantSharingWizard(
     val step: Int,
     val values: Map<String, String>,
     val changing: Boolean,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
-    val titles: List<String> get() = listOf("About") + sections.map { it.title } + "Agree"
+    val titles: List<UiText> get() = listOf(UiText("ep.support.sharing.step-about")) + sections.map { it.title } + UiText("ep.support.sharing.step-agree")
     val lastStep: Int get() = sections.size + 1
     val isIntro: Boolean get() = step == 0
     val isReview: Boolean get() = step == lastStep
@@ -145,7 +145,7 @@ data class TenantSharingWizard(
     val view: TenantSharingView? get() = section?.let { s -> views.firstOrNull { it.section.key == s.key } }
 
     /** The label of the choice made for [section]. */
-    fun labelOf(section: TenantSharingSection): String = section.choices.firstOrNull { it.value == values[section.key] }?.label ?: "Not chosen"
+    fun labelOf(section: TenantSharingSection): UiText = section.choices.firstOrNull { it.value == values[section.key] }?.label ?: UiText("ep.support.sharing.not-chosen")
 }
 
 /**
@@ -225,10 +225,10 @@ class SupportSharingHandler(
         chosen.firstNotNullOfOrNull { (v, c) -> v.withheld[c] }?.let { return sharingPanel(request, null, connectionError = connectionId to it) }
         val shares = chosen.any { (v, c) -> v.section.choices.any { it.value == c && it.shares } }
         if (shares && form.field("agree") != "true") {
-            return sharingPanel(request, null, connectionError = connectionId to "Tick that you agree on behalf of the tenant to share with ${sharing.name}.")
+            return sharingPanel(request, null, connectionError = connectionId to UiText("ep.support.sharing.tick-agree-tenant", sharing.name))
         }
         chosen.forEach { (v, c) -> v.section.applyOwn(tenantKey, c, connectionId) }
-        return sharingPanel(request, "Saved what this tenant shares with ${sharing.name}.")
+        return sharingPanel(request, UiText("ep.support.sharing.saved-with", sharing.name))
     }
 
     /** The tenant drops its own choices for one support connection and follows the installation's preset there. */
@@ -237,7 +237,7 @@ class SupportSharingHandler(
         val connectionId = connectionIdOf(request) ?: return ServerResponse.badRequest().build()
         val sharing = connectionSharing(tenantKey).firstOrNull { it.connectionId == connectionId } ?: return sharingPanel(request, null)
         sharing.views.forEach { it.section.followPreset(tenantKey, connectionId) }
-        return sharingPanel(request, "This tenant uses the installation's setup for ${sharing.name} again.")
+        return sharingPanel(request, UiText("ep.support.sharing.uses-setup-for", sharing.name))
     }
 
     /** Epistola support's connection is off: the panel shows the other connections alone. */
@@ -284,7 +284,7 @@ class SupportSharingHandler(
                 val section = wizard.section
                 val value = section?.let { values[it.key] }
                 when {
-                    section != null && value == null -> wizardPanel(request, wizard.copy(error = "Choose one of the options to go on."))
+                    section != null && value == null -> wizardPanel(request, wizard.copy(error = UiText("ep.support.sharing.choose-option")))
                     section != null && value in wizard.view!!.withheld -> wizardPanel(request, wizard.copy(error = wizard.view!!.withheld[value]))
                     else -> wizardPanel(request, wizard.copy(step = (step + 1).coerceAtMost(wizard.lastStep)))
                 }
@@ -294,21 +294,21 @@ class SupportSharingHandler(
 
     private fun finish(request: ServerRequest, wizard: TenantSharingWizard, agreed: Boolean): ServerResponse {
         val missing = wizard.sections.firstOrNull { wizard.values[it.key] == null }
-        if (missing != null) return wizardPanel(request, wizard.copy(step = wizard.sections.indexOf(missing) + 1, error = "Choose one of the options to go on."))
+        if (missing != null) return wizardPanel(request, wizard.copy(step = wizard.sections.indexOf(missing) + 1, error = UiText("ep.support.sharing.choose-option")))
         // Withheld since the step was taken (Not allowed meanwhile): said in the wizard, before anything is saved.
         val withheld = wizard.sections.firstNotNullOfOrNull { s -> wizard.views.firstOrNull { it.section.key == s.key }?.withheld?.get(wizard.values.getValue(s.key))?.let { s to it } }
         if (withheld != null) return wizardPanel(request, wizard.copy(step = wizard.sections.indexOf(withheld.first) + 1, error = withheld.second))
-        if (!agreed) return wizardPanel(request, wizard.copy(step = wizard.lastStep, error = "Tick that you agree on behalf of ${wizard.tenantName} to finish."))
-        val epistola = connections.configuredId() ?: return sharingPanel(request, "Nothing saved: the support connection is no longer there.")
+        if (!agreed) return wizardPanel(request, wizard.copy(step = wizard.lastStep, error = UiText("ep.support.sharing.tick-agree-finish", wizard.tenantName)))
+        val epistola = connections.configuredId() ?: return sharingPanel(request, UiText("ep.support.sharing.nothing-saved"))
         wizard.sections.forEach { it.applyOwn(wizard.tenantKey, wizard.values.getValue(it.key), epistola) }
-        return sharingPanel(request, if (wizard.changing) "Saved your changes." else "Saved. This is what ${wizard.tenantName} shares with Epistola now.")
+        return sharingPanel(request, if (wizard.changing) UiText("ep.support.sharing.saved-changes") else UiText("ep.support.sharing.saved-new", wizard.tenantName))
     }
 
     /** The tenant drops its own choices and follows the installation preset again. */
     fun usePreset(request: ServerRequest): ServerResponse {
         val tenantKey = request.tenantId().key
         connections.configuredId()?.let { epistola -> sections.forEach { it.followPreset(tenantKey, epistola) } }
-        return sharingPanel(request, "This tenant uses the installation's setup again.")
+        return sharingPanel(request, UiText("ep.support.sharing.uses-setup"))
     }
 
     /** A connection's setup for every tenant as a summary: what its page shows, and where Cancel returns to. */
@@ -340,18 +340,18 @@ class SupportSharingHandler(
         val chosen = offered.associate { it.key to form.field("${it.key}.default").orEmpty() }
         val shares = offered.any { section -> chosen[section.key] == REQUIRED || section.choices.any { it.value == chosen[section.key] && it.shares } }
         if (shares && form.field("agree") != "true") {
-            return defaultsPanel(request, connectionId, editing = true, chosen = chosen, error = "To share anything, agree on behalf of the tenants that use this setup.")
+            return defaultsPanel(request, connectionId, editing = true, chosen = chosen, error = UiText("ep.support.sharing.agree-installation"))
         }
         // A choice the form withholds (it was disabled, or became unavailable after the form opened) is refused with its reason.
         installationViews(connectionId).firstNotNullOfOrNull { view -> view.withheld[chosen[view.section.key]] }?.let { reason ->
             return defaultsPanel(request, connectionId, editing = true, chosen = chosen, error = reason)
         }
         val notices = applyPreset(chosen, form, connectionId, offered)
-        return defaultsPanel(request, connectionId, editing = false, notice = if (notices.isEmpty()) "Nothing changed." else "Saved. " + notices.joinToString(" "))
+        return defaultsPanel(request, connectionId, editing = false, notice = if (notices.isEmpty()) UiText("ep.support.sharing.nothing-changed") else UiText("ep.support.sharing.saved-notices", UiText.list(notices, " ")))
     }
 
     /** Applies the [chosen] preset and restrictions of every section for [connectionId]; what changed, one notice per section. */
-    private fun applyPreset(chosen: Map<String, String>, form: Map<String, List<String>>, connectionId: UUID, among: List<TenantSharingSection> = sections): List<String> {
+    private fun applyPreset(chosen: Map<String, String>, form: Map<String, List<String>>, connectionId: UUID, among: List<TenantSharingSection> = sections): List<UiText> {
         val restrictions = GetSharingRestrictions(connectionId).query()
         return among.mapNotNull { section ->
             val current = restrictions.of(section.key)
@@ -365,35 +365,35 @@ class SupportSharingHandler(
 
                 wanted == SharingRestriction.NOT_ALLOWED -> {
                     SetSharingRestriction(section.key, wanted, connectionId).execute()
-                    "${section.title}: not allowed; no tenant shares it."
+                    UiText("ep.support.sharing.preset-not-allowed", section.title)
                 }
 
                 wanted == SharingRestriction.REQUIRED -> {
                     SetSharingRestriction(section.key, wanted, connectionId).execute()
-                    "${section.title}: required for every tenant."
+                    UiText("ep.support.sharing.preset-required", section.title)
                 }
 
                 else -> {
                     if (current != null) SetSharingRestriction(section.key, null, connectionId).execute()
-                    section.saveInstallation(form, connectionId) ?: if (current != null) "${section.title}: a choice for tenants again." else null
+                    section.saveInstallation(form, connectionId) ?: if (current != null) UiText("ep.support.sharing.preset-choice-again", section.title) else null
                 }
             }
         }
     }
 
-    private fun defaultsPanel(request: ServerRequest, connectionId: UUID, editing: Boolean, chosen: Map<String, String> = emptyMap(), notice: String? = null, error: String? = null): ServerResponse = request.htmx {
+    private fun defaultsPanel(request: ServerRequest, connectionId: UUID, editing: Boolean, chosen: Map<String, String> = emptyMap(), notice: UiText? = null, error: UiText? = null): ServerResponse = request.htmx {
         fragment("support/platform", "defaults") {
             "connectionId" to connectionId
             "defaults" to installationViews(connectionId)
             "defaultsEditing" to editing
             "defaultsChosen" to chosen
             "defaultsNotice" to notice
-            "defaultsError" to error?.let { UiText.verbatim(it) }
+            "defaultsError" to error
         }
         onFullPage { redirect("/platform/support/connections/$connectionId") }
     }
 
-    private fun sharingPanel(request: ServerRequest, notice: String?, connectionError: Pair<UUID, String>? = null): ServerResponse {
+    private fun sharingPanel(request: ServerRequest, notice: UiText?, connectionError: Pair<UUID, UiText>? = null): ServerResponse {
         val tenantKey = request.tenantId().key
         val overview = overview(tenantKey)
         return request.htmx {
@@ -405,7 +405,7 @@ class SupportSharingHandler(
                 "connectionSharing" to connectionSharing(tenantKey)
                 "epistolaOff" to epistolaOff()
                 "connectionErrorId" to connectionError?.first
-                "connectionError" to connectionError?.second?.let { UiText.verbatim(it) }
+                "connectionError" to connectionError?.second
             }
             onFullPage { redirect("/tenants/${tenantKey.value}/support") }
         }

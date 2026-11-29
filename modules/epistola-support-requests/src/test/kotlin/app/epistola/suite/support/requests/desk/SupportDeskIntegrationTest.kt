@@ -203,14 +203,14 @@ class SupportDeskIntegrationTest : IntegrationTestBase() {
         val before = submit(notSharing)
         val view = withMediator { GetSupportInboxRequest(notSharing.id, before.id).query() }!!
         assertThat(view.canEscalate).isFalse()
-        assertThat(view.escalationBlocked).contains("does not share support requests now")
+        assertThat(view.escalationBlocked?.english()).contains("does not share support requests now")
         assertThatThrownBy { withMediator { EscalateSupportRequest(notSharing.id, before.id, withMediator { EnsureConfiguredSupportConnection().execute() }).execute() } }
             .isInstanceOf(SupportRequestNotEscalatedException::class.java)
 
         val stopped = sharing("Desk Stopped Sharing")
         val submitted = submit(stopped)
         withMediator { WithdrawSupportRequestSyncConsent(stopped.id, connectionId = withMediator { EnsureConfiguredSupportConnection().execute() }).execute() }
-        assertThat(withMediator { GetSupportInboxRequest(stopped.id, submitted.id).query() }!!.escalationBlocked).contains("does not share support requests now")
+        assertThat(withMediator { GetSupportInboxRequest(stopped.id, submitted.id).query() }!!.escalationBlocked?.english()).contains("does not share support requests now")
         assertThatThrownBy { withMediator { EscalateSupportRequest(stopped.id, submitted.id, withMediator { EnsureConfiguredSupportConnection().execute() }).execute() } }
             .isInstanceOf(SupportRequestNotEscalatedException::class.java)
         assertThat(recording.createdTickets).isEmpty()

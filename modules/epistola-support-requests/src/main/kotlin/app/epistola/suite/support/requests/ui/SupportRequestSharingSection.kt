@@ -5,6 +5,7 @@
 package app.epistola.suite.support.requests.ui
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.connection.SupportConnectionRegistry
@@ -40,12 +41,12 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
 
     /** Asked only once the installation selected support requests for that connection. */
     override fun offered(connectionId: UUID): Boolean = registry.find(connectionId)?.isSelected(SupportScope.REQUESTS) == true
-    override val title = "Support requests"
-    override val summary = "Support requests, with their comments, screenshot and logs, can go to this support connection, who can reply."
+    override val title = UiText("ep.support-requests.sharing.title")
+    override val summary = UiText("ep.support-requests.sharing.summary")
     override val statementFragment = "support-requests/sharing :: statement"
     override val choices = listOf(
-        SharingChoice(SHARE, "Share support requests", shares = true),
-        SharingChoice(NO, "Keep support requests in this installation", shares = false),
+        SharingChoice(SHARE, UiText("ep.support-requests.sharing.share"), shares = true),
+        SharingChoice(NO, UiText("ep.support-requests.sharing.keep"), shares = false),
     )
 
     override fun tenantView(tenantKey: TenantKey, connectionId: UUID): TenantSharingView {
@@ -62,23 +63,24 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
     }
 
     /** Why support requests the tenant shares are not sent now, or null while they are. They wait here; nothing is lost. */
-    private fun waiting(settings: SupportRequestSharingSettings): String? = when (settings.connection) {
+    private fun waiting(settings: SupportRequestSharingSettings): UiText? = when (settings.connection) {
         SupportRequestSharingConnection.READY ->
-            if (settings.unreachable) "The connection cannot be reached now. Support requests wait here and are sent once it answers again; nothing is lost." else null
+            if (settings.unreachable) UiText("ep.support-requests.sharing.unreachable") else null
 
-        SupportRequestSharingConnection.OFF -> "Not sent: this installation's support connection is off. An installation administrator can turn it on."
+        SupportRequestSharingConnection.OFF -> UiText("ep.support-requests.sharing.off")
 
-        SupportRequestSharingConnection.NOT_CONNECTED -> "Not sent: this installation is not connected. An installation administrator sees why under Platform → Support connections."
+        SupportRequestSharingConnection.NOT_CONNECTED -> UiText("ep.support-requests.sharing.not-connected")
 
-        SupportRequestSharingConnection.PENDING -> "Not sent yet: the connection waits to be activated for your organisation. Support requests go once it is."
+        SupportRequestSharingConnection.PENDING -> UiText("ep.support-requests.sharing.pending")
 
-        SupportRequestSharingConnection.NOT_SELECTED -> "Not sent: an installation administrator has not selected the support request service for this connection."
+        SupportRequestSharingConnection.NOT_SELECTED -> UiText("ep.support-requests.sharing.not-selected")
 
-        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> "Not sent: the connection does not grant this installation the support request service."
+        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> UiText("ep.support-requests.sharing.no-service")
 
         SupportRequestSharingConnection.PAUSED -> {
-            val until = settings.pause?.until?.let { " until " + java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(java.time.ZoneOffset.UTC).format(it) } ?: ""
-            "Paused by the connection$until: “${settings.pause?.reason.orEmpty()}”. Support requests wait here and are sent once the pause ends."
+            val until = settings.pause?.until?.let { java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(java.time.ZoneOffset.UTC).format(it) }
+            val reason = settings.pause?.reason.orEmpty()
+            if (until != null) UiText("ep.support-requests.sharing.paused-until", until, reason) else UiText("ep.support-requests.sharing.paused", reason)
         }
     }
 
@@ -103,7 +105,7 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
         ForgetSupportRequestSharing(connectionId).execute()
     }
 
-    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): String? {
+    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): UiText? {
         val current = GetSupportRequestSharingDefault(connectionId).query()
         val share = when (form.field("requests.default")) {
             SHARE -> true
@@ -113,14 +115,14 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
             NO_PRESET -> {
                 if (!current.isSet) return null
                 ClearSupportRequestSharingDefault(connectionId).execute()
-                return "Support requests: no preset; each tenant sets it up."
+                return UiText("ep.support-requests.sharing.no-preset")
             }
 
             else -> return null
         }
         if (current.isSet && !current.fromConfiguration && current.share == share) return null
         SetSupportRequestSharingDefault(share, connectionId).execute()
-        return if (share) "Support requests: shared." else "Support requests: kept in each installation."
+        return if (share) UiText("ep.support-requests.sharing.default-shared") else UiText("ep.support-requests.sharing.default-kept")
     }
 
     companion object {

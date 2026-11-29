@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.connection
 
+import app.epistola.suite.i18n.ShownOnScreen
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClient
@@ -18,6 +19,7 @@ import java.util.UUID
  * An OAuth scope the support service grants (`docs/support-protocol.md`). The token's scopes are
  * the entitlement: a service is used only while the installation holds its scope.
  */
+@ShownOnScreen
 enum class SupportScope(val value: String) {
     TELEMETRY("telemetry"),
     REQUESTS("requests"),

@@ -18,6 +18,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.supportRequestId
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -58,6 +59,7 @@ class SupportRequestHandler(
     private val buildProperties: BuildProperties?,
     private val logSource: SupportRequestLogSource,
     private val serverLogView: ServerLogView,
+    private val translator: Translator,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -77,7 +79,7 @@ class SupportRequestHandler(
         ).query()
 
         return ServerResponse.ok().page("support-requests/list") {
-            "pageTitle" to "Support requests - Epistola"
+            "pageTitle" to translator.t("ep.support-requests.page.title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequestItems" to supportRequestItems
@@ -141,7 +143,7 @@ class SupportRequestHandler(
         val assets = ListSupportRequestAssets(supportRequestId).query()
 
         return ServerResponse.ok().page("support-requests/detail") {
-            "pageTitle" to "${supportRequest.title} - Support requests - Epistola"
+            "pageTitle" to translator.t("ep.support-requests.page.detail-title", supportRequest.title)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequest" to supportRequest
@@ -285,7 +287,7 @@ class SupportRequestHandler(
             field("body") { required() }
         }
 
-        if (form.hasErrors()) return request.htmx { globalFormError("add-comment-error", UiText.verbatim("Write a comment first.")) }
+        if (form.hasErrors()) return request.htmx { globalFormError("add-comment-error", UiText("ep.support-requests.page.write-comment")) }
 
         val supportRequest = GetSupportRequest(supportRequestId).query() ?: return ServerResponse.notFound().build()
 

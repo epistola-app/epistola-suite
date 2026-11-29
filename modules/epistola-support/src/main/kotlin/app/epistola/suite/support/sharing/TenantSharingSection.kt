@@ -5,6 +5,7 @@
 package app.epistola.suite.support.sharing
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.support.connection.SupportConnections
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -26,10 +27,10 @@ interface TenantSharingSection {
     val order: Int
 
     /** The wizard step's heading, such as "Feedback". */
-    val title: String
+    val title: UiText
 
     /** One sentence saying what is shared, for where the full [statementFragment] would be too much. */
-    val summary: String
+    val summary: UiText
 
     /** `template :: fragment` with what is sent, shown in the wizard step and folded away on `/platform/support`. */
     val statementFragment: String
@@ -65,7 +66,7 @@ interface TenantSharingSection {
     fun followPreset(tenantKey: TenantKey, connectionId: UUID)
 
     /** Applies the preset from [form] (all fields of the platform page's form); a notice of what changed, or null. */
-    fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): String?
+    fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): UiText?
 
     /**
      * Forgets what every tenant chose and the installation's preset, as the installation disconnected
@@ -79,7 +80,7 @@ interface TenantSharingSection {
  * One option of a section: the form [value] and the [label] a person reads. [shares]: choosing it
  * sends something to Epistola, so whoever chooses it agrees on the tenant's behalf.
  */
-data class SharingChoice(val value: String, val label: String, val shares: Boolean)
+data class SharingChoice(val value: String, val label: UiText, val shares: Boolean)
 
 /**
  * What a tenant shares for one section.
@@ -95,12 +96,12 @@ data class TenantSharingView(
     val followsPreset: Boolean,
     val decidedBy: String?,
     val decidedAt: OffsetDateTime?,
-    val withheld: Map<String, String> = emptyMap(),
+    val withheld: Map<String, UiText> = emptyMap(),
     /** How the choice stands now, when it is not simply in effect: shared, but nothing can be sent yet, and why. */
-    val notice: String? = null,
+    val notice: UiText? = null,
 ) {
     /** The label of [value]. */
-    val label: String get() = section.choices.firstOrNull { it.value == value }?.label ?: value
+    val label: UiText get() = section.choices.firstOrNull { it.value == value }?.label ?: UiText.verbatim(value)
 }
 
 /**
@@ -118,9 +119,9 @@ data class InstallationSharingView(
     val setAt: OffsetDateTime?,
     val restriction: SharingRestriction? = null,
     /** Choices the installation cannot preset now, each with why (the catalog mirror while tenants are confidential). */
-    val withheld: Map<String, String> = emptyMap(),
+    val withheld: Map<String, UiText> = emptyMap(),
 ) {
-    val label: String get() = section.choices.firstOrNull { it.value == value }?.label ?: value
+    val label: UiText get() = section.choices.firstOrNull { it.value == value }?.label ?: UiText.verbatim(value)
 
     /** No tenant may share this section ([SharingRestriction.NOT_ALLOWED]). */
     val notAllowed: Boolean get() = restriction == SharingRestriction.NOT_ALLOWED

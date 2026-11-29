@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* Platform page: one support request as the support desk sees it (ADR 0053 §3–4). */-->
     <div th:fragment="content" th:with="req=${view.request},base=@{/platform/support-requests/{tenant}/{id}(tenant=${req.tenantKey},id=${req.id})}">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${req.title},
             backLinkHref=@{/platform/support-requests},
-            backLinkLabel='Support requests'
+            backLinkLabel=#{ep.support-requests.requests.support-requests}
         )}"></div>
 
         <div th:if="${error != null}" class="alert alert-error" role="alert" data-testid="desk-error" th:text="${#text.of(error)}">Error</div>
@@ -17,88 +17,88 @@
             <th:block th:insert="~{support-requests/fragments/badges :: priority-badge(${req.priority})}" />
             <span th:if="${req.requestedPriority != null and req.requestedPriority != req.priority}"
                   style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
-                  th:text="|Requested: ${#labels.of(req.requestedPriority)}|">Requested: Medium</span>
+                  th:text="#{ep.support-requests.requests.requested(${#labels.of(req.requestedPriority)})}">Requested: Medium</span>
             <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
-                  th:text="|${view.tenantName} · ${view.createdByName != null ? view.createdByName : 'unknown user'}|">Acme · Alice</span>
-            <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);">Submitted
+                  th:text="${view.tenantName} + ' · ' + (${view.createdByName} ?: #{ep.support-requests.requests.unknown-user})">Acme · Alice</span>
+            <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"><th:block th:text="#{ep.support-requests.requests.submitted}">Submitted</th:block>
                 <span th:text="${#temporals.format(req.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${req.createdAt}">2026-01-01</span></span>
         </div>
 
         <!-- Who handles it, and what the desk may do about that -->
         <section class="ep-panel form-section" style="margin-bottom: var(--ep-space-6);" data-testid="desk-handler">
-            <p th:if="${view.deskSetsStatus}" style="margin-bottom: var(--ep-space-3);">This inbox handles this request.</p>
+            <p th:if="${view.deskSetsStatus}" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.this-inbox-handles-this-request}">This inbox handles this request.</p>
             <p th:unless="${view.deskSetsStatus}" data-testid="desk-handled-elsewhere"
-               th:text="|${view.handlerName} handles this request: its status and priority come from there.|">Epistola support handles this request.</p>
+               th:text="#{ep.support-requests.requests.handler-handles(${view.handlerName})}">Epistola support handles this request.</p>
 
             <div th:if="${view.deskSetsStatus}" class="ep-row ep-row-wrap ep-gap-3">
                 <form th:action="${base + '/status'}" method="post" class="ep-row ep-gap-3">
-                    <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status" data-testid="desk-status-select">
+                    <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status" th:aria-label="#{ep.support-requests.requests.status}" data-testid="desk-status-select">
                         <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}" th:selected="${req.status.name() == s.name()}">Open</option>
                     </select>
-                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-status-save">Set status</button>
+                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-status-save" th:text="#{ep.support-requests.requests.set-status}">Set status</button>
                 </form>
                 <form th:action="${base + '/priority'}" method="post" class="ep-row ep-gap-3">
-                    <select name="priority" class="ep-select ep-select-sm form-control-auto" aria-label="Priority" data-testid="desk-priority-select">
+                    <select name="priority" class="ep-select ep-select-sm form-control-auto" aria-label="Priority" th:aria-label="#{ep.support-requests.requests.priority}" data-testid="desk-priority-select">
                         <option th:each="p : ${priorities}" th:value="${p.name()}" th:text="${#labels.of(p)}" th:selected="${req.priority.name() == p.name()}">Medium</option>
                     </select>
-                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-priority-save">Set priority</button>
+                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-priority-save" th:text="#{ep.support-requests.requests.set-priority}">Set priority</button>
                 </form>
                 <form th:if="${view.canEscalate}" th:action="${base + '/escalate'}" method="post" class="ep-row ep-gap-3">
-                    <select name="connection" class="ep-select ep-select-sm form-control-auto" aria-label="Pass on to" data-testid="desk-escalate-select">
+                    <select name="connection" class="ep-select ep-select-sm form-control-auto" aria-label="Pass on to" th:aria-label="#{ep.support-requests.requests.pass-on-to}" data-testid="desk-escalate-select">
                         <option th:each="t : ${view.escalationTargets}" th:value="${t.connectionId}" th:text="${t.name}">Epistola support</option>
                     </select>
-                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-escalate">Pass on</button>
+                    <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-escalate" th:text="#{ep.support-requests.requests.pass-on}">Pass on</button>
                 </form>
             </div>
             <p th:if="${view.deskSetsStatus and view.escalationBlocked != null}" class="text-muted text-sm" style="margin-top: var(--ep-space-2);"
-               data-testid="desk-escalation-blocked" th:text="${view.escalationBlocked}">Cannot be passed on.</p>
+               data-testid="desk-escalation-blocked" th:text="${#text.of(view.escalationBlocked)}">Cannot be passed on.</p>
         </section>
 
         <!--/* Connections attached besides the handler (ADR 0053): they get everything but notes, and their replies come back. */-->
         <section class="ep-panel form-section" style="margin-bottom: var(--ep-space-6);" data-testid="desk-attached"
                  th:if="${!#lists.isEmpty(view.attached) or view.canAttach}">
-            <h3 style="margin-bottom: var(--ep-space-2);">Also on this request</h3>
-            <p class="text-muted text-sm" style="margin-bottom: var(--ep-space-3);">
+            <h3 style="margin-bottom: var(--ep-space-2);" th:text="#{ep.support-requests.requests.also-on-this-request}">Also on this request</h3>
+            <p class="text-muted text-sm" style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.attached-connections-get-the-request-and}">
                 Attached connections get the request and everything written on it except internal notes, and their replies
                 appear here. Only the handler sets the status and priority.
             </p>
             <ul th:if="${!#lists.isEmpty(view.attached)}" style="margin-bottom: var(--ep-space-3);">
                 <li th:each="a : ${view.attached}" class="ep-row ep-gap-3" data-testid="desk-attached-connection">
                     <span th:text="${a.name}">Acme partner</span>
-                    <span class="text-muted text-sm" th:text="${a.state.name() == 'SYNCED'} ? 'Has the request' : 'Sending'">Has the request</span>
+                    <span class="text-muted text-sm" th:text="${a.state.name() == 'SYNCED'} ? #{ep.support-requests.requests.has-the-request} : #{ep.support-requests.requests.sending}">Has the request</span>
                     <form th:action="${base + '/detach'}" method="post">
                         <input type="hidden" name="connection" th:value="${a.connectionId}">
-                        <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-detach">Detach</button>
+                        <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-detach" th:text="#{ep.support-requests.requests.detach}">Detach</button>
                     </form>
                 </li>
             </ul>
             <form th:if="${view.canAttach}" th:action="${base + '/attach'}" method="post" class="ep-row ep-gap-3">
-                <select name="connection" class="ep-select ep-select-sm form-control-auto" aria-label="Attach" data-testid="desk-attach-select">
+                <select name="connection" class="ep-select ep-select-sm form-control-auto" aria-label="Attach" th:aria-label="#{ep.support-requests.requests.attach}" data-testid="desk-attach-select">
                     <option th:each="t : ${view.attachTargets}" th:value="${t.connectionId}" th:text="${t.name}">Epistola support</option>
                 </select>
-                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-attach">Attach</button>
+                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-attach" th:text="#{ep.support-requests.requests.attach}">Attach</button>
             </form>
         </section>
 
         <div class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);">Description</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.description}">Description</h3>
                 <div style="white-space: pre-wrap;" th:text="${req.description}">Description text</div>
             </div>
         </div>
 
         <div th:if="${req.sourceUrl != null}" class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);">Source URL</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.source-url}">Source URL</h3>
                 <code style="font-size: var(--ep-text-sm); word-break: break-all;" th:text="${req.sourceUrl}">https://example.com</code>
             </div>
         </div>
 
         <div th:if="${!#lists.isEmpty(view.assets)}" class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);" th:text="${#lists.size(view.assets) == 1} ? 'Screenshot' : 'Screenshots'">Screenshot</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="${#lists.size(view.assets) == 1} ? #{ep.support-requests.requests.screenshot} : #{ep.support-requests.requests.screenshots}">Screenshot</h3>
                 <div th:each="asset : ${view.assets}" style="margin-bottom: var(--ep-space-3);">
-                    <img th:src="${base + '/assets/' + asset.id}" alt="Screenshot"
+                    <img th:src="${base + '/assets/' + asset.id}" alt="Screenshot" th:alt="#{ep.support-requests.requests.screenshot}"
                          style="max-width: 100%; border-radius: var(--ep-radius); border: 1px solid var(--ep-border);">
                 </div>
             </div>
@@ -106,7 +106,7 @@
 
         <div th:if="${req.consoleLogs != null}" class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);">Console logs</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.console-logs}">Console logs</h3>
                 <pre style="font-size: var(--ep-text-xs); max-height: 300px; overflow-y: auto; background: var(--ep-muted); padding: var(--ep-space-3); border-radius: var(--ep-radius);"
                      th:text="${req.consoleLogs}">Console output</pre>
             </div>
@@ -114,21 +114,21 @@
 
         <div th:if="${serverLogs != null}" class="card" style="margin-bottom: var(--ep-space-6);">
             <div class="card-content">
-                <h3 style="margin-bottom: var(--ep-space-3);">Server log</h3>
+                <h3 style="margin-bottom: var(--ep-space-3);" th:text="#{ep.support-requests.requests.server-log}">Server log</h3>
                 <pre style="font-size: var(--ep-text-xs); max-height: 300px; overflow-y: auto; background: var(--ep-muted); padding: var(--ep-space-3); border-radius: var(--ep-radius);"
                      th:text="${serverLogs}">Server log</pre>
             </div>
         </div>
 
-        <h3 style="margin-bottom: var(--ep-space-4);">Conversation</h3>
-        <div th:if="${#lists.isEmpty(view.messages)}" style="color: var(--ep-muted-foreground); margin-bottom: var(--ep-space-4);">No replies or notes yet.</div>
+        <h3 style="margin-bottom: var(--ep-space-4);" th:text="#{ep.support-requests.requests.conversation}">Conversation</h3>
+        <div th:if="${#lists.isEmpty(view.messages)}" style="color: var(--ep-muted-foreground); margin-bottom: var(--ep-space-4);" th:text="#{ep.support-requests.requests.no-replies-or-notes-yet}">No replies or notes yet.</div>
         <div th:each="m : ${view.messages}" class="card" style="margin-bottom: var(--ep-space-3);"
              th:attr="data-testid=${m.note} ? 'desk-note' : 'desk-reply'">
             <div class="card-content">
                 <div class="ep-row ep-row-between" style="margin-bottom: var(--ep-space-2);">
                     <span style="font-weight: 500;">
                         <span th:text="${m.authorName}">Author</span>
-                        <span th:if="${m.note}" class="badge badge-outline" style="margin-left: var(--ep-space-2);">Internal note</span>
+                        <span th:if="${m.note}" class="badge badge-outline" style="margin-left: var(--ep-space-2);" th:text="#{ep.support-requests.requests.internal-note}">Internal note</span>
                         <span th:if="${m.fromConnectionName != null}" class="badge badge-outline" style="margin-left: var(--ep-space-2);" th:text="${m.fromConnectionName}">Epistola support</span>
                     </span>
                     <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
@@ -140,17 +140,17 @@
 
         <form th:action="${base + '/messages'}" method="post" style="margin-top: var(--ep-space-4);" data-testid="desk-message-form">
             <div class="form-group">
-                <label class="ep-label" for="desk-message-body">Reply or note</label>
+                <label class="ep-label" for="desk-message-body" th:text="#{ep.support-requests.requests.reply-or-note}">Reply or note</label>
                 <textarea id="desk-message-body" name="body" class="ep-textarea" rows="3" required></textarea>
             </div>
             <div class="form-group">
                 <label class="ep-row ep-gap-3">
                     <input type="checkbox" name="note" value="true" class="ep-checkbox" data-testid="desk-message-note">
-                    Internal note: only the support desk sees it, and it is never sent anywhere
+                    <th:block th:text="#{ep.support-requests.requests.internal-note-only-the-support-desk}">Internal note: only the support desk sees it, and it is never sent anywhere</th:block>
                 </label>
             </div>
             <div class="form-actions" style="margin-top: var(--ep-space-2);">
-                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="desk-message-send">Add</button>
+                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="desk-message-send" th:text="#{ep.support-requests.requests.add}">Add</button>
             </div>
         </form>
     </div>

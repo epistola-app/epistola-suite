@@ -11,6 +11,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.requests.SupportRequestPriority
@@ -66,7 +67,10 @@ class SupportDeskRoutes(private val handler: SupportDeskHandler) {
 }
 
 @Component
-class SupportDeskHandler(private val serverLogView: ServerLogView) {
+class SupportDeskHandler(
+    private val serverLogView: ServerLogView,
+    private val translator: Translator,
+) {
     fun inbox(request: ServerRequest): ServerResponse {
         val status = request.param("status").orElse(null)?.let { runCatching { SupportRequestStatus.valueOf(it) }.getOrNull() }
         val priority = request.param("priority").orElse(null)?.let { runCatching { SupportRequestPriority.valueOf(it) }.getOrNull() }
@@ -76,8 +80,8 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
         val page = ListSupportInbox(status, tenant, priority, handler, PageRequest(ListSupportInbox.PAGE_SIZE, offset)).query()
         val filtered = status != null || priority != null || tenant != null || handler != SupportInboxHandler.ALL
         return ServerResponse.ok().page("support-requests/desk") {
-            "pageTitle" to "Support requests - Epistola"
-            "platformPage" to "Support requests"
+            "pageTitle" to translator.t("ep.support-requests.desk.page-title")
+            "platformPage" to translator.t("ep.support-requests.desk.title")
             "inboxPage" to page
             "handling" to GetSupportDeskHandling().query()
             "tenants" to ListSupportInboxTenants().query()
@@ -102,7 +106,7 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
     fun addMessage(request: ServerRequest): ServerResponse {
         val (tenant, key) = ids(request) ?: return ServerResponse.badRequest().build()
         val body = request.param("body").orElse("").trim()
-        if (body.isEmpty()) return detailPage(request, "Write a message first.")
+        if (body.isEmpty()) return detailPage(request, UiText("ep.support-requests.desk.write-message"))
         AddSupportDeskMessage(tenant, key, body, note = request.param("note").orElse("") == "true").execute()
         return redirect(detailPath(tenant, key))
     }
@@ -129,9 +133,9 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
             EscalateSupportRequest(tenant, key, connection).execute()
             redirect(detailPath(tenant, key))
         } catch (e: SupportRequestNotEscalatedException) {
-            detailPage(request, e.reason)
+            detailPage(request, UiText.verbatim(e.reason))
         } catch (_: SupportRequestHandledElsewhereException) {
-            detailPage(request, "A support connection handles this request already.")
+            detailPage(request, UiText("ep.support-requests.desk.handled-already"))
         }
     }
 
@@ -144,7 +148,7 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
             AttachSupportConnection(tenant, key, connection).execute()
             redirect(detailPath(tenant, key))
         } catch (e: SupportRequestNotEscalatedException) {
-            detailPage(request, e.reason)
+            detailPage(request, UiText.verbatim(e.reason))
         }
     }
 
@@ -157,7 +161,7 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
             DetachSupportConnection(tenant, key, connection).execute()
             redirect(detailPath(tenant, key))
         } catch (_: SupportRequestHandledElsewhereException) {
-            detailPage(request, "That connection handles this request; it cannot be detached.")
+            detailPage(request, UiText("ep.support-requests.desk.cannot-detach"))
         }
     }
 
@@ -180,22 +184,22 @@ class SupportDeskHandler(private val serverLogView: ServerLogView) {
             action()
             redirect(detailPath(tenant, key))
         } catch (_: SupportRequestHandledElsewhereException) {
-            detailPage(request, "A support connection handles this request: it sets the status and the priority.")
+            detailPage(request, UiText("ep.support-requests.desk.handled-elsewhere"))
         }
     }
 
-    private fun detailPage(request: ServerRequest, error: String?): ServerResponse {
+    private fun detailPage(request: ServerRequest, error: UiText?): ServerResponse {
         val (tenant, key) = ids(request) ?: return ServerResponse.badRequest().build()
         val view = GetSupportInboxRequest(tenant, key).query() ?: return ServerResponse.notFound().build()
         val status = if (error == null) 200 else 422
         return ServerResponse.status(status).page("support-requests/desk-detail") {
-            "pageTitle" to "${view.request.title} - Support requests - Epistola"
-            "platformPage" to "Support requests"
+            "pageTitle" to translator.t("ep.support-requests.desk.detail-title", view.request.title)
+            "platformPage" to translator.t("ep.support-requests.desk.title")
             "view" to view
             "serverLogs" to serverLogView.of(view.request)
             "statuses" to SupportRequestStatus.entries
             "priorities" to SupportRequestPriority.entries
-            "error" to error?.let { UiText.verbatim(it) }
+            "error" to error
         }
     }
 

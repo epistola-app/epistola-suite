@@ -9,11 +9,13 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.nav.NavContributor
 import app.epistola.suite.htmx.nav.NavItem
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -77,12 +79,15 @@ class CatalogMirrorRoutes(private val handler: CatalogMirrorHandler) {
  * The mediator enforces the permissions; the page offers only what the viewer may do.
  */
 @Component
-class CatalogMirrorHandler(private val registry: SupportConnectionRegistry) {
+class CatalogMirrorHandler(
+    private val registry: SupportConnectionRegistry,
+    private val translator: Translator,
+) {
     fun show(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         return ServerResponse.ok().page("support/mirror/page") {
-            "pageTitle" to "Catalog mirror - Epistola"
+            "pageTitle" to translator.t("ep.support-mirror.page.title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "settings" to settings(request)
@@ -97,15 +102,15 @@ class CatalogMirrorHandler(private val registry: SupportConnectionRegistry) {
         val policy = request.param("policy").map { runCatching { CatalogMirrorPolicy.valueOf(it) }.getOrNull() }.orElse(null)
         val catalog = CatalogKey.validateOrNull(key)?.takeIf { namespace.isNotBlank() }?.let { CatalogId(namespace, it, TenantId(tenantId.key)) }
         val notice = if (catalog == null || policy == null) {
-            "Choose a catalog and a policy."
+            UiText("ep.support-mirror.page.choose")
         } else {
             try {
                 SetCatalogMirrorPolicy(catalog, policy, connection(request)).execute()
-                "Saved the policy of $namespace/$key."
+                UiText("ep.support-mirror.page.saved-policy", "$namespace/$key")
             } catch (e: CatalogNotFoundException) {
-                e.message
+                e.message?.let { UiText.verbatim(it) }
             } catch (e: ValidationException) {
-                e.message
+                UiText.error(e)
             }
         }
         return panel(request, notice)
@@ -114,9 +119,9 @@ class CatalogMirrorHandler(private val registry: SupportConnectionRegistry) {
     fun sync(request: ServerRequest): ServerResponse {
         val notice = try {
             RequestCatalogMirrorSync(request.tenantId().key, connection(request)).execute()
-            "Sync requested. It runs in the background; reload to see how it went."
+            UiText("ep.support-mirror.page.sync-requested")
         } catch (e: CatalogMirrorNotOptedInException) {
-            e.message
+            e.message?.let { UiText.verbatim(it) }
         }
         return panel(request, notice)
     }
@@ -135,7 +140,7 @@ class CatalogMirrorHandler(private val registry: SupportConnectionRegistry) {
         ?: registry.all().firstOrNull { it.isSelected(SupportScope.MIRROR) }?.id
         ?: SupportConnectionStore.NO_CONNECTION
 
-    private fun panel(request: ServerRequest, notice: String?): ServerResponse {
+    private fun panel(request: ServerRequest, notice: UiText?): ServerResponse {
         val tenantId = request.tenantId()
         val settings = settings(request)
         return request.htmx {

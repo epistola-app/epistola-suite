@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Support requests',
+            pageTitle=#{ep.support-requests.requests.support-requests},
             actions=~{::support-request-list-actions}
         )}"></div>
 
@@ -15,7 +15,7 @@
                     hx-swap="innerHTML"
                     hx-include="[name='category']"
                     name="status">
-                <option value="">All statuses</option>
+                <option value="" th:text="#{ep.support-requests.requests.all-statuses}">All statuses</option>
                 <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}"
                         th:selected="${selectedStatus != null && selectedStatus.name() == s.name()}">STATUS</option>
             </select>
@@ -25,7 +25,7 @@
                     hx-swap="innerHTML"
                     hx-include="[name='status']"
                     name="category">
-                <option value="">All categories</option>
+                <option value="" th:text="#{ep.support-requests.requests.all-categories}">All categories</option>
                 <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${#labels.of(c)}"
                         th:selected="${selectedCategory != null && selectedCategory.name() == c.name()}">CATEGORY</option>
             </select>
@@ -35,22 +35,22 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='message-square', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No support requests yet</div>
-            <div class="empty-state-description">Send a support request to report a problem, ask a question or suggest something.</div>
+            <div class="empty-state-title" th:text="#{ep.support-requests.requests.no-support-requests-yet}">No support requests yet</div>
+            <div class="empty-state-description" th:text="#{ep.support-requests.requests.send-a-support-request-to-report}">Send a support request to report a problem, ask a question or suggest something.</div>
         </div>
 
-        <div th:if="${!#lists.isEmpty(supportRequestItems)}" class="ep-table-scroll" role="region" aria-label="Support requests" tabindex="0">
+        <div th:if="${!#lists.isEmpty(supportRequestItems)}" class="ep-table-scroll" role="region" aria-label="Support requests" th:aria-label="#{ep.support-requests.requests.support-requests}" tabindex="0">
         <table class="ep-table">
             <thead>
                 <tr>
-                    <th>Title</th>
-                    <th>Page</th>
-                    <th>Category</th>
-                    <th>Status</th>
-                    <th>Priority</th>
-                    <th>Submitted by</th>
-                    <th>Comments</th>
-                    <th>Created</th>
+                    <th th:text="#{ep.support-requests.requests.title}">Title</th>
+                    <th th:text="#{ep.support-requests.requests.page}">Page</th>
+                    <th th:text="#{ep.support-requests.requests.category}">Category</th>
+                    <th th:text="#{ep.support-requests.requests.status}">Status</th>
+                    <th th:text="#{ep.support-requests.requests.priority}">Priority</th>
+                    <th th:text="#{ep.support-requests.requests.submitted-by}">Submitted by</th>
+                    <th th:text="#{ep.support-requests.requests.comments}">Comments</th>
+                    <th th:text="#{ep.support-requests.requests.created}">Created</th>
                 </tr>
             </thead>
             <tbody id="support-request-rows">
@@ -95,7 +95,7 @@
                 hx-swap="innerHTML"
                 data-open-dialog="support-request-dialog">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New support request
+            <th:block th:text="#{ep.support-requests.requests.new-support-request}">New support request</th:block>
         </button>
     </th:block>
 
