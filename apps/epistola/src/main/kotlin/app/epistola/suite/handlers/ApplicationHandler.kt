@@ -29,6 +29,7 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -49,7 +50,10 @@ import java.time.format.DateTimeParseException
  * revoked on the application's page, so rotating one never changes who owns the documents.
  */
 @Component
-class ApplicationHandler(private val interactiveProperties: InteractiveGenerationProperties) {
+class ApplicationHandler(
+    private val interactiveProperties: InteractiveGenerationProperties,
+    private val translator: Translator,
+) {
 
     fun list(request: ServerRequest): ServerResponse {
         val tenantKey = request.tenantId().key
@@ -87,8 +91,8 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
         val seesAllDocuments = request.param("seesAllDocuments").map { it == "true" }.orElse(false)
 
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = "Select at least one role"
-        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = "You can only grant roles you hold in this tenant"
+        if (roles.isEmpty()) errors["roles"] = translator.t("ep.app.application-handler.select-at-least-one-role")
+        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = translator.t("ep.app.application-handler.you-can-only-grant-roles-you")
 
         val created = if (errors.isEmpty()) {
             try {
@@ -187,7 +191,7 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
         val selectedRoleNames = request.params()["roles"].orEmpty()
         val roles = selectedRoleNames.mapNotNull { name -> runCatching { TenantRole.valueOf(name) }.getOrNull() }.toSet()
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = "Select at least one role"
+        if (roles.isEmpty()) errors["roles"] = translator.t("ep.app.application-handler.select-at-least-one-role")
         if (errors.isEmpty()) {
             try {
                 UpdateApplication(tenantKey, application.id, form["name"], form["description"], application.seesAllDocuments, roles).execute()
@@ -343,7 +347,7 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
         val errors = form.errors.toMutableMap()
         expiry.errorOrNull()?.let { errors["expiresAt"] = it }
         if ((application.roles - grantableRoles(tenantKey)).isNotEmpty()) {
-            errors["name"] = "This application acts with roles you do not hold in this tenant, so you cannot create a key for it"
+            errors["name"] = translator.t("ep.app.application-handler.this-application-acts-with-roles-you")
         }
 
         if (errors.isNotEmpty()) {
@@ -394,7 +398,7 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
             }
             onFullPage {
                 page("applications/key-created") {
-                    "pageTitle" to "API key created - Epistola"
+                    "pageTitle" to translator.t("ep.app.application-handler.api-key-created-epistola")
                     "tenantId" to tenantKey
                     "app" to application
                     "plaintextKey" to result.plaintextKey
@@ -427,10 +431,10 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
     private fun detailUrl(tenantKey: TenantKey, id: ApplicationKey) = "/tenants/$tenantKey/applications/$id"
 
     private fun ModelBuilder.listModel(tenantKey: TenantKey) {
-        "pageTitle" to "Applications - Epistola"
+        "pageTitle" to translator.t("ep.app.application-handler.applications-epistola")
         "tenantId" to tenantKey
         "applications" to ListApplications(tenantKey).query()
-        "roleLabels" to ROLE_LABELS
+        "roleLabels" to roleLabels()
     }
 
     private fun ModelBuilder.newFormModel(tenantKey: TenantKey) {
@@ -441,7 +445,7 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
     private fun ModelBuilder.detailModel(tenantKey: TenantKey, application: Application) {
         "pageTitle" to "${application.name} - Applications - Epistola"
         "app" to application
-        "roleLabels" to ROLE_LABELS
+        "roleLabels" to roleLabels()
         // Who owns the tenant's unattributed documents, when another application does: making
         // this one the owner takes them from it, and the page says so.
         "unattributedOwner" to ListApplications(tenantKey).query()
@@ -466,7 +470,7 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
         val offered = grantableRoles(tenantKey).map { it.name }.toSet() + application.roles.map { it.name }
         "tenantId" to tenantKey
         "app" to application
-        "roleOptions" to ROLE_OPTIONS.filter { it.value in offered }
+        "roleOptions" to roleOptions().filter { it.value in offered }
         "selectedRoles" to (selectedRoles ?: application.roles.map { it.name })
     }
 
@@ -495,16 +499,32 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
         return try {
             ParsedExpiry.Ok(LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant())
         } catch (_: DateTimeParseException) {
-            ParsedExpiry.Err("Expires must be a valid date (YYYY-MM-DD)")
+            ParsedExpiry.Err(translator.t("ep.app.application-handler.expires-must-be-a-valid-date"))
         }
     }
 
     /** The roles the current user holds in [tenantKey], and so may give an application (`CreateApplication` enforces it). */
     private fun grantableRoles(tenantKey: TenantKey): Set<TenantRole> = SecurityContext.current().rolesFor(tenantKey)
 
+    /**
+     * The roles an application can be given, in the viewer's language. Order mirrors the privilege ladder.
+     * Viewer is pre-checked so the narrowest scope is the default; administration is offered but never pre-selected.
+     */
+    private fun roleOptions(): List<RoleOption> = listOf(
+        RoleOption(TenantRole.CONTENT_VIEWER.name, translator.t("ep.app.application-handler.viewer"), translator.t("ep.app.application-handler.viewer-description"), defaultChecked = true),
+        RoleOption(TenantRole.CONTENT_AUTHOR.name, translator.t("ep.app.application-handler.author"), translator.t("ep.app.application-handler.author-description"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_GENERATOR.name, translator.t("ep.app.application-handler.generator"), translator.t("ep.app.application-handler.generator-description"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_READER.name, translator.t("ep.app.application-handler.document-reader"), translator.t("ep.app.application-handler.document-reader-description"), defaultChecked = false),
+        RoleOption(TenantRole.CONTENT_PUBLISHER.name, translator.t("ep.app.application-handler.publisher"), translator.t("ep.app.application-handler.publisher-description"), defaultChecked = false),
+        RoleOption(TenantRole.TENANT_ADMINISTRATOR.name, translator.t("ep.app.application-handler.administrator"), translator.t("ep.app.application-handler.administrator-description"), defaultChecked = false),
+    )
+
+    /** Role enum name to its short label. */
+    private fun roleLabels(): Map<String, String> = roleOptions().associate { it.value to it.label }
+
     private fun grantableRoleOptions(tenantKey: TenantKey): List<RoleOption> {
         val grantable = grantableRoles(tenantKey).map { it.name }.toSet()
-        return ROLE_OPTIONS.filter { it.value in grantable }
+        return roleOptions().filter { it.value in grantable }
     }
 
     companion object {
@@ -515,25 +535,6 @@ class ApplicationHandler(private val interactiveProperties: InteractiveGeneratio
 
         /** Room for [SetApplicationReturnUrls.MAX_URLS] entries of the longest length, one per line. */
         const val MAX_RETURN_URLS_TEXT = SetApplicationReturnUrls.MAX_URLS * (SetApplicationReturnUrls.MAX_URL_LENGTH + 1)
-
-        // Order mirrors the privilege ladder. Viewer is pre-checked so the narrowest scope is the
-        // default; administration is offered but never pre-selected.
-        val ROLE_OPTIONS = listOf(
-            RoleOption(TenantRole.CONTENT_VIEWER.name, "Viewer", "Read-only access to templates, themes, stencils, reference data and catalogs. Not generated documents.", defaultChecked = true),
-            RoleOption(TenantRole.CONTENT_AUTHOR.name, "Author", "Create and edit templates, themes, stencils, and reference data.", defaultChecked = false),
-            RoleOption(TenantRole.DOCUMENT_GENERATOR.name, "Generator", "Generate documents, and read the documents generated.", defaultChecked = false),
-            RoleOption(TenantRole.DOCUMENT_READER.name, "Document reader", "Read generated documents without generating them.", defaultChecked = false),
-            RoleOption(TenantRole.CONTENT_PUBLISHER.name, "Publisher", "Release catalogs, deploy releases to environments, and edit quality profiles.", defaultChecked = false),
-            RoleOption(
-                TenantRole.TENANT_ADMINISTRATOR.name,
-                "Administrator",
-                "Tenant settings, integrations, applications and API keys, support requests, catalogs, logs and the audit trail.",
-                defaultChecked = false,
-            ),
-        )
-
-        /** Role enum name → short human label. */
-        val ROLE_LABELS: Map<String, String> = ROLE_OPTIONS.associate { it.value to it.label }
     }
 }
 

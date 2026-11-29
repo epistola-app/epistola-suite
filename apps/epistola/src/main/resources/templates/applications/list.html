@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Applications',
-            pageDescription='The systems that call this tenant through the REST API. An application holds the roles its API keys act with, and owns the documents it requests.',
+            pageTitle=#{ep.app.applications.applications},
+            pageDescription=#{ep.app.applications.the-systems-that-call-this-tenant},
             actions=~{::application-list-actions}
         )}"></div>
 
@@ -12,20 +12,20 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='key', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No applications</div>
-            <div class="empty-state-description">Add an application for each system that calls this tenant, then create an API key for it.</div>
+            <div class="empty-state-title" th:text="#{ep.app.applications.no-applications}">No applications</div>
+            <div class="empty-state-description" th:text="#{ep.app.applications.add-an-application-for-each-system}">Add an application for each system that calls this tenant, then create an API key for it.</div>
             <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('CREDENTIALS_MANAGE')}"
                     th:hx-get="@{/tenants/{tenantId}/applications/new(tenantId=${tenantId})}"
                     hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                     data-testid="application-create-open"
                     style="margin-top: var(--ep-space-4);">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                New application
+                <th:block th:text="#{ep.app.applications.new-application}">New application</th:block>
             </button>
         </div>
 
         <div th:if="${!#lists.isEmpty(applications)}"
-             class="ep-table-scroll" role="region" aria-label="Applications table" tabindex="0"
+             class="ep-table-scroll" role="region" aria-label="Applications table" th:aria-label="#{ep.app.applications.applications-table}" tabindex="0"
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
@@ -37,11 +37,11 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>Roles</th>
-                    <th>Documents</th>
-                    <th>Active keys</th>
-                    <th>Created</th>
+                    <th th:text="#{ep.app.applications.name}">Name</th>
+                    <th th:text="#{ep.app.applications.roles}">Roles</th>
+                    <th th:text="#{ep.app.applications.documents}">Documents</th>
+                    <th th:text="#{ep.app.applications.active-keys}">Active keys</th>
+                    <th th:text="#{ep.app.applications.created}">Created</th>
                 </tr>
             </thead>
             <tbody>
@@ -56,7 +56,7 @@
                                   th:text="${roleLabels.containsKey(role.name()) ? roleLabels.get(role.name()) : role.name()}">Viewer</span>
                         </span>
                     </td>
-                    <td th:text="${app.seesAllDocuments} ? 'Every document' : 'Only its own'">Only its own</td>
+                    <td th:text="${app.seesAllDocuments} ? #{ep.app.applications.every-document} : #{ep.app.applications.only-its-own}">Only its own</td>
                     <td th:text="${app.activeKeyCount}">1</td>
                     <td th:text="${#temporals.format(app.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${app.createdAt}"></td>
                 </tr>
@@ -88,7 +88,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="application-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New application
+            <th:block th:text="#{ep.app.applications.new-application}">New application</th:block>
         </button>
     </th:block>
 

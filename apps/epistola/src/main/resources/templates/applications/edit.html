@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The edit-application dialog (name, description and roles), rendered off ApplicationHandler:
@@ -13,7 +13,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='edit-application-dialog',
-            title='Edit application',
+            title=#{ep.app.applications.edit-application},
             closeUrl=@{/tenants/{t}/applications/{a}(t=${tenantId},a=${app.id})},
             content=~{::edit-form})}"></div>
     </th:block>
@@ -25,24 +25,24 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='edit-application-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="edit-name">Name</label>
+                <label class="ep-label" for="edit-name" th:text="#{ep.app.applications.name}">Name</label>
                 <input type="text" id="edit-name" name="name" class="ep-input"
                        required maxlength="100"
                        th:value="${formData != null ? formData.name : app.name}"
                        autofocus>
-                <span class="form-hint">Max 100 characters. Renaming changes no key and no document.</span>
+                <span class="form-hint" th:text="#{ep.app.applications.max-100-characters-renaming-changes-no}">Max 100 characters. Renaming changes no key and no document.</span>
                 <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('description')} ? 'error' : ''">
-                <label class="ep-label" for="edit-description">Description (optional)</label>
+                <label class="ep-label" for="edit-description" th:text="#{ep.app.applications.description-optional}">Description (optional)</label>
                 <input type="text" id="edit-description" name="description" class="ep-input"
                        maxlength="500"
                        th:value="${formData != null ? formData.description : app.description}">
                 <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${errors.description}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('roles')} ? 'error' : ''">
-                <label class="ep-label">Roles</label>
-                <span class="form-hint">Every API key of this application acts with these roles from the moment you save. You can add only roles you hold yourself.</span>
+                <label class="ep-label" th:text="#{ep.app.applications.roles}">Roles</label>
+                <span class="form-hint" th:text="#{ep.app.applications.every-api-key-of-this-application}">Every API key of this application acts with these roles from the moment you save. You can add only roles you hold yourself.</span>
                 <div class="ep-stack" data-testid="application-roles">
                     <label class="role-option" th:each="opt : ${roleOptions}">
                         <input type="checkbox" class="ep-checkbox" name="roles" th:value="${opt.value}"
@@ -58,8 +58,8 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="edit-application-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="edit-form-submit">Save</button>
+                    data-close-dialog="edit-application-dialog" th:text="#{ep.app.applications.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="edit-form-submit" th:text="#{ep.app.applications.save}">Save</button>
         </div>
 
         <style>
