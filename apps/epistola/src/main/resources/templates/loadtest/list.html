@@ -12,8 +12,8 @@
                 <th:block th:replace="~{epistola-web/icon :: icon(name='activity', class='ep-icon ep-icon-xl')}" />
             </div>
             <div class="empty-state-title" th:text="#{ep.app.loadtest.no-load-tests-yet}">No load tests yet</div>
-            <div class="empty-state-description" th:text="#{ep.app.loadtest.run-a-load-test-to-measure}">Run a load test to measure document generation performance.</div>
-            <div th:unless="${auth.has('DIAGNOSTICS_MANAGE')}" class="empty-state-description" th:text="#{ep.app.loadtest.starting-one-needs-a-tenant-administrator}">Starting one needs a tenant administrator: load tests are an operational tool.</div>
+            <div class="empty-state-description" th:text="#{ep.app.loadtest.run-load-test}">Run a load test to measure document generation performance.</div>
+            <div th:unless="${auth.has('DIAGNOSTICS_MANAGE')}" class="empty-state-description" th:text="#{ep.app.loadtest.starting-one-needs}">Starting one needs a tenant administrator: load tests are an operational tool.</div>
             <a th:if="${auth.has('DIAGNOSTICS_MANAGE')}" th:href="@{/tenants/{id}/load-tests/new(id=${tenantId})}" class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
                 <th:block th:text="#{ep.app.loadtest.new-load-test}">New load test</th:block>
@@ -24,8 +24,8 @@
             <thead>
                 <tr>
                     <th th:text="#{ep.app.loadtest.started}">Started</th>
-                    <th th:text="#{ep.app.loadtest.template}">Template</th>
-                    <th th:text="#{ep.app.loadtest.status}">Status</th>
+                    <th th:text="#{ep.common.template}">Template</th>
+                    <th th:text="#{ep.common.status}">Status</th>
                     <th th:text="#{ep.app.loadtest.requests}">Requests</th>
                     <th th:text="#{ep.app.loadtest.success-rate}">Success rate</th>
                     <th th:text="#{ep.app.loadtest.avg-response}">Avg response</th>

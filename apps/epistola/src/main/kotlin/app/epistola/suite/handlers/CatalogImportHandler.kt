@@ -84,7 +84,7 @@ class CatalogImportHandler(
 
         val multipartData = request.multipartData()
         val filePart = multipartData["file"]?.firstOrNull()
-            ?: return importError(request, UiText("ep.app.catalog-import-handler.no-file-provided"))
+            ?: return importError(request, UiText("ep.app.catalog-import.no-file-provided"))
 
         val zipBytes = filePart.inputStream.use { it.readAllBytes() }
         // The file's name, recorded on the release it brings as where it came from.
@@ -113,7 +113,7 @@ class CatalogImportHandler(
 
             if (result.aborted) {
                 val failed = result.results.filter { it.status == InstallStatus.FAILED }.joinToString(", ") { "${it.type}/${it.slug}" }
-                return importError(request, UiText("ep.app.catalog-import-handler.the-release-could-not-be-installed", failed))
+                return importError(request, UiText("ep.app.catalog-import.release-could-not", failed))
             }
 
             if (request.isHtmx) {
@@ -131,9 +131,9 @@ class CatalogImportHandler(
             // this instance or re-export from a current source.
             log.warn("Import blocked by catalog wire-format version reason=\"{}\"", e.message)
             val title = when (e) {
-                is CatalogSchemaTooNewException -> UiText("ep.app.catalog-import-handler.import-blocked-catalog-format-is-too-new")
-                is CatalogSchemaTooOldException -> UiText("ep.app.catalog-import-handler.import-blocked-catalog-format-is-too-old")
-                is CatalogSchemaUnknownException -> UiText("ep.app.catalog-import-handler.import-blocked-unrecognised-catalog-format")
+                is CatalogSchemaTooNewException -> UiText("ep.app.catalog-import.blocked-format-too")
+                is CatalogSchemaTooOldException -> UiText("ep.app.catalog-import.blocked-format-too-old")
+                is CatalogSchemaUnknownException -> UiText("ep.app.catalog-import.blocked-unrecognised-format")
             }
             fragmentOrPage(
                 request,
@@ -141,7 +141,7 @@ class CatalogImportHandler(
                 "import-schema-error",
                 mapOf(
                     "schemaErrorTitle" to title,
-                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import-handler.incompatible-catalog-wire-format")),
+                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.incompatible-wire-format")),
                 ),
             )
         } catch (e: ReleaseRenderingDefaultsTooNewException) {
@@ -153,8 +153,8 @@ class CatalogImportHandler(
                 "catalogs/import",
                 "import-schema-error",
                 mapOf(
-                    "schemaErrorTitle" to UiText("ep.app.catalog-import-handler.import-blocked-this-release-needs-a"),
-                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import-handler.the-release-renders-with-rendering-defaults")),
+                    "schemaErrorTitle" to UiText("ep.app.catalog-import.blocked-release-needs"),
+                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.release-renders-rendering")),
                 ),
             )
         } catch (e: CatalogNameRequiredException) {
@@ -191,7 +191,7 @@ class CatalogImportHandler(
             )
         } catch (e: Exception) {
             log.warn("Failed to import catalog from ZIP reason=\"{}\"", e.message, e)
-            importError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import-handler.failed-to-import-catalog"))
+            importError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.failed"))
         }
     }
 

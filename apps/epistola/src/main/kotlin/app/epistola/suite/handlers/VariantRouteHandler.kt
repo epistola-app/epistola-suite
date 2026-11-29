@@ -74,7 +74,7 @@ class VariantRouteHandler(
                 asVariantId()
                 newResourceKey("Variant")
             }
-            field("title", label = "ep.app.templates.title") {
+            field("title", label = "ep.common.title") {
                 required()
                 maxLength(MAX_NAME_LENGTH)
             }
@@ -156,7 +156,7 @@ class VariantRouteHandler(
             ?: return ServerResponse.badRequest().build()
 
         val form = request.form {
-            field("title", label = "ep.app.templates.title") {
+            field("title", label = "ep.common.title") {
                 required()
                 maxLength(MAX_NAME_LENGTH)
             }
@@ -203,7 +203,7 @@ class VariantRouteHandler(
         try {
             DeleteVariant(variantId = variantId, catalogVersion = request.catalogVersion()).execute()
         } catch (_: DefaultVariantDeletionException) {
-            return renderVariantsSection(request, tenantId, templateId, UiText("ep.app.templates.cannot-delete-the-default-variant"))
+            return renderVariantsSection(request, tenantId, templateId, UiText("ep.app.templates.cannot-delete-default"))
         }
 
         return renderVariantsSection(request, tenantId, templateId)

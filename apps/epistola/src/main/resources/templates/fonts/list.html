@@ -3,7 +3,7 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.fonts.fonts},
+            pageTitle=#{ep.app.fonts.fonts-text},
             actions=~{::font-list-actions}
         )}"></div>
 
@@ -23,7 +23,7 @@
                     <div class="empty-state-title" th:text="#{ep.app.fonts.no-fonts-yet}">No fonts yet</div>
                     <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.fonts.this-catalog-is-read-only-here} : #{ep.app.fonts.upload-font-families-to-use-in}">Upload font families to use in your themes and templates.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.fonts.catalog-read-only} : #{ep.app.fonts.upload-font-families}">Upload font families to use in your themes and templates.</div>
                     <button th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}" type="button" class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                             th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/fonts/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
                             hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
@@ -47,7 +47,7 @@
                                 <span th:each="v : ${font.variants}"
                                       class="badge badge-success"
                                       th:text="${v.label}"
-                                      th:title="${v.italic} ? #{ep.app.fonts.weight-italic(${v.weight})} : #{ep.app.fonts.weight-0-1(${v.weight})}"></span>
+                                      th:title="${v.italic} ? #{ep.app.fonts.weight-italic(${v.weight})} : #{ep.app.fonts.weight-text(${v.weight})}"></span>
                             </div>
                         </div>
                         <div class="asset-card-actions">
@@ -57,7 +57,7 @@
                                         class="ep-btn ep-btn-ghost ep-btn-destructive ep-btn-sm ep-btn-icon"
                                         title="Delete font" th:title="#{ep.app.fonts.delete-font}"
                                         data-confirm-title="Delete font" th:data-confirm-title="#{ep.app.fonts.delete-font}"
-                                        th:attr="data-confirm-message=#{ep.app.fonts.delete-font-0-this-removes-the(${font.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/fonts/{slug}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(font.catalogId) ?: font.catalogId.address},slug=${font.slug})}"
+                                        th:attr="data-confirm-message=#{ep.app.fonts.delete-font-removes(${font.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/fonts/{slug}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(font.catalogId) ?: font.catalogId.address},slug=${font.slug})}"
                                         data-confirm-target="#font-grid-items" data-confirm-swap="outerHTML">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
                                 </button>

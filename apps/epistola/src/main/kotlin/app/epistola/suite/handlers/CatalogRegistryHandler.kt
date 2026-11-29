@@ -90,18 +90,18 @@ class CatalogRegistryHandler(
         val namespace = request.param("namespace").orElse("")
         val catalogKey = request.param("catalogKey").orElse("")
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return installError(request, UiText("ep.app.catalog-registry-handler.choose-the-release-to-get"))
+        if (version.isEmpty()) return installError(request, UiText("ep.app.catalog-registry.choose-release-get"))
         return try {
             val result = InstallReleaseRegistryRelease(tenantKey, registry, namespace, catalogKey, version).execute()
             if (result.aborted) {
-                return installError(request, UiText("ep.app.catalog-registry-handler.was-not-installed-a-resource-in", version))
+                return installError(request, UiText("ep.app.catalog-registry.not-installed-resource", version))
             }
             request.htmx {
                 dialogSuccess("catalogs/list", "catalog-list", "/tenants/${tenantKey.value}/catalogs") { catalogListModel(tenantKey) }
                 onFullPage { redirect("/tenants/${tenantKey.value}/catalogs?saved=true") }
             }
         } catch (e: Exception) {
-            installError(request, refusal(e, UiText("ep.app.catalog-registry-handler.the-release-could-not-be-installed")))
+            installError(request, refusal(e, UiText("ep.app.catalog-registry.release-could-not")))
         }
     }
 
@@ -137,7 +137,7 @@ class CatalogRegistryHandler(
             }
         } catch (e: Exception) {
             request.htmx {
-                dialogFormError("registry-publish-error", refusal(e, UiText("ep.app.catalog-registry-handler.the-release-could-not-be-published")))
+                dialogFormError("registry-publish-error", refusal(e, UiText("ep.app.catalog-registry.release-could-not-published")))
                 onFullPage { redirect("/tenants/${tenantKey.value}/catalogs/${catalog.address}/releases/$version") }
             }
         }
@@ -161,11 +161,11 @@ class CatalogRegistryHandler(
         val namespace = request.param("namespace").orElse("").trim()
         val catalogKey = request.param("catalogKey").orElse("").trim()
         val base = mapOf("tenantId" to tenantKey, "asked" to true)
-        if (namespace.isEmpty() || catalogKey.isEmpty()) return base + ("releasesError" to UiText("ep.app.catalog-registry-handler.enter-the-catalog-s-namespace-and"))
+        if (namespace.isEmpty() || catalogKey.isEmpty()) return base + ("releasesError" to UiText("ep.app.catalog-registry.enter-catalogs-namespace"))
         return try {
             base + ("found" to ListReleaseRegistryReleases(tenantKey, registry, namespace, catalogKey).query())
         } catch (e: Exception) {
-            base + ("releasesError" to refusal(e, UiText("ep.app.catalog-registry-handler.the-registry-could-not-be-asked")))
+            base + ("releasesError" to refusal(e, UiText("ep.app.catalog-registry.could-not-asked")))
         }
     }
 
@@ -180,9 +180,9 @@ class CatalogRegistryHandler(
         is CatalogImportConflictException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
         is CatalogImportDependenciesMissingException ->
-            UiText("ep.app.catalog-registry-handler.missing-dependencies", e.missing.joinToString { "${it.catalogKey} ${it.releaseVersion}" })
+            UiText("ep.app.catalog-registry.release-needs-releases", e.missing.joinToString { "${it.catalogKey} ${it.releaseVersion}" })
 
-        is CatalogImportValidationException -> UiText("ep.app.catalog-registry-handler.archive-invalid", e.message)
+        is CatalogImportValidationException -> UiText("ep.app.catalog-registry.releases-archive-not", e.message)
 
         is CatalogSchemaException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
@@ -194,7 +194,7 @@ class CatalogRegistryHandler(
 
         else -> {
             log.warn("Catalog registry action failed action=\"{}\" reason=\"{}\"", unexpected, e.message, e)
-            UiText("ep.app.catalog-registry-handler.unexpected-with-detail", unexpected, e.message.orEmpty())
+            UiText("ep.app.catalog-registry.unexpected-detail", unexpected, e.message.orEmpty())
         }
     }
 

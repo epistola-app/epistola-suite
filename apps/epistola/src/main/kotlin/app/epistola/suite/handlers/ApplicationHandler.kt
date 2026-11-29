@@ -81,7 +81,7 @@ class ApplicationHandler(
         requirePermission(tenantKey, Permission.CREDENTIALS_MANAGE)
 
         val form = request.form {
-            field("name", label = "ep.app.applications.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -92,8 +92,8 @@ class ApplicationHandler(
         val seesAllDocuments = request.param("seesAllDocuments").map { it == "true" }.orElse(false)
 
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application-handler.select-at-least-one-role")
-        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = UiText("ep.app.application-handler.you-can-only-grant-roles-you")
+        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application.select-least-one")
+        if ((roles - grantableRoles(tenantKey)).isNotEmpty()) errors["roles"] = UiText("ep.app.application.only-grant-roles")
 
         val created = if (errors.isEmpty()) {
             try {
@@ -183,7 +183,7 @@ class ApplicationHandler(
         val application = application(request) ?: return ServerResponse.notFound().build()
 
         val form = request.form {
-            field("name", label = "ep.app.applications.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -192,7 +192,7 @@ class ApplicationHandler(
         val selectedRoleNames = request.params()["roles"].orEmpty()
         val roles = selectedRoleNames.mapNotNull { name -> runCatching { TenantRole.valueOf(name) }.getOrNull() }.toSet()
         val errors = form.errors.toMutableMap()
-        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application-handler.select-at-least-one-role")
+        if (roles.isEmpty()) errors["roles"] = UiText("ep.app.application.select-least-one")
         if (errors.isEmpty()) {
             try {
                 UpdateApplication(tenantKey, application.id, form["name"], form["description"], application.seesAllDocuments, roles).execute()
@@ -338,7 +338,7 @@ class ApplicationHandler(
         val application = application(request) ?: return ServerResponse.notFound().build()
 
         val form = request.form {
-            field("name", label = "ep.app.applications.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -348,7 +348,7 @@ class ApplicationHandler(
         val errors = form.errors.toMutableMap()
         expiry.errorOrNull()?.let { errors["expiresAt"] = it }
         if ((application.roles - grantableRoles(tenantKey)).isNotEmpty()) {
-            errors["name"] = UiText("ep.app.application-handler.this-application-acts-with-roles-you")
+            errors["name"] = UiText("ep.app.application.acts-roles-not")
         }
 
         if (errors.isNotEmpty()) {
@@ -399,7 +399,7 @@ class ApplicationHandler(
             }
             onFullPage {
                 page("applications/key-created") {
-                    "pageTitle" to translator.t("ep.app.application-handler.api-key-created-epistola")
+                    "pageTitle" to translator.t("ep.app.application.api-key-created")
                     "tenantId" to tenantKey
                     "app" to application
                     "plaintextKey" to result.plaintextKey
@@ -432,7 +432,7 @@ class ApplicationHandler(
     private fun detailUrl(tenantKey: TenantKey, id: ApplicationKey) = "/tenants/$tenantKey/applications/$id"
 
     private fun ModelBuilder.listModel(tenantKey: TenantKey) {
-        "pageTitle" to translator.t("ep.app.application-handler.applications-epistola")
+        "pageTitle" to translator.t("ep.app.application.applications-epistola")
         "tenantId" to tenantKey
         "applications" to ListApplications(tenantKey).query()
         "roleLabels" to roleLabels()
@@ -500,7 +500,7 @@ class ApplicationHandler(
         return try {
             ParsedExpiry.Ok(LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant())
         } catch (_: DateTimeParseException) {
-            ParsedExpiry.Err(UiText("ep.app.application-handler.expires-must-be-a-valid-date"))
+            ParsedExpiry.Err(UiText("ep.app.application.expires-valid-date"))
         }
     }
 
@@ -512,12 +512,12 @@ class ApplicationHandler(
      * Viewer is pre-checked so the narrowest scope is the default; administration is offered but never pre-selected.
      */
     private fun roleOptions(): List<RoleOption> = listOf(
-        RoleOption(TenantRole.CONTENT_VIEWER.name, UiText("ep.app.application-handler.viewer"), UiText("ep.app.application-handler.viewer-description"), defaultChecked = true),
-        RoleOption(TenantRole.CONTENT_AUTHOR.name, UiText("ep.app.application-handler.author"), UiText("ep.app.application-handler.author-description"), defaultChecked = false),
-        RoleOption(TenantRole.DOCUMENT_GENERATOR.name, UiText("ep.app.application-handler.generator"), UiText("ep.app.application-handler.generator-description"), defaultChecked = false),
-        RoleOption(TenantRole.DOCUMENT_READER.name, UiText("ep.app.application-handler.document-reader"), UiText("ep.app.application-handler.document-reader-description"), defaultChecked = false),
-        RoleOption(TenantRole.CONTENT_PUBLISHER.name, UiText("ep.app.application-handler.publisher"), UiText("ep.app.application-handler.publisher-description"), defaultChecked = false),
-        RoleOption(TenantRole.TENANT_ADMINISTRATOR.name, UiText("ep.app.application-handler.administrator"), UiText("ep.app.application-handler.administrator-description"), defaultChecked = false),
+        RoleOption(TenantRole.CONTENT_VIEWER.name, UiText("ep.app.application.viewer"), UiText("ep.app.application.read-only-access"), defaultChecked = true),
+        RoleOption(TenantRole.CONTENT_AUTHOR.name, UiText("ep.app.application.author"), UiText("ep.app.application.create-edit-templates"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_GENERATOR.name, UiText("ep.app.application.generator"), UiText("ep.app.application.generate-documents-read"), defaultChecked = false),
+        RoleOption(TenantRole.DOCUMENT_READER.name, UiText("ep.app.application.document-reader"), UiText("ep.app.application.read-generated-documents"), defaultChecked = false),
+        RoleOption(TenantRole.CONTENT_PUBLISHER.name, UiText("ep.app.application.publisher"), UiText("ep.app.application.release-catalogs-deploy"), defaultChecked = false),
+        RoleOption(TenantRole.TENANT_ADMINISTRATOR.name, UiText("ep.app.application.administrator"), UiText("ep.app.application.tenant-settings-integrations"), defaultChecked = false),
     )
 
     /** Role enum name to its short label. */

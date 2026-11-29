@@ -3,8 +3,8 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.applications.applications},
-            pageDescription=#{ep.app.applications.the-systems-that-call-this-tenant},
+            pageTitle=#{ep.app.applications.applications-text},
+            pageDescription=#{ep.app.applications.systems-call-tenant},
             actions=~{::application-list-actions}
         )}"></div>
 
@@ -13,7 +13,7 @@
                 <th:block th:replace="~{epistola-web/icon :: icon(name='key', class='ep-icon ep-icon-xl')}" />
             </div>
             <div class="empty-state-title" th:text="#{ep.app.applications.no-applications}">No applications</div>
-            <div class="empty-state-description" th:text="#{ep.app.applications.add-an-application-for-each-system}">Add an application for each system that calls this tenant, then create an API key for it.</div>
+            <div class="empty-state-description" th:text="#{ep.app.applications.add-application-system}">Add an application for each system that calls this tenant, then create an API key for it.</div>
             <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('CREDENTIALS_MANAGE')}"
                     th:hx-get="@{/tenants/{tenantId}/applications/new(tenantId=${tenantId})}"
                     hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
@@ -37,11 +37,11 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th th:text="#{ep.app.applications.name}">Name</th>
+                    <th th:text="#{ep.common.name}">Name</th>
                     <th th:text="#{ep.app.applications.roles}">Roles</th>
                     <th th:text="#{ep.app.applications.documents}">Documents</th>
                     <th th:text="#{ep.app.applications.active-keys}">Active keys</th>
-                    <th th:text="#{ep.app.applications.created}">Created</th>
+                    <th th:text="#{ep.common.created}">Created</th>
                 </tr>
             </thead>
             <tbody>

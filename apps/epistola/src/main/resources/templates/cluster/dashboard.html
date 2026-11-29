@@ -129,7 +129,7 @@
                Rendered as content of layout/shell (no workspace). */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.operations.cluster},
-            pageDescription=#{ep.app.operations.the-nodes-of-this-installation-and}
+            pageDescription=#{ep.app.operations.nodes-installation-scheduled}
         )}"></div>
 
         <p>
@@ -165,7 +165,7 @@
                 </div>
             </div>
 
-            <div th:if="${#lists.isEmpty(report.nodes)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-nodes-have-registered-yet}">
+            <div th:if="${#lists.isEmpty(report.nodes)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-nodes}">
                 No cluster nodes have registered yet.
             </div>
 
@@ -175,9 +175,9 @@
                 <thead>
                     <tr>
                         <th th:text="#{ep.app.operations.node-id}">Node ID</th>
-                        <th th:text="#{ep.app.operations.status}">Status</th>
+                        <th th:text="#{ep.common.status}">Status</th>
                         <th th:text="#{ep.app.operations.capabilities}">Capabilities</th>
-                        <th th:text="#{ep.app.operations.version}">Version</th>
+                        <th th:text="#{ep.common.version}">Version</th>
                         <th th:text="#{ep.app.operations.joined}">Joined</th>
                         <th th:text="#{ep.app.operations.last-seen}">Last seen</th>
                         <th></th>
@@ -226,13 +226,13 @@
                 </tbody>
             </table>
             </div>
-            <p th:if="${report.forgetWithheld}" class="text-muted" data-testid="cluster-forget-withheld" th:text="#{ep.app.operations.a-node-here-is-old-enough}">
+            <p th:if="${report.forgetWithheld}" class="text-muted" data-testid="cluster-forget-withheld" th:text="#{ep.app.operations.node-here-old}">
                 A node here is old enough to forget. Forgetting nodes is for an installation administrator.
             </p>
 
             <div class="cluster-work-section">
                 <h2 th:text="#{ep.app.operations.scheduled-tasks}">Scheduled tasks</h2>
-                <div th:if="${#lists.isEmpty(report.scheduledTasks)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-scheduled-tasks-are-registered}">
+                <div th:if="${#lists.isEmpty(report.scheduledTasks)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-scheduled}">
                     No cluster scheduled tasks are registered.
                 </div>
                 <div th:if="${!#lists.isEmpty(report.scheduledTasks)}" class="ep-table-scroll" role="region" aria-label="Scheduled tasks" th:aria-label="#{ep.app.operations.scheduled-tasks}" tabindex="0"
@@ -241,9 +241,9 @@
                     <thead>
                         <tr>
                             <th th:text="#{ep.app.operations.task}">Task</th>
-                            <th th:text="#{ep.app.operations.type}">Type</th>
+                            <th th:text="#{ep.common.type}">Type</th>
                             <th th:text="#{ep.app.operations.scope}">Scope</th>
-                            <th th:text="#{ep.app.operations.status}">Status</th>
+                            <th th:text="#{ep.common.status}">Status</th>
                             <th th:text="#{ep.app.operations.capability}">Capability</th>
                             <th th:text="#{ep.app.operations.routing-key}">Routing key</th>
                             <th th:text="#{ep.app.operations.next-due}">Next due</th>
@@ -312,7 +312,7 @@
 
             <div class="cluster-work-section">
                 <h2 th:text="#{ep.app.operations.timers}">Timers</h2>
-                <div th:if="${#lists.isEmpty(report.timers)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-timers-are-scheduled}">
+                <div th:if="${#lists.isEmpty(report.timers)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-timers}">
                     No cluster timers are scheduled.
                 </div>
                 <div th:if="${!#lists.isEmpty(report.timers)}" class="ep-table-scroll" role="region" aria-label="Timers" th:aria-label="#{ep.app.operations.timers}" tabindex="0">
@@ -320,11 +320,11 @@
                     <thead>
                         <tr>
                             <th th:text="#{ep.app.operations.timer}">Timer</th>
-                            <th th:text="#{ep.app.operations.type}">Type</th>
+                            <th th:text="#{ep.common.type}">Type</th>
                             <th th:text="#{ep.app.operations.capability}">Capability</th>
                             <th th:text="#{ep.app.operations.routing-key}">Routing key</th>
                             <th th:text="#{ep.app.operations.due}">Due</th>
-                            <th th:text="#{ep.app.operations.status}">Status</th>
+                            <th th:text="#{ep.common.status}">Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -356,7 +356,7 @@
         <!-- Outside #cluster-results too, so the refresh does not replace what a collection said. -->
         <div class="cluster-work-section" data-testid="storage-collect">
             <h2 th:text="#{ep.app.operations.stored-content}">Stored content</h2>
-            <p class="text-muted" th:text="#{ep.app.operations.release-content-nothing-points-at-any}">Release content nothing points at any more is collected every night, for every tenant, after a grace period.
+            <p class="text-muted" th:text="#{ep.app.operations.release-content-nothing}">Release content nothing points at any more is collected every night, for every tenant, after a grace period.
                 After removing many releases, collect it now.</p>
             <th:block th:if="${report.mayCollect}">
                 <button type="button" class="ep-btn ep-btn-sm"
@@ -364,7 +364,7 @@
                         hx-target="#storage-collect-result" hx-swap="outerHTML"
                         data-testid="storage-collect-now" th:text="#{ep.app.operations.collect-now}">Collect now</button>
             </th:block>
-            <p th:unless="${report.mayCollect}" class="text-muted" data-testid="storage-collect-withheld" th:text="#{ep.app.operations.collecting-it-by-hand-is-for}">
+            <p th:unless="${report.mayCollect}" class="text-muted" data-testid="storage-collect-withheld" th:text="#{ep.app.operations.collecting-hand-installation}">
                 Collecting it by hand is for an installation administrator.
             </p>
             <p th:fragment="storage-collect-result" id="storage-collect-result" class="text-muted"

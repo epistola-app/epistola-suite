@@ -18,7 +18,7 @@
                         <legend style="font-size: var(--ep-text-lg); font-weight: 600; margin-bottom: var(--ep-space-4);" th:text="#{ep.app.loadtest.template-configuration}">Template configuration</legend>
 
                         <div class="form-group">
-                            <label class="ep-label" for="templateId" th:text="#{ep.app.loadtest.template}">Template</label>
+                            <label class="ep-label" for="templateId" th:text="#{ep.common.template}">Template</label>
                             <select id="templateId" name="templateId" class="ep-select" required
                                     th:hx-get="@{/tenants/{tenantId}/load-tests/new(tenantId=${tenantId})}"
                                     hx-target="#template-options-section"
@@ -30,7 +30,7 @@
                                         th:text="${template.name} + ' (' + ${template.catalogKey} + '/' + ${template.id} + ')'">
                                 </option>
                             </select>
-                            <span class="form-hint" th:text="#{ep.app.loadtest.select-the-template-to-test}">Select the template to test</span>
+                            <span class="form-hint" th:text="#{ep.app.loadtest.select-template-test}">Select the template to test</span>
                         </div>
 
                         <div id="template-options-section">
@@ -47,13 +47,13 @@
                             <label class="ep-label" for="targetCount" th:text="#{ep.app.loadtest.target-count}">Target count</label>
                             <input type="number" id="targetCount" name="targetCount" class="ep-input"
                                    required value="100" min="1" max="10000">
-                            <span class="form-hint" th:text="#{ep.app.loadtest.number-of-documents-to-generate-1}">Number of documents to generate (1-10,000)</span>
+                            <span class="form-hint" th:text="#{ep.app.loadtest.number-documents-generate}">Number of documents to generate (1-10,000)</span>
                         </div>
                     </fieldset>
 
                     <div class="form-actions">
                         <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.loadtest.start-load-test}">Start load test</button>
-                        <a th:href="@{/tenants/{id}/load-tests(id=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.app.loadtest.cancel}">Cancel</a>
+                        <a th:href="@{/tenants/{id}/load-tests(id=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -65,7 +65,7 @@
             </div>
             <div class="detail-section-body" style="font-size: var(--ep-text-sm); color: var(--ep-muted-foreground);">
                 <ul class="ep-stack" style="margin: 0; padding-left: var(--ep-space-4);">
-                    <li><strong th:text="#{ep.app.loadtest.target-count-2}">Target count:</strong> <th:block th:text="#{ep.app.loadtest.target-count-help}">Number of documents to generate in the test</th:block></li>
+                    <li><strong th:text="#{ep.app.loadtest.target-count-text}">Target count:</strong> <th:block th:text="#{ep.app.loadtest.target-count-help}">Number of documents to generate in the test</th:block></li>
                     <li><strong th:text="#{ep.app.loadtest.batch-submission}">Batch submission:</strong> <th:block th:text="#{ep.app.loadtest.batch-help}">All documents are submitted as a single batch for efficient processing</th:block></li>
                     <li><strong th:text="#{ep.app.loadtest.metrics-collected}">Metrics collected:</strong> <th:block th:text="#{ep.app.loadtest.metrics-help}">Response times (avg, min, max, p50, p95, p99), requests/sec, success rate</th:block></li>
                     <li><strong th:text="#{ep.app.loadtest.document-retention}">Document retention:</strong> <th:block th:text="#{ep.app.loadtest.retention-help}">Generated documents follow standard retention policy (30 days by default)</th:block></li>
@@ -90,7 +90,7 @@
             <select id="environmentId" name="environmentId" class="ep-select" disabled>
                 <option value="" th:text="#{ep.app.loadtest.select-a-template-first}">Select a template first...</option>
             </select>
-            <span class="form-hint" th:text="#{ep.app.loadtest.renders-the-release-this-environment-serves}">Renders the release this environment serves</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.renders-release-environment}">Renders the release this environment serves</span>
         </div>
 
         <fieldset style="border: none; padding: 0; margin: 0;">
@@ -99,8 +99,8 @@
                 <label class="ep-label" for="testData" th:text="#{ep.app.loadtest.json-data}">JSON data</label>
                 <textarea id="testData" name="testData" class="ep-textarea" required
                           rows="6" style="font-family: monospace;"
-                          placeholder="Select a template to load data examples..." th:placeholder="#{ep.app.loadtest.select-a-template-to-load-data}"></textarea>
-                <span class="form-hint" th:text="#{ep.app.loadtest.select-a-template-to-load-data-2}">Select a template to load data examples, or enter JSON manually</span>
+                          placeholder="Select a template to load data examples..." th:placeholder="#{ep.app.loadtest.select-template-load}"></textarea>
+                <span class="form-hint" th:text="#{ep.app.loadtest.select-template-load-data}">Select a template to load data examples, or enter JSON manually</span>
             </div>
         </fieldset>
     </th:block>
@@ -138,7 +138,7 @@
                         th:selected="${#strings.toString(env.id) == selectedEnvironmentId}">
                 </option>
             </select>
-            <span class="form-hint" th:text="#{ep.app.loadtest.renders-the-release-this-environment-serves-2}">Renders the release this environment serves, or the catalog's latest release without one</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.renders-release-environment-serves}">Renders the release this environment serves, or the catalog's latest release without one</span>
         </div>
 
         <fieldset style="border: none; padding: 0; margin: 0;">
@@ -160,7 +160,7 @@
                                 th:selected="${example.id == selectedExampleId}">
                         </option>
                     </select>
-                    <span class="form-hint" th:text="#{ep.app.loadtest.select-a-pre-defined-data-example}">Select a pre-defined data example to use as test data</span>
+                    <span class="form-hint" th:text="#{ep.app.loadtest.select-pre-defined}">Select a pre-defined data example to use as test data</span>
                 </div>
                 <div class="form-group">
                     <label class="ep-label" for="testData" th:text="#{ep.app.loadtest.json-data}">JSON data</label>
@@ -168,8 +168,8 @@
                               rows="10" style="font-family: monospace;"
                               th:readonly="${!#strings.isEmpty(selectedExampleId)}"
                               th:text="${testData}"></textarea>
-                    <span class="form-hint" th:if="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.select-a-data-example-above-or}">Select a data example above, or enter JSON manually</span>
-                    <span class="form-hint" th:unless="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.pre-filled-from-selected-data-example}">Pre-filled from selected data example (read-only)</span>
+                    <span class="form-hint" th:if="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.select-data-example}">Select a data example above, or enter JSON manually</span>
+                    <span class="form-hint" th:unless="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.pre-filled-selected}">Pre-filled from selected data example (read-only)</span>
                 </div>
             </th:block>
 
@@ -180,7 +180,7 @@
                     <textarea id="testData" name="testData" class="ep-textarea" required
                               rows="10" style="font-family: monospace;"
                               placeholder="Enter JSON test data..." th:placeholder="#{ep.app.loadtest.enter-json-test-data}"></textarea>
-                    <span class="form-hint" th:text="#{ep.app.loadtest.this-template-has-no-data-examples}">This template has no data examples. Enter JSON test data manually.</span>
+                    <span class="form-hint" th:text="#{ep.app.loadtest.template-no-data}">This template has no data examples. Enter JSON test data manually.</span>
                 </div>
             </th:block>
         </fieldset>

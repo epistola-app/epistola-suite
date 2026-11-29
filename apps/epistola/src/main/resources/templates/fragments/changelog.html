@@ -46,7 +46,7 @@
                     </select>
                 </label>
                 <label class="changelog-filter-field">
-                    <span class="changelog-filter-label" th:text="#{ep.app.changelog.type}">Type</span>
+                    <span class="changelog-filter-label" th:text="#{ep.common.type}">Type</span>
                     <select name="type" th:aria-label="#{ep.app.changelog.type.filter}" aria-label="Filter by type">
                         <option value="all" th:selected="${selectedType == 'all'}" th:text="#{ep.app.changelog.type.all}">All types</option>
                         <option th:each="t : ${availableTypes}" th:value="${t}" th:text="${t}"

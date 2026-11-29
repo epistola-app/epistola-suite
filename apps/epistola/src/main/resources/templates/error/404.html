@@ -14,10 +14,10 @@
             <th:block th:replace="~{epistola-web/icon :: icon(name='search', class='ep-icon')}" />
         </div>
         <h1 id="not-found-title" th:text="${catalogSection != null} ? #{ep.app.errors.not-in-release} : #{ep.app.errors.page-not-found}">Page not found</h1>
-        <p th:if="${catalogSection != null}" data-testid="not-found-in-version" th:text="#{ep.app.errors.this-release-of-the-catalog-doesn}">
+        <p th:if="${catalogSection != null}" data-testid="not-found-in-version" th:text="#{ep.app.errors.release-catalog-doesn}">
             This release of the catalog doesn’t have it. It may be in another release, or have been deleted.
         </p>
-        <p th:unless="${catalogSection != null}" th:text="#{ep.app.errors.the-page-you-re-looking-for}">
+        <p th:unless="${catalogSection != null}" th:text="#{ep.app.errors.page-re-looking}">
             The page you’re looking for doesn’t exist, may have moved, or is no longer available.
         </p>
         <div th:if="${catalogSection != null}" class="not-found-actions">

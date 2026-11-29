@@ -46,9 +46,9 @@
                 <input type="text" id="slug" name="slug" class="ep-input"
                        required pattern="^[a-z0-9]+(-[a-z0-9]+)*$"
                        minlength="3" maxlength="50"
-                       placeholder="languages" th:placeholder="#{ep.app.codelists.languages-2}"
+                       placeholder="languages" th:placeholder="#{ep.app.codelists.languages-text}"
                        th:value="${formData?.slug}">
-                <span class="form-hint" th:text="#{ep.app.codelists.3-64-characters-lowercase-letters-numbers}">3-64 characters, lowercase letters, numbers, and hyphens.</span>
+                <span class="form-hint" th:text="#{ep.app.codelists.characters-lowercase-letters}">3-64 characters, lowercase letters, numbers, and hyphens.</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
 
@@ -59,7 +59,7 @@
             </div>
 
             <fieldset class="form-group" style="border: 0; padding: 0; margin: 0 0 var(--ep-space-4);">
-                <legend class="ep-label" th:text="#{ep.app.codelists.source}">Source</legend>
+                <legend class="ep-label" th:text="#{ep.common.source}">Source</legend>
                 <div class="source-radio-group">
                     <label>
                         <input type="radio" name="sourceType" value="INLINE"
@@ -71,7 +71,7 @@
                         <input type="radio" name="sourceType" value="URL"
                                th:checked="${formData?.sourceType == 'URL'}"
                                data-source-type="URL">
-                        <th:block th:text="#{ep.app.codelists.url-fetch-from-https-endpoint-refresh}">URL — fetch from https endpoint, refresh on demand</th:block>
+                        <th:block th:text="#{ep.app.codelists.url-fetch-https}">URL — fetch from https endpoint, refresh on demand</th:block>
                     </label>
                 </div>
             </fieldset>
@@ -104,9 +104,9 @@
                  th:classappend="${errors?.containsKey('sourceUrl')} ? 'error' : ''">
                 <label class="ep-label" for="sourceUrl" th:text="#{ep.app.codelists.source-url}">Source URL</label>
                 <input maxlength="2000" type="url" id="sourceUrl" name="sourceUrl" class="ep-input"
-                       placeholder="https://example.com/regions.json" th:placeholder="#{ep.app.codelists.https-example-com-regions-json}"
+                       placeholder="https://example.com/regions.json" th:placeholder="#{ep.app.codelists.https-example-com}"
                        th:value="${formData?.sourceUrl}">
-                <span class="form-hint" th:text="#{ep.app.codelists.expected-payload-json-array-of-code}">Expected payload: JSON array of {code, label, sortOrder?, hidden?} objects.</span>
+                <span class="form-hint" th:text="#{ep.app.codelists.expected-payload-json}">Expected payload: JSON array of {code, label, sortOrder?, hidden?} objects.</span>
                 <span class="form-error" th:if="${errors?.containsKey('sourceUrl')}" th:text="${#text.of(errors.sourceUrl)}"></span>
             </div>
 
@@ -122,7 +122,7 @@
                 </div>
                 <table class="ep-table" id="entries-table">
                     <thead>
-                        <tr><th th:text="#{ep.app.codelists.code}">Code</th><th th:text="#{ep.app.codelists.label}">Label</th><th></th></tr>
+                        <tr><th th:text="#{ep.app.codelists.code}">Code</th><th th:text="#{ep.common.label}">Label</th><th></th></tr>
                     </thead>
                     <tbody id="entries-tbody">
                         <!-- Rows injected by pages/asset-forms.js -->
@@ -137,7 +137,7 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-code-list-dialog" th:text="#{ep.app.codelists.cancel}">Cancel</button>
+                    data-close-dialog="create-code-list-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.codelists.create-code-list}">Create code list</button>
         </div>
     </form>

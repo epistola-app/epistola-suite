@@ -26,7 +26,7 @@
                     <th:block th:replace="~{epistola-web/icon :: icon(name='globe', class='ep-icon ep-icon-xl')}" />
                 </div>
                 <div class="empty-state-title" th:text="#{ep.app.operations.no-environments-yet}">No environments yet</div>
-                <div class="empty-state-description" th:text="#{ep.app.operations.create-environments-to-control-which-catalog}">Create environments to control which catalog release each one serves.</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.create-environments-control}">Create environments to control which catalog release each one serves.</div>
                 <button th:if="${auth.has('TENANT_SETTINGS')}" type="button"
                         class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                         th:hx-get="@{/tenants/{tenantId}/environments/new(tenantId=${tenantId})}"
@@ -56,9 +56,9 @@
                 </colgroup>
                 <thead th:if="${!#lists.isEmpty(environments)}">
                     <tr>
-                        <th th:text="#{ep.app.operations.name}">Name</th>
+                        <th th:text="#{ep.common.name}">Name</th>
                         <th th:text="#{ep.app.operations.id}">ID</th>
-                        <th th:text="#{ep.app.operations.created}">Created</th>
+                        <th th:text="#{ep.common.created}">Created</th>
                         <th th:if="${auth.has('TENANT_SETTINGS')}"></th>
                     </tr>
                 </thead>
@@ -83,7 +83,7 @@
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-confirm-title="Delete environment" th:data-confirm-title="#{ep.app.operations.delete-environment}"
                                         th:attr="data-confirm-message=#{ep.app.operations.delete-environment-confirm(${env.name})},data-confirm-url=@{/tenants/{tenantId}/environments/{environmentId}/delete(tenantId=${tenantId},environmentId=${env.id})}"
-                                        data-confirm-target="#environment-list" data-confirm-swap="outerHTML" th:text="#{ep.app.operations.delete}">Delete</button>
+                                        data-confirm-target="#environment-list" data-confirm-swap="outerHTML" th:text="#{ep.common.delete}">Delete</button>
                             </td>
                         </tr>
                     </th:block>

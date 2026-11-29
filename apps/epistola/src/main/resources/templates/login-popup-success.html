@@ -13,7 +13,7 @@
                 <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon ep-icon-xl')}" />
             </div>
             <p style="font-weight: 500; margin-bottom: var(--ep-space-2);" th:text="#{ep.app.errors.login-successful}">Login successful!</p>
-            <p class="close-notice" style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);" th:attr="data-close-text=#{ep.app.js.popup-close}" th:text="#{ep.app.errors.this-window-will-close-automatically}">
+            <p class="close-notice" style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);" th:attr="data-close-text=#{ep.app.js.popup-close}" th:text="#{ep.app.errors.window-close-automatically}">
                 This window will close automatically...
             </p>
         </div>

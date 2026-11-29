@@ -118,7 +118,7 @@ class TenantAuthoritiesHandler(
     ): ServerResponse {
         val authorities = GetTenantAuthorities(tenantKey).query()
         return ServerResponse.status(status).page("authorities") {
-            "pageTitle" to translator.t("ep.app.authorities-handler.authorities-namespaces-epistola")
+            "pageTitle" to translator.t("ep.app.authorities.namespaces-epistola")
             "activeNavSection" to "authorities"
             sectionModel(tenantKey, authorities)
             dialogModel(tenantKey, authorities)

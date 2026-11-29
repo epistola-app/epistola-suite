@@ -127,9 +127,9 @@ class TemplateGenerationHandler(
         val variant = form.getVariantId("variant")?.takeIf { key -> choices.variants.any { it.id == key } }
         val outcome = when {
             form.hasErrors() -> Refused(form)
-            target == null -> Refused(form.withError("target", UiText("ep.app.generation-handler.choose-where-to-generate-from")))
-            variant == null -> Refused(form.withError("variant", UiText("ep.app.generation-handler.choose-a-variant-of-this-template")))
-            data == null -> Refused(form.withError("data", UiText("ep.app.generation-handler.enter-the-data-as-a-json")))
+            target == null -> Refused(form.withError("target", UiText("ep.app.generation.choose-where-generate")))
+            variant == null -> Refused(form.withError("variant", UiText("ep.app.generation.choose-variant-template")))
+            data == null -> Refused(form.withError("data", UiText("ep.app.generation.enter-data-json")))
             else -> start(ctx, catalog, choices, form, target, variant, data)
         }
 
@@ -258,7 +258,7 @@ class TemplateGenerationHandler(
             .distinctBy { it.environmentKey }
             .map { GenerateChoices.Target("$ENVIRONMENT${it.environmentKey.value}", UiText.verbatim(it.environmentKey.value), it.version, it.environmentKey, it.draftName) }
         val latest = ctx.draftBar?.latestPublished
-        val targets = listOfNotNull(latest?.let { GenerateChoices.Target(LATEST, UiText("ep.app.generation-handler.latest-release"), it) }) + environments
+        val targets = listOfNotNull(latest?.let { GenerateChoices.Target(LATEST, UiText("ep.app.generation.latest-release"), it) }) + environments
         val variants = GetVariantSummaries(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()
         val formsAvailable = interactiveProperties.publicBaseUrl != null &&
             ResolveFeatureToggles(ctx.templateId.tenantKey).query()[KnownFeatures.INTERACTIVE_GENERATION] == true
@@ -315,9 +315,9 @@ class TemplateGenerationHandler(
         val TOKEN_GRACE: Duration = Duration.ofDays(1)
 
         val TRIGGERS = listOf(
-            GenerateChoices.Trigger("", UiText("ep.app.generation-handler.no-generate-straight-away")),
-            GenerateChoices.Trigger(InteractiveTrigger.INCOMPLETE.name, UiText("ep.app.generation-handler.when-data-is-missing-or-invalid")),
-            GenerateChoices.Trigger(InteractiveTrigger.ALWAYS.name, UiText("ep.app.generation-handler.always")),
+            GenerateChoices.Trigger("", UiText("ep.app.generation.no-generate-straight")),
+            GenerateChoices.Trigger(InteractiveTrigger.INCOMPLETE.name, UiText("ep.app.generation.when-data-missing")),
+            GenerateChoices.Trigger(InteractiveTrigger.ALWAYS.name, UiText("ep.common.always")),
         )
     }
 }

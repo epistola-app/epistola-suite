@@ -120,7 +120,7 @@ class EnvironmentHandler(
                 asEnvironmentId()
                 newResourceKey("Environment")
             }
-            field("name", label = "ep.app.operations.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }

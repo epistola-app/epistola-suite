@@ -19,7 +19,7 @@
                         <th:block th:replace="~{epistola-web/icon :: icon(name='database', class='ep-icon ep-icon-xl')}" />
                     </div>
                     <div class="empty-state-title" th:text="#{ep.app.templates.start-with-the-data}">Start with the data</div>
-                    <div class="empty-state-description" th:text="#{ep.app.templates.describe-what-your-application-sends-such}">
+                    <div class="empty-state-description" th:text="#{ep.app.templates.describe-what-application}">
                         Describe what your application sends, such as a name, an address or the lines of an
                         invoice. The editor then offers those fields as you write, and the preview fills them in
                         from your examples.
@@ -40,7 +40,7 @@
                 <div class="detail-section-body">
                     <th:block th:if="${!#lists.isEmpty(schemaFields)}">
                         <table class="ep-table" style="font-size: var(--ep-text-sm); width: 100%;">
-                            <thead><tr><th th:text="#{ep.app.templates.field}">Field</th><th th:text="#{ep.app.templates.type}">Type</th><th th:text="#{ep.app.templates.required}">Required</th><th th:text="#{ep.app.templates.description}">Description</th></tr></thead>
+                            <thead><tr><th th:text="#{ep.app.templates.field}">Field</th><th th:text="#{ep.common.type}">Type</th><th th:text="#{ep.app.templates.required}">Required</th><th th:text="#{ep.common.form.description}">Description</th></tr></thead>
                             <tbody>
                                 <tr th:each="field : ${schemaFields}">
                                     <td>
@@ -60,7 +60,7 @@
                         <p class="text-muted" style="text-align: center; padding: var(--ep-space-4);">
                             <th:block th:text="#{ep.app.templates.no-schema-defined-yet}">No schema defined yet.</th:block>
                             <th:block th:if="${editable}">
-                                <th:block th:text="#{ep.app.templates.click}">Click</th:block> <strong th:text="#{ep.app.templates.edit}">Edit</strong> <th:block th:text="#{ep.app.templates.above-define}">above to define one.</th:block>
+                                <th:block th:text="#{ep.app.templates.click}">Click</th:block> <strong th:text="#{ep.common.edit}">Edit</strong> <th:block th:text="#{ep.app.templates.above-define}">above to define one.</th:block>
                             </th:block>
                         </p>
                     </th:block>

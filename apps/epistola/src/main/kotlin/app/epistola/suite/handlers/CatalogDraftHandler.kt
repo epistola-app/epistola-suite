@@ -94,14 +94,14 @@ class CatalogDraftHandler(
             onFullPage { redirect(CatalogPages.browse(tenantId, segment)) }
         }
 
-        if (form.hasErrors()) return refused("name", UiText("ep.app.draft-handler.a-name-is-at-most-characters", FieldLimits.MAX_NAME_LENGTH))
+        if (form.hasErrors()) return refused("name", UiText("ep.app.draft.name-most-characters", FieldLimits.MAX_NAME_LENGTH))
         val from = form.formData["from"]?.trim()?.ifBlank { null }
         val created = try {
             CreateCatalogDraft(segment.catalogIn(tenantId.key), form.formData["name"].orEmpty(), from).execute()
         } catch (e: CatalogDraftNameInUseException) {
-            return refused("name", UiText("ep.app.draft-handler.other-work-is-called-that-already"))
+            return refused("name", UiText("ep.app.draft.other-work-called"))
         } catch (e: CatalogReleaseNotFoundException) {
-            return refused("from", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft-handler.there-is-no-such-release-or"))
+            return refused("from", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft.there-no-such"))
         } catch (e: ValidationException) {
             return refused(if (e.field == "from") "from" else "name", UiText.error(e))
         }
@@ -133,7 +133,7 @@ class CatalogDraftHandler(
             }
             redirect(back)
         } catch (e: CatalogReleaseHeldException) {
-            catalogs.browseWithError(request, segment, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft-handler.the-draft-cannot-be-discarded"))
+            catalogs.browseWithError(request, segment, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.draft.cannot-discarded"))
         }
     }
 

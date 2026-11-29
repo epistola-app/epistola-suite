@@ -21,7 +21,7 @@
         </div>
         <div class="detail-section-body">
             <p th:if="${group.items.isEmpty()}" class="text-muted" style="margin: 0;">
-                <th:block th:text="#{ep.app.catalog-pages.no-templates-yet}">No templates yet.</th:block><th:block th:unless="${group.mayCreate}" th:text="#{ep.app.catalog-pages.adding-one-needs-a-role-that}"> Adding one needs a role that may edit templates.</th:block>
+                <th:block th:text="#{ep.app.catalog-pages.no-templates-yet}">No templates yet.</th:block><th:block th:unless="${group.mayCreate}" th:text="#{ep.app.catalog-pages.adding-one-needs}"> Adding one needs a role that may edit templates.</th:block>
             </p>
             <div th:each="item : ${group.items}" class="ep-row" data-testid="catalog-contents-item" th:attr="data-slug=${item.slug}"
                  style="justify-content: space-between; align-items: center; gap: var(--ep-space-3); padding: var(--ep-space-2) 0; border-bottom: 1px solid var(--ep-border-color);">
@@ -40,7 +40,7 @@
     <div th:fragment="parts" class="ep-panel detail-section" data-testid="catalog-contents"
          th:with="parts=${contents.parts}">
         <div class="detail-section-header">
-            <h2 th:text="#{ep.app.catalog-pages.themes-stencils-and-other-parts}">Themes, stencils and other parts</h2>
+            <h2 th:text="#{ep.app.catalog-pages.themes-stencils-other}">Themes, stencils and other parts</h2>
         </div>
         <div class="detail-section-body">
             <div th:each="group : ${parts.filled}" data-testid="catalog-contents-group" th:attr="data-type=${group.type}" class="ep-row"
@@ -53,8 +53,8 @@
                             data-testid="catalog-contents-item" th:attr="data-slug=${item.slug}">Brand</a><span
                             th:if="${item.change != null}" class="badge badge-outline" style="margin-left: var(--ep-space-1);" th:text="${item.change}">New</span><button
                             th:if="${count > 0}" type="button" class="badge badge-default" style="cursor: pointer; border: none; margin-left: var(--ep-space-1);"
-                            th:title="#{ep.app.catalog-pages.used-in-0-places(${count})}"
-                            th:text="#{ep.app.catalog-pages.used-0(${count})}"
+                            th:title="#{ep.app.catalog-pages.used-places(${count})}"
+                            th:text="#{ep.app.catalog-pages.used(${count})}"
                             th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/usages(tenantId=${tenantId},catalogId=${catalogId},type=${item.type},slug=${item.slug})}"
                             hx-target="#usage-detail-body" hx-swap="innerHTML"
                             data-open-dialog="usage-detail-dialog">used 2×</button><th:block th:unless="${stat.last}">, </th:block></th:block>
@@ -72,10 +72,10 @@
             </div>
             <p th:unless="${parts.withheldLabels.isEmpty()}" class="form-hint" style="margin-bottom: 0;"
                data-testid="catalog-contents-new-withheld"
-               th:text="#{ep.app.catalog-pages.adding-0-needs-a-role-that(${#text.list(parts.withheldLabels, ', ')})}">Adding code lists needs a role that may edit them.</p>
+               th:text="#{ep.app.catalog-pages.adding-needs-role(${#text.list(parts.withheldLabels, ', ')})}">Adding code lists needs a role that may edit them.</p>
             <p th:if="${readiness.borrowing.catalogs.isEmpty() and !readiness.borrowing.others.isEmpty()}" class="form-hint" style="margin-bottom: 0;"
                data-testid="catalog-borrowed-others">
-                <th:block th:text="#{ep.app.catalog-pages.themes-stencils-images-fonts-and-code}">Themes, stencils, images, fonts and code lists of other catalogs can be used too:</th:block>
+                <th:block th:text="#{ep.app.catalog-pages.themes-stencils-images}">Themes, stencils, images, fonts and code lists of other catalogs can be used too:</th:block>
                 <th:block th:each="other, stat : ${readiness.borrowing.others}"><a th:href="@{/tenants/{t}/catalogs/{c}/browse(t=${tenantId},c=${other.address})}"
                        th:text="${other.name}">Forms</a><th:block th:unless="${stat.last}">, </th:block></th:block>.
             </p>
@@ -99,13 +99,13 @@
         </div>
         <div class="detail-section-body">
             <p th:if="${readiness.borrowing.catalogs.isEmpty()}" class="text-muted" data-testid="catalog-uses-none"
-               th:text="#{ep.app.catalog-pages.0-depends-on-no-other-catalog(${catalog.name})}">Letters depends on no other catalog yet.</p>
-            <p th:if="${dependenciesWithheld}" class="form-hint" data-testid="catalog-dependencies-edit-withheld" th:text="#{ep.app.catalog-pages.changing-dependencies-needs-the-content-author}">Changing dependencies needs the content author role.</p>
+               th:text="#{ep.app.catalog-pages.depends-no-other(${catalog.name})}">Letters depends on no other catalog yet.</p>
+            <p th:if="${dependenciesWithheld}" class="form-hint" data-testid="catalog-dependencies-edit-withheld" th:text="#{ep.app.catalog-pages.changing-dependencies-needs}">Changing dependencies needs the content author role.</p>
             <table th:unless="${readiness.borrowing.catalogs.isEmpty()}" class="ep-table">
                 <thead>
                     <!--/* "Named in content as" as on the draft's Dependencies table (ADR 0034): what a
                            reference into the catalog names, its alias. Here always its key. */-->
-                    <tr><th th:text="#{ep.app.catalog-pages.catalog}">Catalog</th><th title="What the templates, themes and stencils of this catalog call it" th:title="#{ep.app.catalog-pages.what-the-templates-themes-and-stencils}" th:text="#{ep.app.catalog-pages.named-in-content-as}">Named in content as</th><th th:text="#{ep.app.catalog-pages.used-here}">Used here</th><th th:text="#{ep.app.catalog-pages.release}">Release</th></tr>
+                    <tr><th th:text="#{ep.common.catalog}">Catalog</th><th title="What the templates, themes and stencils of this catalog call it" th:title="#{ep.app.catalog-pages.what-templates-themes}" th:text="#{ep.app.catalog-pages.named-in-content-as}">Named in content as</th><th th:text="#{ep.app.catalog-pages.used-here}">Used here</th><th th:text="#{ep.app.catalog-pages.release}">Release</th></tr>
                 </thead>
                 <tbody>
                     <tr th:each="borrowed : ${readiness.borrowing.catalogs}" data-testid="catalog-borrowed-catalog" th:attr="data-catalog=${borrowed.catalogKey}">
@@ -119,15 +119,15 @@
                         <td>
                             <span th:if="${borrowed.release != null}" th:text="'v' + ${borrowed.release}">v1.0.0</span>
                             <span th:if="${borrowed.draftName != null}" data-testid="catalog-borrowed-draft"
-                                  th:text="#{ep.app.catalog-pages.0-as-it-is-now(${borrowed.draftName})}">Next release, as it is now</span>
+                                  th:text="#{ep.app.catalog-pages.now(${borrowed.draftName})}">Next release, as it is now</span>
                             <span th:unless="${borrowed.declared}" class="badge badge-warning" data-testid="catalog-borrowed-undeclared" th:text="#{ep.app.catalog-pages.not-a-dependency}">not a dependency</span>
                             <div th:if="${borrowed.publishAlong}" class="form-hint" data-testid="catalog-borrowed-along"
-                                 th:text="#{ep.app.catalog-pages.not-published-yet-publishing-here-publishes(${borrowed.name},${borrowed.nextNumber})}">Not published yet: publishing here publishes Shared too.</div>
+                                 th:text="#{ep.app.catalog-pages.not-published-yet-publishing(${borrowed.name},${borrowed.nextNumber})}">Not published yet: publishing here publishes Shared too.</div>
                             <!--/* A newer version is judged by what is used here, not by its number. */-->
                             <div th:if="${borrowed.newerFits != null}" class="form-hint" data-testid="catalog-borrowed-newer-fits"
-                                 th:text="#{ep.app.catalog-pages.v-0-is-published-and-fits(${borrowed.newerFits})}">v1.0.1 is published and fits.</div>
+                                 th:text="#{ep.app.catalog-pages.published-fits-what(${borrowed.newerFits})}">v1.0.1 is published and fits.</div>
                             <div th:if="${borrowed.newerDoesNotFit != null}" class="form-hint" data-testid="catalog-borrowed-newer-breaks">
-                                <span th:text="#{ep.app.catalog-pages.v-0-is-published-but-does(${borrowed.newerDoesNotFit},${borrowed.release})}">v2.0.0 does not fit:</span>
+                                <span th:text="#{ep.app.catalog-pages.published-not-fit(${borrowed.newerDoesNotFit},${borrowed.release})}">v2.0.0 does not fit:</span>
                                 <ul style="margin: var(--ep-space-1) 0 0; padding-left: var(--ep-space-4);">
                                     <li th:each="b : ${borrowed.newerBreaks}" th:text="${b.name ?: b.key} + ': ' + ${b.reason}">Footer: placeholder 'body' removed</li>
                                 </ul>
@@ -138,7 +138,7 @@
             </table>
             <p th:unless="${readiness.borrowing.others.isEmpty()}" class="form-hint" style="margin-bottom: 0;" data-testid="catalog-borrowed-others">
                 <th:block th:text="#{ep.app.catalog-pages.also-in-this-tenant}">Also in this tenant:</th:block> <th:block th:each="other, stat : ${readiness.borrowing.others}"><a th:href="@{/tenants/{t}/catalogs/{c}/browse(t=${tenantId},c=${other.address})}"
-                       th:text="${other.name}">Forms</a><th:block th:unless="${stat.last}">, </th:block></th:block><th:block th:text="#{ep.app.catalog-pages.their-themes-stencils-images-fonts-and}">. Their themes, stencils, images, fonts and code lists can be picked in the editor; publishing records the catalog it came from.</th:block>
+                       th:text="${other.name}">Forms</a><th:block th:unless="${stat.last}">, </th:block></th:block><th:block th:text="#{ep.app.catalog-pages.their-themes-stencils}">. Their themes, stencils, images, fonts and code lists can be picked in the editor; publishing records the catalog it came from.</th:block>
             </p>
         </div>
     </div>
@@ -176,17 +176,17 @@
                     <thead>
                         <tr>
                             <th th:text="#{ep.app.catalog-pages.type}">Type</th>
-                            <th th:text="#{ep.app.catalog-pages.name}">Name</th>
+                            <th th:text="#{ep.common.name}">Name</th>
                             <th th:text="#{ep.app.catalog-pages.slug}">Slug</th>
                             <th th:text="#{ep.app.catalog-pages.used-by}">Used by</th>
-                            <th th:if="${catalog.hasSource}" th:text="#{ep.app.catalog-pages.status}">Status</th>
+                            <th th:if="${catalog.hasSource}" th:text="#{ep.common.status}">Status</th>
                         </tr>
                     </thead>
                     <tbody id="resource-table" th:fragment="resource-rows">
                         <tr th:each="resource : ${resources}">
                             <!--/* Wraps: an image can carry a second badge (presentation), which a single line cut to "…". */-->
                             <td class="cell-wrap">
-                                <span th:if="${resource.type == 'template'}" class="badge badge-info" th:text="#{ep.app.catalog-pages.template}">template</span>
+                                <span th:if="${resource.type == 'template'}" class="badge badge-info" th:text="#{ep.common.template}">template</span>
                                 <span th:if="${resource.type == 'theme'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.theme}">theme</span>
                                 <span th:if="${resource.type == 'stencil'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.stencil}">stencil</span>
                                 <span th:if="${resource.type == 'attribute'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.attribute}">attribute</span>
@@ -194,7 +194,7 @@
                                 <span th:if="${resource.type == 'codeList'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.code-list}">code list</span>
                                 <span th:if="${resource.type == 'font'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.font}">font</span>
                                 <span th:if="${resource.type == 'image' and catalog.catalogMetadata.presentation != null and (resource.slug == catalog.catalogMetadata.presentation.iconImageKey or catalog.catalogMetadata.presentation.imageKeys.contains(resource.slug))}"
-                                      class="badge badge-info" title="Used in the catalog presentation" th:title="#{ep.app.catalog-pages.used-in-the-catalog-presentation}" th:text="#{ep.app.catalog-pages.presentation}">presentation</span>
+                                      class="badge badge-info" title="Used in the catalog presentation" th:title="#{ep.app.catalog-pages.used-presentation}" th:text="#{ep.app.catalog-pages.presentation}">presentation</span>
                             </td>
                             <td th:title="${resource.name}">
                                 <!-- Without a source: link to detail page for templates/themes/stencils -->
@@ -228,7 +228,7 @@
                                        th:text="${resource.name}"
                                        target="_blank" rel="noopener noreferrer"
                                        hx-boost="false"
-                                       th:title="#{ep.app.catalog-pages.view-0-on-epistola-exchange(${resource.name})}"></a>
+                                       th:title="#{ep.app.catalog-pages.view-epistola-exchange(${resource.name})}"></a>
                                     <span th:if="${exchangeCatalogUrl == null}" th:text="${resource.name}"></span>
                                 </th:block>
                                 <div th:if="${!#strings.isEmpty(resource.description)}" class="text-muted text-xs"
@@ -265,7 +265,7 @@
 
         <div class="ep-panel detail-section" th:if="${resources.isEmpty()}">
             <div class="card-content">
-                <p class="text-muted" th:text="#{ep.app.catalog-pages.this-catalog-has-no-resources}">This catalog has no resources.</p>
+                <p class="text-muted" th:text="#{ep.app.catalog-pages.no-resources}">This catalog has no resources.</p>
             </div>
         </div>
     </th:block>
@@ -279,7 +279,7 @@
                         <span th:unless="${catalogEditing.editable(catalog.id)}" class="badge badge-default" data-testid="catalog-details-read-only"
                               th:text="${#labels.of(catalogEditing.reason(catalog.id))}">Supplied by Epistola</span>
                     </div>
-                    <p class="text-muted text-sm" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalog-pages.identity-discovery-presentation-and-usage-terms}">Identity, discovery, presentation, and usage terms.</p>
+                    <p class="text-muted text-sm" style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalog-pages.identity-discovery-presentation}">Identity, discovery, presentation, and usage terms.</p>
                 </div>
                 <button th:if="${canEditMetadata}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/metadata(tenantId=${tenantId},catalogId=${catalogId ?: catalog.address},section='details')}"
@@ -294,16 +294,16 @@
                 </div>
                 <!--/* A draft has no number until it is published, so only a read-only catalog's version, the release its content is on, is shown. */-->
                 <div th:if="${displayVersion != null}" class="catalog-detail-summary-item">
-                    <span class="catalog-detail-label" th:text="#{ep.app.catalog-pages.version}">Version</span>
+                    <span class="catalog-detail-label" th:text="#{ep.common.version}">Version</span>
                     <p class="catalog-detail-value" th:text="${displayVersion}"></p>
                 </div>
                 <div th:if="${catalog.sourceUrl}" class="catalog-detail-summary-item catalog-detail-source">
-                    <span class="catalog-detail-label" th:text="#{ep.app.catalog-pages.source}">Source</span>
+                    <span class="catalog-detail-label" th:text="#{ep.common.source}">Source</span>
                     <a th:if="${exchangeCatalogUrl != null}"
                        th:href="${exchangeCatalogUrl}"
                        target="_blank" rel="noopener noreferrer"
                        hx-boost="false"
-                       title="View this catalog on Epistola Exchange" th:title="#{ep.app.catalog-pages.view-this-catalog-on-epistola-exchange}">
+                       title="View this catalog on Epistola Exchange" th:title="#{ep.app.catalog-pages.view-epistola}">
                         <code class="catalog-detail-value" th:text="${catalog.sourceUrl}"></code>
                     </a>
                     <code th:if="${exchangeCatalogUrl == null}" class="catalog-detail-value" th:text="${catalog.sourceUrl}"></code>
@@ -345,7 +345,7 @@
 
                 <div class="catalog-detail-item">
                     <div class="catalog-detail-item-header">
-                        <h3 th:text="#{ep.app.catalog-pages.presentation-2}">Presentation</h3>
+                        <h3 th:text="#{ep.app.catalog-pages.presentation-text}">Presentation</h3>
                         <!--
                           There is nothing to present with until the catalog has an image, so the
                           dialog would open on two empty pickers. Withheld, and the empty state
@@ -356,7 +356,7 @@
                                 hx-target="#dialog-mount" hx-swap="innerHTML" th:text="#{ep.app.catalog-pages.change}">Change</button>
                     </div>
                     <p th:if="${presentationIcon == null and presentationImages.isEmpty() and hasImages}"
-                       class="text-muted text-sm" style="margin: 0;" th:text="#{ep.app.catalog-pages.no-icon-or-gallery-images}">No icon or gallery images.</p>
+                       class="text-muted text-sm" style="margin: 0;" th:text="#{ep.app.catalog-pages.no-icon-gallery}">No icon or gallery images.</p>
                     <p th:if="${presentationIcon == null and presentationImages.isEmpty() and !hasImages}"
                        class="text-muted text-sm" style="margin: 0;">
                         <th:block th:text="#{ep.app.catalog-pages.no-images}">This catalog has no images yet. Add one under</th:block>

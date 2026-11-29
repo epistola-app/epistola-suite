@@ -29,13 +29,13 @@
         <!-- Generation statistics: kept after documents and jobs are gone -->
         <section style="margin-bottom: var(--ep-space-6);" data-testid="generation-statistics">
             <h2 th:text="#{ep.app.operations.documents-per-month}">Documents per month</h2>
-            <p class="text-muted text-sm" th:text="#{ep.app.operations.documents-generated-and-failed-and-previews}">
+            <p class="text-muted text-sm" th:text="#{ep.app.operations.documents-generated-failed}">
                 Documents generated and failed, and previews rendered, by month (UTC). These figures stay after the
                 documents and jobs themselves are cleaned up, and lag a few minutes behind.
             </p>
             <div th:if="${#lists.isEmpty(statisticsMonths.periods)}" class="empty-state">
                 <div class="empty-state-title" th:text="#{ep.app.operations.nothing-generated-yet}">Nothing generated yet</div>
-                <div class="empty-state-description" th:text="#{ep.app.operations.months-appear-here-once-documents-are}">Months appear here once documents are generated or previewed.</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.months-appear-here}">Months appear here once documents are generated or previewed.</div>
             </div>
             <table th:unless="${#lists.isEmpty(statisticsMonths.periods)}" class="ep-table" data-testid="generation-statistics-months">
                 <thead>
@@ -86,12 +86,12 @@
                     <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
                 </div>
                 <div class="empty-state-title" th:text="#{ep.app.operations.no-template-usage-data}">No template usage data</div>
-                <div class="empty-state-description" th:text="#{ep.app.operations.generate-some-documents-to-see-template}">Generate some documents to see template usage statistics.</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.generate-some-documents}">Generate some documents to see template usage statistics.</div>
             </div>
             <table th:if="${!#lists.isEmpty(templateUsage)}" class="ep-table">
                 <thead>
                     <tr>
-                        <th th:text="#{ep.app.operations.template}">Template</th>
+                        <th th:text="#{ep.common.template}">Template</th>
                         <th th:text="#{ep.app.operations.variant}">Variant</th>
                         <th th:text="#{ep.app.operations.generations}">Generations</th>
                     </tr>
@@ -136,11 +136,11 @@
             <table th:if="${!#lists.isEmpty(recentJobs)}" class="ep-table">
                 <thead>
                     <tr>
-                        <th th:text="#{ep.app.operations.template}">Template</th>
+                        <th th:text="#{ep.common.template}">Template</th>
                         <th th:text="#{ep.app.operations.variant}">Variant</th>
-                        <th th:text="#{ep.app.operations.status}">Status</th>
-                        <th th:text="#{ep.app.operations.error}">Error</th>
-                        <th th:text="#{ep.app.operations.created}">Created</th>
+                        <th th:text="#{ep.common.status}">Status</th>
+                        <th th:text="#{ep.common.error}">Error</th>
+                        <th th:text="#{ep.common.created}">Created</th>
                         <th th:text="#{ep.app.operations.completed}">Completed</th>
                     </tr>
                 </thead>

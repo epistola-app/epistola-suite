@@ -15,13 +15,13 @@
     <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.catalogs.browse-epistola-exchange},
             backLinkHref=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel=#{ep.app.catalogs.catalogs},
-            pageDescription=#{ep.app.catalogs.install-catalogs-published-on-epistola-exchange}
+            backLinkLabel=#{ep.app.catalogs.catalogs-text},
+            pageDescription=#{ep.app.catalogs.install-published-epistola}
         )}"></div>
 
     <div class="ep-card" style="margin-bottom: var(--ep-space-4);">
         <div class="ep-card-body">
-            <label class="ep-label" for="exchange-search" th:text="#{ep.app.catalogs.search}">Search</label>
+            <label class="ep-label" for="exchange-search" th:text="#{ep.common.search}">Search</label>
             <input type="search" id="exchange-search" name="q" class="ep-input"
                    placeholder="Catalog name or key" th:placeholder="#{ep.app.catalogs.catalog-name-or-key}" th:value="${q}"
                    autocomplete="off"
@@ -54,7 +54,7 @@
             <th:block th:replace="~{epistola-web/icon :: icon(name='search', class='ep-icon ep-icon-xl')}" />
         </div>
         <div class="empty-state-title" th:text="#{ep.app.catalogs.nothing-found}">Nothing found</div>
-        <div class="empty-state-description" th:text="#{ep.app.catalogs.no-catalog-on-epistola-exchange-matches}">No catalog on Epistola Exchange matches that search.</div>
+        <div class="empty-state-description" th:text="#{ep.app.catalogs.no-catalog-epistola}">No catalog on Epistola Exchange matches that search.</div>
     </div>
 
     <div th:if="${result.available and !result.catalogs.isEmpty()}"
@@ -62,7 +62,7 @@
         <table class="ep-table">
             <thead>
                 <tr>
-                    <th th:text="#{ep.app.catalogs.name}">Name</th>
+                    <th th:text="#{ep.common.name}">Name</th>
                     <th th:text="#{ep.app.catalogs.address}">Address</th>
                     <th th:text="#{ep.app.catalogs.published-by}">Published by</th>
                     <th th:text="#{ep.app.catalogs.latest}">Latest</th>
@@ -86,7 +86,7 @@
                     <td class="actions">
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:disabled="${!canInstall or catalog.latestVersion == null}"
-                                th:title="${canInstall} ? #{ep.app.catalogs.choose-a-release-and-install} : #{ep.app.catalogs.you-need-both-catalog-management-and}"
+                                th:title="${canInstall} ? #{ep.app.catalogs.choose-release-install} : #{ep.app.catalogs.need-both-catalog}"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/exchange/{namespace}/{catalogKey}(tenantId=${tenantId},namespace=${catalog.namespace},catalogKey=${catalog.catalogKey})}"
                                 hx-target="#exchange-dialog-container" hx-swap="innerHTML"
                                 data-testid="exchange-install-open" th:text="#{ep.app.catalogs.install}">
@@ -120,26 +120,26 @@
                     <code th:text="${localCatalogId}"></code><th:block th:text="#{ep.app.catalogs.id-in-use-then}">. Remove it before installing this one.</th:block>
                 </div>
 
-                <div th:if="${detail.installable.isEmpty()}" class="alert alert-error" th:text="#{ep.app.catalogs.epistola-exchange-has-no-release-of}">
+                <div th:if="${detail.installable.isEmpty()}" class="alert alert-error" th:text="#{ep.app.catalogs.epistola-exchange-no}">
                     Epistola Exchange has no release of this catalog that can be installed.
                 </div>
 
                 <div class="form-group" th:if="${!detail.installable.isEmpty()}">
-                    <label class="ep-label" for="exchange-version" th:text="#{ep.app.catalogs.version}">Version</label>
+                    <label class="ep-label" for="exchange-version" th:text="#{ep.common.version}">Version</label>
                     <select id="exchange-version" name="version" class="ep-input" data-testid="exchange-version">
                         <option th:each="release, iter : ${detail.installable}"
                                 th:value="${release.version}"
                                 th:selected="${iter.first}"
                                 th:text="${'v' + release.version + ' — ' + (release.sizeBytes / 1024) + ' KB'}"></option>
                     </select>
-                    <p class="text-muted" style="font-size: var(--ep-text-xs); margin-top: var(--ep-space-2);" th:text="#{ep.app.catalogs.installed-as-a-read-only-mirror}">
+                    <p class="text-muted" style="font-size: var(--ep-text-xs); margin-top: var(--ep-space-2);" th:text="#{ep.app.catalogs.installed-read-only}">
                         Installed as a read-only mirror. If any resource fails to install, nothing is
                         changed at all.
                     </p>
                 </div>
             </div>
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.app.catalogs.cancel}">Cancel</button>
+                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary"
                         th:disabled="${existing != null or detail.installable.isEmpty() or !canInstall}"
                         data-testid="exchange-install-submit" th:text="#{ep.app.catalogs.install}">Install</button>
@@ -174,18 +174,18 @@
                                 th:selected="${iter.first}"
                                 th:text="'v' + ${release.version}"></option>
                     </select>
-                    <p class="text-muted" style="font-size: var(--ep-text-xs); margin-top: var(--ep-space-2);" th:text="#{ep.app.catalogs.resources-in-this-catalog-are-replaced}">
+                    <p class="text-muted" style="font-size: var(--ep-text-xs); margin-top: var(--ep-space-2);" th:text="#{ep.app.catalogs.resources-catalog-replaced}">
                         Resources in this catalog are replaced by the ones in that release, and any
                         it no longer contains are removed. If a single resource fails, nothing is
                         changed and the catalog stays on the release it is running.
                     </p>
                 </div>
-                <div th:if="${detail.installable.isEmpty()}" class="alert alert-error" th:text="#{ep.app.catalogs.epistola-exchange-currently-offers-no-installable}">
+                <div th:if="${detail.installable.isEmpty()}" class="alert alert-error" th:text="#{ep.app.catalogs.epistola-exchange-currently}">
                     Epistola Exchange currently offers no installable release of this catalog.
                 </div>
             </div>
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.app.catalogs.cancel}">Cancel</button>
+                <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary"
                         th:disabled="${detail.installable.isEmpty() or !canInstall}"
                         data-testid="exchange-upgrade-submit" th:text="#{ep.app.catalogs.update}">Update</button>

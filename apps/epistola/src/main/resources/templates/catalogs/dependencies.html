@@ -24,7 +24,7 @@
         </th:block>
         <div th:if="${readiness == null}" class="ep-panel detail-section" data-testid="catalog-uses-read-only">
             <div class="detail-section-body">
-                <p class="text-muted" style="margin: 0;" th:text="#{ep.app.catalog-pages.this-catalog-cannot-be-changed-here}">This catalog cannot be changed here, so what it depends on is what the release it is on depends on.</p>
+                <p class="text-muted" style="margin: 0;" th:text="#{ep.app.catalog-pages.cannot-changed-here}">This catalog cannot be changed here, so what it depends on is what the release it is on depends on.</p>
             </div>
         </div>
 
@@ -33,9 +33,9 @@
             <div class="detail-section-header"><h2 th:text="#{ep.app.catalog-pages.used-by}">Used by</h2></div>
             <div class="detail-section-body">
                 <p th:if="${dependents.isEmpty()}" class="text-muted" style="margin: 0;"
-                   th:text="#{ep.app.catalog-pages.no-other-catalog-depends-on-0(${catalog.name})}">No other catalog depends on Shared.</p>
+                   th:text="#{ep.app.catalog-pages.no-other-depends(${catalog.name})}">No other catalog depends on Shared.</p>
                 <table th:unless="${dependents.isEmpty()}" class="ep-table">
-                    <thead><tr><th th:text="#{ep.app.catalog-pages.catalog}">Catalog</th><th th:text="#{ep.app.catalog-pages.uses}">Uses</th></tr></thead>
+                    <thead><tr><th th:text="#{ep.common.catalog}">Catalog</th><th th:text="#{ep.app.catalog-pages.uses}">Uses</th></tr></thead>
                     <tbody>
                         <tr th:each="d : ${dependents}" th:attr="data-catalog=${d.catalogKey}">
                             <td><a th:href="@{/tenants/{t}/catalogs/{c}/browse(t=${tenantId},c=${d.address})}" th:text="${d.name}">Letters</a></td>

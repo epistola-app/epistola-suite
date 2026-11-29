@@ -4,14 +4,14 @@
 <th:block th:fragment="content">
     <div th:replace="~{epistola-web/page-header :: page-header(
         pageTitle=#{ep.app.exchange.epistola-exchange},
-        pageDescription=#{ep.app.exchange.authorize-this-tenant-to-publish-catalog}
+        pageDescription=#{ep.app.exchange.authorize-tenant-publish}
     )}"></div>
 
     <div class="alert alert-error" th:if="${error != null}" th:text="${#text.of(error)}"></div>
 
     <div class="alert alert-warning" th:if="${!settings.deploymentEnabled}">
         <div>
-            <div class="alert-title" th:text="#{ep.app.exchange.catalog-publishing-is-disabled-for-this}">Catalog publishing is disabled for this deployment.</div>
+            <div class="alert-title" th:text="#{ep.app.exchange.catalog-publishing-disabled}">Catalog publishing is disabled for this deployment.</div>
             <p style="margin: var(--ep-space-1) 0 0;">
                 <th:block th:text="#{ep.app.exchange.set}">Set</th:block> <code th:text="#{ep.app.exchange.epistola-exchange-enabled-true}">epistola.exchange.enabled=true</code> <th:block th:text="#{ep.app.exchange.before-connecting}">before connecting a tenant.</th:block>
             </p>
@@ -20,7 +20,7 @@
 
     <div class="alert alert-warning" th:if="${settings.deploymentEnabled && !settings.featureEnabled}">
         <div>
-            <div class="alert-title" th:text="#{ep.app.exchange.the-catalog-publishing-feature-is-off}">The catalog publishing feature is off for this tenant.</div>
+            <div class="alert-title" th:text="#{ep.app.exchange.catalog-publishing-feature}">The catalog publishing feature is off for this tenant.</div>
             <p style="margin: var(--ep-space-1) 0 0;">
                 <th:block th:text="#{ep.app.exchange.enable-it-under}">Enable it under</th:block>
                 <a th:href="@{/tenants/{tenantId}/features(tenantId=${tenantId})}" th:text="#{ep.app.exchange.settings-features}">Settings &rarr; Features</a>
@@ -59,14 +59,14 @@
                            th:text="${settings.connection?.failure?.message ?: #labels.explain(settings.status)}"></p>
                         <p class="text-muted" style="margin: var(--ep-space-2) 0 0; font-size: var(--ep-text-sm);"
                            th:if="${settings.connection?.failure?.supportingDetail != null}"
-                           th:text="#{ep.app.exchange.exchange-reported-0(${settings.connection.failure.supportingDetail})}"></p>
+                           th:text="#{ep.app.exchange.reported(${settings.connection.failure.supportingDetail})}"></p>
                     </div>
                 </div>
 
                 <div class="alert alert-error"
                      th:if="${!settings.status.needsAttention && settings.connection?.failure?.message != null}">
                     <div>
-                        <div class="alert-title" th:text="#{ep.app.exchange.the-last-exchange-call-did-not}">The last Exchange call did not succeed</div>
+                        <div class="alert-title" th:text="#{ep.app.exchange.last-call-did}">The last Exchange call did not succeed</div>
                         <p style="margin: var(--ep-space-1) 0 0;" th:text="${settings.connection.failure.message}"></p>
                     </div>
                 </div>
@@ -97,7 +97,7 @@
                 </th:block>
 
                 <th:block th:unless="${settings.connected}">
-                    <p class="text-muted" th:if="${!settings.needsReauthorization}" th:text="#{ep.app.exchange.connecting-sends-you-to-exchange-to}">
+                    <p class="text-muted" th:if="${!settings.needsReauthorization}" th:text="#{ep.app.exchange.connecting-sends-sign}">
                         Connecting sends you to Exchange to sign in, choose an organization and grant this tenant a
                         namespace to publish into. Suite stores one connection per tenant; nothing is published until a
                         catalog policy says so.
@@ -136,7 +136,7 @@
                             <option th:each="namespace : ${connection.namespaces}" th:value="${namespace}"
                                     th:text="${namespace}" th:selected="${namespace == connection.defaultNamespace}"></option>
                         </select>
-                        <p class="form-hint" th:text="#{ep.app.exchange.offered-as-the-starting-choice-when}">
+                        <p class="form-hint" th:text="#{ep.app.exchange.offered-starting-choice}">
                             Offered as the starting choice when a catalog is first published. It never decides
                             for a catalog on its own — each one is set deliberately, and becomes permanent once
                             a release of it reaches Exchange.
@@ -168,7 +168,7 @@
                         </p>
                     </div>
                 </div>
-                <p class="text-muted" style="margin-top: 0;" th:text="#{ep.app.exchange.every-catalog-in-this-tenant-releases}">
+                <p class="text-muted" style="margin-top: 0;" th:text="#{ep.app.exchange.catalog-tenant-releases}">
                     Every catalog in this tenant. Releases publish in the background, so this is where a stalled or
                     refused publication becomes visible.
                 </p>
@@ -176,7 +176,7 @@
             <div class="ep-table-scroll" role="region" aria-label="Recent Exchange publications" th:aria-label="#{ep.app.exchange.recent-exchange-publications}" tabindex="0">
                 <table class="ep-table">
                     <thead>
-                    <tr><th th:text="#{ep.app.exchange.catalog}">Catalog</th><th th:text="#{ep.app.exchange.version}">Version</th><th th:text="#{ep.app.exchange.namespace}">Namespace</th><th th:text="#{ep.app.exchange.status}">Status</th><th th:text="#{ep.app.exchange.attempts}">Attempts</th><th th:text="#{ep.app.exchange.updated}">Updated</th></tr>
+                    <tr><th th:text="#{ep.common.catalog}">Catalog</th><th th:text="#{ep.common.version}">Version</th><th th:text="#{ep.app.exchange.namespace}">Namespace</th><th th:text="#{ep.common.status}">Status</th><th th:text="#{ep.app.exchange.attempts}">Attempts</th><th th:text="#{ep.common.updated}">Updated</th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="entry : ${activity.recent}">
@@ -204,7 +204,7 @@
         <div class="ep-panel detail-section" th:if="${settings.connection != null}">
             <div class="detail-section-header"><h3 th:text="#{ep.app.exchange.disconnect-from-exchange}">Disconnect from Exchange</h3></div>
             <div class="detail-section-body">
-                <p class="text-muted" style="margin-top: 0; font-size: var(--ep-text-sm);" th:text="#{ep.app.exchange.revokes-the-tenant-connection-in-exchange}">
+                <p class="text-muted" style="margin-top: 0; font-size: var(--ep-text-sm);" th:text="#{ep.app.exchange.revokes-tenant-connection}">
                     Revokes the tenant connection in Exchange and removes its credentials from Suite. The Exchange
                     application, publication history and immutable catalog namespace bindings are kept, so reconnecting
                     later restores the same identity. Queued publications that have not been accepted are marked failed
@@ -215,14 +215,14 @@
                         <button type="button" class="ep-btn ep-btn-destructive ep-btn-sm"
                                 data-confirm-submit
                                 data-confirm-submit-title="Disconnect from Exchange" th:data-confirm-submit-title="#{ep.app.exchange.disconnect-from-exchange}"
-                                data-confirm-submit-message="Suite will revoke this tenant's connection in Exchange and delete its stored credentials. Queued publications will be marked failed." th:data-confirm-submit-message="#{ep.app.exchange.suite-will-revoke-this-tenant-s}"
+                                data-confirm-submit-message="Suite will revoke this tenant's connection in Exchange and delete its stored credentials. Queued publications will be marked failed." th:data-confirm-submit-message="#{ep.app.exchange.suite-revoke-tenants}"
                                 data-confirm-submit-label="Disconnect" th:data-confirm-submit-label="#{ep.app.exchange.disconnect}" th:text="#{ep.app.exchange.disconnect}">Disconnect</button>
                     </form>
                 </div>
 
                 <details style="margin-top: var(--ep-space-6);">
                     <summary class="text-muted" style="font-size: var(--ep-text-sm);" th:text="#{ep.app.exchange.exchange-is-unreachable}">Exchange is unreachable</summary>
-                    <p class="text-muted" style="font-size: var(--ep-text-sm);" th:text="#{ep.app.exchange.if-exchange-cannot-be-reached-at}">
+                    <p class="text-muted" style="font-size: var(--ep-text-sm);" th:text="#{ep.app.exchange.cannot-reached-forget}">
                         If Exchange cannot be reached at all, you can forget the local credentials without revoking the
                         remote connection. Only use this when you are able to revoke the connection in Exchange
                         yourself — otherwise it keeps granting access.
@@ -233,7 +233,7 @@
                             <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                     data-confirm-submit
                                     data-confirm-submit-title="Forget the connection locally" th:data-confirm-submit-title="#{ep.app.exchange.forget-the-connection-locally}"
-                                    data-confirm-submit-message="Suite will delete its stored credentials without revoking the connection in Exchange. Revoke it in Exchange yourself, or it keeps granting access." th:data-confirm-submit-message="#{ep.app.exchange.suite-will-delete-its-stored-credentials}"
+                                    data-confirm-submit-message="Suite will delete its stored credentials without revoking the connection in Exchange. Revoke it in Exchange yourself, or it keeps granting access." th:data-confirm-submit-message="#{ep.app.exchange.suite-delete-stored}"
                                     data-confirm-submit-label="Forget locally" th:data-confirm-submit-label="#{ep.app.exchange.forget-locally}"
                                     data-confirm-submit-class="ep-btn-warning" th:text="#{ep.app.exchange.forget-locally-only}">Forget locally only</button>
                         </form>

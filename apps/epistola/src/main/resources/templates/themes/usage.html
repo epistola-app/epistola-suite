@@ -15,15 +15,15 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-primary"
-                    data-close-dialog="theme-usage-dialog" th:text="#{ep.app.themes.close}">Close</button>
+                    data-close-dialog="theme-usage-dialog" th:text="#{ep.common.close}">Close</button>
         </div>
     </th:block>
 
     <th:block th:fragment="usage">
         <div class="theme-usage-summary">
             <div>
-                <strong th:text="#{ep.app.themes.0-variants(${usageTotal})}"></strong>
-                <span th:text="#{ep.app.themes.use-this-theme-through-the-effective}">use this theme through the effective theme cascade.</span>
+                <strong th:text="#{ep.app.themes.variants(${usageTotal})}"></strong>
+                <span th:text="#{ep.app.themes.use-theme-through}">use this theme through the effective theme cascade.</span>
             </div>
             <span class="badge badge-default" th:text="${theme.catalogKey}"></span>
         </div>
@@ -32,8 +32,8 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title" th:text="#{ep.app.themes.this-theme-is-not-in-use}">This theme is not in use</div>
-            <div class="empty-state-description" th:text="#{ep.app.themes.assign-it-as-a-tenant-template}">
+            <div class="empty-state-title" th:text="#{ep.app.themes.theme-not-use}">This theme is not in use</div>
+            <div class="empty-state-description" th:text="#{ep.app.themes.assign-tenant-template}">
                 Assign it as a tenant, template, or variant theme to see usage here.
             </div>
         </div>
@@ -43,7 +43,7 @@
                 <table class="ep-table ep-table-compact theme-usage-table">
                     <thead>
                         <tr>
-                            <th th:text="#{ep.app.themes.template}">Template</th>
+                            <th th:text="#{ep.common.template}">Template</th>
                             <th th:text="#{ep.app.themes.variant}">Variant</th>
                             <th th:text="#{ep.app.themes.applied-via}">Applied via</th>
                         </tr>
@@ -75,12 +75,12 @@
                 <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},themeId=${theme.id},page=${usagePage - 1})}"
                         hx-target="#theme-usage" hx-swap="innerHTML"
-                        th:disabled="${usagePage le 1}" th:text="#{ep.app.themes.previous}">Previous</button>
-                <span class="text-muted" th:text="#{ep.app.themes.page-0-of-1(${usagePage},${usageTotalPages})}"></span>
+                        th:disabled="${usagePage le 1}" th:text="#{ep.common.previous}">Previous</button>
+                <span class="text-muted" th:text="#{ep.app.themes.page(${usagePage},${usageTotalPages})}"></span>
                 <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},themeId=${theme.id},page=${usagePage + 1})}"
                         hx-target="#theme-usage" hx-swap="innerHTML"
-                        th:disabled="${usagePage >= usageTotalPages}" th:text="#{ep.app.themes.next}">Next</button>
+                        th:disabled="${usagePage >= usageTotalPages}" th:text="#{ep.common.next}">Next</button>
             </div>
         </div>
     </th:block>

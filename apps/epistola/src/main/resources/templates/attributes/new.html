@@ -44,9 +44,9 @@
                 <input type="text" id="slug" name="slug" class="ep-input"
                        required pattern="^[a-z0-9]+(-[a-z0-9]+)*$"
                        minlength="3" maxlength="50"
-                       placeholder="language" th:placeholder="#{ep.app.attributes.language-2}"
+                       placeholder="language" th:placeholder="#{ep.app.attributes.language-text}"
                        th:value="${formData?.slug}">
-                <span class="form-hint" th:text="#{ep.app.attributes.3-50-characters-lowercase-letters-numbers}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
+                <span class="form-hint" th:text="#{ep.app.templates.characters-lowercase-letters}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
             <div class="form-group">
@@ -56,7 +56,7 @@
                         <input type="radio" name="constraintKind" value="free"
                                th:checked="${formData?.constraintKind == null or formData?.constraintKind == 'free'}"
                                data-constraint-kind="free">
-                        <th:block th:text="#{ep.app.attributes.free-format-any-value-allowed}">Free format — any value allowed</th:block>
+                        <th:block th:text="#{ep.app.attributes.free-format-value}">Free format — any value allowed</th:block>
                     </label>
                     <label>
                         <input type="radio" name="constraintKind" value="inline"
@@ -101,11 +101,11 @@
             <div class="form-group constraint-pane constraint-pane-inline"
                  th:classappend="${errors?.containsKey('allowedValues')} ? 'error' : ''"
                  data-constraint-pane="inline" hidden>
-                <label class="ep-label" for="allowedValues" th:text="#{ep.app.attributes.allowed-values-one-per-line}">Allowed values (one per line)</label>
+                <label class="ep-label" for="allowedValues" th:text="#{ep.app.attributes.allowed-values-one}">Allowed values (one per line)</label>
                 <textarea id="allowedValues" name="allowedValues" class="ep-textarea" rows="4"
                           placeholder="dutch&#10;english&#10;german" th:placeholder="#{ep.app.attributes.dutch-english-german}"
                           th:text="${formData?.allowedValues}"></textarea>
-                <span class="form-hint" th:text="#{ep.app.attributes.each-line-becomes-one-allowed-value}">Each line becomes one allowed value. Order does not matter.</span>
+                <span class="form-hint" th:text="#{ep.app.attributes.line-becomes-one}">Each line becomes one allowed value. Order does not matter.</span>
                 <span class="form-error" th:if="${errors?.containsKey('allowedValues')}" th:text="${#text.of(errors.allowedValues)}"></span>
             </div>
 
@@ -122,7 +122,7 @@
                     </th:block>
                     <!-- A code list of a catalog this one does not declare asks to add the dependency first
                          (data-declares, catalog-dependencies.js). -->
-                    <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.attributes.other-catalogs-adds-a-dependency}">
+                    <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.templates.other-catalogs-adds}">
                         <option th:each="cl : ${otherCodeLists}"
                                 th:value="${cl.catalogId.address + '/' + cl.slug}"
                                 th:text="${cl.catalogKey + ' / ' + cl.displayName}"
@@ -130,12 +130,12 @@
                                 th:data-declares-name="${cl.catalogKey}"></option>
                     </optgroup>
                 </select>
-                <span class="form-hint" th:text="#{ep.app.attributes.variant-values-must-match-an-entry}">Variant values must match an entry of this code list. Hidden entries are still accepted.</span>
+                <span class="form-hint" th:text="#{ep.app.attributes.variant-values-match}">Variant values must match an entry of this code list. Hidden entries are still accepted.</span>
             </div>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-attribute-dialog" th:text="#{ep.app.attributes.cancel}">Cancel</button>
+                    data-close-dialog="create-attribute-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.attributes.create-attribute}">Create attribute</button>
         </div>
     </form>

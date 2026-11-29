@@ -91,7 +91,7 @@ class CatalogListHandler(
                 maxLength(50)
                 asCatalogId()
             }
-            field("name", label = "ep.app.catalogs.name") {
+            field("name", label = "ep.common.name") {
                 required()
             }
         }
@@ -189,7 +189,7 @@ class CatalogListHandler(
         }
 
         if (form.hasErrors()) {
-            return registerError(request, UiText("ep.app.catalog-list-handler.catalog-url-is-required"))
+            return registerError(request, UiText("ep.app.catalog-list.url-required"))
         }
 
         val sourceUrl = form.formData["sourceUrl"]!!
@@ -218,10 +218,10 @@ class CatalogListHandler(
             }
         } catch (e: ValidationException) {
             // The URL itself was refused (scheme, file roots, address): say why, it is the user's input.
-            registerError(request, UiText("ep.app.catalog-list-handler.failed-to-register-catalog", e.message))
+            registerError(request, UiText("ep.app.catalog-list.failed-register", e.message))
         } catch (e: Exception) {
             log.warn("Failed to register catalog reason=\"{}\"", e.message, e)
-            registerError(request, UiText("ep.app.catalog-list-handler.failed-to-register-catalog-check-that"))
+            registerError(request, UiText("ep.app.catalog-list.failed-register-check"))
         }
     }
 
@@ -268,9 +268,9 @@ class CatalogListHandler(
             if (request.isHtmx) {
                 ServerResponse.status(422)
                     .header("Content-Type", "application/json")
-                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-is-in-use-by-other"))))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-use-other"))))
             } else {
-                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-is-in-use-by-other"))
+                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-use-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)

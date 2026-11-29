@@ -269,14 +269,14 @@ class AttributeHandler(
                     "otherCodeLists" to codeLists.otherCodeLists
                     "codeListDeclareUrl" to codeLists.declareUrl
                     "draftSegment" to draftSegment
-                    "error" to UiText("ep.app.attributes.someone-else-changed-this-attribute-since")
+                    "error" to UiText("ep.app.attributes.someone-else-changed")
                 }
                 retarget("#edit-attribute-dialog-body")
                 reswap(HxSwap.INNER_HTML)
                 status(409)
             }
         } catch (e: Exception) {
-            return request.htmx { globalFormError("edit-attribute-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.attribute-handler.update-failed")) }
+            return request.htmx { globalFormError("edit-attribute-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.attribute.update-failed")) }
         }
 
         // Back to the list as it was shown: the draft's attributes when it was filtered to one.

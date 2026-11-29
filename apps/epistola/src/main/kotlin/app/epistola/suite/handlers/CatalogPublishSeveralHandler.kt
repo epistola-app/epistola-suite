@@ -94,7 +94,7 @@ class CatalogPublishSeveralHandler {
                 null
             } catch (e: RuntimeException) {
                 log.info("Deploying after publishing several was refused catalog={} version={} environment={} reason=\"{}\"", catalog.catalogId.address, version, environment.id.value, e.message)
-                e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.publish-several-handler.refused")
+                e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.publish-several.refused")
             }
             DeploymentView(catalog.name, version, refusal)
         }
@@ -188,13 +188,13 @@ class CatalogPublishSeveralHandler {
         readiness.namespaceRefusal != null -> readiness.namespaceRefusal?.let { UiText.verbatim(it) }
 
         readiness.unresolvedDependencies.isNotEmpty() ->
-            UiText("ep.app.publish-several-handler.uses-unpublished", readiness.unresolvedDependencies.joinToString { it.catalogKey })
+            UiText("ep.app.publish-several.uses-which-nothing", readiness.unresolvedDependencies.joinToString { it.catalogKey })
 
         readiness.blockingBorrowed.isNotEmpty() ->
-            UiText("ep.app.publish-several-handler.uses-undeclared", readiness.blockingBorrowed.joinToString { it.name })
+            UiText("ep.app.publish-several.uses-which-not", readiness.blockingBorrowed.joinToString { it.name })
 
-        readiness.notReady.isNotEmpty() && !readiness.mayMarkReady -> UiText("ep.app.publish-several-handler.not-ready")
+        readiness.notReady.isNotEmpty() && !readiness.mayMarkReady -> UiText("ep.app.publish-several.some-changes-not")
 
-        else -> UiText("ep.app.publish-several-handler.cannot-yet")
+        else -> UiText("ep.app.publish-several.cannot-published-yet")
     }
 }

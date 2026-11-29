@@ -115,7 +115,7 @@ class CatalogMetadataHandler {
             log.warn("Failed to update catalog metadata reason=\"{}\"", e.message)
             // Into the dialog's error slot; what was typed stays.
             request.htmx {
-                globalFormError("catalog-metadata-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-metadata-handler.failed-to-save-catalog-metadata"))
+                globalFormError("catalog-metadata-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-metadata.failed-save"))
                 onFullPage { redirect(CatalogPages.browse(tenantId, request.catalogSegment())) }
             }
         }

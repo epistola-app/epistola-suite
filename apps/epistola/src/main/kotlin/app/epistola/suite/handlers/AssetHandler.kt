@@ -243,18 +243,18 @@ class AssetHandler(
         var originalFilename: String? = null
         var mediaType: AssetMediaType? = null
         if (filePart == null) {
-            errors["file"] = UiText("ep.app.asset-handler.no-file-provided")
+            errors["file"] = UiText("ep.app.asset.no-file-provided")
         } else {
             contentBytes = filePart.inputStream.use { it.readAllBytes() }
             originalFilename = filePart.submittedFileName ?: "unnamed"
             val contentType = filePart.contentType
             if (contentType == null) {
-                errors["file"] = UiText("ep.app.asset-handler.no-content-type-on-uploaded-file")
+                errors["file"] = UiText("ep.app.asset.no-content-type")
             } else {
                 try {
                     mediaType = assetTypeCatalog.require(contentType)
                 } catch (e: UnsupportedAssetTypeException) {
-                    errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.unsupported-asset-media-type")
+                    errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset.unsupported-media-type")
                 }
             }
         }
@@ -281,9 +281,9 @@ class AssetHandler(
                     catalogVersion = catalogSegment.ref(tenantId),
                 ).execute()
             } catch (e: AssetTooLargeException) {
-                errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.that-image-is-too-large")
+                errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset.image-too-large")
             } catch (e: CatalogReadOnlyException) {
-                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset-handler.catalog-is-read-only")
+                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.catalog-read-only")
             } catch (e: ValidationException) {
                 // Bad file name (markup/control chars #644, over-long #692) → file field, not a 500.
                 errors["file"] = UiText.error(e)

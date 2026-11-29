@@ -340,7 +340,7 @@ class DocumentTemplateHandler(
                 asTemplateId()
                 newResourceKey("Template")
             }
-            field("name", label = "ep.app.templates.name") {
+            field("name", label = "ep.common.name") {
                 required()
             }
             // Optional; its ceiling is counted in code points, as the command counts it.
@@ -474,7 +474,7 @@ class DocumentTemplateHandler(
 
             !draftBar.editable -> UiText(
                 "ep.app.templates.read-only-note",
-                draftBar.readOnlyReason?.let { UiText.explanation(it) } ?: UiText("ep.app.templates.cannot-change-here"),
+                draftBar.readOnlyReason?.let { UiText.explanation(it) } ?: UiText("ep.app.catalog-pages.merge-read-only"),
             )
 
             else -> UiText("ep.app.templates.read-only-note-role")

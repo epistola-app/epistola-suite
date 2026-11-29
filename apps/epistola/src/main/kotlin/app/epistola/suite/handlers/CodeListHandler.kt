@@ -146,7 +146,7 @@ class CodeListHandler(
         val slug = CodeListKey.validateOrNull(form["slug"])!!
         val catalog = catalogSegment.catalogIn(request.tenantId())
         val sourceType = runCatching { CodeListSource.valueOf(form["sourceType"]) }.getOrNull()
-            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to UiText("ep.app.code-list-handler.unknown-source-type"))), tenantId)
+            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to UiText("ep.app.code-list.unknown-source-type"))), tenantId)
 
         val entries = if (sourceType == CodeListSource.INLINE) {
             parseInlineEntries(request.params().getFirst("entriesJson").orEmpty())

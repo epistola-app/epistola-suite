@@ -4,7 +4,7 @@
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.tenants.profile},
-            pageDescription=#{ep.app.tenants.your-account-as-epistola-sees-it}
+            pageDescription=#{ep.app.tenants.account-epistola-sees}
         )}"></div>
 
         <div class="ep-panel detail-section">
@@ -34,17 +34,17 @@
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
                 <h2 th:text="#{ep.app.tenants.authorization}">Authorization</h2>
-                <p class="subtitle" th:text="#{ep.app.tenants.the-tenants-you-belong-to-and}">The tenants you belong to and the roles Epistola resolved for you.</p>
+                <p class="subtitle" th:text="#{ep.app.tenants.belong-roles-epistola}">The tenants you belong to and the roles Epistola resolved for you.</p>
             </div>
             <div class="detail-section-body">
                 <h3 th:text="#{ep.app.tenants.tenant-memberships}">Tenant memberships</h3>
-                <div th:if="${memberships.isEmpty()}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.you-have-no-per-tenant-memberships}">
+                <div th:if="${memberships.isEmpty()}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.no-per-tenant}">
                     You have no per-tenant memberships.
                 </div>
                 <table th:unless="${memberships.isEmpty()}" class="ep-table">
                     <thead>
                         <tr>
-                            <th th:text="#{ep.app.tenants.tenant}">Tenant</th>
+                            <th th:text="#{ep.common.tenant}">Tenant</th>
                             <th th:text="#{ep.app.tenants.roles}">Roles</th>
                         </tr>
                     </thead>
@@ -61,13 +61,13 @@
                 </table>
 
                 <h3 th:text="#{ep.app.tenants.global-roles}">Global roles</h3>
-                <p th:if="${globalRoles.isEmpty()}" class="text-muted" th:text="#{ep.app.tenants.none}">None</p>
+                <p th:if="${globalRoles.isEmpty()}" class="text-muted" th:text="#{ep.common.none}">None</p>
                 <div th:unless="${globalRoles.isEmpty()}" class="badge-list">
                     <span th:each="role : ${globalRoles}" class="badge badge-default" th:text="${#labels.of(role)}">READER</span>
                 </div>
 
                 <h3 th:text="#{ep.app.tenants.platform-roles}">Platform roles</h3>
-                <p th:if="${platformRoles.isEmpty()}" class="text-muted" th:text="#{ep.app.tenants.none}">None</p>
+                <p th:if="${platformRoles.isEmpty()}" class="text-muted" th:text="#{ep.common.none}">None</p>
                 <div th:unless="${platformRoles.isEmpty()}" class="badge-list">
                     <span th:each="role : ${platformRoles}" class="badge badge-default" th:text="${#labels.of(role)}">TENANT_MANAGER</span>
                 </div>
@@ -79,12 +79,12 @@
                 <h2 th:text="#{ep.app.tenants.token-claims}">Token claims</h2>
             </div>
             <div class="detail-section-body">
-                <div th:unless="${hasToken}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.you-are-signed-in-with-a}">
+                <div th:unless="${hasToken}" class="alert alert-info" role="status" th:text="#{ep.app.tenants.signed-local-form}">
                     You are signed in with a local (form-login) account, so there is no identity-provider
                     token to inspect.
                 </div>
                 <th:block th:if="${hasToken}">
-                    <p class="subtitle" th:text="#{ep.app.tenants.selected-decoded-values-from-your-current}">
+                    <p class="subtitle" th:text="#{ep.app.tenants.selected-decoded-values}">
                         Selected decoded values from your current OIDC id token, shown for debugging. The raw
                         token is intentionally never displayed.
                     </p>

@@ -158,7 +158,7 @@ class FontHandler(
         val slugStr = field("slug")
         val slug: FontKey? = when {
             slugStr == null -> {
-                errors["slug"] = UiText("ep.app.font-handler.slug-is-required")
+                errors["slug"] = UiText("ep.app.font.slug-required")
                 null
             }
 
@@ -168,23 +168,23 @@ class FontHandler(
                     NewResourceKeys.refusal("Font", it.value)?.let { refusal -> errors["slug"] = UiText.verbatim(refusal) }
                 }
             } catch (e: IllegalArgumentException) {
-                errors["slug"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font-handler.invalid-slug")
+                errors["slug"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.invalid-slug")
                 null
             }
         }
         val name = field("name")
-        if (name == null) errors["name"] = UiText("ep.app.font-handler.display-name-is-required")
+        if (name == null) errors["name"] = UiText("ep.app.font.display-name-required")
         val kindStr = field("kind")
         val kind: FontKind? = when {
             kindStr == null -> {
-                errors["kind"] = UiText("ep.app.font-handler.kind-is-required")
+                errors["kind"] = UiText("ep.app.font.kind-required")
                 null
             }
 
             else -> try {
                 FontKind.fromWire(kindStr)
             } catch (e: IllegalArgumentException) {
-                errors["kind"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font-handler.invalid-kind")
+                errors["kind"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.invalid-kind")
                 null
             }
         }
@@ -217,11 +217,11 @@ class FontHandler(
             if ((part.submittedFileName ?: "").isBlank() || part.size <= 0L) continue
             val weight = weights.getOrNull(idx)?.toIntOrNull()
             if (weight == null) {
-                faceError = UiText("ep.app.font-handler.each-face-needs-a-numeric-weight")
+                faceError = UiText("ep.app.font.face-needs-numeric")
                 break
             }
             if (weight !in 1..1000) {
-                faceError = UiText("ep.app.font-handler.font-weight-must-be-between-1")
+                faceError = UiText("ep.app.font.weight-between")
                 break
             }
             val italic = italics.getOrNull(idx)?.equals("true", ignoreCase = true) == true
@@ -230,7 +230,7 @@ class FontHandler(
                 ?: "${slug?.value ?: "font"}-$weight${if (italic) "i" else ""}"
             val mediaType = fontMediaType(filename)
             if (mediaType == null) {
-                faceError = UiText("ep.app.font-handler.unsupported-font-file-use-a-ttf", filename)
+                faceError = UiText("ep.app.font.unsupported-file-use", filename)
                 break
             }
             rows += FaceRow(
@@ -242,22 +242,22 @@ class FontHandler(
             )
         }
         if (faceError == null && rows.isEmpty()) {
-            faceError = UiText("ep.app.font-handler.at-least-one-face-file-is")
+            faceError = UiText("ep.app.font.least-one-face")
         }
         if (faceError == null && rows.map { it.weight to it.italic }.toSet().size != rows.size) {
-            faceError = UiText("ep.app.font-handler.each-weight-italic-face-must-be")
+            faceError = UiText("ep.app.font.weight-italic-face")
         }
         if (faceError == null) {
             for (row in rows) {
                 try {
                     assetTypeCatalog.require(row.mediaType.mimeType)
                 } catch (_: UnsupportedAssetTypeException) {
-                    faceError = UiText("ep.app.font-handler.unsupported-font-format-use-a-ttf")
+                    faceError = UiText("ep.app.font.unsupported-format-use")
                     break
                 }
                 val reason = app.epistola.generation.pdf.FontBytesValidator.rejectionReason(row.bytes)
                 if (reason != null) {
-                    faceError = if (row.italic) UiText("ep.app.font-handler.face-italic-rejected", row.weight, reason) else UiText("ep.app.font-handler.face-rejected", row.weight, reason)
+                    faceError = if (row.italic) UiText("ep.app.font.face-italic", row.weight, reason) else UiText("ep.app.font.face", row.weight, reason)
                     break
                 }
             }
@@ -279,7 +279,7 @@ class FontHandler(
                     catalogVersion = version,
                 ).execute()
             } catch (e: CatalogReadOnlyException) {
-                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font-handler.catalog-is-read-only")
+                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.catalog-read-only")
             }
         }
 

@@ -4,10 +4,10 @@
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.tenants.feature-toggles},
-            pageDescription=#{ep.app.tenants.enable-or-disable-tenant-features}
+            pageDescription=#{ep.app.tenants.enable-disable-tenant}
         )}"></div>
 
-        <div class="alert alert-success" th:if="${param.saved}" data-testid="alert-success" th:text="#{ep.app.tenants.feature-toggle-settings-saved-successfully}">
+        <div class="alert alert-success" th:if="${param.saved}" data-testid="alert-success" th:text="#{ep.app.tenants.feature-toggle-settings}">
             Feature toggle settings saved successfully.
         </div>
 
@@ -36,7 +36,7 @@
 
                     <div class="form-actions">
                         <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save-settings}">Save settings</button>
-                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.app.tenants.cancel}">Cancel</a>
+                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>

@@ -46,7 +46,7 @@
                 <thead>
                     <tr>
                         <th th:text="#{ep.app.codelists.code}">Code</th>
-                        <th th:text="#{ep.app.codelists.label}">Label</th>
+                        <th th:text="#{ep.common.label}">Label</th>
                         <th th:text="#{ep.app.codelists.sort-order}">Sort order</th>
                         <th th:text="#{ep.app.codelists.hidden}">Hidden</th>
                     </tr>
@@ -68,7 +68,7 @@
                                     <button type="submit" class="btn btn-sm btn-ghost"
                                             th:text="${entry.hidden} ? #{ep.app.codelists.unhide} : #{ep.app.codelists.hide}"></button>
                                 </form>
-                                <span th:if="${!editable and entry.hidden}" class="badge badge-muted" th:text="#{ep.app.codelists.hidden-2}">hidden</span>
+                                <span th:if="${!editable and entry.hidden}" class="badge badge-muted" th:text="#{ep.app.codelists.hidden-text}">hidden</span>
                             </td>
                         </tr>
                     </th:block>
@@ -82,7 +82,7 @@
                         <th:block th:text="#{ep.app.codelists.click-refresh}">Click "Refresh from source" to fetch entries from</th:block>
                         <code th:text="${codeList.sourceUrl}"></code>.
                     </th:block>
-                    <th:block th:if="${codeList.sourceType.name() != 'URL'}" th:text="#{ep.app.codelists.this-code-list-is-empty}">
+                    <th:block th:if="${codeList.sourceType.name() != 'URL'}" th:text="#{ep.app.codelists.code-list-empty}">
                         This code list is empty.
                     </th:block>
                 </div>
@@ -105,7 +105,7 @@
                 class="ep-btn ep-btn-outline ep-btn-destructive"
                 data-confirm-title="Delete code list" th:data-confirm-title="#{ep.app.codelists.delete-code-list}"
                 data-confirm-target="#main-content"
-                th:attr="data-confirm-message=#{ep.app.codelists.delete-code-list-0-bound-attributes(${codeList.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{c}/code-lists/{s}/delete(tenantId=${tenantId},c=${catalogSegment ?: codeList.catalogKey},s=${codeList.slug})}" th:text="#{ep.app.codelists.delete}">
+                th:attr="data-confirm-message=#{ep.app.codelists.delete-code-list-bound(${codeList.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{c}/code-lists/{s}/delete(tenantId=${tenantId},c=${catalogSegment ?: codeList.catalogKey},s=${codeList.slug})}" th:text="#{ep.common.delete}">
             Delete
         </button>
     </th:block>

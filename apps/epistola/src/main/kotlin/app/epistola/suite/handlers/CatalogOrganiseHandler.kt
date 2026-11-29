@@ -100,7 +100,7 @@ class CatalogOrganiseHandler(
         val mode = request.param("mode").orElse("").takeIf { it == "rename" || it == "move" }.orEmpty()
         val title = when (mode) {
             "rename" -> translator.t("ep.app.catalog-pages.organise-rename")
-            "move" -> translator.t("ep.app.catalog-pages.organise-move")
+            "move" -> translator.t("ep.app.refactoring.move-title")
             else -> translator.t("ep.app.catalog-pages.organise-rename-or-move")
         }
         return request.htmx {
@@ -217,7 +217,7 @@ class CatalogOrganiseHandler(
             // A key that is no slug, or a name the command refuses (ValidationException is one).
             ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON).body(mapOf("code" to "invalid", "message" to exception.message))
         } catch (_: DuplicateIdException) {
-            conflict(mapOf("code" to "catalog-exists", "message" to translator.t("ep.app.organise-handler.a-catalog-with-the-key-already", body.key.trim())))
+            conflict(mapOf("code" to "catalog-exists", "message" to translator.t("ep.app.organise.catalog-key-already", body.key.trim())))
         }
     }
 
@@ -254,7 +254,7 @@ class CatalogOrganiseHandler(
     private fun conflict(body: Any) = ServerResponse.status(409).contentType(MediaType.APPLICATION_JSON).body(body)
 
     private fun unknownType() = ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON)
-        .body(mapOf("code" to "unknown-type", "message" to translator.t("ep.app.organise-handler.a-resource-type-in-the-request")))
+        .body(mapOf("code" to "unknown-type", "message" to translator.t("ep.app.organise.resource-type-request")))
 
     /** `type:namespace/catalog/key`, as [ResourceAddress.id] writes it; null for anything else. */
     private fun parseAddress(id: String): ResourceAddress? = ResourceAddress.parse(id)

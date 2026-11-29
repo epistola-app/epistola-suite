@@ -53,7 +53,7 @@
         </div>
 
         <div class="form-group">
-            <label class="ep-label" for="api-key-secret" th:text="#{ep.app.applications.key}">Key</label>
+            <label class="ep-label" for="api-key-secret" th:text="#{ep.common.key}">Key</label>
             <div class="ep-row">
                 <input type="text" id="api-key-secret" class="ep-input"
                        th:value="${plaintextKey}"
@@ -62,16 +62,16 @@
                 <button type="button" id="api-key-copy-btn" class="ep-btn ep-btn-outline"
                         data-copy-source="api-key-secret" data-copy-status="api-key-copy-status">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='copy', class='ep-icon ep-icon-sm')}" />
-                    <th:block th:text="#{ep.app.applications.copy}">Copy</th:block>
+                    <th:block th:text="#{ep.common.copy}">Copy</th:block>
                 </button>
             </div>
             <span id="api-key-copy-status" class="form-hint" aria-live="polite"></span>
         </div>
 
         <dl class="ep-dl" style="margin-top: var(--ep-space-4);">
-            <dt th:text="#{ep.app.applications.name}">Name</dt>
+            <dt th:text="#{ep.common.name}">Name</dt>
             <dd th:text="${apiKey.name}" data-testid="api-key-name"></dd>
-            <dt th:text="#{ep.app.applications.created}">Created</dt>
+            <dt th:text="#{ep.common.created}">Created</dt>
             <dd th:text="${#temporals.format(apiKey.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${apiKey.createdAt}"></dd>
             <dt th:if="${apiKey.expiresAt != null}" th:text="#{ep.app.applications.expires}">Expires</dt>
             <dd th:if="${apiKey.expiresAt != null}"

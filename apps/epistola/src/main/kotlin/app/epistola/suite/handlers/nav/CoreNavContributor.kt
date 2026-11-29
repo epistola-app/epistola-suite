@@ -36,7 +36,7 @@ class CoreNavContributor(
         NavGroup(key = "authoring", label = "ep.app.nav.group.catalogs", order = 10, testId = "nav-group-catalogs"),
         NavGroup(key = "documents", label = "ep.app.nav.group.documents", order = 20, testId = "nav-group-documents"),
         NavGroup(key = "operations", label = "ep.app.nav.group.operations", order = 30, testId = "nav-group-operations"),
-        NavGroup(key = "settings", label = "ep.app.nav.group.settings", order = 90, testId = "nav-group-settings"),
+        NavGroup(key = "settings", label = "ep.common.settings", order = 90, testId = "nav-group-settings"),
     )
 
     override fun items(context: UiRequestContext): List<NavItem> = buildList {

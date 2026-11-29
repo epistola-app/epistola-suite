@@ -58,7 +58,7 @@ class LoadTestHandler(
         val runs = ListLoadTestRuns(tenantId = tenantKey, limit = 50).query()
 
         return ServerResponse.ok().page("loadtest/list") {
-            "pageTitle" to translator.t("ep.app.loadtest-handler.load-tests-epistola")
+            "pageTitle" to translator.t("ep.app.loadtest.load-tests-epistola")
             "tenant" to tenant
             "tenantId" to tenantKey
             "runs" to runs
@@ -93,7 +93,7 @@ class LoadTestHandler(
             return request.htmx {
                 onFullPage {
                     page("loadtest/new") {
-                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
+                        "pageTitle" to translator.t("ep.app.loadtest.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                         "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -141,7 +141,7 @@ class LoadTestHandler(
         return request.htmx {
             onFullPage {
                 page("loadtest/new") {
-                    "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
+                    "pageTitle" to translator.t("ep.app.loadtest.start-load-test-epistola")
                     "tenantId" to tenantKey
                     "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -168,7 +168,7 @@ class LoadTestHandler(
         val tenantId = TenantId(tenantKey)
 
         val form = request.form {
-            field("templateId", label = "ep.app.loadtest.template") {
+            field("templateId", label = "ep.common.template") {
                 required()
                 // No asTemplateId() — value is composite "catalogKey/templateKey", parsed manually below
             }
@@ -179,14 +179,14 @@ class LoadTestHandler(
         }
 
         if (form.hasErrors()) {
-            val errorMessage = form.errors.values.firstOrNull() ?: UiText("ep.app.loadtest-handler.form-validation-failed")
+            val errorMessage = form.errors.values.firstOrNull() ?: UiText("ep.app.loadtest.form-validation-failed")
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
                 onFullPage {
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
+                        "pageTitle" to translator.t("ep.app.loadtest.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -237,7 +237,7 @@ class LoadTestHandler(
                 redirect(url)
             }
         } catch (e: Exception) {
-            val errorMessage = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.loadtest-handler.failed-to-start-load-test")
+            val errorMessage = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.loadtest.failed-start-load")
 
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
@@ -245,7 +245,7 @@ class LoadTestHandler(
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to translator.t("ep.app.loadtest-handler.start-load-test-epistola")
+                        "pageTitle" to translator.t("ep.app.loadtest.start-load-test-epistola")
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -271,7 +271,7 @@ class LoadTestHandler(
         val template = GetDocumentTemplate(id = templateId, catalogVersion = null).query()
 
         return ServerResponse.ok().page("loadtest/detail") {
-            "pageTitle" to translator.t("ep.app.loadtest-handler.load-test-details-epistola")
+            "pageTitle" to translator.t("ep.app.loadtest.load-test-details")
             "tenantId" to tenantKey
             "run" to run
             "template" to template
@@ -318,7 +318,7 @@ class LoadTestHandler(
         ).query()
 
         return ServerResponse.ok().page("loadtest/requests") {
-            "pageTitle" to translator.t("ep.app.loadtest-handler.load-test-request-log-epistola")
+            "pageTitle" to translator.t("ep.app.loadtest.load-test-request")
             "tenantId" to tenantKey
             "run" to run
             "requests" to requests

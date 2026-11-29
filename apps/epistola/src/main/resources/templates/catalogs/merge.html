@@ -64,14 +64,14 @@
 
             <!--/* The release both lines come from is not here: nothing can be compared until it is. */-->
             <div th:if="${!preview.alreadyMerged and preview.missingBase != null}" class="alert alert-warning" data-testid="catalog-merge-missing-base">
-                <span th:text="#{ep.app.catalog-releases.to-merge-0-this-installation-needs(${releaseLabel},${preview.missingBase.version})}">
+                <span th:text="#{ep.app.catalog-releases.merge-installation-needs(${releaseLabel},${preview.missingBase.version})}">
                     To merge v1.0.1, this installation needs v1.0.0, the release both come from. Get it first (from a registry, the Exchange or a file).</span>
             </div>
 
             <th:block th:unless="${preview.alreadyMerged or preview.missingBase != null}">
                 <p th:if="${preview.noCommonRelease}" class="alert alert-info" data-testid="catalog-merge-no-common-release">
-                    <th:block th:text="#{ep.app.catalog-releases.no-common-1}">No release that both</th:block> <span th:text="${preview.draftLabel}">Next release</span> <th:block th:text="#{ep.app.catalog-releases.and}">and</th:block>
-                    <span th:text="${releaseLabel}">v1.1.0</span> <th:block th:text="#{ep.app.catalog-releases.no-common-2}">come from is known here, so every difference between them is a choice: nothing is taken or kept without asking.</th:block>
+                    <th:block th:text="#{ep.app.catalog-releases.no-release-both}">No release that both</th:block> <span th:text="${preview.draftLabel}">Next release</span> <th:block th:text="#{ep.app.catalog-releases.and}">and</th:block>
+                    <span th:text="${releaseLabel}">v1.1.0</span> <th:block th:text="#{ep.app.catalog-releases.come-known-here}">come from is known here, so every difference between them is a choice: nothing is taken or kept without asking.</th:block>
                 </p>
                 <p th:unless="${preview.changesDraft}" data-testid="catalog-merge-nothing">
                     <th:block th:text="#{ep.app.catalog-releases.nothing-in}">Nothing in</th:block> <span th:text="${releaseLabel}">v1.1.0</span> <th:block th:text="#{ep.app.catalog-releases.needs-no-change}">needs to change here: what it changed is already the same in this draft. Merging only records that this draft now contains it.</th:block>
@@ -80,7 +80,7 @@
                 <!--/* Changed on both sides: a choice per resource, required. */-->
                 <div th:unless="${conflicts.isEmpty()}" class="form-group" data-testid="catalog-merge-conflicts">
                     <span class="ep-label" th:text="#{ep.app.catalog-releases.changed-on-both-sides}">Changed on both sides</span>
-                    <p class="form-hint" th:text="#{ep.app.catalog-releases.choose-which-one-to-keep-for}">Choose which one to keep for each.</p>
+                    <p class="form-hint" th:text="#{ep.app.catalog-releases.choose-which-one}">Choose which one to keep for each.</p>
                     <div th:each="row : ${conflicts}" style="margin-top: var(--ep-space-2);"
                          data-testid="catalog-merge-conflict" th:data-resource="${row.contentKey}">
                         <p style="margin: 0;">
@@ -89,7 +89,7 @@
                             <span th:text="${#text.of(row.what)}">You changed it here, and it was changed in v1.1.0</span>.
                         </p>
                         <p th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="margin: 0;" data-testid="catalog-merge-goes-with"
-                           th:text="#{ep.app.catalog-releases.goes-with-0-choose-them-together(${#text.list(row.goesWith, ', ')})}">
+                           th:text="#{ep.app.catalog-releases.goes-choose-them(${#text.list(row.goesWith, ', ')})}">
                             Goes with shared (Dependency): choose them together.</p>
                         <!--/* Read-only: the three sides as JSON, loaded when asked for. */-->
                         <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="catalog-merge-compare"
@@ -110,8 +110,8 @@
                 </div>
 
                 <div th:unless="${taken.isEmpty()}" class="form-group" data-testid="catalog-merge-taken">
-                    <span class="ep-label" th:text="#{ep.app.catalog-releases.taken-from-0(${releaseLabel})}">Taken from v1.1.0</span>
-                    <div class="ep-table-scroll" role="region" th:aria-label="#{ep.app.catalog-releases.taken-from-0(${releaseLabel})}" tabindex="0">
+                    <span class="ep-label" th:text="#{ep.app.catalog-releases.taken(${releaseLabel})}">Taken from v1.1.0</span>
+                    <div class="ep-table-scroll" role="region" th:aria-label="#{ep.app.catalog-releases.taken(${releaseLabel})}" tabindex="0">
                         <table class="ep-table ep-table-compact">
                             <tbody>
                                 <tr th:each="row : ${taken}" data-testid="catalog-merge-taken-row" th:data-resource="${row.contentKey}">
@@ -119,7 +119,7 @@
                                         <span th:text="${row.name}">Brand</span>
                                         <span class="text-muted" th:text="'(' + ${#text.of(row.kind)} + ')'">(Theme)</span>
                                         <span th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="display: block;" data-testid="catalog-merge-goes-with"
-                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
+                                              th:text="#{ep.app.catalog-releases.goes(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
                                     </td>
                                     <td class="text-muted" th:text="${#text.of(row.what)}">Changed in v1.1.0</td>
                                 </tr>
@@ -129,8 +129,8 @@
                 </div>
 
                 <div th:unless="${kept.isEmpty()}" class="form-group" data-testid="catalog-merge-kept">
-                    <span class="ep-label" th:text="#{ep.app.catalog-releases.kept-as-you-have-it}">Kept as you have it</span>
-                    <div class="ep-table-scroll" role="region" aria-label="Kept as you have it" th:aria-label="#{ep.app.catalog-releases.kept-as-you-have-it}" tabindex="0">
+                    <span class="ep-label" th:text="#{ep.app.catalog-releases.kept}">Kept as you have it</span>
+                    <div class="ep-table-scroll" role="region" aria-label="Kept as you have it" th:aria-label="#{ep.app.catalog-releases.kept}" tabindex="0">
                         <table class="ep-table ep-table-compact">
                             <tbody>
                                 <tr th:each="row : ${kept}" data-testid="catalog-merge-kept-row" th:data-resource="${row.contentKey}">
@@ -138,7 +138,7 @@
                                         <span th:text="${row.name}">Footer</span>
                                         <span class="text-muted" th:text="'(' + ${#text.of(row.kind)} + ')'">(Stencil)</span>
                                         <span th:unless="${row.goesWith.isEmpty()}" class="form-hint" style="display: block;" data-testid="catalog-merge-goes-with"
-                                              th:text="#{ep.app.catalog-releases.goes-with-0(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
+                                              th:text="#{ep.app.catalog-releases.goes(${#text.list(row.goesWith, ', ')})}">Goes with shared (Dependency)</span>
                                     </td>
                                     <td class="text-muted" th:text="${#text.of(row.what)}">You changed it here</td>
                                 </tr>
@@ -148,12 +148,12 @@
                 </div>
 
                 <p th:if="${untouchedCount > 0}" class="form-hint" data-testid="catalog-merge-untouched"
-                   th:text="${untouchedCount == 1} ? #{ep.app.catalog-releases.1-other-part-is-the-same} : #{ep.app.catalog-releases.0-other-parts-are-the-same(${untouchedCount})}">
+                   th:text="${untouchedCount == 1} ? #{ep.app.catalog-releases.other-part-same} : #{ep.app.catalog-releases.other-parts-same(${untouchedCount})}">
                     12 other parts are the same in both and stay as they are.</p>
             </th:block>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-merge-dialog" th:text="#{ep.app.catalog-releases.cancel}">Cancel</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-merge-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button th:unless="${preview.alreadyMerged or preview.missingBase != null}" type="submit" class="ep-btn ep-btn-primary"
                     data-testid="catalog-merge-submit" th:text="${preview.changesDraft} ? #{ep.app.catalog-releases.merge} : #{ep.app.catalog-releases.record-as-merged}">Merge</button>
         </div>

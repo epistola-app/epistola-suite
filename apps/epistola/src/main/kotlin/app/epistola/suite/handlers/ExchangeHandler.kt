@@ -113,7 +113,7 @@ class ExchangeHandler(
         renderSettings(tenantKey, UiText.verbatim(failure.message))
     } catch (failure: RestClientException) {
         log.warn("Exchange call failed tenant={} reason=\"{}\"", tenantKey, failure.message)
-        renderSettings(tenantKey, UiText("ep.app.exchange-handler.exchange-could-not-be-reached-or"))
+        renderSettings(tenantKey, UiText("ep.app.exchange.could-not-reached"))
     } catch (failure: ExchangeProtocolException) {
         // Reached Exchange, cannot use its answer — a version, issuer or endpoint problem an
         // operator has to act on. The message names what disagreed, so it is shown as-is:
@@ -123,7 +123,7 @@ class ExchangeHandler(
     }
 
     private fun renderSettings(tenantKey: TenantKey, error: UiText? = null): ServerResponse = ServerResponse.ok().page("exchange") {
-        "pageTitle" to translator.t("ep.app.exchange-handler.exchange-epistola")
+        "pageTitle" to translator.t("ep.app.exchange.epistola")
         "tenantId" to tenantKey
         "activeNavSection" to "exchange"
         "settings" to GetExchangeSettings(tenantKey).query()

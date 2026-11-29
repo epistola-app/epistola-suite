@@ -176,7 +176,7 @@ class ThemeHandler(
                 asThemeId()
                 newResourceKey("Theme")
             }
-            field("name", label = "ep.app.themes.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -387,7 +387,7 @@ class ThemeHandler(
         } catch (e: ThemeInUseException) {
             if (fromDetail) {
                 return request.htmx {
-                    globalFormError("delete-theme-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.theme-handler.the-theme-is-in-use"))
+                    globalFormError("delete-theme-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.theme.use"))
                     onFullPage { redirect(request.path().removeSuffix("/delete")) }
                 }
             }

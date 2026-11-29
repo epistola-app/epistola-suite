@@ -149,7 +149,7 @@ object CatalogNav {
 
         val overview = if (bar.onParallelWork) bar.draftPageHref else CatalogPages.browse(TenantId(bar.tenantKey), bar.segment)
         val first = buildList {
-            add(link("overview", UiText("ep.app.catalog-nav.overview"), overview, "house"))
+            add(link("overview", UiText("ep.common.overview"), overview, "house"))
             // Quality findings are about this catalog's templates (alpha, behind its feature).
             if (qualityAvailable && may(Permission.TEMPLATE_VIEW)) add(link("quality", UiText("ep.app.catalog-nav.quality"), "$tenant/catalogs/$address/quality", "scan"))
         }
@@ -162,7 +162,7 @@ object CatalogNav {
             link("versions", UiText("ep.app.catalog-nav.releases"), "$tenant/catalogs/$address/releases", "history"),
             link("deployments", UiText("ep.app.catalog-nav.deployments"), "$tenant/catalogs/$address/deployments", "radio"),
             link("dependencies", UiText("ep.app.catalog-nav.dependencies"), "$tenant/catalogs/$segment/dependencies", "link"),
-            link("settings", UiText("ep.app.catalog-nav.settings"), "$tenant/catalogs/$segment/settings", "settings"),
+            link("settings", UiText("ep.common.settings"), "$tenant/catalogs/$segment/settings", "settings"),
         )
         return listOf(first, parts, catalog).filter { it.isNotEmpty() }
     }

@@ -49,17 +49,17 @@
                 <input type="file" id="import-file" name="file" class="ep-input"
                        accept=".zip,application/zip" required />
             </div>
-            <p class="form-hint" data-testid="catalog-import-hint" th:text="#{ep.app.catalogs.installs-the-release-in-this-file}">Installs the release in this file beside the catalog's others. If you have changed the catalog here, merge the release into your next release afterwards.</p>
+            <p class="form-hint" data-testid="catalog-import-hint" th:text="#{ep.app.catalogs.installs-release-file}">Installs the release in this file beside the catalog's others. If you have changed the catalog here, merge the release into your next release afterwards.</p>
             <!-- Alpha: the other way to get a release, offered when a registry is configured. -->
             <p th:if="${registryInstallAvailable}" class="form-hint" data-testid="import-registry-hint">
                 <th:block th:text="#{ep.app.catalogs.no-file}">No file?</th:block> <a href="#" th:hx-get="@{/tenants/{tenantId}/catalogs/registry(tenantId=${tenantId})}"
                             hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
-                            data-testid="import-registry-open" th:text="#{ep.app.catalogs.get-a-release-from-a-registry}">Get a release from a registry</a> <th:block th:text="#{ep.app.catalogs.instead}">instead.</th:block>
+                            data-testid="import-registry-open" th:text="#{ep.app.catalogs.get-release-registry}">Get a release from a registry</a> <th:block th:text="#{ep.app.catalogs.instead}">instead.</th:block>
             </p>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="import-catalog-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
+                    data-close-dialog="import-catalog-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-import-submit" th:text="#{ep.app.catalogs.import}">Import</button>
         </div>
     </form>
@@ -111,7 +111,7 @@
                 <input th:if="${namespace != null}" type="hidden" name="namespace" th:value="${namespace}">
                 <button type="submit" name="confirmMigration" value="true"
                         class="ep-btn ep-btn-primary ep-btn-sm" style="margin-top: var(--ep-space-2);"
-                        th:text="#{ep.app.catalogs.import-and-update-to-v-0(${toSchemaVersion})}">Import and update</button>
+                        th:text="#{ep.app.catalogs.import-update(${toSchemaVersion})}">Import and update</button>
             </div>
         </div>
     </th:block>
@@ -126,7 +126,7 @@
             <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
             <div>
                 <div class="alert-title" th:text="#{ep.app.catalogs.name-this-catalog}">Name this catalog</div>
-                <p style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.this-archive-is-from-before-catalogs}">
+                <p style="margin: var(--ep-space-1) 0 0;" th:text="#{ep.app.catalogs.archive-before-named}">
                     This archive is from before catalogs named their registry and namespace. Say under
                     which name to install it; it keeps that name wherever its releases go. Importing
                     also updates it to the current catalog format.

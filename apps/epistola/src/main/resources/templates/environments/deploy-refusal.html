@@ -22,9 +22,9 @@
         <form th:if="${refusal.deployableAlong}" method="post" th:action="@{${refusal.deployUrl}}" data-testid="deploy-with-dependencies">
             <input th:each="field : ${refusal.fields}" type="hidden" th:name="${field.key}" th:value="${field.value}">
             <input type="hidden" name="includeDependencies" value="true">
-            <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" th:text="#{ep.app.operations.deploy-with-what-it-needs}">Deploy with what it needs</button>
+            <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" th:text="#{ep.app.operations.deploy-what-needs}">Deploy with what it needs</button>
         </form>
-        <p th:if="${!refusal.deployableAlong and !refusal.includedDependencies}" data-testid="deploy-with-dependencies-withheld" th:text="#{ep.app.operations.deploying-with-what-it-needs-is}">
+        <p th:if="${!refusal.deployableAlong and !refusal.includedDependencies}" data-testid="deploy-with-dependencies-withheld" th:text="#{ep.app.operations.deploying-what-needs}">
             Deploying with what it needs is not offered: only a release this tenant has, with its
             content, can be deployed along with it. Install the missing releases first, then try again.
         </p>

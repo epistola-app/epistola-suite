@@ -13,7 +13,7 @@
             pageTitle=#{ep.app.catalog-pages.catalog-dependencies},
             backLinkHref=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
             backLinkLabel=#{ep.app.catalog-pages.catalogs},
-            pageDescription=#{ep.app.catalog-pages.which-catalogs-build-on-which-an}
+            pageDescription=#{ep.app.catalog-pages.which-catalogs-build}
         )}"></div>
     <div class="ep-panel detail-section">
         <div class="detail-section-body">
@@ -23,7 +23,7 @@
 </th:block>
 
 <th:block th:fragment="graph(view)">
-    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty" th:text="#{ep.app.catalog-pages.no-catalog-uses-another-yet}">
+    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty" th:text="#{ep.app.catalog-pages.no-uses-another}">
         No catalog uses another yet.
     </p>
     <div th:unless="${view.isEmpty}" style="overflow-x: auto;" data-testid="catalog-graph">

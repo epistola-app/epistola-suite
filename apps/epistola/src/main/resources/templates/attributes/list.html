@@ -3,7 +3,7 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.attributes.attributes},
+            pageTitle=#{ep.app.attributes.attributes-text},
             actions=~{::attribute-list-actions}
         )}"></div>
 
@@ -28,7 +28,7 @@
             <div class="empty-state-title" th:text="#{ep.app.attributes.no-attributes-yet}">No attributes yet</div>
             <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.attributes.this-catalog-is-read-only-here} : #{ep.app.attributes.define-attributes-to-classify-template-variants}">Define attributes to classify template variants (e.g., language, brand, audience).</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.attributes.catalog-read-only} : #{ep.app.attributes.define-classify-template}">Define attributes to classify template variants (e.g., language, brand, audience).</div>
             <button th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                     class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/attributes/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
@@ -56,10 +56,10 @@
             <thead>
                 <tr>
                     <th th:text="#{ep.app.attributes.id}">ID</th>
-                    <th th:text="#{ep.app.attributes.catalog}">Catalog</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
                     <th th:text="#{ep.app.attributes.display-name}">Display name</th>
                     <th th:text="#{ep.app.attributes.allowed-values}">Allowed values</th>
-                    <th th:text="#{ep.app.attributes.created}">Created</th>
+                    <th th:text="#{ep.common.created}">Created</th>
                     <th th:if="${auth.has('REFERENCE_EDIT')}"></th>
                 </tr>
             </thead>
@@ -73,7 +73,7 @@
                             <div th:if="${attr.codeListSlug != null}" class="badge-list">
                                 <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/code-lists/{slug}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.codeListId?.catalogId) ?: attr.codeListId?.catalogId?.address},slug=${attr.codeListSlug})}"
                                    class="badge badge-default"
-                                   th:title="#{ep.app.attributes.bound-to-code-list-0-1(${attr.codeListCatalogKey},${attr.codeListSlug})}"
+                                   th:title="#{ep.app.attributes.bound-code-list(${attr.codeListCatalogKey},${attr.codeListSlug})}"
                                    th:text="'→ ' + ${attr.codeListCatalogKey} + '/' + ${attr.codeListSlug}"></a>
                             </div>
                             <div th:if="${attr.codeListSlug == null and !attr.allowedValues.isEmpty()}" class="badge-list">
@@ -92,12 +92,12 @@
                                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/edit(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
                                         hx-target="#edit-attribute-dialog-body"
                                         hx-swap="innerHTML"
-                                        data-open-dialog="edit-attribute-dialog" th:text="#{ep.app.attributes.edit}">Edit</button>
+                                        data-open-dialog="edit-attribute-dialog" th:text="#{ep.common.edit}">Edit</button>
                                 <button type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-confirm-title="Delete attribute" th:data-confirm-title="#{ep.app.attributes.delete-attribute}"
-                                        th:attr="data-confirm-message=#{ep.app.attributes.delete-attribute-0-existing-variant-attributes(${attr.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
-                                        data-confirm-target="#attribute-list" data-confirm-swap="outerHTML" th:text="#{ep.app.attributes.delete}">Delete</button>
+                                        th:attr="data-confirm-message=#{ep.app.attributes.delete-attribute-existing(${attr.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/attributes/{attributeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address},attributeId=${attr.id})}"
+                                        data-confirm-target="#attribute-list" data-confirm-swap="outerHTML" th:text="#{ep.common.delete}">Delete</button>
                             </th:block>
                         </td>
                     </tr>
@@ -199,7 +199,7 @@
                     }
                 </style>
                 <div class="form-group constraint-pane" data-constraint-pane="inline">
-                    <label class="ep-label" for="edit-attr-allowedValues" th:text="#{ep.app.attributes.allowed-values-one-per-line}">Allowed values (one per line)</label>
+                    <label class="ep-label" for="edit-attr-allowedValues" th:text="#{ep.app.attributes.allowed-values-one}">Allowed values (one per line)</label>
                     <textarea id="edit-attr-allowedValues" name="allowedValues" class="ep-textarea" rows="4"
                               placeholder="dutch&#10;english&#10;german" th:placeholder="#{ep.app.attributes.dutch-english-german}"
                               th:text="${attribute.allowedValues != null ? #strings.listJoin(attribute.allowedValues, '&#10;') : ''}"></textarea>
@@ -216,7 +216,7 @@
                         </th:block>
                         <!-- A code list of a catalog this one does not declare asks to add the dependency first
                              (data-declares, catalog-dependencies.js). -->
-                        <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.attributes.other-catalogs-adds-a-dependency}">
+                        <optgroup th:if="${otherCodeLists != null and !otherCodeLists.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.templates.other-catalogs-adds}">
                             <option th:each="cl : ${otherCodeLists}"
                                     th:value="${cl.catalogId.address + '/' + cl.slug}"
                                     th:text="${cl.catalogKey + ' / ' + cl.displayName}"
@@ -228,8 +228,8 @@
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost"
-                        data-close-dialog="edit-attribute-dialog" th:text="#{ep.app.attributes.cancel}">Cancel</button>
-                <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.attributes.save}">Save</button>
+                        data-close-dialog="edit-attribute-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
             </div>
         </form>
     </th:block>

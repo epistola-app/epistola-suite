@@ -40,9 +40,9 @@
                      the default was a URL that could not resolve. The placeholder and the hint below
                      already say what a valid value looks like. -->
                 <input maxlength="2000" type="text" id="sourceUrl" name="sourceUrl" class="ep-input"
-                       required placeholder="https://example.com/catalog.json" th:placeholder="#{ep.app.catalogs.https-example-com-catalog-json}">
+                       required placeholder="https://example.com/catalog.json" th:placeholder="#{ep.app.catalogs.https-example-com}">
                 <span class="form-hint">
-                    <th:block th:text="#{ep.app.catalogs.url-manifest-1}">URL to the catalog manifest (</th:block><code th:text="#{ep.app.catalogs.json}">.json</code><th:block th:text="#{ep.app.catalogs.url-manifest-2}">). Supports</th:block> <code th:text="#{ep.app.catalogs.https}">https://</code><th:block th:text="#{ep.app.catalogs.url-manifest-3}">, and</th:block> <code th:text="#{ep.app.catalogs.file}">file:///</code> <th:block th:text="#{ep.app.catalogs.url-manifest-4}">inside a directory the administrator has allowed.</th:block>
+                    <th:block th:text="#{ep.app.catalogs.url-catalog-manifest}">URL to the catalog manifest (</th:block><code th:text="#{ep.app.catalogs.json}">.json</code><th:block th:text="#{ep.app.catalogs.supports}">). Supports</th:block> <code th:text="#{ep.app.catalogs.https}">https://</code><th:block th:text="#{ep.app.catalogs.url-manifest}">, and</th:block> <code th:text="#{ep.app.catalogs.file}">file:///</code> <th:block th:text="#{ep.app.catalogs.inside-directory-administrator}">inside a directory the administrator has allowed.</th:block>
                 </span>
             </div>
             <div class="form-group">
@@ -62,8 +62,8 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="subscribe-catalog-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-subscribe-submit" th:text="#{ep.app.catalogs.subscribe-2}">Subscribe</button>
+                    data-close-dialog="subscribe-catalog-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-subscribe-submit" th:text="#{ep.app.catalogs.subscribe-text}">Subscribe</button>
         </div>
     </form>
 </body>

@@ -151,7 +151,7 @@ class TenantHandler(
                 minLength(3)
                 maxLength(63)
             }
-            field("name", label = "ep.app.tenants.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }

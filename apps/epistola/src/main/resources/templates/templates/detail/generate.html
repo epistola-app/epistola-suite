@@ -37,7 +37,7 @@
                                 th:selected="${formData?.target == t.value}"
                                 th:text="${t.version != null} ? #{ep.app.templates.choice-version(${#text.of(t.label)},${t.version})} : (${t.draftName != null} ? #{ep.app.templates.choice-draft(${#text.of(t.label)},${t.draftName})} : #{ep.app.templates.choice-draft-unnamed(${#text.of(t.label)})})">Latest release</option>
                     </select>
-                    <span class="form-hint" data-testid="generate-draft-hint" th:text="#{ep.app.templates.an-environment-renders-the-release-deployed}">An environment renders the release deployed there, or the draft it follows. To generate from a draft, deploy it to a test environment.</span>
+                    <span class="form-hint" data-testid="generate-draft-hint" th:text="#{ep.app.templates.environment-renders-release}">An environment renders the release deployed there, or the draft it follows. To generate from a draft, deploy it to a test environment.</span>
                     <span class="form-error" th:if="${errors?.containsKey('target')}" th:text="${#text.of(errors.target)}"></span>
                 </div>
 
@@ -56,25 +56,25 @@
                     <textarea id="generate-data" name="data" class="ep-textarea" rows="10" maxlength="100000"
                               spellcheck="false" style="font-family: var(--ep-font-mono);"
                               data-testid="generate-data" th:text="${formData?.data}">{}</textarea>
-                    <span class="form-hint" th:text="#{ep.app.templates.json-starting-from-the-template-s}">JSON, starting from the template's first data example.</span>
+                    <span class="form-hint" th:text="#{ep.app.templates.json-starting-first}">JSON, starting from the template's first data example.</span>
                     <span class="form-error" th:if="${errors?.containsKey('data')}" th:text="${#text.of(errors.data)}"></span>
                 </div>
 
                 <!--/* Only while the tenant has interactive generation on (alpha). */-->
                 <div th:if="${choices.formsAvailable}" class="form-group" th:classappend="${errors?.containsKey('trigger')} ? 'error' : ''">
-                    <label class="ep-label" for="generate-trigger" th:text="#{ep.app.templates.ask-for-the-data-in-a}">Ask for the data in a form</label>
+                    <label class="ep-label" for="generate-trigger" th:text="#{ep.app.templates.ask-data-form}">Ask for the data in a form</label>
                     <select id="generate-trigger" name="trigger" class="ep-select" data-testid="generate-trigger">
                         <option th:each="t : ${triggers}" th:value="${t.value}"
                                 th:selected="${formData?.trigger == t.value}" th:text="${#text.of(t.label)}">No</option>
                     </select>
-                    <span class="form-hint" th:text="#{ep.app.templates.the-form-opens-here-submitting-or}">The form opens here; submitting or cancelling it brings you back to this page.</span>
+                    <span class="form-hint" th:text="#{ep.app.templates.form-opens-here}">The form opens here; submitting or cancelling it brings you back to this page.</span>
                     <span class="form-error" th:if="${errors?.containsKey('trigger')}" th:text="${#text.of(errors.trigger)}"></span>
                 </div>
             </th:block>
         </div>
 
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="generate-document-dialog" th:text="#{ep.app.templates.cancel}">Cancel</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="generate-document-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button th:unless="${choices.nothingToGenerate}" type="submit" class="ep-btn ep-btn-primary" data-testid="generate-submit" th:text="#{ep.app.templates.generate}">Generate</button>
         </div>
     </form>

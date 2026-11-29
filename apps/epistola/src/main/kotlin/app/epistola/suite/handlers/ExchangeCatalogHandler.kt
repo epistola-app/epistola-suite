@@ -90,7 +90,7 @@ class ExchangeCatalogHandler(
         val detail = GetExchangeCatalogDetail(tenantKey, namespace, catalogKey).query()
             ?: return installError(
                 request,
-                UiText("ep.app.exchange-catalog-handler.not-offered", namespace, catalogKey),
+                UiText("ep.app.exchange-catalog.epistola-not-offer", namespace, catalogKey),
             )
         return fragmentOrPage(
             request,
@@ -128,9 +128,9 @@ class ExchangeCatalogHandler(
                 return installError(
                     request,
                     if (result.rolledBack) {
-                        UiText("ep.app.exchange-catalog-handler.not-installed-rolled-back", result.release.version, failed.size, detail)
+                        UiText("ep.app.exchange-catalog.not-installed-resource", result.release.version, failed.size, detail)
                     } else {
-                        UiText("ep.app.exchange-catalog-handler.not-installed-unchanged", result.release.version, failed.size, detail)
+                        UiText("ep.app.exchange-catalog.not-installed-resource-could", result.release.version, failed.size, detail)
                     },
                 )
             }
@@ -147,10 +147,10 @@ class ExchangeCatalogHandler(
             // dependency above all. Its own branch so a refusal is not logged as a failure: a stack
             // trace at WARN says something unexpected happened, and this is the import working.
             log.info("Install refused namespace={} catalog={} reason=\"{}\"", namespace, catalogKey, e.message)
-            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog-handler.epistola-exchange-refused-this-catalog"))
+            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog.epistola-refused"))
         } catch (e: Exception) {
             log.warn("Install failed namespace={} catalog={} reason=\"{}\"", namespace, catalogKey, e.message, e)
-            installError(request, UiText("ep.app.exchange-catalog-handler.install-failed", e.message ?: ""))
+            installError(request, UiText("ep.app.exchange-catalog.could-not-installed", e.message ?: ""))
         }
     }
 
@@ -168,9 +168,9 @@ class ExchangeCatalogHandler(
         val catalogId = request.catalog(tenantKey)
         val catalog = GetCatalog(catalogId).query()
         val coordinates = ExchangeSourceUri.parse(catalog?.sourceUrl)
-            ?: return installError(request, UiText("ep.app.exchange-catalog-handler.not-from-exchange"))
+            ?: return installError(request, UiText("ep.app.exchange-catalog.not-installed-epistola"))
         val detail = GetExchangeCatalogDetail(tenantKey, coordinates.namespace, coordinates.catalogKey).query()
-            ?: return installError(request, UiText("ep.app.exchange-catalog-handler.no-longer-offered", coordinates))
+            ?: return installError(request, UiText("ep.app.exchange-catalog.epistola-no-longer", coordinates))
 
         return fragmentOrPage(
             request,
@@ -203,7 +203,7 @@ class ExchangeCatalogHandler(
                 val reason = failed.firstNotNullOfOrNull { it.errorMessage }
                 return installError(
                     request,
-                    UiText("ep.app.exchange-catalog-handler.not-applied", result.release.version, failed.size, names + (reason?.let { " ($it)" } ?: "")),
+                    UiText("ep.app.exchange-catalog.not-applied-resource", result.release.version, failed.size, names + (reason?.let { " ($it)" } ?: "")),
                 )
             }
             request.htmx {
@@ -216,10 +216,10 @@ class ExchangeCatalogHandler(
             installError(request, UiText.error(e))
         } catch (e: IllegalArgumentException) {
             log.info("Upgrade refused catalog={} reason=\"{}\"", catalogKey, e.message)
-            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog-handler.refused"))
+            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog.epistola-refused-release"))
         } catch (e: Exception) {
             log.warn("Upgrade failed catalog={} reason=\"{}\"", catalogKey, e.message, e)
-            installError(request, UiText("ep.app.exchange-catalog-handler.upgrade-failed", e.message ?: ""))
+            installError(request, UiText("ep.app.exchange-catalog.could-not-upgraded", e.message ?: ""))
         }
     }
 

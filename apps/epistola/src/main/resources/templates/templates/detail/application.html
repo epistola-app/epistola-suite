@@ -12,7 +12,7 @@
                 <h2 th:text="#{ep.app.templates.use-from-your-application}">Use from your application</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.templates.your-application-sends-this-template-s}">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.templates.application-sends-identifiers}">
                     Your application sends this template's identifiers and its data to the REST API, and gets the document back as a PDF.
                 </p>
                 <dl class="description-list">
@@ -49,8 +49,8 @@
                         <span th:text="'v' + ${app.latestPublished}">v1.0.0</span>;
                         <a th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalogSegment})}" th:text="#{ep.app.templates.deploy-it}">deploy it</a> <th:block th:text="#{ep.app.templates.to-choose-release}">to choose a release per environment.</th:block>
                     </p>
-                    <p th:unless="${app.followsDraft}" class="form-hint" th:text="#{ep.app.templates.a-change-reaches-applications-once-it}">A change reaches applications once it is in a published release.</p>
-                    <p th:if="${app.followsDraft}" class="form-hint" data-testid="template-application-follows-draft" th:text="#{ep.app.templates.through-an-environment-that-follows-a}">
+                    <p th:unless="${app.followsDraft}" class="form-hint" th:text="#{ep.app.templates.change-reaches-applications}">A change reaches applications once it is in a published release.</p>
+                    <p th:if="${app.followsDraft}" class="form-hint" data-testid="template-application-follows-draft" th:text="#{ep.app.templates.through-environment-follows}">
                         Through an environment that follows a draft, a saved change reaches applications at once;
                         elsewhere, once it is in a published release.
                     </p>
@@ -69,7 +69,7 @@
                 </p>
                 <p class="form-hint" th:if="${app.exampleName != null}"
                    th:text="#{ep.app.templates.first-example(${app.exampleName})}">The data is the template's first example.</p>
-                <p class="form-hint" th:if="${app.exampleName == null}" th:text="#{ep.app.templates.the-template-has-no-data-example}">
+                <p class="form-hint" th:if="${app.exampleName == null}" th:text="#{ep.app.templates.template-no-data}">
                     The template has no data example, so the data is empty; add one under Data contract.
                 </p>
 
@@ -89,7 +89,7 @@
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:attr="data-copy-source='application-body-' + ${stat.index},data-copy-status='application-copy-' + ${stat.index}">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='copy', class='ep-icon ep-icon-sm')}" />
-                            <th:block th:text="#{ep.app.templates.copy}">Copy</th:block>
+                            <th:block th:text="#{ep.common.copy}">Copy</th:block>
                         </button>
                         <span th:id="'application-copy-' + ${stat.index}" class="form-hint" aria-live="polite"></span>
                     </div>
@@ -103,7 +103,7 @@
                 <p class="form-hint" th:if="${mayCreateApiKey}">
                     <th:block th:text="#{ep.app.templates.key-needs-generator}">The key needs the Generator role:</th:block> <a th:href="@{/tenants/{t}/applications(t=${tenantId})}" th:text="#{ep.app.templates.create-one-under-applications}">create one under Applications</a>.
                 </p>
-                <p class="form-hint" th:unless="${mayCreateApiKey}" th:text="#{ep.app.templates.the-key-needs-the-generator-role}">
+                <p class="form-hint" th:unless="${mayCreateApiKey}" th:text="#{ep.app.templates.key-needs-generator-role}">
                     The key needs the Generator role; a tenant administrator creates it under API keys.
                 </p>
             </div>

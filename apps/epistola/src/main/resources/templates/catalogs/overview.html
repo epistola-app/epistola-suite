@@ -35,16 +35,16 @@
                      th:classappend="${!contents.isEmpty and !readiness.nothingToPublish} ? 'catalog-box-pending' : ''">
                     <div class="catalog-box-title">
                         <span th:text="#{ep.app.catalog-pages.next-release}">Next release</span>
-                        <span th:if="${bar.latestPublished != null and !readiness.nothingToPublish}" class="text-muted text-sm" th:text="#{ep.app.catalog-pages.after-v-0(${bar.latestPublished})}">after v1.0.0</span>
+                        <span th:if="${bar.latestPublished != null and !readiness.nothingToPublish}" class="text-muted text-sm" th:text="#{ep.app.catalog-pages.after(${bar.latestPublished})}">after v1.0.0</span>
                     </div>
                     <th:block th:if="${contents.isEmpty}">
                         <strong data-testid="catalog-status-start" th:text="#{ep.app.catalog-pages.start-with-a-template}">Start with a template.</strong>
-                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.a-template-is-what-your-application}">A template is what your application makes documents from.</div>
+                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.template-what-application}">A template is what your application makes documents from.</div>
                     </th:block>
                     <th:block th:if="${!contents.isEmpty and readiness.nothingToPublish}">
                         <strong data-testid="catalog-status-published"
-                                th:text="#{ep.app.catalog-pages.everything-is-published-as-v-0(${bar.latestPublished})}">Everything is published, as v1.0.0.</strong>
-                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.change-something-then-publish-it-here}">Change something, then publish it here.</div>
+                                th:text="#{ep.app.catalog-pages.everything-published(${bar.latestPublished})}">Everything is published, as v1.0.0.</strong>
+                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.change-something-publish}">Change something, then publish it here.</div>
                     </th:block>
                     <th:block th:if="${!contents.isEmpty and !readiness.nothingToPublish}">
                         <strong data-testid="catalog-status-changes"
@@ -54,16 +54,16 @@
                              data-testid="catalog-status-changed"
                              th:text="${bar.latestPublished == null} ? #{ep.app.catalog-pages.in-it(${#strings.listJoin(readiness.changedForPeople.![name], ', ')})} : #{ep.app.catalog-pages.changed-list(${#strings.listJoin(readiness.changedForPeople.![name], ', ')})}">Changed: Invoice, Brand</div>
                         <div class="text-muted text-sm" th:each="other : ${readiness.publishedAlong}" data-testid="catalog-status-others"
-                             th:text="#{ep.app.catalog-pages.from-0-1-not-published-there(${other.name},${#strings.listJoin(other.unpublished.![name ?: key], ', ')})}">From Shared: Brand</div>
+                             th:text="#{ep.app.catalog-pages.not-published-there(${other.name},${#strings.listJoin(other.unpublished.![name ?: key], ', ')})}">From Shared: Brand</div>
                         <div th:if="${readiness.publishBlocked}" class="text-sm" data-testid="catalog-release-blocked">
                             <th:block th:text="#{ep.app.catalog-pages.cannot-publish-yet}">It cannot be published yet.</th:block>
                             <a th:href="@{${bar.workHref}}" th:text="#{ep.app.catalog-pages.see-why}">See why</a>
                         </div>
-                        <div th:if="${bar.publishWithheld}" class="form-hint" data-testid="catalog-publish-withheld" th:text="#{ep.app.catalog-pages.publishing-needs-the-publisher-role}">Publishing needs the publisher role.</div>
+                        <div th:if="${bar.publishWithheld}" class="form-hint" data-testid="catalog-publish-withheld" th:text="#{ep.app.catalog-pages.publishing-needs-publisher}">Publishing needs the publisher role.</div>
                     </th:block>
                     <div class="catalog-box-followers" th:with="current=${bar.current.versionId}">
                         <span th:each="row : ${deployments}" th:if="${row.follows(current)}" class="badge badge-outline"
-                              data-testid="catalog-draft-follower" th:text="#{ep.app.catalog-pages.used-by-0(${row.environmentName})}">Used by Test</span>
+                              data-testid="catalog-draft-follower" th:text="#{ep.app.catalog-pages.used-text(${row.environmentName})}">Used by Test</span>
                     </div>
                     <div class="catalog-box-actions">
                         <button th:if="${contents.isEmpty and contents.templates.mayCreate}" type="button" class="ep-btn ep-btn-primary ep-btn-sm"
@@ -85,17 +85,17 @@
                         <span th:text="${work.label}">Redesign 2027</span>
                         <span class="badge badge-muted" th:text="#{ep.app.catalog-pages.parallel-work}">Parallel work</span>
                     </div>
-                    <div class="text-muted text-sm" th:text="${work.base != null} ? #{ep.app.catalog-pages.started-from-v-0-open-next(${work.base})} : #{ep.app.catalog-pages.open-next-to-the-next-release}">Started from v1.0.0.</div>
+                    <div class="text-muted text-sm" th:text="${work.base != null} ? #{ep.app.catalog-pages.started-open-next(${work.base})} : #{ep.app.catalog-pages.open-next-release}">Started from v1.0.0.</div>
                     <div class="catalog-box-followers">
                         <span th:each="row : ${deployments}" th:if="${row.follows(work.draftId)}" class="badge badge-outline"
-                              data-testid="catalog-draft-follower" th:text="#{ep.app.catalog-pages.used-by-0(${row.environmentName})}">Used by Test</span>
+                              data-testid="catalog-draft-follower" th:text="#{ep.app.catalog-pages.used-text(${row.environmentName})}">Used by Test</span>
                     </div>
                     <div class="catalog-box-actions">
                         <a th:href="@{${work.href}}" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="catalog-parallel-continue" th:text="#{ep.app.catalog-pages.continue}">Continue</a>
                     </div>
                 </div>
             </div>
-            <p th:if="${bar.draftControlsWithheld and contents.isEmpty}" class="form-hint" data-testid="catalog-draft-open-withheld" th:text="#{ep.app.catalog-pages.editing-needs-the-content-author-role}">
+            <p th:if="${bar.draftControlsWithheld and contents.isEmpty}" class="form-hint" data-testid="catalog-draft-open-withheld" th:text="#{ep.app.catalog-pages.editing-needs-content}">
                 Editing needs the content author role.
             </p>
         </div>
@@ -109,7 +109,7 @@
         <div class="detail-section-header">
             <h2 th:text="#{ep.app.catalog-pages.environments}">Environments</h2>
             <a th:if="${gs != null and gs.published and !gs.needsEnvironment and gs.mayDeploy}" class="ep-btn ep-btn-outline ep-btn-sm"
-               th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalog.address})}" data-testid="catalog-status-make-live" th:text="#{ep.app.catalog-pages.deploy-2}">Deploy…</a>
+               th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalog.address})}" data-testid="catalog-status-make-live" th:text="#{ep.app.catalog-pages.deploy-text}">Deploy…</a>
         </div>
         <div class="detail-section-body">
             <p th:if="${deployments.isEmpty()}" class="text-muted" data-testid="catalog-step-no-environment" style="margin: 0;">
@@ -125,30 +125,30 @@
                     </div>
                     <th:block th:if="${row.uses != null}">
                         <div class="catalog-box-value" th:text="${row.uses}">Redesign</div>
-                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.follows-its-changes-as-they-are}">Follows its changes as they are made.</div>
+                        <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.follows-changes-they}">Follows its changes as they are made.</div>
                     </th:block>
                     <th:block th:if="${row.uses == null and row.inUse != null}">
                         <div class="catalog-box-value" th:text="'v' + ${row.inUse}">v2.0.0</div>
                         <div class="text-muted text-sm" th:if="${row.served.size() > 1}"
-                             th:text="#{ep.app.catalog-pages.also-deployed-v-0(${#strings.listJoin(row.served.![version].subList(1, row.served.size()), ', v')})}">Also deployed: v1.1.0</div>
+                             th:text="#{ep.app.catalog-pages.deployed(${#strings.listJoin(row.served.![version].subList(1, row.served.size()), ', v')})}">Also deployed: v1.1.0</div>
                         <div class="text-sm catalog-box-newer" th:if="${latest != null and latest != row.inUse}"
-                             data-testid="catalog-environment-newer" th:text="#{ep.app.catalog-pages.v-0-is-published-and-not(${latest})}">v2.1.0 is published.</div>
+                             data-testid="catalog-environment-newer" th:text="#{ep.app.catalog-pages.published-not-deployed(${latest})}">v2.1.0 is published.</div>
                     </th:block>
                     <th:block th:if="${row.uses == null and row.inUse == null}">
                         <th:block th:if="${!row.implicit.isEmpty()}">
                             <div class="catalog-box-value" th:text="'v' + ${row.implicit[0].version}">v1.0.0</div>
-                            <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.comes-along-with-0(${#strings.listJoin(row.implicit[0].neededBy, ', ')})}">Comes along with Letters.</div>
+                            <div class="text-muted text-sm" th:text="#{ep.app.catalog-pages.comes-along(${#strings.listJoin(row.implicit[0].neededBy, ', ')})}">Comes along with Letters.</div>
                         </th:block>
                         <th:block th:if="${row.implicit.isEmpty()}">
-                            <div class="catalog-box-value text-muted" th:text="#{ep.app.catalog-pages.not-deployed-2}">Not deployed</div>
-                            <div class="text-muted text-sm" th:text="${latest != null} ? #{ep.app.catalog-pages.the-latest-published-release-is-v(${latest})} : #{ep.app.catalog-pages.nothing-is-published-yet}">The latest published release is v2.1.0.</div>
+                            <div class="catalog-box-value text-muted" th:text="#{ep.app.catalog-pages.not-deployed-text}">Not deployed</div>
+                            <div class="text-muted text-sm" th:text="${latest != null} ? #{ep.app.catalog-pages.latest-published-release(${latest})} : #{ep.app.catalog-pages.nothing-is-published-yet}">The latest published release is v2.1.0.</div>
                         </th:block>
                     </th:block>
                 </div>
             </div>
             <div th:if="${gs != null and gs.live}" class="text-muted text-sm" style="margin-top: var(--ep-space-3);" data-testid="catalog-step-application">
                 <th:block th:text="#{ep.app.catalog-pages.asks-registry}">Your application asks for registry</th:block> <code th:text="${gs.registry}">local</code><th:block th:text="#{ep.app.catalog-pages.asks-namespace}">, namespace</th:block> <code th:text="${gs.namespace}">acme</code><th:block th:text="#{ep.app.catalog-pages.asks-catalog}">, catalog</th:block> <code th:text="${gs.catalogKey}">letters</code><th:block th:if="${gs.templateKey != null}">,
-                <th:block th:text="#{ep.app.catalog-pages.asks-template}">template</th:block> <code th:text="${gs.templateKey}">invoice</code></th:block> <th:block th:text="#{ep.app.catalog-pages.asks-environment}">and environment</th:block> <code th:text="${gs.exampleEnvironment}">test</code>.
+                <th:block th:text="#{ep.common.template}">template</th:block> <code th:text="${gs.templateKey}">invoice</code></th:block> <th:block th:text="#{ep.app.catalog-pages.asks-environment}">and environment</th:block> <code th:text="${gs.exampleEnvironment}">test</code>.
             </div>
         </div>
     </div>
@@ -160,18 +160,18 @@
             <button th:if="${bar.offerCreateDraft}" type="button" class="ep-btn ep-btn-ghost ep-btn-sm"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/drafts/new(tenantId=${tenantId},catalogId=${catalog.address})}"
                     hx-target="#ws-dialog-mount" hx-swap="innerHTML"
-                    title="For a large change that is not ready to go out with everyday work" th:title="#{ep.app.catalog-pages.for-a-large-change-that-is}"
+                    title="For a large change that is not ready to go out with everyday work" th:title="#{ep.app.catalog-pages.large-change-not}"
                     data-testid="catalog-draft-new" th:text="#{ep.app.catalog-pages.start-parallel-work}">Start parallel work…</button>
         </div>
         <div class="detail-section-body">
-            <p th:if="${bar.versionRows.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-pages.this-catalog-has-no-releases}">This catalog has no releases.</p>
+            <p th:if="${bar.versionRows.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-pages.no-releases}">This catalog has no releases.</p>
             <div th:unless="${bar.versionRows.isEmpty()}" class="ep-table-scroll" role="region" aria-label="Releases" th:aria-label="#{ep.app.catalog-pages.releases}" tabindex="0">
                 <table class="ep-table">
                     <thead>
                         <tr>
                             <th th:text="#{ep.app.catalog-pages.release}">Release</th>
                             <th th:text="#{ep.app.catalog-pages.based-on}">Based on</th>
-                            <th th:text="#{ep.app.catalog-pages.status}">Status</th>
+                            <th th:text="#{ep.common.status}">Status</th>
                             <th th:text="#{ep.app.catalog-pages.deployed-to}">Deployed to</th>
                             <th></th>
                         </tr>
@@ -181,7 +181,7 @@
                             th:attr="data-version=${row.version},data-status=${row.draft} ? 'draft' : 'published',data-next=${row.next}">
                             <td style="font-weight: 500;">
                                 <a th:href="@{${row.href}}" data-testid="catalog-version-link" th:text="${row.label}">v1.0.0</a>
-                                <span th:if="${row.draft and !row.next}" class="text-muted" style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalog-pages.parallel-work-2}">parallel work</span>
+                                <span th:if="${row.draft and !row.next}" class="text-muted" style="font-size: var(--ep-text-xs);" th:text="#{ep.app.catalog-pages.work}">parallel work</span>
                             </td>
                             <!--/* Every version starts from a published one, unless it started from nothing. */-->
                             <td data-testid="catalog-version-base">
@@ -193,7 +193,7 @@
                                     <span class="badge badge-outline" th:text="#{ep.app.catalog-pages.in-progress}">In progress</span>
                                 </th:block>
                                 <th:block th:unless="${row.draft}">
-                                    <span th:text="#{ep.app.catalog-pages.published-0(${#temporals.format(row.publishedAt, 'yyyy-MM-dd')})}">Published 2026-10-01</span>
+                                    <span th:text="#{ep.app.catalog-pages.published(${#temporals.format(row.publishedAt, 'yyyy-MM-dd')})}">Published 2026-10-01</span>
                                 </th:block>
                             </td>
                             <td data-testid="catalog-version-live">
@@ -209,16 +209,16 @@
                                     <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                             data-testid="catalog-version-remove"
                                             data-confirm-submit
-                                            th:attr="data-confirm-submit-title=${row.draft} ? #{ep.app.catalog-pages.discard-this-draft} : #{ep.app.catalog-pages.delete-this-release},data-confirm-submit-message=${row.draft} ? ${#text.of(row.discardMessage)} : #{ep.app.catalog-pages.v-0-is-removed-entirely-with(${row.version})},data-confirm-submit-label=${row.draft} ? #{ep.app.catalog-pages.discard-draft} : #{ep.app.catalog-pages.delete-release}"
+                                            th:attr="data-confirm-submit-title=${row.draft} ? #{ep.app.catalog-pages.discard-this-draft} : #{ep.app.catalog-pages.delete-this-release},data-confirm-submit-message=${row.draft} ? ${#text.of(row.discardMessage)} : #{ep.app.catalog-pages.removed-entirely-content(${row.version})},data-confirm-submit-label=${row.draft} ? #{ep.app.catalog-pages.discard-draft} : #{ep.app.catalog-pages.delete-release}"
                                             data-confirm-submit-class="ep-btn-destructive"
-                                            th:text="${row.draft} ? #{ep.app.catalog-pages.discard} : #{ep.app.catalog-pages.delete}">Delete</button>
+                                            th:text="${row.draft} ? #{ep.app.catalog-pages.discard} : #{ep.common.delete}">Delete</button>
                                 </form>
                             </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <p th:if="${bar.removalWithheld}" class="form-hint" style="margin-bottom: 0;" data-testid="catalog-version-remove-withheld" th:text="#{ep.app.catalog-pages.discarding-a-draft-needs-the-publisher}">
+            <p th:if="${bar.removalWithheld}" class="form-hint" style="margin-bottom: 0;" data-testid="catalog-version-remove-withheld" th:text="#{ep.app.catalog-pages.discarding-draft-needs}">
                 Discarding a draft needs the publisher role; deleting a published release needs the catalog manager role.
             </p>
         </div>
@@ -229,10 +229,10 @@
         <div class="detail-section-body">
             <!--/* Nothing yet: one invitation to start, not seven tiles reading 0. */-->
             <div th:if="${contents.isEmpty}" class="empty-state" data-testid="catalog-counts-empty">
-                <div class="empty-state-title" th:text="#{ep.app.catalog-pages.nothing-in-this-catalog-yet}">Nothing in this catalog yet</div>
-                <p class="empty-state-description" th:if="${contents.templates.mayCreate}" th:text="#{ep.app.catalog-pages.start-with-a-template-what-your}">
+                <div class="empty-state-title" th:text="#{ep.app.catalog-pages.nothing-yet}">Nothing in this catalog yet</div>
+                <p class="empty-state-description" th:if="${contents.templates.mayCreate}" th:text="#{ep.app.catalog-pages.start-template-what}">
                     Start with a template: what your applications make documents from.</p>
-                <p class="empty-state-description" th:unless="${contents.templates.mayCreate}" th:text="#{ep.app.catalog-pages.adding-templates-needs-a-role-that}">
+                <p class="empty-state-description" th:unless="${contents.templates.mayCreate}" th:text="#{ep.app.catalog-pages.adding-templates-needs}">
                     Adding templates needs a role that may edit them.</p>
                 <button th:if="${contents.templates.mayCreate}" type="button" class="ep-btn ep-btn-primary"
                         th:hx-get="@{${contents.templates.newHref}}" hx-target="#dialog-mount" hx-swap="innerHTML"
@@ -244,7 +244,7 @@
                     <div class="stat-card-value" th:text="${group.count}">5</div>
                     <div class="stat-card-label" th:text="${#text.of(group.countLabel)}">Templates</div>
                     <div th:if="${group.changedCount > 0}" class="stat-card-label catalog-count-changed"
-                         th:text="#{ep.app.catalog-pages.0-not-published-yet(${group.changedCount})}">2 not published yet</div>
+                         th:text="#{ep.app.catalog-pages.not-published(${group.changedCount})}">2 not published yet</div>
                 </a>
             </div>
         </div>

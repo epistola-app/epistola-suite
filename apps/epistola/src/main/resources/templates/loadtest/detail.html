@@ -27,7 +27,7 @@
             </div>
             <div class="detail-section-body">
                 <dl class="description-list">
-                    <dt th:text="#{ep.app.loadtest.template}">Template</dt>
+                    <dt th:text="#{ep.common.template}">Template</dt>
                     <dd>
                         <span th:if="${template != null}" th:text="${template.name}"></span>
                         <code class="text-muted" th:text="${run.templateKey}" style="font-size: var(--ep-text-xs);"></code>
@@ -39,12 +39,12 @@
                         <span th:if="${run.environmentKey != null}">
                             <th:block th:text="#{ep.app.loadtest.deployed-to}">The release deployed to</th:block> <code th:text="${run.environmentKey}"></code>
                         </span>
-                        <span th:if="${run.environmentKey == null and run.versionKey != null}" th:text="#{ep.app.loadtest.template-version-0(${run.versionKey})}"></span>
+                        <span th:if="${run.environmentKey == null and run.versionKey != null}" th:text="#{ep.app.loadtest.template-version(${run.versionKey})}"></span>
                         <span th:if="${run.environmentKey == null and run.versionKey == null}" th:text="#{ep.app.loadtest.the-latest-release}">The latest release</span>
                     </dd>
                     <dt th:text="#{ep.app.loadtest.target-count}">Target count</dt>
                     <dd th:text="${run.targetCount}"></dd>
-                    <dt th:text="#{ep.app.loadtest.created}">Created</dt>
+                    <dt th:text="#{ep.common.created}">Created</dt>
                     <dd th:text="${#temporals.format(run.createdAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.createdAt}"></dd>
                     <dt th:if="${run.startedAt != null}" th:text="#{ep.app.loadtest.started}">Started</dt>
                     <dd th:if="${run.startedAt != null}" th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.startedAt}"></dd>
@@ -150,7 +150,7 @@
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
                                 <span th:if="${run.totalDurationMs != null}"
-                                      th:text="#{ep.app.loadtest.0-sec(${#numbers.formatDecimal(run.totalDurationMs / 1000.0, 1, 2)})}"></span>
+                                      th:text="#{ep.app.loadtest.sec(${#numbers.formatDecimal(run.totalDurationMs / 1000.0, 1, 2)})}"></span>
                                 <span th:unless="${run.totalDurationMs != null}">-</span>
                             </div>
                             <div class="stat-card-label" th:text="#{ep.app.loadtest.total-duration}">Total duration</div>

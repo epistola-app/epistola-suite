@@ -267,9 +267,9 @@ data class CatalogReleaseReadiness(
             )
             return when (sorts.size) {
                 0 -> total
-                1 -> UiText("ep.app.catalog-pages.summary-with-1", total, sorts[0])
-                2 -> UiText("ep.app.catalog-pages.summary-with-2", total, sorts[0], sorts[1])
-                else -> UiText("ep.app.catalog-pages.summary-with-3", total, sorts[0], sorts[1], sorts[2])
+                1 -> UiText("ep.app.catalog-pages.summary", total, sorts[0])
+                2 -> UiText("ep.app.catalog-pages.summary-text", total, sorts[0], sorts[1])
+                else -> UiText("ep.app.catalog-pages.summary-hint", total, sorts[0], sorts[1], sorts[2])
             }
         }
 
@@ -291,7 +291,7 @@ data class CatalogReleaseReadiness(
 
         /** A resource type as people say it. */
         fun typeLabel(type: String): UiText = when (type) {
-            "template" -> UiText("ep.app.catalog-pages.type-template")
+            "template" -> UiText("ep.common.template")
             "theme" -> UiText("ep.app.catalog-pages.type-theme")
             "stencil" -> UiText("ep.app.catalog-pages.type-stencil")
             "codeList" -> UiText("ep.app.catalog-pages.type-code-list")

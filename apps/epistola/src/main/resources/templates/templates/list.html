@@ -6,8 +6,8 @@
                re-rendering this header, so the search box reads the live values
                from the [data-search-param] hidden inputs in #template-table. */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.templates.templates},
-            pageDescription=#{ep.app.templates.the-templates-in-this-catalog},
+            pageTitle=#{ep.app.templates.templates-text},
+            pageDescription=#{ep.app.templates.catalog-text},
             searchPlaceholder=#{ep.app.templates.search-templates},
             searchUrl=@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},catalog=${selectedCatalog})},
             searchTargetId='template-table',
@@ -32,14 +32,14 @@
                             <th:block th:replace="~{epistola-web/icon :: icon(name='search', class='ep-icon ep-icon-xl')}" />
                         </div>
                         <div class="empty-state-title" th:text="#{ep.app.templates.no-matching-templates}">No matching templates</div>
-                        <div class="empty-state-description" th:text="#{ep.app.templates.no-templates-match-your-search}">No templates match your search.</div>
+                        <div class="empty-state-description" th:text="#{ep.app.templates.no-match-search}">No templates match your search.</div>
                     </th:block>
                     <!--/* No search: this catalog has no templates. */-->
                     <th:block th:if="${searchTerm == ''}">
                         <div class="empty-state-icon">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
                         </div>
-                        <div class="empty-state-title" th:text="#{ep.app.templates.no-templates-in-this-catalog}">No templates in this catalog</div>
+                        <div class="empty-state-title" th:text="#{ep.app.templates.no-catalog}">No templates in this catalog</div>
                         <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
                          th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.templates.empty-read-only} : #{ep.app.templates.empty-create}">This catalog has no templates yet. Create one here.</div>
@@ -103,8 +103,8 @@
                        th:hx-get="@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},page=${prevPage},sort=${sort},dir=${sortDir},catalog=${selectedCatalog})}"
                        hx-include="[name='q']"
                        hx-target="#template-table"
-                       hx-swap="innerHTML" th:text="#{ep.app.templates.previous}">Previous</a>
-                    <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.app.templates.previous}">Previous</span>
+                       hx-swap="innerHTML" th:text="#{ep.common.previous}">Previous</a>
+                    <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.previous}">Previous</span>
 
                     <span class="ep-pagination-info" th:text="#{ep.app.templates.page-of(${page},${totalPages})}"></span>
 
@@ -115,8 +115,8 @@
                        th:hx-get="@{/tenants/{tenantId}/templates/search(tenantId=${tenantId},page=${nextPage},sort=${sort},dir=${sortDir},catalog=${selectedCatalog})}"
                        hx-include="[name='q']"
                        hx-target="#template-table"
-                       hx-swap="innerHTML" th:text="#{ep.app.templates.next}">Next</a>
-                    <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.app.templates.next}">Next</span>
+                       hx-swap="innerHTML" th:text="#{ep.common.next}">Next</a>
+                    <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.next}">Next</span>
                 </nav>
             </th:block>
         </div>

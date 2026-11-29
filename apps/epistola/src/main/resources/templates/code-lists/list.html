@@ -15,7 +15,7 @@
                 <th:block th:replace="~{epistola-web/icon :: icon(name='list', class='ep-icon ep-icon-xl')}" />
             </div>
             <div class="empty-state-title" th:text="#{ep.app.codelists.no-code-lists-yet}">No code lists yet</div>
-            <div class="empty-state-description" th:text="#{ep.app.codelists.code-lists-are-reusable-collections-of}">
+            <div class="empty-state-description" th:text="#{ep.app.codelists.code-lists-reusable}">
                 Code lists are reusable collections of code + label entries that attributes can bind to.
                 Use them to constrain variant attribute values to a curated set.
             </div>
@@ -44,9 +44,9 @@
             <thead>
                 <tr>
                     <th th:text="#{ep.app.codelists.slug}">Slug</th>
-                    <th th:text="#{ep.app.codelists.catalog}">Catalog</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
                     <th th:text="#{ep.app.codelists.display-name}">Display name</th>
-                    <th th:text="#{ep.app.codelists.source}">Source</th>
+                    <th th:text="#{ep.common.source}">Source</th>
                     <th th:text="#{ep.app.codelists.last-refreshed}">Last refreshed</th>
                     <th></th>
                 </tr>
@@ -74,7 +74,7 @@
                               th:title="${cl.lastRefreshError}"
                               style="margin-right: var(--ep-space-2);" th:text="#{ep.app.codelists.refresh-failed}">refresh failed</span>
                         <span th:if="${cl.lastRefreshedAt != null}" th:text="${refreshedAt}"></span>
-                        <span th:if="${cl.lastRefreshedAt == null}" class="text-muted" th:text="#{ep.app.codelists.never}">never</span>
+                        <span th:if="${cl.lastRefreshedAt == null}" class="text-muted" th:text="#{ep.common.never}">never</span>
                     </td>
                     <td class="actions">
                         <th:block th:replace="~{fragments/refactoring :: row-action('codeList', ${draftSegment?.linkFor(cl.catalogId) ?: cl.catalogId.address}, ${cl.slug})}" />

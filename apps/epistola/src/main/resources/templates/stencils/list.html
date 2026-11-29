@@ -3,7 +3,7 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.stencils.stencils},
+            pageTitle=#{ep.app.stencils.stencils-text},
             searchPlaceholder=#{ep.app.stencils.search-stencils},
             searchUrl=@{/tenants/{tenantId}/stencils/search(tenantId=${tenantId})},
             searchTargetId='stencil-rows',
@@ -21,7 +21,7 @@
             <div class="empty-state-title" th:text="#{ep.app.stencils.no-stencils-yet}">No stencils yet</div>
             <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.stencils.this-catalog-is-read-only-here} : #{ep.app.stencils.create-a-stencil-to-build-reusable}">Create a stencil to build reusable template components.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.stencils.catalog-read-only} : #{ep.app.stencils.create-stencil-build}">Create a stencil to build reusable template components.</div>
             <button th:if="${auth.has('STENCIL_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                     class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/stencils/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
@@ -45,8 +45,8 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th th:text="#{ep.app.stencils.name}">Name</th>
-                    <th th:text="#{ep.app.stencils.catalog}">Catalog</th>
+                    <th th:text="#{ep.common.name}">Name</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
                     <th th:text="#{ep.app.stencils.tags}">Tags</th>
                     <th th:text="#{ep.app.stencils.last-modified}">Last modified</th>
                     <th></th>
@@ -59,7 +59,7 @@
                            otherwise be left looking at an empty table that says nothing. */-->
                     <tr th:if="${#lists.isEmpty(stencils) and !#strings.isEmpty(searchTerm)}">
                         <td colspan="5" class="text-muted" style="text-align: center; padding: var(--ep-space-6);"
-                            th:text="#{ep.app.stencils.no-stencils-match-your-search}"></td>
+                            th:text="#{ep.app.stencils.no-match-search}"></td>
                     </tr>
                     <tr th:each="stencil : ${stencils}">
                         <td th:title="${stencil.name}">
@@ -81,8 +81,8 @@
                                         type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-confirm-title="Delete stencil" th:data-confirm-title="#{ep.app.stencils.delete-stencil}"
-                                        th:attr="data-confirm-message=#{ep.app.stencils.delete-stencil-0-templates-using-copies(${stencil.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(stencil.catalogId) ?: stencil.catalogId.address},stencilId=${stencil.id})}"
-                                        data-confirm-target="#stencil-rows" th:text="#{ep.app.stencils.delete}">Delete</button>
+                                        th:attr="data-confirm-message=#{ep.app.stencils.delete-stencil-templates(${stencil.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(stencil.catalogId) ?: stencil.catalogId.address},stencilId=${stencil.id})}"
+                                        data-confirm-target="#stencil-rows" th:text="#{ep.common.delete}">Delete</button>
                             </th:block>
                         </td>
                     </tr>

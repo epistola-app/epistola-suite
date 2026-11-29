@@ -110,7 +110,7 @@ class CatalogReleaseHandler {
         }
 
         val dependencies = declared.map { (index, row) ->
-            parseDependency(tenantId, row) ?: return reRender(mapOf("dependencies[$index]" to UiText("ep.app.catalog-release-handler.choose-a-catalog-from-the-list")))
+            parseDependency(tenantId, row) ?: return reRender(mapOf("dependencies[$index]" to UiText("ep.app.catalog-release.choose-list")))
         }
 
         try {

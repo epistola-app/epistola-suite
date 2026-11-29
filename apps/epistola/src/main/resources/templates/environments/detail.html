@@ -6,7 +6,7 @@
             pageTitle=${environment.name},
             backLinkHref=@{/tenants/{tenantId}/environments(tenantId=${tenantId})},
             backLinkLabel=#{ep.app.operations.environments},
-            pageDescription=#{ep.app.operations.the-catalog-releases-this-environment-serves}
+            pageDescription=#{ep.app.operations.catalog-releases-environment}
         )}"></div>
 
         <div class="alert alert-error" th:if="${error != null}" th:text="${#text.of(error)}" data-testid="environment-error"></div>
@@ -18,7 +18,7 @@
                     <span class="badge badge-outline" th:text="#{ep.app.operations.production}">Production</span>
                     <span th:text="#{ep.app.operations.only-published}">Only published releases are used here.</span>
                 </p>
-                <p style="margin: 0;" th:unless="${environment.production}" class="text-muted" th:text="#{ep.app.operations.not-production-a-draft-can-be}">
+                <p style="margin: 0;" th:unless="${environment.production}" class="text-muted" th:text="#{ep.app.operations.not-production-draft}">
                     Not production: a draft can be deployed here, so changes can be tried before they are published.
                 </p>
                 <form th:if="${auth.has('TENANT_SETTINGS')}" method="post"
@@ -36,7 +36,7 @@
                 <h2 th:text="#{ep.app.operations.serves-work-in-progress}">Serves work in progress</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.documents-made-here-without-a-version}">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.documents-made-here}">
                     Documents made here without a version come from these, as they are changed, and are marked as a
                     preview. A request naming a version or a range still gets a published release.
                 </p>
@@ -68,15 +68,15 @@
             </div>
             <div class="detail-section-body">
                 <p th:if="${deployments.isEmpty()}" class="text-muted">
-                    <th:block th:text="#{ep.app.operations.nothing-is-deployed-here-yet-so}">Nothing is deployed here yet, so documents made here fail.</th:block>
+                    <th:block th:text="#{ep.app.operations.nothing-deployed-here}">Nothing is deployed here yet, so documents made here fail.</th:block>
                     <th:block th:if="${canDeploy and !releaseGroups.isEmpty()}" th:text="#{ep.app.operations.deploy-a-release-below}">Deploy a release below.</th:block>
                 </p>
                 <div th:if="${!deployments.isEmpty()}" class="ep-table-scroll" role="region" aria-label="Deployed here" th:aria-label="#{ep.app.operations.deployed-here}" tabindex="0">
                 <table class="ep-table">
                     <thead>
                         <tr>
-                            <th th:text="#{ep.app.operations.catalog}">Catalog</th>
-                            <th th:text="#{ep.app.operations.version}">Version</th>
+                            <th th:text="#{ep.common.catalog}">Catalog</th>
+                            <th th:text="#{ep.common.version}">Version</th>
                             <th th:text="#{ep.app.operations.deployed-since}">Deployed since</th>
                             <th th:text="#{ep.app.operations.used}">Used</th>
                             <th th:if="${canDeploy}"></th>
@@ -91,7 +91,7 @@
                             <td>
                                 <span th:text="'v' + ${row.version}">v1.0.0</span>
                                 <span th:if="${row.latest}" class="badge badge-outline" data-testid="environment-latest"
-                                      title="The highest served: requests without a version get it" th:title="#{ep.app.operations.the-highest-served-requests-without-a}" th:text="#{ep.app.operations.latest-here}">Latest here</span>
+                                      title="The highest served: requests without a version get it" th:title="#{ep.app.operations.highest-served-requests}" th:text="#{ep.app.operations.latest-here}">Latest here</span>
                             </td>
                             <td th:text="${#temporals.format(row.deployedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${row.deployedAt}"></td>
                             <td data-testid="environment-usage" th:text="${#text.of(row.usage)}">Not used since it was deployed</td>
@@ -119,7 +119,7 @@
                     <span th:text="#{ep.app.operations.nothing-deployable}">Nothing can be deployed yet: no catalog has a published release.</span>
                     <a th:href="@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})}" th:text="#{ep.app.operations.publish-catalog-first}">Publish a catalog first.</a>
                 </p>
-                <p th:if="${!canDeploy and !releaseGroups.isEmpty()}" class="text-muted" style="margin-top: var(--ep-space-4);" th:text="#{ep.app.operations.deploying-a-release-needs-the-permission}">
+                <p th:if="${!canDeploy and !releaseGroups.isEmpty()}" class="text-muted" style="margin-top: var(--ep-space-4);" th:text="#{ep.app.operations.deploying-release-needs}">
                     Deploying a release needs the permission to deploy.
                 </p>
                 <form th:if="${canDeploy and !releaseGroups.isEmpty()}" method="post" data-testid="environment-deploy-form"
@@ -137,11 +137,11 @@
                     </div>
                     <label style="display: flex; gap: var(--ep-space-2); align-items: center; margin: 0;">
                         <input type="checkbox" name="replace" value="true" data-testid="environment-deploy-replace">
-                        <span th:text="#{ep.app.operations.stop-using-the-catalog-s-other}">Stop using the catalog's other releases here</span>
+                        <span th:text="#{ep.app.operations.stop-using-catalogs}">Stop using the catalog's other releases here</span>
                     </label>
                     <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.operations.deploy}">Deploy</button>
                 </form>
-                <p th:if="${canDeploy and !releaseGroups.isEmpty()}" class="form-hint" th:text="#{ep.app.operations.a-release-is-deployed-beside-the}">
+                <p th:if="${canDeploy and !releaseGroups.isEmpty()}" class="form-hint" th:text="#{ep.app.operations.release-deployed-beside}">
                     A release is deployed beside the others: applications asking for no version get the highest, and
                     those asking for an older one keep getting it. Undeploy a release once its "Used" shows nobody asks for it.
                 </p>
@@ -156,14 +156,14 @@
                 <h2 th:text="#{ep.app.operations.try-a-document}">Try a document</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.makes-a-pdf-of-a-template}">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.makes-pdf-template}">
                     Makes a PDF of a template as applications get it here, with the template's first example data.
                 </p>
                 <form method="get" target="_blank" hx-boost="false" data-testid="environment-try-form"
                       style="display: flex; gap: var(--ep-space-2); align-items: flex-end;"
                       th:action="@{/tenants/{t}/environments/{e}/try(t=${tenantId},e=${environment.id})}">
                     <div class="form-group" style="margin: 0;">
-                        <label class="ep-label" for="try-template" th:text="#{ep.app.operations.template}">Template</label>
+                        <label class="ep-label" for="try-template" th:text="#{ep.common.template}">Template</label>
                         <select id="try-template" name="template" class="ep-select" required>
                             <option th:each="choice : ${tryTemplates}" th:value="${choice.value}" th:text="${choice.label}">Letters v1.0.0: Invoice</option>
                         </select>
@@ -180,9 +180,9 @@
                 <h2 th:text="#{ep.app.operations.comes-along}">Comes along</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.used-here-because-a-deployed-catalog}">Used here because a deployed catalog depends on it. It is not deployed on its own.</p>
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.operations.used-here-because}">Used here because a deployed catalog depends on it. It is not deployed on its own.</p>
                 <table class="ep-table">
-                    <thead><tr><th th:text="#{ep.app.operations.catalog}">Catalog</th><th th:text="#{ep.app.operations.version}">Version</th><th th:text="#{ep.app.operations.used-by}">Used by</th></tr></thead>
+                    <thead><tr><th th:text="#{ep.common.catalog}">Catalog</th><th th:text="#{ep.common.version}">Version</th><th th:text="#{ep.app.operations.used-by}">Used by</th></tr></thead>
                     <tbody>
                         <tr th:each="used : ${implicit}" th:attr="data-catalog=${used.catalogKey}">
                             <td><a th:href="@{/tenants/{t}/catalogs/{c}/browse(t=${tenantId},c=${used.catalogKey})}" th:text="${used.catalogName}">Shared</a></td>
@@ -200,7 +200,7 @@
                 <h2 th:text="#{ep.app.operations.history}">History</h2>
             </div>
             <div class="detail-section-body">
-                <p th:if="${history.isEmpty()}" class="text-muted" th:text="#{ep.app.operations.nothing-has-been-deployed-here-yet}">Nothing has been deployed here yet.</p>
+                <p th:if="${history.isEmpty()}" class="text-muted" th:text="#{ep.app.operations.nothing-been-deployed}">Nothing has been deployed here yet.</p>
                 <div th:if="${!history.isEmpty()}" class="ep-table-scroll" role="region" aria-label="Deployment history" th:aria-label="#{ep.app.operations.deployment-history}" tabindex="0">
                 <table class="ep-table">
                     <thead>

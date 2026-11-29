@@ -4,7 +4,7 @@
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.operations.logs},
-            pageDescription=#{ep.app.operations.application-log-output-for-this-tenant}
+            pageDescription=#{ep.app.operations.application-log-output}
         )}"></div>
 
         <style>
@@ -36,7 +36,7 @@
                  Every field uses the same label-above-input structure so the row aligns. -->
             <form id="log-filters" class="log-filters">
                 <div class="log-filter">
-                    <label for="log-filter-q" th:text="#{ep.app.operations.search}">Search</label>
+                    <label for="log-filter-q" th:text="#{ep.common.search}">Search</label>
                     <input id="log-filter-q" class="ep-input ep-input-sm" type="search" name="q"
                            placeholder="Search message…" th:placeholder="#{ep.app.operations.search-message}" th:value="${searchQuery}" style="width: 22rem;"
                            hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
@@ -84,7 +84,7 @@
                 <th:block th:fragment="results">
                     <div th:if="${!hasRows}" class="empty-state">
                         <div class="empty-state-title" th:text="#{ep.app.operations.no-log-entries}">No log entries</div>
-                        <div class="empty-state-description" th:text="#{ep.app.operations.nothing-matches-the-current-filters}">Nothing matches the current filters.</div>
+                        <div class="empty-state-description" th:text="#{ep.app.operations.nothing-matches-current}">Nothing matches the current filters.</div>
                     </div>
 
                     <table th:if="${hasRows}" class="ep-table log-table">
@@ -102,7 +102,7 @@
                                 <th th:text="#{ep.app.operations.level}">Level</th>
                                 <th th:text="#{ep.app.operations.logger}">Logger</th>
                                 <th th:text="#{ep.app.operations.message}">Message</th>
-                                <th th:text="#{ep.app.operations.tenant}">Tenant</th>
+                                <th th:text="#{ep.common.tenant}">Tenant</th>
                                 <th th:text="#{ep.app.operations.instance}">Instance</th>
                             </tr>
                         </thead>

@@ -90,7 +90,7 @@ data class CatalogContents(val groups: List<Group>) {
 
         /** In the order people reach for them: what makes a document first. */
         private val KINDS = listOf(
-            Kind("template", UiText("ep.app.contents.template-plural"), UiText("ep.app.contents.template-singular"), UiText("ep.app.contents.template-new"), UiText("ep.app.contents.template-lower"), "templates", Permission.TEMPLATE_EDIT, ownPage = true),
+            Kind("template", UiText("ep.app.contents.template-plural"), UiText("ep.common.template"), UiText("ep.app.contents.template-new"), UiText("ep.app.contents.template-lower"), "templates", Permission.TEMPLATE_EDIT, ownPage = true),
             Kind("stencil", UiText("ep.app.contents.stencil-plural"), UiText("ep.app.contents.stencil-singular"), UiText("ep.app.contents.stencil-new"), UiText("ep.app.contents.stencil-lower"), "stencils", Permission.STENCIL_EDIT, ownPage = true),
             Kind("theme", UiText("ep.app.contents.theme-plural"), UiText("ep.app.contents.theme-singular"), UiText("ep.app.contents.theme-new"), UiText("ep.app.contents.theme-lower"), "themes", Permission.THEME_EDIT, ownPage = true),
             Kind("image", UiText("ep.app.contents.image-plural"), UiText("ep.app.contents.image-singular"), UiText("ep.app.contents.image-new"), UiText("ep.app.contents.image-lower"), "images", Permission.TEMPLATE_EDIT, ownPage = false),

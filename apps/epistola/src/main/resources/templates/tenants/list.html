@@ -10,7 +10,7 @@
     <div th:fragment="content">
         <!--/* The list first, creating in a dialog (docs/dialog-forms.md), as every other list does. */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.tenants.tenants},
+            pageTitle=#{ep.app.tenants.tenants-text},
             searchPlaceholder=#{ep.app.tenants.search-tenants},
             searchUrl='/tenants/search',
             searchTargetId='tenant-rows',
@@ -34,8 +34,8 @@
                 <thead>
                     <tr>
                         <th th:text="#{ep.app.tenants.id}">ID</th>
-                        <th th:text="#{ep.app.tenants.name}">Name</th>
-                        <th th:text="#{ep.app.tenants.created}">Created</th>
+                        <th th:text="#{ep.common.name}">Name</th>
+                        <th th:text="#{ep.common.created}">Created</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -59,7 +59,7 @@
                                         th:attr="data-confirm-message=#{ep.app.tenants.delete-confirm(${tenant.name},${tenant.id})},data-confirm-url=@{/tenants/{tenantId}/delete(tenantId=${tenant.id})}"
                                         data-confirm-target="#tenant-rows">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
-                                    <th:block th:text="#{ep.app.tenants.delete}">Delete</th:block>
+                                    <th:block th:text="#{ep.common.delete}">Delete</th:block>
                                 </button>
                             </td>
                         </tr>

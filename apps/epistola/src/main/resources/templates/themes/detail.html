@@ -12,7 +12,7 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${theme.name},
             backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/themes(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel=#{ep.app.themes.themes},
+            backLinkLabel=#{ep.app.themes.themes-text},
             actions=~{::theme-detail-actions}
         )}"></div>
 
@@ -67,9 +67,9 @@
             <div th:replace="~{epistola-web/form-error :: form-error(id='delete-theme-error')}"></div>
             <button type="button" class="ep-btn ep-btn-destructive" data-testid="delete-action"
                     data-confirm-submit="delete-theme-form"
-                    data-confirm-submit-message="Are you sure you want to delete this theme? Templates using this theme will fall back to their own styles." th:data-confirm-submit-message="#{ep.app.themes.are-you-sure-you-want-to}"
+                    data-confirm-submit-message="Are you sure you want to delete this theme? Templates using this theme will fall back to their own styles." th:data-confirm-submit-message="#{ep.app.themes.sure-want-delete}"
                     data-confirm-submit-title="Delete theme" th:data-confirm-submit-title="#{ep.app.themes.delete-theme}"
-                    data-confirm-submit-label="Delete" th:data-confirm-submit-label="#{ep.app.themes.delete}" th:text="#{ep.app.themes.delete-theme}">Delete theme</button>
+                    data-confirm-submit-label="Delete" th:data-confirm-submit-label="#{ep.common.delete}" th:text="#{ep.app.themes.delete-theme}">Delete theme</button>
         </form>
     </th:block>
 

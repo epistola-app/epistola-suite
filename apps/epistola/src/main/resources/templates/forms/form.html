@@ -29,19 +29,19 @@
     </header>
 
     <div class="alert alert-error iform-alert" th:if="${hasProblems}" role="alert" data-testid="form-problems">
-        <p th:text="#{ep.app.exchange.some-fields-still-need-attention-they}">Some fields still need attention. They are marked below.</p>
+        <p th:text="#{ep.app.exchange.some-fields-still}">Some fields still need attention. They are marked below.</p>
     </div>
 
     <div class="iform-layout">
         <section class="iform-panel iform-fields" aria-label="Your details" th:aria-label="#{ep.app.exchange.your-details}">
             <div data-form-fields data-testid="form-fields"></div>
         </section>
-        <aside class="iform-panel iform-preview" data-form-preview-pane aria-label="Preview" th:aria-label="#{ep.app.exchange.preview}">
+        <aside class="iform-panel iform-preview" data-form-preview-pane aria-label="Preview" th:aria-label="#{ep.common.preview}">
             <div class="iform-preview-head">
-                <h2 th:text="#{ep.app.exchange.preview}">Preview</h2>
+                <h2 th:text="#{ep.common.preview}">Preview</h2>
                 <button type="button" class="ep-btn ep-btn-outline ep-btn-sm" data-form-preview-refresh data-testid="form-preview-refresh" th:text="#{ep.app.exchange.refresh}">Refresh</button>
             </div>
-            <p class="iform-preview-message" data-form-preview-message th:text="#{ep.app.exchange.the-preview-appears-here-once-the}">The preview appears here once the required fields are filled in.</p>
+            <p class="iform-preview-message" data-form-preview-message th:text="#{ep.app.exchange.preview-appears-here}">The preview appears here once the required fields are filled in.</p>
             <iframe class="iform-preview-frame" data-form-preview-frame title="Preview of the document" th:title="#{ep.app.exchange.preview-of-the-document}" hidden></iframe>
         </aside>
     </div>
@@ -51,19 +51,19 @@
         <div class="iform-actions-buttons">
             <form method="post" th:action="@{/forms/{id}/cancel(id=${requestId})}">
                 <input type="hidden" name="guard" th:value="${guard}">
-                <button type="submit" class="ep-btn ep-btn-ghost" data-testid="form-cancel" th:text="#{ep.app.exchange.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-ghost" data-testid="form-cancel" th:text="#{ep.common.cancel}">Cancel</button>
             </form>
             <form method="post" th:action="@{/forms/{id}/submit(id=${requestId})}" data-form-submit>
                 <input type="hidden" name="guard" th:value="${guard}">
                 <input type="hidden" name="data" data-form-data th:value="${data}">
-                <button type="button" class="ep-btn ep-btn-outline" data-form-preview data-testid="form-preview" th:text="#{ep.app.exchange.preview}">Preview</button>
+                <button type="button" class="ep-btn ep-btn-outline" data-form-preview data-testid="form-preview" th:text="#{ep.common.preview}">Preview</button>
                 <button type="submit" class="ep-btn ep-btn-primary" data-testid="form-submit" th:text="#{ep.app.exchange.submit}">Submit</button>
             </form>
         </div>
     </footer>
     <p class="iform-expiry">
-        <th:block th:text="#{ep.app.exchange.this-form-is-open-until}">This form is open until</th:block>
-        <time th:datetime="${expiresAt}" data-form-expiry th:text="#{ep.app.exchange.0-utc(${#temporals.format(expiresAt, 'd MMMM yyyy, HH:mm')})}">21 November 2026, 09:13 UTC</time>.
+        <th:block th:text="#{ep.app.exchange.form-open-until}">This form is open until</th:block>
+        <time th:datetime="${expiresAt}" data-form-expiry th:text="#{ep.app.exchange.utc(${#temporals.format(expiresAt, 'd MMMM yyyy, HH:mm')})}">21 November 2026, 09:13 UTC</time>.
     </p>
 
     <script type="application/json" id="form-definition" th:utext="${definition}"></script>

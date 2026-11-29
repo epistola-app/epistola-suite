@@ -3,7 +3,7 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.themes.themes},
+            pageTitle=#{ep.app.themes.themes-text},
             searchPlaceholder=#{ep.app.themes.search-themes},
             searchUrl=@{/tenants/{tenantId}/themes/search(tenantId=${tenantId})},
             searchTargetId='theme-rows',
@@ -16,7 +16,7 @@
         <!--/* Themes per catalog (contract ADR 0007): the catalog's default theme styles its templates that
                name none; the house theme is the tenant's starting value for catalogs, never rendered with. */-->
         <div th:if="${houseThemeApplied != null}" class="alert alert-success" data-testid="house-theme-applied"
-             th:text="${houseThemeApplied == '1'} ? #{ep.app.themes.the-house-theme-is-now-the} : #{ep.app.themes.the-house-theme-is-now-the-2(${houseThemeApplied})}">
+             th:text="${houseThemeApplied == '1'} ? #{ep.app.themes.house-theme-now} : #{ep.app.themes.house-theme-now-default(${houseThemeApplied})}">
             The house theme is now the default theme of 3 catalogs.</div>
         <!--/* Loaded after the page: the catalog's default theme and the presets its themes style
                (catalogs/theme-settings), next to the themes themselves. */-->
@@ -27,7 +27,7 @@
               th:action="@{/tenants/{t}/house-theme/apply(t=${tenantId},catalog=${draftSegment?.value})}"
               style="margin-bottom: var(--ep-space-4);" data-testid="theme-defaults">
             <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="house-theme-apply"
-                    title="Make the house theme the default theme of every catalog you author; each takes it on its next publish" th:title="#{ep.app.themes.make-the-house-theme-the-default}" th:text="#{ep.app.themes.apply-house-theme-to-all-catalogs}">
+                    title="Make the house theme the default theme of every catalog you author; each takes it on its next publish" th:title="#{ep.app.themes.make-house-theme-default}" th:text="#{ep.app.themes.apply-house-theme}">
                 Apply house theme to all catalogs</button>
         </form>
 
@@ -38,7 +38,7 @@
             <div class="empty-state-title" th:text="#{ep.app.themes.no-themes-yet}">No themes yet</div>
             <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.themes.this-catalog-is-read-only-here} : #{ep.app.themes.create-a-theme-to-define-the}">Create a theme to define the visual styling of your documents.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.themes.catalog-read-only} : #{ep.app.themes.create-theme-define}">Create a theme to define the visual styling of your documents.</div>
             <button th:if="${auth.has('THEME_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                     class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/themes/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
@@ -61,8 +61,8 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th th:text="#{ep.app.themes.name}">Name</th>
-                    <th th:text="#{ep.app.themes.catalog}">Catalog</th>
+                    <th th:text="#{ep.common.name}">Name</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
                     <th th:text="#{ep.app.themes.last-modified}">Last modified</th>
                     <th></th>
                 </tr>
@@ -74,7 +74,7 @@
                            otherwise be left looking at an empty table that says nothing. */-->
                     <tr th:if="${#lists.isEmpty(themes) and !#strings.isEmpty(searchTerm)}">
                         <td colspan="4" class="text-muted" style="text-align: center; padding: var(--ep-space-6);"
-                            th:text="#{ep.app.themes.no-themes-match-your-search}"></td>
+                            th:text="#{ep.app.themes.no-match-search}"></td>
                     </tr>
                     <tr th:each="theme : ${themes}"
                         th:with="isDefault=${tenant?.defaultThemeKey == theme.id and tenant?.defaultThemeCatalogKey == theme.catalogKey},
@@ -83,9 +83,9 @@
                             <!--/* Badge before the name: the cell clips at its end, so a long
                                    name would push a trailing badge out of view entirely. */-->
                             <span th:if="${isCatalogDefault}" class="badge badge-primary" style="margin-right: var(--ep-space-2);" data-testid="theme-catalog-default-badge"
-                                  title="Templates of this catalog that name no theme use it" th:title="#{ep.app.themes.templates-of-this-catalog-that-name}" th:text="#{ep.app.themes.catalog-default}">Catalog default</span>
+                                  title="Templates of this catalog that name no theme use it" th:title="#{ep.app.themes.templates-catalog-name}" th:text="#{ep.app.themes.catalog-default}">Catalog default</span>
                             <span th:if="${isDefault}" class="badge badge-outline" style="margin-right: var(--ep-space-2);" data-testid="theme-default-badge"
-                                  title="The house theme: new catalogs start with it as their default theme" th:title="#{ep.app.themes.the-house-theme-new-catalogs-start}" th:text="#{ep.app.themes.house-theme}">House theme</span>
+                                  title="The house theme: new catalogs start with it as their default theme" th:title="#{ep.app.themes.house-theme-new}" th:text="#{ep.app.themes.house-theme}">House theme</span>
                             <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(theme.catalogId) ?: theme.catalogId.address},themeId=${theme.id})}"
                                th:text="${theme.name}" style="font-weight: 500;"></a>
                             <div th:if="${!#strings.isEmpty(theme.description)}" class="text-muted text-xs"
@@ -102,7 +102,7 @@
                                 <input type="hidden" name="themeId" th:value="${theme.id}">
                                 <input type="hidden" name="themeCatalogKey" th:value="${theme.catalogKey}">
                                 <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="theme-make-catalog-default"
-                                        title="Use as this catalog's default theme" th:title="#{ep.app.themes.use-as-this-catalog-s-default}" th:text="#{ep.app.themes.make-default}">Make default</button>
+                                        title="Use as this catalog's default theme" th:title="#{ep.app.themes.use-catalogs-default}" th:text="#{ep.app.themes.make-default}">Make default</button>
                             </form>
                             <form th:if="${auth.has('TENANT_SETTINGS') and !isDefault}"
                                   th:hx-post="@{/tenants/{tenantId}/default-theme(tenantId=${tenantId})}"
@@ -111,7 +111,7 @@
                                   style="display: inline;">
                                 <input type="hidden" name="themeId" th:value="${theme.id}">
                                 <input type="hidden" name="catalogKey" th:value="${theme.catalogKey}">
-                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Make it the house theme: new catalogs start with it" th:title="#{ep.app.themes.make-it-the-house-theme-new}" th:text="#{ep.app.themes.make-house-theme}">Make house theme</button>
+                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Make it the house theme: new catalogs start with it" th:title="#{ep.app.themes.make-house-theme-new}" th:text="#{ep.app.themes.make-house-theme}">Make house theme</button>
                             </form>
                             <form th:if="${auth.has('TENANT_SETTINGS') and isDefault}"
                                   th:hx-post="@{/tenants/{tenantId}/default-theme(tenantId=${tenantId})}"
@@ -119,15 +119,15 @@
                                   hx-swap="innerHTML"
                                   style="display: inline;">
                                 <input type="hidden" name="themeId" value="">
-                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Stop using it as the house theme" th:title="#{ep.app.themes.stop-using-it-as-the-house}" th:text="#{ep.app.themes.unset-house-theme}">Unset house theme</button>
+                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" title="Stop using it as the house theme" th:title="#{ep.app.themes.stop-using-house}" th:text="#{ep.app.themes.unset-house-theme}">Unset house theme</button>
                             </form>
                             <th:block th:if="${catalogEditing.editable(theme.catalogKey)}">
                                 <button th:if="${auth.has('THEME_EDIT') and !isDefault}"
                                         type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-confirm-title="Delete theme" th:data-confirm-title="#{ep.app.themes.delete-theme}"
-                                        th:attr="data-confirm-message=#{ep.app.themes.delete-theme-0-templates-using-it(${theme.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(theme.catalogId) ?: theme.catalogId.address},themeId=${theme.id})}"
-                                        data-confirm-target="#theme-rows" th:text="#{ep.app.themes.delete}">Delete</button>
+                                        th:attr="data-confirm-message=#{ep.app.themes.delete-theme-templates(${theme.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(theme.catalogId) ?: theme.catalogId.address},themeId=${theme.id})}"
+                                        data-confirm-target="#theme-rows" th:text="#{ep.common.delete}">Delete</button>
                             </th:block>
                         </td>
                     </tr>

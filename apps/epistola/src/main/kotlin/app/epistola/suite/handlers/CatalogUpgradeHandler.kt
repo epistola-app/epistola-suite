@@ -84,7 +84,7 @@ class CatalogUpgradeHandler {
         } catch (e: Exception) {
             log.warn("Listing the available releases failed catalog={} reason=\"{}\"", catalogKey, e.message)
             model["available"] = null
-            if (error == null) model["error"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.the-catalog-s-source-could-not")
+            if (error == null) model["error"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade.catalogs-source-could")
         }
         // A refused upgrade says so with a 422; the preview is a plain 200.
         if (refused) return refusedDialog(request, "upgrade-dialog", model)
@@ -102,7 +102,7 @@ class CatalogUpgradeHandler {
         val catalog = request.catalog(tenantId)
 
         val releaseVersion = request.param("releaseVersion").orElse("").trim().ifEmpty { null }
-            ?: return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade-handler.choose-a-release-to-install"), refused = true)
+            ?: return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade.choose-release-install"), refused = true)
 
         return try {
             val result = InstallCatalogRelease(catalog, releaseVersion).execute()
@@ -111,7 +111,7 @@ class CatalogUpgradeHandler {
                 val failed = result.results
                     .filter { it.status == InstallStatus.FAILED }
                     .joinToString(", ") { "${it.type}/${it.slug}" }
-                return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade-handler.installing-v-stopped-these-resources-failed", releaseVersion, failed), refused = true)
+                return upgradeDialog(request, catalog, UiText("ep.app.catalog-upgrade.installing-stopped-resources", releaseVersion, failed), refused = true)
             }
 
             request.htmx {
@@ -125,10 +125,10 @@ class CatalogUpgradeHandler {
                 }
             }
         } catch (e: CatalogUpgradeConflictException) {
-            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.installing-it-is-blocked-resources-are"), refused = true)
+            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade.installing-blocked-resources"), refused = true)
         } catch (e: Exception) {
             log.warn("Failed to install a release of catalog reason=\"{}\"", e.message, e)
-            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade-handler.failed-to-install-the-release"), refused = true)
+            upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade.failed-install-release"), refused = true)
         }
     }
 }

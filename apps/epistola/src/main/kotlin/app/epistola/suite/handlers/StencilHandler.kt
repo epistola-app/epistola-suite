@@ -237,7 +237,7 @@ class StencilHandler(
                 asStencilId()
                 newResourceKey("Stencil")
             }
-            field("name", label = "ep.app.stencils.name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(255)
             }

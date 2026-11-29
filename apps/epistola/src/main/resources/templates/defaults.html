@@ -4,7 +4,7 @@
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.tenants.defaults},
-            pageDescription=#{ep.app.tenants.manage-tenant-wide-default-settings}
+            pageDescription=#{ep.app.tenants.manage-tenant-wide}
         )}"></div>
 
         <div class="alert alert-success" th:if="${param.saved}" th:text="#{ep.app.tenants.defaults-saved-successfully}">
@@ -46,8 +46,8 @@
                     </div>
 
                     <div class="form-actions">
-                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save}">Save</button>
-                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.app.tenants.cancel}">Cancel</a>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
+                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -56,7 +56,7 @@
         <div class="card">
             <div class="card-header">
                 <h2 th:text="#{ep.app.tenants.catalog-publishing}">Catalog publishing</h2>
-                <p class="subtitle" th:text="#{ep.app.tenants.choose-the-default-for-new-catalog}">
+                <p class="subtitle" th:text="#{ep.app.tenants.choose-default-new}">
                     Choose the default for new catalog releases. Each catalog can override this default.
                 </p>
             </div>
@@ -66,15 +66,15 @@
                         <label>
                             <input type="checkbox" name="publishByDefault" value="true"
                                    th:checked="${tenant.publishCatalogsByDefault}">
-                            <th:block th:text="#{ep.app.tenants.publish-catalog-releases-by-default}">Publish catalog releases by default</th:block>
+                            <th:block th:text="#{ep.app.tenants.publish-catalog-releases}">Publish catalog releases by default</th:block>
                         </label>
-                        <p class="form-hint" th:text="#{ep.app.tenants.this-only-queues-a-release-when}">
+                        <p class="form-hint" th:text="#{ep.app.tenants.only-queues-release}">
                             This only queues a release when the deployment gate and the tenant's Catalog publishing
                             feature are enabled. Catalog policies set to Always or Never take precedence.
                         </p>
                     </div>
                     <div class="form-actions">
-                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save}">Save</button>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
                     </div>
                 </form>
             </div>

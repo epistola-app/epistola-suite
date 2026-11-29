@@ -6,7 +6,7 @@
     <div th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.tenants.site-banner},
-            pageDescription=#{ep.app.tenants.an-installation-wide-notice-shown-to}
+            pageDescription=#{ep.app.tenants.installation-wide-notice}
         )}"></div>
 
         <p>
@@ -26,7 +26,7 @@
                     <input type="text" id="message" name="message" class="ep-input"
                            maxlength="500" required
                            th:value="${banner != null ? banner.message : ''}"
-                           placeholder="e.g. Scheduled maintenance tonight 22:00–23:00 UTC." th:placeholder="#{ep.app.tenants.e-g-scheduled-maintenance-tonight-22}">
+                           placeholder="e.g. Scheduled maintenance tonight 22:00–23:00 UTC." th:placeholder="#{ep.app.tenants.scheduled-maintenance-tonight}">
                 </div>
 
                 <div class="form-group">
@@ -51,7 +51,7 @@
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" name="action" value="save" class="ep-btn ep-btn-primary" th:text="#{ep.app.tenants.save}">Save</button>
+                    <button type="submit" name="action" value="save" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
                     <button type="submit" name="action" value="clear" formnovalidate
                             th:if="${banner != null and banner.message != ''}"
                             class="ep-btn ep-btn-outline" th:text="#{ep.app.tenants.clear-banner}">Clear banner</button>

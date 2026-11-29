@@ -33,36 +33,36 @@
             <!--/* Published releases this draft lacks, as the catalog's page shows them (catalogs/behind.html). */-->
             <th:block th:replace="~{catalogs/behind :: behind}"></th:block>
 
-            <p th:if="${readiness.drafts.publishWithheld}" class="form-hint" data-testid="catalog-publish-withheld" th:text="#{ep.app.catalog-releases.publishing-needs-the-publisher-role}">
+            <p th:if="${readiness.drafts.publishWithheld}" class="form-hint" data-testid="catalog-publish-withheld" th:text="#{ep.app.catalog-pages.publishing-needs-publisher}">
                 Publishing needs the publisher role.
             </p>
             <div th:if="${readiness.publishBlocked}" class="alert alert-warning" style="margin-bottom: var(--ep-space-3);"
                  data-testid="catalog-release-blocked">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-lg')}" />
                 <div>
-                    <div class="alert-title" th:text="#{ep.app.catalog-releases.this-cannot-be-published-yet}">This cannot be published yet</div>
+                    <div class="alert-title" th:text="#{ep.app.catalogs.cannot-published-yet}">This cannot be published yet</div>
                     <p th:if="${readiness.namespaceRefusal != null}" style="margin: var(--ep-space-1) 0 0;"
                        data-testid="catalog-release-blocked-namespace" th:text="${readiness.namespaceRefusal}">
                         This tenant does not hold the namespace acme (gemeente-x.nl); an administrator can grant it.</p>
                     <p th:if="${!readiness.unresolvedDependencies.isEmpty()}" style="margin: var(--ep-space-1) 0 0;"
                        data-testid="catalog-release-blocked-dependencies"
-                       th:text="#{ep.app.catalog-releases.it-uses-0-which-has-nothing(${#strings.listJoin(readiness.unresolvedDependencies.![catalogKey], ', ')})}">
+                       th:text="#{ep.app.catalogs.uses-which-nothing(${#strings.listJoin(readiness.unresolvedDependencies.![catalogKey], ', ')})}">
                         It uses shared, which has no published release that fits yet.</p>
                     <p th:if="${!readiness.notReady.isEmpty() and !readiness.mayMarkReady}" style="margin: var(--ep-space-1) 0 0;"
-                       data-testid="catalog-release-blocked-resources" th:text="#{ep.app.catalog-releases.some-changes-still-have-to-be}">
+                       data-testid="catalog-release-blocked-resources" th:text="#{ep.app.catalogs.some-changes-still}">
                         Some changes still have to be marked ready by a content author.
                     </p>
                     <p th:each="borrowed : ${readiness.blockingBorrowed}" style="margin: var(--ep-space-1) 0 0;"
                        data-testid="catalog-release-blocked-borrowed"
-                       th:text="#{ep.app.catalog-releases.it-uses-0-from-1-which(${#strings.listJoin(borrowed.uses.![name ?: key], ', ')},${borrowed.name},${borrowed.name})}"></p>
+                       th:text="#{ep.app.catalogs.uses-which-not(${#strings.listJoin(borrowed.uses.![name ?: key], ', ')},${borrowed.name},${borrowed.name})}"></p>
                 </div>
             </div>
 
-            <p th:if="${readiness.nothingAddedYet}" class="text-muted" data-testid="catalog-nothing-added" th:text="#{ep.app.catalog-releases.nothing-has-been-added-to-this}">
+            <p th:if="${readiness.nothingAddedYet}" class="text-muted" data-testid="catalog-nothing-added" th:text="#{ep.app.catalog-releases.nothing-been-added}">
                 Nothing has been added to this catalog yet. Add a template, or anything else it should hold, and it shows up here.
             </p>
             <p th:if="${readiness.nothingToPublish}" class="text-muted" data-testid="catalog-no-changes"
-               th:text="${readiness.drafts.isNext} ? #{ep.app.catalog-releases.everything-is-published-what-you-change} : #{ep.app.catalog-releases.nothing-is-changed-in-this-work}">Everything is published.</p>
+               th:text="${readiness.drafts.isNext} ? #{ep.app.catalog-releases.everything-published-what} : #{ep.app.catalog-releases.nothing-changed-work}">Everything is published.</p>
             <th:block th:unless="${readiness.nothingToPublish or readiness.changeCount == 0}">
                         <div class="ep-table-scroll" role="region" aria-label="Not published yet" th:aria-label="#{ep.app.catalog-releases.not-published-yet}" tabindex="0">
                 <table class="ep-table ep-table-compact">
@@ -89,7 +89,7 @@
                                 <span class="text-muted" th:text="'(' + ${#text.of(readiness.labelOf(change.type))} + ')'">(Template)</span>
                                 <!--/* Merged content (ADR 0032): neither side's, written by a merge and not marked ready since. */-->
                                 <span th:if="${change.mergedForReview}" class="badge badge-warning" data-testid="catalog-change-merged"
-                                      title="A merge combined both sides here. Check it before you publish; publishing or marking it ready ends this." th:title="#{ep.app.catalog-releases.a-merge-combined-both-sides-here}" th:text="#{ep.app.catalog-releases.merged-review-before-publishing}">Merged, review before publishing</span>
+                                      title="A merge combined both sides here. Check it before you publish; publishing or marking it ready ends this." th:title="#{ep.app.catalog-releases.merge-combined-both}" th:text="#{ep.app.catalogs.merged-review-before-publishing}">Merged, review before publishing</span>
                             </td>
                         </tr>
                         <!--/* What the release holds beside its resources (ADR 0034): a dependency, the default
@@ -121,12 +121,12 @@
         <details class="detail-section-body" style="border-top: 1px solid var(--ep-border-color);" data-testid="catalog-advanced"
                  th:attr="open=${nextReleaseError != null} ? 'open' : null">
             <summary th:text="#{ep.app.catalog-releases.advanced}">Advanced</summary>
-            <p th:if="${readiness.publishable}" class="form-hint" style="margin-top: var(--ep-space-2);" th:text="#{ep.app.catalog-releases.a-draft-has-no-number-until}">
+            <p th:if="${readiness.publishable}" class="form-hint" style="margin-top: var(--ep-space-2);" th:text="#{ep.app.catalog-releases.draft-no-number}">
                 A draft has no number until it is published: publishing picks it from the kind of change since
                 the release it started from.
             </p>
             <p th:if="${readiness.drafts.onParallelWork}" class="form-hint" style="margin-top: var(--ep-space-2);"
-               data-testid="catalog-parallel-hint" th:text="#{ep.app.catalog-releases.this-is-parallel-work-kept-apart}">
+               data-testid="catalog-parallel-hint" th:text="#{ep.app.catalog-releases.parallel-work-kept}">
                 This is parallel work, kept apart from the next release: publish it on its own when it is
                 ready, or try it first by pointing a test environment at it.
             </p>
@@ -148,13 +148,13 @@
                 </form>
             </div>
             <p th:if="${readiness.marksReadyOnPublish}" class="form-hint" data-testid="catalog-not-ready-hint"
-               th:text="${readiness.notReady.size() == 1} ? #{ep.app.catalog-releases.1-change-is-not-marked-ready} : #{ep.app.catalog-releases.0-changes-are-not-marked-ready(${readiness.notReady.size()})}"></p>
+               th:text="${readiness.notReady.size() == 1} ? #{ep.app.catalog-releases.change-not-marked} : #{ep.app.catalog-releases.changes-not-marked(${readiness.notReady.size()})}"></p>
             <p th:if="${readiness.drafts.draftControlsWithheld and readiness.drafts.severalDrafts}" class="form-hint"
-               data-testid="catalog-draft-controls-withheld" th:text="#{ep.app.catalog-releases.starting-parallel-work-needs-the-content}">
+               data-testid="catalog-draft-controls-withheld" th:text="#{ep.app.catalog-releases.starting-parallel-work}">
                 Starting parallel work needs the content author role.
             </p>
             <p th:if="${readiness.drafts.discardWithheld}" class="form-hint"
-               data-testid="catalog-draft-discard-withheld" th:text="#{ep.app.catalog-releases.discarding-a-draft-needs-the-content}">
+               data-testid="catalog-draft-discard-withheld" th:text="#{ep.app.catalog-releases.discarding-draft-needs}">
                 Discarding a draft needs the content publisher role, as publishing does.
             </p>
         <!-- Dependencies: the catalogs this one declares it uses, and the release each is locked to. -->
@@ -174,18 +174,18 @@
                             data-testid="catalog-dependencies-edit" th:text="#{ep.app.catalog-releases.edit-dependencies}">Edit dependencies</button>
                 </div>
             </div>
-            <p th:if="${readiness.dependencies.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-releases.this-catalog-declares-no-dependencies-declare}">
+            <p th:if="${readiness.dependencies.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-releases.declares-no-dependencies}">
                 This catalog declares no dependencies. Declare a catalog here when its templates use
                 that catalog's resources, so each release records which release of it they were made with.
             </p>
             <table th:unless="${readiness.dependencies.isEmpty()}" class="ep-table ep-table-compact">
                 <thead>
                     <tr>
-                        <th th:text="#{ep.app.catalog-releases.catalog}">Catalog</th>
+                        <th th:text="#{ep.common.catalog}">Catalog</th>
                         <!--/* The name this catalog's content uses for it (ADR 0034): a reference into it
                                names this alias and a resource key. Here it is always the catalog's
                                key, and it is still what the content says. */-->
-                        <th title="What the templates, themes and stencils of this catalog call it" th:title="#{ep.app.catalog-releases.what-the-templates-themes-and-stencils}" th:text="#{ep.app.catalog-releases.named-in-content-as}">Named in content as</th>
+                        <th title="What the templates, themes and stencils of this catalog call it" th:title="#{ep.app.catalog-pages.what-templates-themes}" th:text="#{ep.app.catalog-pages.named-in-content-as}">Named in content as</th>
                         <th th:text="#{ep.app.catalog-releases.renders-with}">Renders with</th>
                     </tr>
                 </thead>
@@ -197,7 +197,7 @@
                         <td>
                             <span th:if="${dependency.pinned}" th:text="'v' + ${dependency.releaseVersion}"></span>
                             <span th:if="${dependency.namesDraft}" class="badge badge-muted"
-                                  th:text="#{ep.app.catalog-releases.its-draft-0-published-along(${dependency.draftName})}">Its draft Next release, published along</span>
+                                  th:text="#{ep.app.catalog-releases.draft-published-along(${dependency.draftName})}">Its draft Next release, published along</span>
                             <span th:unless="${dependency.pinned or dependency.namesDraft}" class="badge badge-warning" th:text="#{ep.app.catalog-releases.no-release-chosen}">No release chosen</span>
                         </td>
                     </tr>
@@ -233,14 +233,14 @@
                 <a th:href="@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})}" th:text="#{ep.app.catalog-releases.create-or-subscribe-first}">Create or subscribe to one first.</a>
             </p>
             <th:block th:unless="${dependencyOptions.isEmpty()}">
-                <p class="form-hint" th:text="#{ep.app.catalog-releases.choose-the-catalogs-this-one-uses}">
+                <p class="form-hint" th:text="#{ep.app.catalog-releases.choose-catalogs-one}">
                     Choose the catalogs this one uses. Each is tied to its latest published release, or, while it has
                     none, to its next release, which is then published along. Leave the catalog empty to remove a row.
                 </p>
                 <div th:each="row, stat : ${rows}" class="ep-row" style="gap: var(--ep-space-2); align-items: flex-start;"
                      data-testid="catalog-dependency-input-row">
                     <div class="form-group" style="flex: 2;" th:classappend="${errors?.containsKey('dependencies[' + stat.index + ']')} ? 'error' : ''">
-                        <label class="ep-label" th:for="'dependency-catalog-' + ${stat.index}" th:text="#{ep.app.catalog-releases.catalog}">Catalog</label>
+                        <label class="ep-label" th:for="'dependency-catalog-' + ${stat.index}" th:text="#{ep.common.catalog}">Catalog</label>
                         <select th:id="'dependency-catalog-' + ${stat.index}" name="catalog" class="ep-select">
                             <option value="">—</option>
                             <option th:each="option : ${dependencyOptions}" th:value="${option.value}" th:text="${option.label}"
@@ -256,9 +256,9 @@
             </th:block>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-dependencies-dialog" th:text="#{ep.app.catalog-releases.cancel}">Cancel</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="catalog-dependencies-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button th:unless="${dependencyOptions.isEmpty()}" type="submit" class="ep-btn ep-btn-primary"
-                    data-testid="catalog-dependencies-submit" th:text="#{ep.app.catalog-releases.save}">Save</button>
+                    data-testid="catalog-dependencies-submit" th:text="#{ep.common.save}">Save</button>
         </div>
     </form>
 </body>

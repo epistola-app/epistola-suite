@@ -137,8 +137,8 @@ data class CatalogBehindView(
             return when (parts.size) {
                 0 -> null
                 1 -> parts.single()
-                2 -> UiText("ep.app.behind.parts-2", parts[0], parts[1])
-                else -> UiText("ep.app.behind.parts-3", parts[0], parts[1], parts[2])
+                2 -> UiText("ep.app.behind.parts", parts[0], parts[1])
+                else -> UiText("ep.app.behind.parts-text", parts[0], parts[1], parts[2])
             }
         }
 

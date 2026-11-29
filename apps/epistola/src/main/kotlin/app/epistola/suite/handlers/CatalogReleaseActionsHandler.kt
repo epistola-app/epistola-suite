@@ -84,7 +84,7 @@ class CatalogReleaseActionsHandler(
         val version = request.pathVariable("version")
 
         val release = GetCatalogReleaseDetail(catalog, version).query()
-            ?: return listWithError(request, translator, UiText("ep.app.release-actions-handler.no-release", catalogKey.value, version))
+            ?: return listWithError(request, translator, UiText("ep.app.release-actions.catalog-no", catalogKey.value, version))
 
         // What may be done with it: the same decisions the catalog page used to make per row.
         val publication = GetCatalogPublicationState(catalog).query()
@@ -226,9 +226,9 @@ class CatalogReleaseActionsHandler(
         )
 
         if (form.hasErrors()) {
-            return reRenderWithError(UiText("ep.app.release-actions-handler.semver"))
+            return reRenderWithError(UiText("ep.app.release-actions.version-number-semver"))
         }
-        if (afterwards == "keep" && keepAs == null) return reRenderWithError(UiText("ep.app.release-actions-handler.keep-name"))
+        if (afterwards == "keep" && keepAs == null) return reRenderWithError(UiText("ep.app.release-actions.give-current-next"))
 
         val notes = form.formData["notes"]?.ifBlank { null }
         val publicationChoice = when {
@@ -277,10 +277,10 @@ class CatalogReleaseActionsHandler(
                 try {
                     DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, result.version, replace = replaceLive).execute()
                 } catch (e: ValidationException) {
-                    return reRenderWithError(UiText("ep.app.release-actions-handler.published-not-deployed", result.version, environment, e.message))
+                    return reRenderWithError(UiText("ep.app.release-actions.published-could-not", result.version, environment, e.message))
                 } catch (e: RuntimeException) {
                     log.warn("Making a release live failed version={} catalog={} environment={} reason=\"{}\"", result.version, catalogKey.value, environment, e.message)
-                    return reRenderWithError(UiText("ep.app.release-actions-handler.published-not-deployed", result.version, environment, e.message ?: "it was refused."))
+                    return reRenderWithError(UiText("ep.app.release-actions.published-could-not", result.version, environment, e.message ?: "it was refused."))
                 }
             }
 
@@ -295,16 +295,16 @@ class CatalogReleaseActionsHandler(
                 }
             }
         } catch (e: CatalogReleaseVersionException) {
-            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions-handler.invalid-version"))
+            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions.invalid-version-number"))
         } catch (e: CatalogDraftUnchangedException) {
-            reRenderWithError(UiText("ep.app.release-actions-handler.unchanged", e.base))
+            reRenderWithError(UiText("ep.app.release-actions.draft-nothing-changed", e.base))
         } catch (e: CatalogReleaseBehindException) {
             reRenderWithError(
-                UiText("ep.app.release-actions-handler.behind", e.behind.joinToString { "v$it" }),
+                UiText("ep.app.release-actions.confirm-draft-released", e.behind.joinToString { "v$it" }),
             )
         } catch (e: Exception) {
             log.warn("Failed to release catalog reason=\"{}\"", e.message, e)
-            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions-handler.release-failed"))
+            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions.failed-catalog"))
         }
     }
 

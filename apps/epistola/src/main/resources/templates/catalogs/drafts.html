@@ -20,31 +20,31 @@
           hx-target="#create-draft-form" hx-swap="outerHTML">
         <div th:replace="~{epistola-web/form-error :: form-error(id='create-draft-error')}"></div>
         <div class="ep-dialog-body">
-            <p class="form-hint" th:text="#{ep.app.catalog-releases.for-a-large-change-that-is}">
+            <p class="form-hint" th:text="#{ep.app.catalog-releases.large-change-not}">
                 For a large change that is not ready to go out with everyday work, such as a redesign, or a
                 fix to a release already published. It is kept apart from the next release and published on
                 its own when it is ready.
             </p>
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="create-draft-name" th:text="#{ep.app.catalog-releases.name}">Name</label>
+                <label class="ep-label" for="create-draft-name" th:text="#{ep.common.name}">Name</label>
                 <input type="text" id="create-draft-name" name="name" class="ep-input" required maxlength="100"
-                       placeholder="Redesign 2027" th:placeholder="#{ep.app.catalog-releases.redesign-2027}" th:value="${formData?.get('name')}" data-testid="create-draft-name">
-                <span class="form-hint" th:text="#{ep.app.catalog-releases.what-your-team-calls-this-work}">What your team calls this work.</span>
+                       placeholder="Redesign 2027" th:placeholder="#{ep.app.catalog-releases.redesign}" th:value="${formData?.get('name')}" data-testid="create-draft-name">
+                <span class="form-hint" th:text="#{ep.app.catalog-releases.what-team-calls}">What your team calls this work.</span>
                 <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"
                       data-testid="create-draft-error"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('from')} ? 'error' : ''">
                 <label class="ep-label" for="create-draft-from" th:text="#{ep.app.catalog-releases.start-from}">Start from</label>
                 <select id="create-draft-from" name="from" class="ep-select" data-testid="create-draft-from">
-                    <option value="next" th:text="#{ep.app.catalog-releases.the-next-release-with-what-is}">The next release, with what is not published yet</option>
-                    <option th:each="option : ${bar.createFromOptions}" th:value="${option}" th:text="#{ep.app.catalog-releases.published-v-0(${option})}"
+                    <option value="next" th:text="#{ep.app.catalog-releases.next-release-what}">The next release, with what is not published yet</option>
+                    <option th:each="option : ${bar.createFromOptions}" th:value="${option}" th:text="#{ep.app.catalog-releases.published-hint(${option})}"
                             th:selected="${formData != null and option == formData.get('from')}">Published v1.0.0</option>
                 </select>
                 <span class="form-error" th:if="${errors?.containsKey('from')}" th:text="${#text.of(errors.from)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="create-draft-dialog" th:text="#{ep.app.catalog-releases.cancel}">Cancel</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="create-draft-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-draft-submit" th:text="#{ep.app.catalog-releases.start}">Start</button>
         </div>
     </form>
@@ -56,7 +56,7 @@
     <th:block th:fragment="follow-dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='follow-dialog',
-            title=#{ep.app.catalog-releases.try-it-on-an-environment},
+            title=#{ep.app.catalog-releases.try-environment},
             closeUrl=@{/tenants/{tenantId}/catalogs/{catalogId}/draft(tenantId=${tenantId},catalogId=${segment})},
             content=~{::follow-body})}"></div>
     </th:block>
@@ -67,14 +67,14 @@
             <p style="margin-top: 0;">
                 <th:block th:text="#{ep.app.catalog-releases.env-follows}">An environment that follows</th:block> <strong th:text="${draftName}">Next release</strong> <th:block th:text="#{ep.app.catalog-releases.env-follows-then}">makes its documents from it as it is changed, without publishing. Documents made there are marked as a preview.</th:block>
             </p>
-            <p th:if="${environments.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-releases.there-are-no-environments-yet}">There are no environments yet.</p>
+            <p th:if="${environments.isEmpty()}" class="text-muted" th:text="#{ep.app.catalog-releases.there-no-environments}">There are no environments yet.</p>
             <table th:unless="${environments.isEmpty()}" class="ep-table" data-testid="follow-environments">
                 <tbody>
                     <tr th:each="env : ${environments}" th:attr="data-environment=${env.key}">
                         <td>
                             <strong th:text="${env.name}">Test</strong>
                             <div class="form-hint" style="margin: 0;"
-                                 th:text="${env.production} ? #{ep.app.catalog-releases.production-uses-only-published-releases} : (${env.following} ? #{ep.app.catalog-releases.follows-it}
+                                 th:text="${env.production} ? #{ep.app.catalog-releases.production-uses-only} : (${env.following} ? #{ep.app.catalog-releases.follows-it}
                                      : (${env.usesNow != null} ? #{ep.app.catalog-releases.uses-now(${env.usesNow})} : #{ep.app.catalog-releases.uses-highest}))">Uses the highest release it serves</div>
                         </td>
                         <td class="actions">
@@ -94,7 +94,7 @@
             </table>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="follow-dialog" th:text="#{ep.app.catalog-releases.close}">Close</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="follow-dialog" th:text="#{ep.common.close}">Close</button>
         </div>
     </div>
 </body>

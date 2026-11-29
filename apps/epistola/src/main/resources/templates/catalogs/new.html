@@ -33,7 +33,7 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='create-catalog-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="catalogName" th:text="#{ep.app.catalogs.name}">Name</label>
+                <label class="ep-label" for="catalogName" th:text="#{ep.common.name}">Name</label>
                 <input type="text" id="catalogName" name="name" class="ep-input" maxlength="100"
                        required placeholder="My Templates" th:placeholder="#{ep.app.catalogs.my-templates}" data-slug-source="catalogSlug"
                        th:value="${formData?.name}">
@@ -44,9 +44,9 @@
                 <input type="text" id="catalogSlug" name="slug" class="ep-input"
                        required pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
                        minlength="3" maxlength="50"
-                       placeholder="my-templates" th:placeholder="#{ep.app.catalogs.my-templates-2}"
+                       placeholder="my-templates" th:placeholder="#{ep.app.catalogs.templates}"
                        th:value="${formData?.slug}">
-                <span class="form-hint" th:text="#{ep.app.catalogs.3-50-characters-lowercase-letters-numbers}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
+                <span class="form-hint" th:text="#{ep.app.templates.characters-lowercase-letters}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${#text.of(errors.slug)}"></span>
             </div>
             <!--/* Where it is named (ADR 0034, section 3): a namespace the tenant holds, preselected when
@@ -64,16 +64,16 @@
                 <label style="display: flex; gap: var(--ep-space-2);">
                     <input type="radio" name="namespaceChoice" value="local" th:checked="${chosen == 'local'}"
                            data-testid="catalog-namespace-local">
-                    <span><strong th:text="#{ep.app.catalogs.local}">local</strong> <span class="text-muted text-sm" th:text="#{ep.app.catalogs.a-namespace-of-this-organisation-s}">a namespace of this organisation's own</span></span>
+                    <span><strong th:text="#{ep.app.catalogs.local}">local</strong> <span class="text-muted text-sm" th:text="#{ep.app.catalogs.namespace-organisations-own}">a namespace of this organisation's own</span></span>
                 </label>
                 <div data-namespace-pane="local" style="margin-left: var(--ep-space-6);">
                     <input type="text" name="localNamespace" class="ep-input" aria-label="Local namespace" th:aria-label="#{ep.app.catalogs.local-namespace}"
                            pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$" minlength="3" maxlength="63"
                            data-testid="catalog-namespace-local-name"
                            th:value="${formData?.get('localNamespace') ?: namespaces.suggestedLocalNamespace}">
-                    <span class="form-hint" th:text="#{ep.app.catalogs.a-catalog-under-local-is-never}">A catalog under local is never published to Epistola Exchange. It can still be released, and exported to another installation of your organisation as a file.</span>
+                    <span class="form-hint" th:text="#{ep.app.catalogs.catalog-under-local}">A catalog under local is never published to Epistola Exchange. It can still be released, and exported to another installation of your organisation as a file.</span>
                 </div>
-                <span class="form-hint" th:if="${#lists.isEmpty(namespaces.held)}" data-testid="catalog-namespace-none-held" th:text="#{ep.app.catalogs.this-tenant-holds-no-namespace-yet}">
+                <span class="form-hint" th:if="${#lists.isEmpty(namespaces.held)}" data-testid="catalog-namespace-none-held" th:text="#{ep.app.catalogs.tenant-holds-no}">
                     This tenant holds no namespace yet; a platform administrator can grant one.
                 </span>
                 <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${#text.of(errors.namespace)}"></span>
@@ -81,7 +81,7 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-catalog-dialog" th:text="#{ep.app.catalogs.cancel}">Cancel</button>
+                    data-close-dialog="create-catalog-dialog" th:text="#{ep.common.cancel}">Cancel</button>
             <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-create-submit" th:text="#{ep.app.catalogs.create}">Create</button>
         </div>
     </form>

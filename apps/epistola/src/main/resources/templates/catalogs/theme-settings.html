@@ -7,7 +7,7 @@
     <section th:fragment="section" id="catalog-theme-settings" class="ep-panel detail-section" data-testid="catalog-theme-settings">
         <div class="detail-section-header"><h3 th:text="#{ep.app.catalog-releases.default-theme-and-presets}">Default theme and presets</h3></div>
         <div class="detail-section-body">
-            <div th:if="${saved}" class="alert alert-success" data-testid="catalog-theme-settings-saved" th:text="#{ep.app.catalog-releases.saved-it-goes-out-with-the}">Saved. It goes out with the next release you publish.</div>
+            <div th:if="${saved}" class="alert alert-success" data-testid="catalog-theme-settings-saved" th:text="#{ep.app.catalog-releases.saved-goes-out}">Saved. It goes out with the next release you publish.</div>
             <div th:if="${error != null}" class="alert alert-error" th:text="${#text.of(error)}">Preset keys must be unique</div>
 
             <th:block th:unless="${editable}">
@@ -17,7 +17,7 @@
                     <span th:if="${defaultThemeValue == null}" class="text-muted" th:text="#{ep.app.catalog-releases.none}">none</span>
                 </p>
                 <p th:if="${!settings.presets.isEmpty()}" style="margin: 0;"
-                   th:text="#{ep.app.catalog-releases.presets-0(${#strings.listJoin(settings.presets.![name], ', ')})}">Presets: Heading accent</p>
+                   th:text="#{ep.app.catalog-releases.presets-text(${#strings.listJoin(settings.presets.![name], ', ')})}">Presets: Heading accent</p>
             </th:block>
 
             <form th:if="${editable}" th:hx-post="@{/tenants/{t}/catalogs/{c}/theme-settings(t=${tenantId},c=${segmentValue})}"
@@ -26,7 +26,7 @@
                     <label class="ep-label" for="catalog-default-theme" th:text="#{ep.app.catalog-releases.default-theme}">Default theme</label>
                     <select id="catalog-default-theme" name="defaultTheme" class="ep-select"
                             th:data-declare-url="${declareUrl}">
-                        <option value="" th:selected="${defaultThemeValue == null}" th:text="#{ep.app.catalog-releases.none-the-built-in-styles}">None: the built-in styles</option>
+                        <option value="" th:selected="${defaultThemeValue == null}" th:text="#{ep.app.catalog-releases.none-built-styles}">None: the built-in styles</option>
                         <!-- A theme of a catalog this one does not depend on asks to add the dependency
                              first (data-declares, catalog-dependencies.js). -->
                         <option th:each="option : ${themeOptions}" th:value="${option.value}" th:text="${option.label}"
@@ -34,16 +34,16 @@
                                 th:data-declares="${option.declares}"
                                 th:data-declares-name="${option.declaresName}">Brand (letters)</option>
                     </select>
-                    <p class="form-hint" th:text="#{ep.app.catalog-releases.templates-of-this-catalog-that-name}">Templates of this catalog that name no theme use it.</p>
+                    <p class="form-hint" th:text="#{ep.app.catalog-releases.templates-name-no}">Templates of this catalog that name no theme use it.</p>
                 </div>
 
                 <div class="form-group">
                     <span class="ep-label" th:text="#{ep.app.catalog-releases.presets}">Presets</span>
-                    <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.catalog-releases.the-block-styles-this-catalog-s}">
+                    <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.catalog-releases.block-styles-catalogs}">
                         The block styles this catalog's templates and stencils can pick. Each theme gives them their look.
                     </p>
                     <table class="ep-table">
-                        <thead><tr><th th:text="#{ep.app.catalog-releases.key}">Key</th><th th:text="#{ep.app.catalog-releases.name}">Name</th><th th:text="#{ep.app.catalog-releases.description}">Description</th><th th:text="#{ep.app.catalog-releases.remove}">Remove</th></tr></thead>
+                        <thead><tr><th th:text="#{ep.common.key}">Key</th><th th:text="#{ep.common.name}">Name</th><th th:text="#{ep.common.form.description}">Description</th><th th:text="#{ep.common.remove}">Remove</th></tr></thead>
                         <tbody>
                             <tr th:each="preset : ${settings.presets}">
                                 <td><input type="text" class="ep-input" name="presetKey" th:value="${preset.key}" maxlength="50" readonly></td>
@@ -53,14 +53,14 @@
                             </tr>
                             <tr data-testid="catalog-preset-new">
                                 <td><input type="text" class="ep-input" name="presetKey" maxlength="50" placeholder="new-preset" th:placeholder="#{ep.app.catalog-releases.new-preset}"></td>
-                                <td><input type="text" class="ep-input" name="presetName" maxlength="100" placeholder="Name" th:placeholder="#{ep.app.catalog-releases.name}"></td>
-                                <td><input type="text" class="ep-input" name="presetDescription" maxlength="500" placeholder="Description" th:placeholder="#{ep.app.catalog-releases.description}"></td>
+                                <td><input type="text" class="ep-input" name="presetName" maxlength="100" placeholder="Name" th:placeholder="#{ep.common.name}"></td>
+                                <td><input type="text" class="ep-input" name="presetDescription" maxlength="500" placeholder="Description" th:placeholder="#{ep.common.form.description}"></td>
                                 <td></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="catalog-theme-settings-save" th:text="#{ep.app.catalog-releases.save}">Save</button>
+                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="catalog-theme-settings-save" th:text="#{ep.common.save}">Save</button>
             </form>
         </div>
     </section>

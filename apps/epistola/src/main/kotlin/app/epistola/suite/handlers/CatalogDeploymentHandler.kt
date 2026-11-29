@@ -49,13 +49,13 @@ class CatalogDeploymentHandler(
         val catalog = request.catalog(tenantId)
         val environment = request.param("environmentId").orElse("").trim()
         val version = request.param("version").orElse("").trim()
-        if (environment.isEmpty() || version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-an-environment-and-a-release"))
+        if (environment.isEmpty() || version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-environment-release"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
         // A draft (`draft:<id>`) is deployed by its id and served live, beside the releases.
         val draft = version.removePrefix("draft:").takeIf { it != version }
-        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-a-draft-of-this-catalog"))
+        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-draft-deploy"))
         return try {
             DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, draft ?: version, includeDependencies, replace = replace && draft == null).execute()
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
@@ -84,7 +84,7 @@ class CatalogDeploymentHandler(
         val tenantId = request.tenantId()
         val catalog = request.catalog(tenantId)
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-a-release-to-undeploy"))
+        if (version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.operations.choose-undeploy"))
         UndeployCatalogRelease(EnvironmentId(EnvironmentKey.of(request.pathVariable("environmentId")), tenantId), catalog, version).execute()
         return redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
     }

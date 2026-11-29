@@ -24,7 +24,7 @@
 
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2 th:text="#{ep.app.templates.status}">Status</h2>
+                <h2 th:text="#{ep.common.status}">Status</h2>
                 <span class="badge" data-testid="generation-job-status"
                       th:classappend="${job.status.name() == 'COMPLETED'} ? 'badge-success' :
                                       (${job.status.name() == 'FAILED'} ? 'badge-destructive' :
@@ -41,16 +41,16 @@
             </div>
             <div class="detail-section-body">
                 <th:block th:switch="${job.status.name()}">
-                    <p th:case="'AWAITING_INPUT'" style="margin-top: 0;" th:text="#{ep.app.templates.the-data-is-completed-in-a}">The data is completed in a form first. Once it is submitted, the document renders.</p>
-                    <p th:case="'PENDING'" style="margin-top: 0;" th:text="#{ep.app.templates.the-document-is-queued-for-rendering}">The document is queued for rendering. This page updates by itself.</p>
-                    <p th:case="'IN_PROGRESS'" style="margin-top: 0;" th:text="#{ep.app.templates.the-document-is-rendering-this-page}">The document is rendering. This page updates by itself.</p>
-                    <p th:case="'COMPLETED'" style="margin-top: 0;" th:text="#{ep.app.templates.the-document-is-ready-to-download}">The document is ready to download.</p>
+                    <p th:case="'AWAITING_INPUT'" style="margin-top: 0;" th:text="#{ep.app.templates.data-completed-form}">The data is completed in a form first. Once it is submitted, the document renders.</p>
+                    <p th:case="'PENDING'" style="margin-top: 0;" th:text="#{ep.app.templates.document-queued-rendering}">The document is queued for rendering. This page updates by itself.</p>
+                    <p th:case="'IN_PROGRESS'" style="margin-top: 0;" th:text="#{ep.app.templates.document-rendering-page}">The document is rendering. This page updates by itself.</p>
+                    <p th:case="'COMPLETED'" style="margin-top: 0;" th:text="#{ep.app.templates.document-ready-download}">The document is ready to download.</p>
                     <p th:case="'FAILED'" style="margin-top: 0;"><th:block th:text="#{ep.app.templates.render-failed}">The document could not be rendered:</th:block> <span th:text="${job.errorMessage}">reason</span></p>
                     <th:block th:case="'CANCELLED'">
                         <p style="margin-top: 0;" th:switch="${job.cancelReason}">
-                            <span th:case="'USER'" th:text="#{ep.app.templates.the-form-was-cancelled-so-no}">The form was cancelled, so no document was generated.</span>
-                            <span th:case="'EXPIRED'" th:text="#{ep.app.templates.nobody-completed-the-form-in-time}">Nobody completed the form in time, so no document was generated.</span>
-                            <span th:case="*" th:text="#{ep.app.templates.the-job-was-cancelled-so-no}">The job was cancelled, so no document was generated.</span>
+                            <span th:case="'USER'" th:text="#{ep.app.templates.form-cancelled-no}">The form was cancelled, so no document was generated.</span>
+                            <span th:case="'EXPIRED'" th:text="#{ep.app.templates.nobody-completed-form}">Nobody completed the form in time, so no document was generated.</span>
+                            <span th:case="*" th:text="#{ep.app.templates.job-cancelled-no}">The job was cancelled, so no document was generated.</span>
                         </p>
                     </th:block>
                 </th:block>
@@ -79,15 +79,15 @@
             </div>
             <div class="detail-section-body">
                 <dl class="description-list" data-testid="generation-job-details">
-                    <dt th:text="#{ep.app.templates.template}">Template</dt>
+                    <dt th:text="#{ep.common.template}">Template</dt>
                     <dd th:text="${template.name}">Letter</dd>
                     <dt th:text="#{ep.app.templates.variant}">Variant</dt>
                     <dd><code th:text="${job.variant}">default</code></dd>
                     <dt th:text="#{ep.app.templates.renders}">Renders</dt>
                     <dd>
                         <th:block th:if="${job.draftLabel != null}">
-                            <th:block th:text="#{ep.app.templates.renders-draft-1}">The draft</th:block> <strong th:text="${job.draftLabel}">Next version</strong><th:block th:text="#{ep.app.templates.renders-draft-2}">, live, as</th:block>
-                            <code th:text="${job.environment}">staging</code> <th:block th:text="#{ep.app.templates.renders-draft-3}">follows it</th:block>
+                            <th:block th:text="#{ep.app.templates.draft}">The draft</th:block> <strong th:text="${job.draftLabel}">Next version</strong><th:block th:text="#{ep.app.templates.live}">, live, as</th:block>
+                            <code th:text="${job.environment}">staging</code> <th:block th:text="#{ep.app.templates.follows}">follows it</th:block>
                         </th:block>
                         <th:block th:if="${job.draftLabel == null and job.environment != null}">
                             <th:block th:text="#{ep.app.templates.release}">Release</th:block> <strong th:text="${job.releaseVersion}">1.0.0</strong><th:block th:text="#{ep.app.templates.renders-deployed-to}">, as deployed to</th:block>

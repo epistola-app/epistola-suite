@@ -3,7 +3,7 @@
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=#{ep.app.images.images},
+            pageTitle=#{ep.app.images.images-text},
             searchPlaceholder=#{ep.app.images.search-images},
             searchUrl=@{/tenants/{tenantId}/images/search(tenantId=${tenantId},catalog=${selectedCatalog})},
             searchTargetId='asset-grid-items',
@@ -31,7 +31,7 @@
                         <th:block th:replace="~{epistola-web/icon :: icon(name='search', class='ep-icon ep-icon-xl')}" />
                     </div>
                     <div class="empty-state-title" th:text="#{ep.app.images.no-matching-images}">No matching images</div>
-                    <div class="empty-state-description" th:text="#{ep.app.images.no-images-match-your-search}">No images match your search.</div>
+                    <div class="empty-state-description" th:text="#{ep.app.images.no-match-search}">No images match your search.</div>
                 </div>
 
                 <div th:if="${#lists.isEmpty(assets) and #strings.isEmpty(searchTerm)}" class="empty-state">
@@ -41,7 +41,7 @@
                     <div class="empty-state-title" th:text="#{ep.app.images.no-images-yet}">No images yet</div>
                     <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.images.this-catalog-is-read-only-here} : #{ep.app.images.upload-images-to-use-in-your}">Upload images to use in your document templates.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.images.catalog-read-only} : #{ep.app.images.upload-use-document}">Upload images to use in your document templates.</div>
                     <button th:if="${auth.has('TEMPLATE_EDIT') and workspace?.catalog?.readOnly != true}" type="button" class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                             th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/images/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
                             hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
@@ -73,7 +73,7 @@
                                         class="ep-btn ep-btn-ghost ep-btn-destructive ep-btn-sm ep-btn-icon"
                                         title="Delete image" th:title="#{ep.app.images.delete-image}"
                                         data-confirm-title="Delete image" th:data-confirm-title="#{ep.app.images.delete-image}"
-                                        th:attr="data-confirm-message=#{ep.app.images.delete-image-0-this-action-cannot(${asset.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/images/{assetId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(asset.catalogId) ?: asset.catalogId.address},assetId=${asset.id},catalog=${selectedCatalog})}"
+                                        th:attr="data-confirm-message=#{ep.app.images.delete-image-action(${asset.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/images/{assetId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(asset.catalogId) ?: asset.catalogId.address},assetId=${asset.id},catalog=${selectedCatalog})}"
                                         data-confirm-target="#asset-grid-items">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='trash-2', class='ep-icon ep-icon-sm')}" />
                                 </button>

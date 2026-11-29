@@ -5,7 +5,7 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${app.name},
             backLinkHref=@{/tenants/{tenantId}/applications(tenantId=${tenantId})},
-            backLinkLabel=#{ep.app.applications.applications},
+            backLinkLabel=#{ep.app.applications.applications-text},
             pageDescription=${app.description != null} ? ${app.description} : #{ep.app.applications.default-description},
             actions=${auth.has('CREDENTIALS_MANAGE')} ? ~{::application-actions} : null
         )}"></div>
@@ -15,7 +15,7 @@
                 <h2 th:text="#{ep.app.applications.roles}">Roles</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.applications.every-key-of-this-application-acts}">Every key of this application acts with these roles. Change them with Edit.</p>
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.applications.key-application-acts}">Every key of this application acts with these roles. Change them with Edit.</p>
                 <span class="application-roles">
                     <span class="badge badge-outline"
                           th:each="role : ${app.roles}"
@@ -52,7 +52,7 @@
                     <th:block th:text="#{ep.app.applications.sees-unattributed}">Also sees the documents that record no application: those requested before applications existed, and those requested with a bearer token.</th:block>
                 </p>
                 <p style="margin: 0;" th:unless="${app.ownsUnattributedDocuments}">
-                    <th:block th:text="#{ep.app.applications.documents-that-record-no-application-requested}">Documents that record no application — requested before applications existed, or with a bearer token — are not shown to it.</th:block>
+                    <th:block th:text="#{ep.app.applications.documents-record-no}">Documents that record no application — requested before applications existed, or with a bearer token — are not shown to it.</th:block>
                     <th:block th:if="${unattributedOwner != null}">
                         <th:block th:text="#{ep.app.applications.belong-to}">They belong to</th:block> <a th:href="@{/tenants/{t}/applications/{a}(t=${tenantId},a=${unattributedOwner.id})}"
                                           th:text="${unattributedOwner.name}">Case system</a><th:block th:text="#{ep.app.applications.belong-to-then}">; giving them to this application takes them from it.</th:block>
@@ -80,13 +80,13 @@
                         data-testid="return-urls-edit" th:text="#{ep.app.applications.edit-addresses}">Edit addresses</button>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.applications.when-this-application-asks-for-a}">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.applications.when-application-asks}">
                     When this application asks for a document's data to be completed in a form, the form may send
                     the person back to, or link to, a URL that starts with one of these addresses.
                 </p>
                 <p class="form-hint" th:if="${returnUrls.withheld != null and returnUrls.withheld.name() == 'NO_PUBLIC_ADDRESS'}" data-testid="return-urls-withheld">
                     <th:block th:text="#{ep.app.applications.no-forms}">This installation serves no forms: it has no public address set</th:block>
-                    (<code th:text="#{ep.app.applications.epistola-generation-interactive-public-base-url}">epistola.generation.interactive.public-base-url</code>)<th:block th:text="#{ep.app.applications.ask-admin}">. Ask your administrator.</th:block>
+                    (<code th:text="#{ep.app.applications.epistola-generation-interactive}">epistola.generation.interactive.public-base-url</code>)<th:block th:text="#{ep.app.applications.ask-admin}">. Ask your administrator.</th:block>
                 </p>
                 <p class="form-hint" th:if="${returnUrls.withheld != null and returnUrls.withheld.name() == 'FEATURE_OFF'}" data-testid="return-urls-withheld">
                     <th:block th:text="#{ep.app.applications.feature-off}">Interactive generation (alpha) is off for this tenant. Turn it on under</th:block>
@@ -98,7 +98,7 @@
                         <code th:text="${returnUrls.ownOrigin}">https://suite.example.org</code> <th:block th:text="#{ep.app.applications.this-installation}">— this installation, always allowed</th:block>
                     </li>
                 </ul>
-                <p class="text-muted" th:if="${#lists.isEmpty(returnUrls.urls)}" style="margin-bottom: 0;" data-testid="return-urls-empty" th:text="#{ep.app.applications.no-addresses-of-its-own-yet}">
+                <p class="text-muted" th:if="${#lists.isEmpty(returnUrls.urls)}" style="margin-bottom: 0;" data-testid="return-urls-empty" th:text="#{ep.app.applications.no-addresses-own}">
                     No addresses of its own yet, so its forms can return only to this installation.
                 </p>
             </div>
@@ -120,11 +120,11 @@
                 </button>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;" th:if="${auth.has('CREDENTIALS_MANAGE') and !canCreateKey}" data-testid="api-key-create-withheld" th:text="#{ep.app.applications.you-cannot-create-a-key-here}">
+                <p class="form-hint" style="margin-top: 0;" th:if="${auth.has('CREDENTIALS_MANAGE') and !canCreateKey}" data-testid="api-key-create-withheld" th:text="#{ep.app.applications.cannot-create-key}">
                     You cannot create a key here: this application acts with roles you do not hold in this tenant.
                     A tenant administrator who holds them can.
                 </p>
-                <p class="text-muted" th:if="${#lists.isEmpty(apiKeys)}" data-testid="api-key-empty" th:text="#{ep.app.applications.no-active-keys-create-one-to}">
+                <p class="text-muted" th:if="${#lists.isEmpty(apiKeys)}" data-testid="api-key-empty" th:text="#{ep.app.applications.no-active-keys}">
                     No active keys. Create one to let this system authenticate. To rotate a key, create the new one before revoking the old.
                 </p>
                 <div th:if="${!#lists.isEmpty(apiKeys)}"
@@ -142,10 +142,10 @@
                     </colgroup>
                     <thead>
                         <tr>
-                            <th th:text="#{ep.app.applications.name}">Name</th>
+                            <th th:text="#{ep.common.name}">Name</th>
                             <th th:text="#{ep.app.applications.prefix}">Prefix</th>
                             <th th:text="#{ep.app.applications.created-by}">Created by</th>
-                            <th th:text="#{ep.app.applications.created}">Created</th>
+                            <th th:text="#{ep.common.created}">Created</th>
                             <th th:text="#{ep.app.applications.last-used}">Last used</th>
                             <th th:text="#{ep.app.applications.expires}">Expires</th>
                             <th></th>
@@ -175,7 +175,7 @@
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
                                         data-testid="api-key-delete"
                                         data-confirm-title="Revoke API key" th:data-confirm-title="#{ep.app.applications.revoke-api-key}"
-                                        th:attr="data-confirm-message=#{ep.app.applications.revoke-api-key-0-any-system(${apiKey.name})},data-confirm-url=@{/tenants/{t}/applications/{a}/keys/{k}/delete(t=${tenantId},a=${app.id},k=${apiKey.id})}"
+                                        th:attr="data-confirm-message=#{ep.app.applications.revoke-api-key-system(${apiKey.name})},data-confirm-url=@{/tenants/{t}/applications/{a}/keys/{k}/delete(t=${tenantId},a=${app.id},k=${apiKey.id})}"
                                         data-confirm-target="#key-list" data-confirm-swap="outerHTML" th:text="#{ep.app.applications.revoke}">Revoke</button>
                             </td>
                         </tr>
@@ -188,10 +188,10 @@
         <!--/* Deleting is possible only without active keys: say so, rather than offering a button that refuses. */-->
         <div class="ep-panel detail-section" th:if="${auth.has('CREDENTIALS_MANAGE')}" data-testid="application-delete">
             <div class="detail-section-body ep-row" style="justify-content: space-between; gap: var(--ep-space-4);">
-                <p style="margin: 0;" class="text-muted" th:if="${app.activeKeyCount > 0}" th:text="#{ep.app.applications.revoke-this-application-s-active-keys}">
+                <p style="margin: 0;" class="text-muted" th:if="${app.activeKeyCount > 0}" th:text="#{ep.app.applications.revoke-active-keys}">
                     Revoke this application's active keys before deleting it.
                 </p>
-                <p style="margin: 0;" class="text-muted" th:if="${app.activeKeyCount == 0}" th:text="#{ep.app.applications.deleting-the-application-keeps-its-documents}">
+                <p style="margin: 0;" class="text-muted" th:if="${app.activeKeyCount == 0}" th:text="#{ep.app.applications.deleting-application-keeps}">
                     Deleting the application keeps its documents; only systems that see every document can still reach them.
                 </p>
                 <form th:if="${app.activeKeyCount == 0}" id="delete-application-form" method="post"
@@ -200,7 +200,7 @@
                             data-testid="application-delete-submit"
                             data-confirm-submit="delete-application-form"
                             data-confirm-submit-title="Delete application" th:data-confirm-submit-title="#{ep.app.applications.delete-application}"
-                            th:attr="data-confirm-submit-message=#{ep.app.applications.delete-application-0(${app.name})}" th:text="#{ep.app.applications.delete-application}">Delete application</button>
+                            th:attr="data-confirm-submit-message=#{ep.app.applications.application(${app.name})}" th:text="#{ep.app.applications.delete-application}">Delete application</button>
                 </form>
             </div>
         </div>
@@ -226,7 +226,7 @@
             hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
             data-testid="application-edit-open">
         <th:block th:replace="~{epistola-web/icon :: icon(name='pencil', class='ep-icon')}" />
-        <th:block th:text="#{ep.app.applications.edit}">Edit</th:block>
+        <th:block th:text="#{ep.common.edit}">Edit</th:block>
     </button>
 </th:block>
 </body>
