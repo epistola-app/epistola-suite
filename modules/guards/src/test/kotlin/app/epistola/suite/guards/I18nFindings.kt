@@ -49,7 +49,12 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
         .map { (id, defs) -> "${id.second} (${id.first}): ${defs.joinToString { "${it.file}:${it.line}" }}" }
 
     /** An English key nothing uses. A label counts as used when its enum is declared. */
-    val unused: List<KeyDefinition> = index.definitions.filter { it.language == "en" && !isErrorKey(it.key) && it.key !in index.usedKeys() }
+    val unused: List<KeyDefinition> = index.definitions.filter {
+        it.language == "en" && !isErrorKey(it.key) && it.key !in index.usedKeys() && !isLabelExplanation(it.key)
+    }
+
+    /** `ep.label.<Enum>.<CONSTANT>.explanation`: the optional longer text of a declared label, read by `#labels.explain`. */
+    private fun isLabelExplanation(key: String) = key.endsWith(".explanation") && key.removeSuffix(".explanation") in index.labelFamily
 
     /** A declared enum constant without a label in English or in a finished language. */
     val enumLabelsMissing: List<String> = index.declaredEnums.flatMap { (enum, constants) ->

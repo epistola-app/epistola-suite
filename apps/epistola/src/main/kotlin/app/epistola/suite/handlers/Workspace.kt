@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.catalog.queries.CatalogReadOnlyReason
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.htmx.UiText
@@ -68,7 +69,16 @@ data class Workspace(
  * A catalog in the switcher and the tenant nav. [current] marks the one someone is in; [readOnlyLabel]
  * says why one that cannot be changed here cannot ("Supplied by Epistola").
  */
-data class CatalogLink(val key: String, val name: String, val editable: Boolean, val href: String, val current: Boolean, val readOnlyLabel: String? = null)
+data class CatalogLink(
+    val key: String,
+    val name: String,
+    val editable: Boolean,
+    val href: String,
+    val current: Boolean,
+    val readOnlyLabel: String? = null,
+    /** Why it cannot be changed here; a template says it in the viewer's language with `#labels.of`. */
+    val readOnlyReason: CatalogReadOnlyReason? = null,
+)
 
 /** Back to the catalog someone came from, named with the version they were in. */
 data class BackLink(val href: String, val label: String)

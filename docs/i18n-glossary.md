@@ -103,6 +103,21 @@ whole text is one of the six terms still gets its own Dutch entry: `ep.app.catal
 | support                          | ondersteuning                | nav, support pages                         |
 | theme                            | thema                        | catalog nav                                |
 | unexpected error                 | onverwachte fout             | errors                                     |
+| audience (of a changelog)        | doelgroep                    | changelog dialog                           |
+| confirm                          | bevestigen                   | `ep.common.confirm`                        |
+| deploy (verb)                    | uitrollen                    | home notices                               |
+| dismiss                          | verbergen / sluiten          | banners, notices                           |
+| done                             | klaar                        | `ep.common.done`                           |
+| getting started                  | aan de slag                  | tenant home                                |
+| move (a resource)                | verplaatsen                  | rename and move                            |
+| parallel work                    | parallel werk                | version bar                                |
+| rename                           | hernoemen                    | rename and move                            |
+| scope (of a change)              | onderdeel                    | changelog dialog                           |
+| session                          | sessie                       | session dialogs                            |
+| unsaved work                     | niet-opgeslagen werk         | session dialogs                            |
+| upcoming (version)               | aankomend                    | changelog dialog                           |
+| version                          | versie                       | changelog dialog                           |
+| withdrawn (a release)            | ingetrokken                  | home notices                               |
 
 ## Word forms
 

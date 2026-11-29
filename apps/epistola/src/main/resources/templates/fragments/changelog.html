@@ -1,21 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!-- Full dialog content (initial load) -->
     <th:block th:fragment="content">
         <div class="ep-dialog-header">
-            <h2 id="changelog-title">Changelog</h2>
+            <h2 id="changelog-title" th:text="#{ep.app.shell.changelog}">Changelog</h2>
             <button type="button"
                     class="ep-btn ep-btn-ghost ep-btn-icon"
                     command="close"
                     commandfor="changelog-dialog"
+                    th:aria-label="#{ep.app.changelog.close}"
                     aria-label="Close changelog">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='x', class='ep-icon')}" />
             </button>
         </div>
         <div class="ep-dialog-body">
             <div th:if="${versions == null or versions.isEmpty()}" class="changelog-empty">
-                <p>No changelog entries available.</p>
+                <p th:text="#{ep.app.changelog.empty}">No changelog entries available.</p>
             </div>
             <th:block th:if="${versions != null and !versions.isEmpty()}">
                 <th:block th:replace="~{fragments/changelog :: layout-inner(${versions}, ${entries}, ${selectedVersion}, ${selectedView}, ${selectedType}, ${selectedScope}, ${availableTypes}, ${availableScopes})}" />
@@ -37,33 +38,33 @@
                   hx-trigger="change">
                 <input type="hidden" name="version" th:value="${selectedVersion}" />
                 <label class="changelog-filter-field">
-                    <span class="changelog-filter-label">Audience</span>
-                    <select name="audience" aria-label="Filter by audience">
-                        <option value="user" th:selected="${selectedView == 'user'}">Users</option>
-                        <option value="developer" th:selected="${selectedView == 'developer'}">Developers</option>
-                        <option value="all" th:selected="${selectedView == 'all'}">All</option>
+                    <span class="changelog-filter-label" th:text="#{ep.app.changelog.audience}">Audience</span>
+                    <select name="audience" th:aria-label="#{ep.app.changelog.audience.filter}" aria-label="Filter by audience">
+                        <option value="user" th:selected="${selectedView == 'user'}" th:text="#{ep.app.changelog.audience.user}">Users</option>
+                        <option value="developer" th:selected="${selectedView == 'developer'}" th:text="#{ep.app.changelog.audience.developer}">Developers</option>
+                        <option value="all" th:selected="${selectedView == 'all'}" th:text="#{ep.app.changelog.audience.all}">All</option>
                     </select>
                 </label>
                 <label class="changelog-filter-field">
-                    <span class="changelog-filter-label">Type</span>
-                    <select name="type" aria-label="Filter by type">
-                        <option value="all" th:selected="${selectedType == 'all'}">All types</option>
+                    <span class="changelog-filter-label" th:text="#{ep.app.changelog.type}">Type</span>
+                    <select name="type" th:aria-label="#{ep.app.changelog.type.filter}" aria-label="Filter by type">
+                        <option value="all" th:selected="${selectedType == 'all'}" th:text="#{ep.app.changelog.type.all}">All types</option>
                         <option th:each="t : ${availableTypes}" th:value="${t}" th:text="${t}"
                                 th:selected="${selectedType == t}">feat</option>
                     </select>
                 </label>
                 <label class="changelog-filter-field"
                        th:if="${availableScopes != null and !availableScopes.isEmpty()}">
-                    <span class="changelog-filter-label">Scope</span>
-                    <select name="scope" aria-label="Filter by scope">
-                        <option value="all" th:selected="${selectedScope == 'all'}">All scopes</option>
+                    <span class="changelog-filter-label" th:text="#{ep.app.changelog.scope}">Scope</span>
+                    <select name="scope" th:aria-label="#{ep.app.changelog.scope.filter}" aria-label="Filter by scope">
+                        <option value="all" th:selected="${selectedScope == 'all'}" th:text="#{ep.app.changelog.scope.all}">All scopes</option>
                         <option th:each="s : ${availableScopes}" th:value="${s}" th:text="${s}"
                                 th:selected="${selectedScope == s}">editor</option>
                     </select>
                 </label>
             </form>
             <div class="changelog-body">
-                <nav class="changelog-version-list" aria-label="Versions">
+                <nav class="changelog-version-list" th:aria-label="#{ep.app.changelog.versions}" aria-label="Versions">
                     <button th:each="v : ${versions}"
                             type="button"
                             class="changelog-version-item"
@@ -72,16 +73,16 @@
                             hx-target="#changelog-layout"
                             hx-swap="outerHTML"
                             th:attr="aria-current=${v.version == selectedVersion} ? 'true'">
-                        <span class="changelog-version-label" th:text="${v.released} ? 'v' + ${v.version} : 'Upcoming'">v0.12.0</span>
+                        <span class="changelog-version-label" th:text="${v.released} ? ('v' + ${v.version}) : #{ep.app.changelog.upcoming}">v0.12.0</span>
                         <span class="changelog-version-date" th:if="${v.released}" th:text="${v.date}">2026-04-04</span>
-                        <span class="changelog-version-date" th:unless="${v.released}">Unreleased</span>
+                        <span class="changelog-version-date" th:unless="${v.released}" th:text="#{ep.app.changelog.unreleased}">Unreleased</span>
                     </button>
                 </nav>
                 <div class="changelog-detail changelog-content" aria-live="polite">
                     <th:block th:each="entry : ${entries}">
                         <div th:utext="${entry.html}">Changelog content</div>
                     </th:block>
-                    <p th:if="${entries == null or entries.isEmpty()}" class="changelog-empty">No entries match these filters.</p>
+                    <p th:if="${entries == null or entries.isEmpty()}" class="changelog-empty" th:text="#{ep.app.changelog.no-match}">No entries match these filters.</p>
                 </div>
             </div>
         </div>
@@ -95,7 +96,7 @@
             <div class="whats-new-row">
                 <div class="whats-new-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='star', class='ep-icon ep-icon-sm')}" />
-                    <span th:text="'Latest: v' + ${changelogVersion}">Latest: v0.12.0</span>
+                    <span th:text="#{ep.app.changelog.latest(${changelogVersion})}">Latest: v0.12.0</span>
                     <span class="whats-new-summary" th:text="${changelogSummary}">6 new features, 1 fix</span>
                 </div>
                 <div class="whats-new-actions">
@@ -105,7 +106,8 @@
                             th:hx-get="@{/changelog}"
                             hx-target="#changelog-dialog-content"
                             hx-swap="innerHTML"
-                            hx-trigger="click once">
+                            hx-trigger="click once"
+                            th:text="#{ep.app.changelog.view-details}">
                         View details
                     </button>
                 </div>

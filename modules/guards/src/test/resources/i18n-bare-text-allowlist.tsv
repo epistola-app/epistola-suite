@@ -24,7 +24,6 @@
 12	apps/epistola/src/main/resources/templates/catalogs/drafts.html
 26	apps/epistola/src/main/resources/templates/catalogs/exchange-browse.html
 1	apps/epistola/src/main/resources/templates/catalogs/graph.html
-2	apps/epistola/src/main/resources/templates/catalogs/home-notice.html
 15	apps/epistola/src/main/resources/templates/catalogs/import.html
 107	apps/epistola/src/main/resources/templates/catalogs/list.html
 18	apps/epistola/src/main/resources/templates/catalogs/merge.html
@@ -49,7 +48,6 @@
 14	apps/epistola/src/main/resources/templates/defaults.html
 2	apps/epistola/src/main/resources/templates/environments/deploy-refusal.html
 40	apps/epistola/src/main/resources/templates/environments/detail.html
-2	apps/epistola/src/main/resources/templates/environments/home-notice.html
 9	apps/epistola/src/main/resources/templates/environments/list.html
 9	apps/epistola/src/main/resources/templates/environments/new.html
 3	apps/epistola/src/main/resources/templates/error/403.html
@@ -64,13 +62,6 @@
 7	apps/epistola/src/main/resources/templates/forms/closed.html
 11	apps/epistola/src/main/resources/templates/forms/form.html
 2	apps/epistola/src/main/resources/templates/forms/gone.html
-18	apps/epistola/src/main/resources/templates/fragments/changelog.html
-1	apps/epistola/src/main/resources/templates/fragments/confirm-dialog.html
-2	apps/epistola/src/main/resources/templates/fragments/form-fields.html
-1	apps/epistola/src/main/resources/templates/fragments/from-other-catalogs.html
-2	apps/epistola/src/main/resources/templates/fragments/refactoring.html
-19	apps/epistola/src/main/resources/templates/fragments/session-dialogs.html
-3	apps/epistola/src/main/resources/templates/fragments/site-banner.html
 34	apps/epistola/src/main/resources/templates/generation-history/dashboard.html
 198	apps/epistola/src/main/resources/templates/help.html
 5	apps/epistola/src/main/resources/templates/images/list.html
@@ -98,7 +89,6 @@
 2	apps/epistola/src/main/resources/templates/templates/editor.html
 12	apps/epistola/src/main/resources/templates/templates/list.html
 9	apps/epistola/src/main/resources/templates/templates/new.html
-33	apps/epistola/src/main/resources/templates/tenants/home.html
 10	apps/epistola/src/main/resources/templates/tenants/list.html
 6	apps/epistola/src/main/resources/templates/tenants/new.html
 4	apps/epistola/src/main/resources/templates/themes/detail.html

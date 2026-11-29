@@ -116,7 +116,7 @@
              element — th:replace (precedence 100) runs before th:if (300), so the
              two on the SAME element would include the dialog unconditionally.
              See docs/dialog-forms.md. -->
-        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, 'attributes')}"></div>
+        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, #{ep.app.from-other-catalogs.kind.attributes})}"></div>
 
         <div id="dialog-mount" data-dialog-mount>
             <th:block th:if="${openDialog}">

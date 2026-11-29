@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     Reusable form field fragments to reduce boilerplate in form templates.
@@ -82,7 +82,7 @@
                 th:id="${name}"
                 th:name="${name}"
                 th:attr="required=${required}">
-            <option value="">Select an option</option>
+            <option value="" th:text="#{ep.common.select-option}">Select an option</option>
             <option th:each="option : ${options}"
                     th:value="${option.id}"
                     th:text="${option.name}"
@@ -138,8 +138,8 @@
     -->
     <div th:fragment="form-actions(submitText, cancelUrl)"
          class="form-actions">
-        <button type="submit" class="ep-btn ep-btn-primary" th:text="${submitText ?: 'Save'}"></button>
-        <a th:href="@{${cancelUrl}}" class="ep-btn ep-btn-outline">Cancel</a>
+        <button type="submit" class="ep-btn ep-btn-primary" th:text="${submitText} ?: #{ep.common.save}"></button>
+        <a th:href="@{${cancelUrl}}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
     </div>
 </body>
 </html>

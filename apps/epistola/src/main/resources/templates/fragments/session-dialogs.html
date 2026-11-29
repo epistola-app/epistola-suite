@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
         Session expiry dialogs using native <dialog> element for accessibility.
@@ -9,11 +9,11 @@
     <!-- Warning Dialog (dismissible) - shown 5 minutes before expiry -->
     <dialog th:fragment="session-warning-dialog" id="session-warning-dialog" class="session-dialog">
         <div class="session-dialog-content">
-            <h2>Session expiring soon</h2>
-            <p>Your session will expire in a few minutes due to inactivity.</p>
-            <p>Save your work or continue working to extend your session.</p>
+            <h2 th:text="#{ep.app.session.warning.title}">Session expiring soon</h2>
+            <p th:text="#{ep.app.session.warning.inactivity}">Your session will expire in a few minutes due to inactivity.</p>
+            <p th:text="#{ep.app.session.warning.extend}">Save your work or continue working to extend your session.</p>
             <div class="session-dialog-actions">
-                <button type="button" class="ep-btn ep-btn-primary" data-session-action="dismiss-warning">OK, got it</button>
+                <button type="button" class="ep-btn ep-btn-primary" data-session-action="dismiss-warning" th:text="#{ep.app.session.warning.ok}">OK, got it</button>
             </div>
         </div>
     </dialog>
@@ -21,11 +21,11 @@
     <!-- Expired Dialog (requires re-login) - shown when session has expired -->
     <dialog th:fragment="session-expired-dialog" id="session-expired-dialog" class="session-dialog session-dialog-expired">
         <div class="session-dialog-content">
-            <h2>You've been logged out</h2>
-            <p>Your session has expired due to inactivity.</p>
-            <p><strong>Don't worry</strong> &mdash; your unsaved work is still here. Log in again to continue.</p>
+            <h2 th:text="#{ep.app.session.expired.title}">You've been logged out</h2>
+            <p th:text="#{ep.app.session.expired.inactivity}">Your session has expired due to inactivity.</p>
+            <p><strong th:text="#{ep.app.session.expired.reassure}">Don't worry</strong> &#8212; <span th:text="#{ep.app.session.expired.work-kept}">your unsaved work is still here. Log in again to continue.</span></p>
             <div class="session-dialog-actions">
-                <button type="button" class="ep-btn ep-btn-primary" data-session-action="open-login-popup">Log in again</button>
+                <button type="button" class="ep-btn ep-btn-primary" data-session-action="open-login-popup" th:text="#{ep.app.session.expired.login}">Log in again</button>
             </div>
         </div>
     </dialog>
@@ -34,23 +34,23 @@
     <th:block th:fragment="session-dialogs">
         <dialog id="session-warning-dialog" class="session-dialog">
             <div class="session-dialog-content">
-                <h2>Session expiring soon</h2>
-                <p>Your session will expire in a few minutes due to inactivity.</p>
-                <p>Save your work or continue working to extend your session.</p>
+                <h2 th:text="#{ep.app.session.warning.title}">Session expiring soon</h2>
+                <p th:text="#{ep.app.session.warning.inactivity}">Your session will expire in a few minutes due to inactivity.</p>
+                <p th:text="#{ep.app.session.warning.extend}">Save your work or continue working to extend your session.</p>
                 <div class="session-dialog-actions">
-                    <button type="button" class="ep-btn ep-btn-primary" data-session-action="dismiss-warning">OK, got it</button>
+                    <button type="button" class="ep-btn ep-btn-primary" data-session-action="dismiss-warning" th:text="#{ep.app.session.warning.ok}">OK, got it</button>
                 </div>
             </div>
         </dialog>
 
         <dialog id="session-expired-dialog" class="session-dialog session-dialog-expired">
             <div class="session-dialog-content">
-                <h2>You've been logged out</h2>
-                <p>Your session has expired due to inactivity.</p>
-                <p><strong>Don't worry</strong> &mdash; your unsaved work is still here. Log in again to continue.</p>
+                <h2 th:text="#{ep.app.session.expired.title}">You've been logged out</h2>
+                <p th:text="#{ep.app.session.expired.inactivity}">Your session has expired due to inactivity.</p>
+                <p><strong th:text="#{ep.app.session.expired.reassure}">Don't worry</strong> &#8212; <span th:text="#{ep.app.session.expired.work-kept}">your unsaved work is still here. Log in again to continue.</span></p>
                 <div class="session-dialog-actions">
-                    <button type="button" class="ep-btn ep-btn-primary" data-session-action="open-login-popup">Log in again</button>
-                    <button type="button" class="ep-btn ep-btn-outline" data-session-action="dismiss-expired">I've already logged in</button>
+                    <button type="button" class="ep-btn ep-btn-primary" data-session-action="open-login-popup" th:text="#{ep.app.session.expired.login}">Log in again</button>
+                    <button type="button" class="ep-btn ep-btn-outline" data-session-action="dismiss-expired" th:text="#{ep.app.session.expired.done}">I've already logged in</button>
                 </div>
             </div>
         </dialog>

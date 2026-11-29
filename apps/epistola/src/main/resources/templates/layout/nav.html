@@ -76,7 +76,7 @@
                         <th:block th:unless="${ws.readOnlyCatalogs.isEmpty()}">
                             <div class="ws-menu-label" th:text="#{ep.app.shell.read-only-here}">Read-only here</div>
                             <a th:each="c : ${ws.readOnlyCatalogs}" th:href="@{${c.href}}" class="app-nav-dropdown-item ws-menu-item"
-                               role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}" th:title="${c.readOnlyLabel}">
+                               role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}" th:title="${c.readOnlyReason != null} ? ${#labels.of(c.readOnlyReason)}">
                                 <span th:text="${c.name}">Epistola Demo</span>
                                 <th:block th:if="${c.current}"><th:block th:replace="~{epistola-web/icon :: icon(name='check', class='ep-icon ep-icon-sm ws-menu-check')}" /></th:block>
                             </a>
@@ -144,7 +144,7 @@
             <!--/* What is not published yet, and Publish: loaded after the page, since working it out
                    builds the catalog. */-->
             <span th:if="${scope?.readOnly}" class="ws-status-text" data-testid="catalog-version-bar-read-only"
-                  th:title="${scope.bar.readOnlyExplanation}" th:text="${scope.readOnlyLabel}">Supplied by Epistola</span>
+                  th:title="${#labels.explain(scope.bar.readOnlyReason)}" th:text="${#labels.of(scope.bar.readOnlyReason)}">Supplied by Epistola</span>
             <!--/* Refreshed in place after a navigation that keeps the bar (HX-Trigger), so it never empties. */-->
             <div th:if="${scope?.statusHref != null}" id="ws-status" class="ws-status" data-testid="ws-status"
                  th:hx-get="@{${scope.statusHref}}" hx-trigger="load, ws-status-refresh from:body" hx-swap="innerHTML"></div>
@@ -156,7 +156,7 @@
 
             <!--/* Help: how Epistola works and where things are, from every page of a tenant. */-->
             <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="ws-crumb ws-help" th:title="#{ep.app.shell.help}" th:aria-label="#{ep.app.shell.help}" title="Help" aria-label="Help"
-               th:attr="aria-current=${ws.section == 'Help'} ? 'page' : null" data-testid="ws-help">
+               th:with="help=#{ep.app.shell.help}" th:attr="aria-current=${ws.section == help} ? 'page' : null" data-testid="ws-help">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='circle-help', class='ep-icon ep-icon-sm')}" />
                 <span th:text="#{ep.app.shell.help}">Help</span>
             </a>
@@ -192,7 +192,7 @@
             <div class="ws-nav-title">
                 <strong th:text="${scope.name}">Letters</strong>
                 <span th:if="${scope.readOnly}" class="badge badge-default" data-testid="ws-nav-read-only"
-                      th:title="${scope.bar.readOnlyExplanation}" th:text="${scope.readOnlyLabel}">Supplied by Epistola</span>
+                      th:title="${#labels.explain(scope.bar.readOnlyReason)}" th:text="${#labels.of(scope.bar.readOnlyReason)}">Supplied by Epistola</span>
             </div>
             <div th:each="section : ${scope.sections}" class="ws-nav-group">
                 <a th:each="item : ${section}" th:href="@{${item.href}}" class="ws-nav-item"
@@ -216,11 +216,11 @@
                 <!--/* The catalogs changed most recently come first in their group; All catalogs lists every one. */-->
                 <th:block th:if="${group.key == 'authoring'}">
                     <a th:each="c : ${ws.recentCatalogs}" th:href="@{${c.href}}" class="ws-nav-item" th:attr="data-catalog=${c.key},data-testid='ws-nav-catalog'"
-                       th:title="${c.readOnlyLabel}">
+                       th:title="${c.readOnlyReason != null} ? ${#labels.of(c.readOnlyReason)}">
                         <span class="ws-nav-item-label" th:text="${c.name}">Letters</span>
                         <span th:unless="${c.editable}" class="ws-nav-note"
-                              th:title="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-because(${c.readOnlyLabel})} : #{ep.app.shell.read-only}"
-                              th:aria-label="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-reason(${c.readOnlyLabel})} : #{ep.app.shell.read-only}" role="img">
+                              th:title="${c.readOnlyReason != null} ? #{ep.app.shell.read-only-because(${#labels.of(c.readOnlyReason)})} : #{ep.app.shell.read-only}"
+                              th:aria-label="${c.readOnlyReason != null} ? #{ep.app.shell.read-only-reason(${#labels.of(c.readOnlyReason)})} : #{ep.app.shell.read-only}" role="img">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil-off', class='ep-icon ep-icon-sm')}" />
                         </span>
                     </a>

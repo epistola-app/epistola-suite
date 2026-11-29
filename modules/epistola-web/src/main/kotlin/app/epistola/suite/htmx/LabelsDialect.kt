@@ -47,7 +47,20 @@ class LocalizedLabels(private val translator: Translator, private val locale: Lo
         return Labels.of(value)
     }
 
+    /**
+     * The longer text beside a declared enum constant's label (`ep.label.<Enum>.<CONSTANT>.explanation`),
+     * for a tooltip or a hint; empty when the language has none.
+     */
+    fun explain(value: Any?): String {
+        if (value !is Enum<*>) return ""
+        val type = if (value.javaClass.isEnum) value.javaClass else value.javaClass.superclass
+        if (!type.isAnnotationPresent(ShownOnScreen::class.java)) return ""
+        return translator.tOrNull(locale, labelKey(type.simpleName, value.name) + EXPLANATION) ?: ""
+    }
+
     companion object {
+        private const val EXPLANATION = ".explanation"
+
         /** The key of an enum constant's label: `ep.label.<EnumSimpleName>.<CONSTANT>`. */
         fun labelKey(enumSimpleName: String, constant: String): String = "ep.label.$enumSimpleName.$constant"
     }

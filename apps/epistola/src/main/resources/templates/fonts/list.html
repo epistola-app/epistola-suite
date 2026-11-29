@@ -73,7 +73,7 @@
              openDialog=true, embedding the dialog for the same JS to open on
              load. The openDialog guard MUST wrap the th:replace on an OUTER
              element (th:replace precedence 100 runs before th:if 300). -->
-        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, 'fonts')}"></div>
+        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, #{ep.app.from-other-catalogs.kind.fonts})}"></div>
 
         <div id="dialog-mount" data-dialog-mount>
             <th:block th:if="${openDialog}">
