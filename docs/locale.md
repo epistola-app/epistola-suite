@@ -169,7 +169,7 @@ datetimes in **UTC**, while the renderer uses the configured render timezone
 
 ## Interface language
 
-This is an alpha pilot (ADR 0055): the foundation is in place and the quality pages are Dutch end to end, while
+This is an alpha pilot (ADR 0057): the foundation is in place and the quality pages are Dutch end to end, while
 most of the interface is still English. The choice lives in the session only; a stored per-user choice
 (`users.ui_locale`) comes later.
 

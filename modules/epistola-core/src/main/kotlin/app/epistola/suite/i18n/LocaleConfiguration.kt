@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration
 
 /**
  * Registers [LocaleProperties] and [UiLocaleProperties] as Spring beans, and the suite's
- * [MessageSource] (ADR 0055).
+ * [MessageSource] (ADR 0057).
  *
  * Registers [LocaleProperties] as a Spring bean. The production app also has
  * `@ConfigurationPropertiesScan`, which would cover this — but the module-level

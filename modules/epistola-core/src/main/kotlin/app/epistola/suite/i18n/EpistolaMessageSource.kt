@@ -8,7 +8,7 @@ import org.springframework.context.support.ResourceBundleMessageSource
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 
 /**
- * The one message source of the suite (ADR 0055 §3). Every module's text is a bundle at
+ * The one message source of the suite (ADR 0057 §3). Every module's text is a bundle at
  * `i18n/<bundle>.properties` (English, complete) with `i18n/<bundle>_<tag>.properties` beside it;
  * this finds every `.properties` file directly under `i18n/` on the classpath (all jars) that has no locale suffix and serves them all, so
  * a module on the classpath brings its text and a module left out takes it away.

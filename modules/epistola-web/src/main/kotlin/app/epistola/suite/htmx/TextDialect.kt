@@ -14,7 +14,7 @@ import org.thymeleaf.expression.IExpressionObjectFactory
 import java.util.Locale
 
 /**
- * `#text` in a template (ADR 0055): `#text.of(error)` turns a handler's [UiText] into text in the
+ * `#text` in a template (ADR 0057): `#text.of(error)` turns a handler's [UiText] into text in the
  * rendering request's language.
  */
 class TextExpressions(private val translator: Translator, private val locale: Locale) {
@@ -30,7 +30,7 @@ class TextExpressions(private val translator: Translator, private val locale: Lo
 data class LanguageChoice(val tag: String, val name: String, val current: Boolean)
 
 /**
- * `#languages` in a template (ADR 0055 §5): the interface languages the installation offers, for the
+ * `#languages` in a template (ADR 0057 §5): the interface languages the installation offers, for the
  * language switch. Each language is named in itself through `Locale.getDisplayName`, without keys.
  */
 class LanguageExpressions(private val properties: UiLocaleProperties, private val locale: Locale) {

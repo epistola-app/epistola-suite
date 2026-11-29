@@ -173,7 +173,7 @@
                     <a th:href="@{/}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.switch-tenant}">Switch tenant</a>
                     <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.help}">Help</a>
                     <a th:href="@{/api-docs}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" hx-boost="false" target="_blank" rel="noopener" th:text="#{ep.app.shell.api-docs}">API docs</a>
-                    <!--/* The language switch (ADR 0055): hidden when the installation offers one language. */-->
+                    <!--/* The language switch (ADR 0057): hidden when the installation offers one language. */-->
                     <th:block th:replace="~{fragments/language-switch :: menu}" />
                     <div class="ws-menu-sep"></div>
                     <!--/* Not boosted: logging out may end at the identity provider, which HTMX cannot follow (LogoutNotBoostedTest). */-->

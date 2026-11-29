@@ -12,7 +12,7 @@ import org.springframework.web.servlet.LocaleResolver
 import java.util.Locale
 
 /**
- * Which language the interface is in for a request (ADR 0055 §5). Spring's `localeResolver` bean
+ * Which language the interface is in for a request (ADR 0057 §5). Spring's `localeResolver` bean
  * (the name `TenantLocaleResolver`, which picks the language of a *document*, deliberately avoids).
  *
  * In order, and only ever an offered language ([UiLocaleProperties.locales]):

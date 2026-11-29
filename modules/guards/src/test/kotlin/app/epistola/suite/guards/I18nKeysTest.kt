@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertTrue
 
 /**
- * The guard over the interface's message keys (ADR 0055 section 9, `.agents/rules/i18n.md`). It asserts
+ * The guard over the interface's message keys (ADR 0057 section 9, `.agents/rules/i18n.md`). It asserts
  * on [I18nIndex] through [I18nFindings], the same code `pnpm i18n:report` prints, so the two agree.
  *
  * Dutch is finished from the start: every pull request that adds text adds its Dutch, so there is no

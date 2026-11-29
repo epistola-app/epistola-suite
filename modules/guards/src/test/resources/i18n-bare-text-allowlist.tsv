@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Bare text in templates, per file, as it was when the ratchet began (ADR 0055 section 9).
+# Bare text in templates, per file, as it was when the ratchet began (ADR 0057 section 9).
 # A count may only fall: when a template is converted, lower or delete its line. Regenerate with
 # `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.
 1	apps/epistola/src/main/resources/templates/api-docs.html

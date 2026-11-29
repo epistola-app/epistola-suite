@@ -19,7 +19,7 @@ import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 
 /**
- * The language switch (`POST /ui/locale`, ADR 0055) is reachable signed out, so the only thing that
+ * The language switch (`POST /ui/locale`, ADR 0057) is reachable signed out, so the only thing that
  * stops another site from posting it is CSRF protection. Every other app test runs the `test`
  * profile, whose permit-all chain has no CSRF at all; this boots the production chains, as
  * [ApiChainIgnoresSessionIT] does, and proves the switch refuses a post without the token, signed

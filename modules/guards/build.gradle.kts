@@ -23,7 +23,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     // The key index reads templates with Thymeleaf's own parser (attoparser), not a regular expression:
-    // `#{…}` sits in attributes, fragment arguments and inlined text (ADR 0055 section 9).
+    // `#{…}` sits in attributes, fragment arguments and inlined text (ADR 0057 section 9).
     testImplementation("org.thymeleaf:thymeleaf")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     testImplementation("org.junit.jupiter:junit-jupiter")

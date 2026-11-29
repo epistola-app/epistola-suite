@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 import java.util.Locale
 
 /**
- * What the UI shows for an error, in the person's language (ADR 0055 §6).
+ * What the UI shows for an error, in the person's language (ADR 0057 §6).
  *
  * An error keeps its English where it is thrown, and is translated by its code: the UI looks up
  * `ep.error.<code>` and formats it with the error's arguments, and shows the English message when

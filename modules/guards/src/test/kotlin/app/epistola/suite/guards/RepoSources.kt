@@ -48,7 +48,7 @@ internal object RepoSources {
     }
 
     /**
-     * The message bundles of the UI (ADR 0055): the properties files in a module's resources `i18n` folder, and the
+     * The message bundles of the UI (ADR 0057): the properties files in a module's resources `i18n` folder, and the
      * editor's own `src/main/i18n`. Listing them by path keeps config scans from picking them up as settings.
      */
     fun i18nBundleFiles(): List<Path> = sourceFiles { path ->
