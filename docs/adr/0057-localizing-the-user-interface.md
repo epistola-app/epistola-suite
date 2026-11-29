@@ -1,4 +1,4 @@
-# ADR 0055: Localizing the user interface
+# ADR 0057: Localizing the user interface
 
 - **Status:** Proposed (2026-11-29)
 - **Date:** 2026-11-29
