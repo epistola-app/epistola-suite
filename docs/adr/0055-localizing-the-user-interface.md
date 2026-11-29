@@ -102,7 +102,7 @@ rewritten once.
 The editor and static JS format the same subset (positional arguments and `choice`) with a small
 formatter of their own, so a message reads the same on either side.
 
-### 5. The installation offers languages; a person picks one
+### 5. The installation offers locales; a person picks one
 
 Two installation-wide properties, beside the existing `epistola.i18n.default-locale` (the document
 locale, which they do not touch):
@@ -111,15 +111,22 @@ locale, which they do not touch):
 epistola:
   i18n:
     ui:
-      languages: [en, nl] # the interface languages people may choose
-      default-language: en # for anyone who has not chosen and whose browser matches none
+      locales: [en, nl] # the interface locales people may choose
+      default-locale: en # for anyone who has not chosen and whose browser matches none
 ```
 
-- **`languages`** turns a language off without a release: an operator drops a work-in-progress
+Values are BCP-47 language tags. Today they are bare languages (`en`, `nl`); a regional variant
+such as `nl-BE` fits later without renaming anything, and finds its bundle the way Java does
+(`_nl_BE`, then `_nl`, then English). The names match `users.ui_locale`, Spring's `LocaleResolver`
+and the document setting; the `ui` segment is what tells `epistola.i18n.ui.default-locale` (the
+interface) apart from `epistola.i18n.default-locale` (documents), and `docs/locale.md` says so next
+to both. The switch still says "Language" to people.
+
+- **`locales`** turns a language off without a release: an operator drops a work-in-progress
   language and nobody is offered it or served it. Each entry needs bundles on the classpath, and
-  `default-language` must be one of them; the application refuses to start otherwise, so a typo
+  `default-locale` must be one of them; the application refuses to start otherwise, so a typo
   fails loudly. English stays the fallback for missing keys even when it is not offered.
-- **`default-language`** lets a Dutch installation start everyone in Dutch.
+- **`default-locale`** lets a Dutch installation start everyone in Dutch.
 
 There is no feature toggle. A language that is offered is offered whole, with English filling its
 gaps, and a toggle would be per tenant while the interface language belongs to a person, who may
@@ -129,7 +136,7 @@ The interface language is resolved per request, in this order, considering only 
 
 1. **The language cookie**, written by the language switch.
 2. **The browser's `Accept-Language`**, matched against the offered languages.
-3. **`default-language`.**
+3. **`default-locale`.**
 
 A person's choice is stored in **`users.ui_locale`** (a new nullable column), set by the switch in
 the user menu and on the profile page, and copied into the cookie at login. So the choice follows a
@@ -214,10 +221,13 @@ Dutch smoke test that fails if an unresolved key is shown.
 - **ICU MessageFormat now.** Deferred: it pays off with plural rules English and Dutch do not have,
   and ICU4J is a large dependency for that.
 - **A feature toggle for Dutch.** Rejected: toggles are per tenant, the interface language is per
-  person, and the login page has no tenant. The `languages` property turns a language off for a
+  person, and the login page has no tenant. The `locales` property turns a language off for a
   whole installation, which is what an operator needs.
 - **Hiding Dutch until it is complete.** Rejected: English filling the gaps is acceptable, and the
-  `languages` property removes a language that is not.
+  `locales` property removes a language that is not.
+- **Naming the properties `languages` and `default-language`.** Rejected: the values may become
+  regional variants, a property cannot be renamed once shipped without a break, and the rest of
+  the suite (the column, Spring, the document setting) already says locale.
 - **The interface language from the tenant.** Rejected: a tenant's default locale is the language of
   its documents, and people in one tenant may read different languages.
 - **Localizing REST and MCP.** Deferred, see section 1. Additive when wanted.
@@ -228,7 +238,7 @@ Dutch smoke test that fails if an unresolved key is shown.
   Dutch falling further behind.
 - **Partly translated screens are visible.** Most Dutch users have a Dutch browser, so they see
   Dutch, with English in its gaps, as soon as Dutch bundles ship. An operator who does not want that
-  drops `nl` from `languages`.
+  drops `nl` from `locales`.
 - **`users` gains a nullable column.** It is additive; an older release ignores it, so the
   migration is rollback-compatible.
 - **Two configuration properties are added**, documented in `docs/locale.md` and the Helm chart.
