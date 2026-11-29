@@ -34,6 +34,7 @@ import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.resolvedIn
 import app.epistola.suite.htmx.stencilId
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -81,6 +82,7 @@ data class StencilReadiness(
 @Component
 class StencilHandler(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
 ) {
 
     // ── List & Search ──────────────────────────────────────────────────────
@@ -153,7 +155,7 @@ class StencilHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId.key, s) { "/tenants/${tenantId.key}/catalogs/${it.value}/stencils" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.stencils.queries.ListVisibleStencils(c, v).query() }, { it.catalogId }) { s, c, n -> FromOtherCatalog(s.name, "/tenants/${tenantId.key}/catalogs/${c.address}/stencils/${s.id.value}", n) }
-        "pageTitle" to "Stencils - Epistola"
+        "pageTitle" to translator.t("ep.app.stencils.stencils-epistola")
         "tenantId" to tenantId.key
         "catalogs" to catalogs
         "selectedCatalog" to segment.value
@@ -361,7 +363,7 @@ class StencilHandler(
         val usagePage = GetStencilUsagePage(stencilId = stencilId, page = 1, catalogVersion = version).query()
 
         return ServerResponse.ok().page("stencils/detail") {
-            "pageTitle" to "${stencil.name} - Epistola"
+            "pageTitle" to translator.t("ep.app.stencils.epistola", stencil.name)
             "tenantId" to tenantId.key
             "catalogId" to catalogId.value
             "catalogSegment" to segment.value

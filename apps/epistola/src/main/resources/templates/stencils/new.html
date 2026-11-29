@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The create-stencil dialog. Rendered two ways off StencilHandler:
@@ -16,7 +16,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='create-stencil-dialog',
-            title='New stencil',
+            title=#{ep.app.stencils.new-stencil},
             closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/stencils(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
             content=~{::stencil-form})}"></div>
     </th:block>
@@ -35,40 +35,40 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='create-stencil-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="name">Name</label>
+                <label class="ep-label" for="name" th:text="#{ep.app.stencils.name}">Name</label>
                 <input type="text" id="name" name="name" class="ep-input"
-                       required maxlength="255" placeholder="Corporate Header" data-slug-source="slug"
+                       required maxlength="255" placeholder="Corporate Header" th:placeholder="#{ep.app.stencils.corporate-header}" data-slug-source="slug"
                        th:value="${formData?.name}">
                 <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('slug')} ? 'error' : ''">
-                <label class="ep-label" for="slug">Stencil ID</label>
+                <label class="ep-label" for="slug" th:text="#{ep.app.stencils.stencil-id}">Stencil ID</label>
                 <input type="text" id="slug" name="slug" class="ep-input"
                        required pattern="^[a-z0-9]+(-[a-z0-9]+)*$"
                        minlength="3" maxlength="50"
-                       placeholder="corporate-header"
+                       placeholder="corporate-header" th:placeholder="#{ep.app.stencils.corporate-header-2}"
                        th:value="${formData?.slug}">
-                <span class="form-hint">3-50 characters, lowercase letters, numbers, and hyphens only</span>
+                <span class="form-hint" th:text="#{ep.app.stencils.3-50-characters-lowercase-letters-numbers}">3-50 characters, lowercase letters, numbers, and hyphens only</span>
                 <span class="form-error" th:if="${errors?.containsKey('slug')}" th:text="${errors.slug}"></span>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="description">Description (optional)</label>
+                <label class="ep-label" for="description" th:text="#{ep.app.stencils.description-optional}">Description (optional)</label>
                 <textarea maxlength="1000" id="description" name="description" class="ep-textarea" rows="2"
-                          placeholder="Stencil description"
+                          placeholder="Stencil description" th:placeholder="#{ep.app.stencils.stencil-description}"
                           th:text="${formData?.description}"></textarea>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="tags">Tags (optional)</label>
+                <label class="ep-label" for="tags" th:text="#{ep.app.stencils.tags-optional}">Tags (optional)</label>
                 <input type="text" id="tags" name="tags" class="ep-input"
-                       placeholder="header, corporate, branding"
+                       placeholder="header, corporate, branding" th:placeholder="#{ep.app.stencils.header-corporate-branding}"
                        th:value="${formData?.tags}">
-                <span class="form-hint">Comma-separated tags for categorization</span>
+                <span class="form-hint" th:text="#{ep.app.stencils.comma-separated-tags-for-categorization}">Comma-separated tags for categorization</span>
             </div>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-stencil-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Create stencil</button>
+                    data-close-dialog="create-stencil-dialog" th:text="#{ep.app.stencils.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.stencils.create-stencil}">Create stencil</button>
         </div>
     </form>
 </body>

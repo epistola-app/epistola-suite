@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.handlers
+
+import app.epistola.suite.DutchSmokeSupport
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+
+/** The pages of a catalog's resources in Dutch (ADR 0055): their lists and create dialogs. */
+class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
+
+    private fun inCatalog(area: String): Triple<String, String, String> {
+        val tenant = createTenant("Resources NL")
+        return Triple(tenant.id.value, "default", area)
+    }
+
+    private fun list(area: String): Pair<String, String> {
+        val (tenant, catalog) = inCatalog(area).let { it.first to it.second }
+        val cookie = dutchSession()
+        return dutchPage("/tenants/$tenant/catalogs/$catalog/$area", cookie) to page("/tenants/$tenant/catalogs/$catalog/$area/new", mapOf("Cookie" to cookie, "HX-Request" to "true"))
+    }
+
+    @Test
+    fun `the stencils list and dialog are Dutch`() {
+        val (list, dialog) = list("stencils")
+
+        assertThat(list).contains("Nieuwe stencil", "Nog geen stencils").doesNotContain("New stencil", "No stencils yet")
+        assertNoKeysOrMarkers(list)
+        assertThat(dialog).contains("Stencil-ID", "Stencil aanmaken", "Annuleren").doesNotContain("Create stencil")
+        assertNoKeysOrMarkers(dialog)
+    }
+}
