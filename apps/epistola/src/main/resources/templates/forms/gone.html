@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--/* One page for every link or session that does not open a form, so nothing tells which forms exist. */-->
-<html lang="en">
+<html lang="en" th:lang="${#locale.toLanguageTag()}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -12,8 +12,8 @@
 </head>
 <body class="iform-body">
 <main class="iform-page iform-ended" data-testid="form-gone">
-    <h1>This link does not open a form</h1>
-    <p>Links to a form work for a short time and once. Go back to the application that sent you here
+    <h1 th:text="#{ep.app.exchange.this-link-does-not-open-a}">This link does not open a form</h1>
+    <p th:text="#{ep.app.exchange.links-to-a-form-work-for}">Links to a form work for a short time and once. Go back to the application that sent you here
         and open the form again from there.</p>
 </main>
 </body>

@@ -79,6 +79,22 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the page speaks the form's language, and the person's browser language when the form names none`() {
+        val dutch = waitingRequest(locale = "nl")
+        val dutchPage = get("/forms/${dutch.id.value}", open(dutch), acceptLanguage = "en").body()
+        assertThat(dutchPage).contains("Jouw gegevens", "Verzenden", "Nog {0} verplichte velden").doesNotContain(">Submit<", "Your details")
+
+        val english = waitingRequest(locale = "en")
+        val englishPage = get("/forms/${english.id.value}", open(english), acceptLanguage = "nl").body()
+        assertThat(englishPage).contains("Your details", ">Submit<").doesNotContain("Jouw gegevens")
+
+        val unnamed = waitingRequest()
+        val byBrowser = get("/forms/${unnamed.id.value}", open(unnamed), acceptLanguage = "nl").body()
+        assertThat(byBrowser).contains("Jouw gegevens")
+        assertThat(byBrowser).doesNotContain("⟦untranslated", "ep.app.")
+    }
+
+    @Test
     fun `a replayed, forged or missing code, or no session, gets the same neutral page`() {
         val request = waitingRequest()
         val link = request.interactive!!.url!!.toLocal()
@@ -247,8 +263,11 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     /** The link's path and query, against this test's server (the link names the configured public base URL). */
     private fun String.toLocal(): String = substringAfter("https://suite.test")
 
-    private fun get(path: String, cookie: String? = null): HttpResponse<String> = http.send(
-        HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET().apply { cookie?.let { header("Cookie", it) } }.build(),
+    private fun get(path: String, cookie: String? = null, acceptLanguage: String? = null): HttpResponse<String> = http.send(
+        HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET().apply {
+            cookie?.let { header("Cookie", it) }
+            acceptLanguage?.let { header("Accept-Language", it) }
+        }.build(),
         HttpResponse.BodyHandlers.ofString(),
     )
 
@@ -278,6 +297,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         returnUrl: String? = null,
         dataModel: ObjectNode = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
         data: ObjectNode = json("""{"name": "Jane"}"""),
+        locale: String? = null,
     ): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformhandlert-${UUID.randomUUID().toString().take(8)}")
         createTenant(tenant, "Form Tenant")
@@ -295,17 +315,17 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()
         // The server's request threads run on the system clock, not this test's: the link is issued on
         // the same clock it is checked against, or it would look expired (or not yet valid).
-        EpistolaClock.withClock(Clock.systemUTC()) { generate(tenant, variant, title, instructions, returnUrl, data) }
+        EpistolaClock.withClock(Clock.systemUTC()) { generate(tenant, variant, title, instructions, returnUrl, data, locale) }
     }
 
-    private fun generate(tenant: TenantKey, variant: VariantId, title: String?, instructions: String?, returnUrl: String?, data: ObjectNode) = withMediator {
+    private fun generate(tenant: TenantKey, variant: VariantId, title: String?, instructions: String?, returnUrl: String?, data: ObjectNode, locale: String?) = withMediator {
         GenerateDocument(
             catalog = testCatalog(tenant, CatalogKey.DEFAULT),
             templateId = variant.templateId.key,
             variantId = variant.key,
             data = data,
             filename = "letter.pdf",
-            interactive = InteractiveGeneration(InteractiveTrigger.INCOMPLETE, returnUrl = returnUrl, title = title, instructions = instructions),
+            interactive = InteractiveGeneration(InteractiveTrigger.INCOMPLETE, returnUrl = returnUrl, title = title, instructions = instructions, locale = locale),
         ).execute()
     }
 }

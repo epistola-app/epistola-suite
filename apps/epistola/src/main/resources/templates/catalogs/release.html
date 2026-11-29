@@ -55,7 +55,7 @@
                     </form>
                     <span th:if="${releaseView != null and releaseView.exchangeStatus != null}"
                           th:class="|badge ${releaseView.exchangeStatus.badgeClass}|" data-testid="release-exchange-status"
-                          th:text="|Epistola Exchange: ${releaseView.exchangeStatus.label}|">Epistola Exchange: Accepted</span>
+                          th:text="#{ep.app.catalog-releases.exchange-status(${#labels.of(releaseView.exchangeStatus)})}">Epistola Exchange: Accepted</span>
 
                     <!--/* The stronger of the two: the version leaves the list altogether. */-->
                     <form th:if="${canManage}" method="post" style="display: inline;"

@@ -13,6 +13,16 @@ const page = document.querySelector('[data-interactive-form]');
 if (page) {
   const { mountDataForm } = await import('/editor/data-form.js');
   const requestId = page.dataset.requestId;
+  /** The words the page says, written by the server in the person's language. */
+  const text = {
+    done: page.dataset.textDone,
+    one: page.dataset.textOne,
+    many: page.dataset.textMany,
+    rendering: page.dataset.textRendering,
+    fillMarked: page.dataset.textFillMarked,
+    tooMany: page.dataset.textTooMany,
+    gone: page.dataset.textGone,
+  };
   const definition = JSON.parse(document.getElementById('form-definition').textContent);
   const problems = JSON.parse(document.getElementById('form-problems').textContent);
   const guard = document.getElementById('form-guard').value;
@@ -33,18 +43,14 @@ if (page) {
     const left = form.missing().length;
     progress.toggleAttribute('data-done', left === 0);
     progress.textContent =
-      left === 0
-        ? 'Everything required is filled in.'
-        : left === 1
-          ? '1 required field left'
-          : `${left} required fields left`;
+      left === 0 ? text.done : left === 1 ? text.one : text.many.replace('{0}', String(left));
   };
 
   const preview = async () => {
     clearTimeout(timer);
     const body = JSON.stringify(form.data());
     previewed = body;
-    message.textContent = 'Rendering the preview…';
+    message.textContent = text.rendering;
     const response = await fetch(`/forms/${requestId}/preview`, {
       method: 'POST',
       credentials: 'same-origin',
@@ -61,11 +67,11 @@ if (page) {
       const answer = await response.json();
       form.showProblems(answer.problems);
       frame.hidden = true;
-      message.textContent = 'Fill in the marked fields to see a preview.';
+      message.textContent = text.fillMarked;
     } else if (response.status === 429) {
-      message.textContent = 'Too many previews in a short time. Try again in a few seconds.';
+      message.textContent = text.tooMany;
     } else {
-      message.textContent = 'This form can no longer be previewed. Reload the page.';
+      message.textContent = text.gone;
     }
   };
 

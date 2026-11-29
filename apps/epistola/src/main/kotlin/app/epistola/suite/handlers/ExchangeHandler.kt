@@ -15,6 +15,7 @@ import app.epistola.suite.exchange.StartExchangeConnection
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -30,7 +31,9 @@ import java.net.URI
 import java.util.UUID
 
 @Component
-class ExchangeHandler {
+class ExchangeHandler(
+    private val translator: Translator,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun settings(request: ServerRequest): ServerResponse {
@@ -109,7 +112,7 @@ class ExchangeHandler {
         renderSettings(tenantKey, failure.message)
     } catch (failure: RestClientException) {
         log.warn("Exchange call failed tenant={} reason=\"{}\"", tenantKey, failure.message)
-        renderSettings(tenantKey, "Exchange could not be reached or refused the request. Try again, or forget the connection locally.")
+        renderSettings(tenantKey, translator.t("ep.app.exchange-handler.exchange-could-not-be-reached-or"))
     } catch (failure: ExchangeProtocolException) {
         // Reached Exchange, cannot use its answer — a version, issuer or endpoint problem an
         // operator has to act on. The message names what disagreed, so it is shown as-is:
@@ -119,7 +122,7 @@ class ExchangeHandler {
     }
 
     private fun renderSettings(tenantKey: TenantKey, error: String? = null): ServerResponse = ServerResponse.ok().page("exchange") {
-        "pageTitle" to "Exchange - Epistola"
+        "pageTitle" to translator.t("ep.app.exchange-handler.exchange-epistola")
         "tenantId" to tenantKey
         "activeNavSection" to "exchange"
         "settings" to GetExchangeSettings(tenantKey).query()

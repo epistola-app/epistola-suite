@@ -21,6 +21,8 @@ import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
 import app.epistola.suite.embedding.EmbeddingProperties
+import app.epistola.suite.htmx.UiLocaleResolver
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
@@ -37,6 +39,7 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.net.URI
 import java.time.Duration
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -59,6 +62,7 @@ class InteractiveFormHandler(
     private val properties: InteractiveGenerationProperties,
     private val objectMapper: ObjectMapper,
     private val embeddingProperties: EmbeddingProperties,
+    private val translator: Translator,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -76,7 +80,7 @@ class InteractiveFormHandler(
         return when (val view = GetInteractiveForm(requestId, session).query()) {
             null -> gone()
             is InteractiveFormView.Closed -> closed(view.outcome, view.returnUrl)
-            is InteractiveFormView.Open -> open(view, HttpStatus.OK, view.data, view.analysis)
+            is InteractiveFormView.Open -> open(request, view, HttpStatus.OK, view.data, view.analysis)
         }
     }
 
@@ -93,7 +97,7 @@ class InteractiveFormHandler(
             is SubmitFormOutcome.Invalid -> {
                 // Shown again with what the person typed and why it was refused; nothing was stored.
                 val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
-                open(view, HttpStatus.UNPROCESSABLE_CONTENT, data, outcome.analysis)
+                open(request, view, HttpStatus.UNPROCESSABLE_CONTENT, data, outcome.analysis)
             }
         }
     }
@@ -135,7 +139,10 @@ class InteractiveFormHandler(
         }
     }
 
-    private fun open(view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
+    private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
+        // The page speaks the form's own language, when it is one the interface offers (ADR 0055); the person
+        // arrives from another application with no session of ours, so nothing else says what they read.
+        view.locale?.let { request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(it)) }
         val model = mapOf(
             "requestId" to view.requestId.value.toString(),
             "title" to view.title,
@@ -193,7 +200,7 @@ class InteractiveFormHandler(
      * The page holds back a `missing` field's mark until the person has been there or tried to
      * submit; an `invalid` value the caller sent shows at once.
      */
-    private fun problems(analysis: TemplateDataAnalysis): List<Map<String, String>> = analysis.missingFields.filter { it.required }.map { mapOf("path" to it.path, "message" to "Fill this in.", "kind" to "missing") } +
+    private fun problems(analysis: TemplateDataAnalysis): List<Map<String, String>> = analysis.missingFields.filter { it.required }.map { mapOf("path" to it.path, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") } +
         analysis.invalidFields.map { mapOf("path" to it.path, "message" to it.message, "kind" to "invalid") }
 
     private fun sessionCookie(requestId: GenerationRequestKey, session: FormSession): ResponseCookie = ResponseCookie.from(SESSION_COOKIE, session.token)
