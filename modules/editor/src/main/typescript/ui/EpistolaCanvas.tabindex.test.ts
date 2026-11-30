@@ -6,7 +6,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, html } from 'lit';
-import { AllSelection } from 'prosemirror-state';
+import { TextSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import { EditorEngine } from '../engine/EditorEngine.js';
 import { createDefaultRegistry } from '../engine/registry.js';
@@ -66,7 +66,12 @@ function buildDoc({ fillPopulated }: { fillPopulated: boolean }): TemplateDocume
         id: id('text-toplevel'),
         type: 'text',
         slots: [],
-        props: { content: null },
+        props: {
+          content: {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello world' }] }],
+          },
+        },
       },
     },
     slots: {
@@ -161,7 +166,7 @@ describe('EpistolaCanvas — read-only blocks are not user-focusable', () => {
     )!;
     const textEditor = block.querySelector('epistola-text-editor')!;
     const view = (textEditor as unknown as { _pmView: EditorView })._pmView;
-    view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)));
     expect(view.state.selection.empty).toBe(false);
 
     block.querySelector<HTMLElement>('.canvas-block-content')!.click();
@@ -185,7 +190,7 @@ describe('EpistolaCanvas — read-only blocks are not user-focusable', () => {
     content.dispatchEvent(
       new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }),
     );
-    view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc)));
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 6)));
     content.dispatchEvent(
       new MouseEvent('click', { bubbles: true, button: 0, clientX: 30, clientY: 10 }),
     );
