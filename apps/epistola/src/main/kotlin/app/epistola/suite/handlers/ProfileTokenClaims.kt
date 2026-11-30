@@ -5,8 +5,6 @@
 package app.epistola.suite.handlers
 
 import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import java.util.Date
 
 /**
@@ -22,11 +20,12 @@ import java.util.Date
  */
 object ProfileTokenClaims {
 
-    /** A single decoded claim rendered for display: the claim name and its human-readable value. */
-    data class ClaimRow(val claim: String, val value: String)
-
-    private val TIMESTAMP_FORMATTER: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'")
+    /**
+     * A single decoded claim rendered for display: the claim name and its human-readable value. A
+     * timestamp claim carries the instant in [at] (the page writes it with `ep:time`, in the reader's
+     * time zone); [value] is then its ISO form, for a reader without script.
+     */
+    data class ClaimRow(val claim: String, val value: String, val at: Instant? = null)
 
     /** Scalar string claims rendered verbatim, in display order. */
     private val SCALAR_CLAIMS = listOf("sub", "preferred_username", "email", "name", "iss", "azp")
@@ -51,7 +50,7 @@ object ProfileTokenClaims {
             claims[name]?.let { rows += ClaimRow(name, it.toString()) }
         }
         for (name in TIMESTAMP_CLAIMS) {
-            claims[name]?.let { rows += ClaimRow(name, formatTimestamp(it)) }
+            claims[name]?.let { rows += timestampRow(name, it) }
         }
         for (name in LIST_CLAIMS) {
             claims[name]?.let { rows += ClaimRow(name, formatList(it)) }
@@ -70,13 +69,13 @@ object ProfileTokenClaims {
         else -> value?.toString().orEmpty()
     }
 
-    private fun formatTimestamp(value: Any?): String {
+    private fun timestampRow(name: String, value: Any?): ClaimRow {
         val instant = when (value) {
             is Instant -> value
             is Date -> value.toInstant()
             is Number -> Instant.ofEpochSecond(value.toLong())
-            else -> return value?.toString().orEmpty()
+            else -> return ClaimRow(name, value?.toString().orEmpty())
         }
-        return TIMESTAMP_FORMATTER.format(instant.atOffset(ZoneOffset.UTC))
+        return ClaimRow(name, instant.toString(), instant)
     }
 }

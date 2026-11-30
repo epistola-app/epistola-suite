@@ -34,7 +34,7 @@
                     <tr th:each="request : ${requests}"
                         th:classappend="${request.success} ? '' : 'row-error'">
                         <td th:text="${request.sequenceNumber}"></td>
-                        <td th:text="${#temporals.format(request.startedAt, 'HH:mm:ss.SSS')}"></td>
+                        <td ep:time="${request.startedAt}" ep:time-format="time-millis"></td>
                         <td>
                             <span th:if="${request.durationMs != null}" th:text="${request.durationMs}"></span>
                             <span th:unless="${request.durationMs != null}" class="text-muted">-</span>

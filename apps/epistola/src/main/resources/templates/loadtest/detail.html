@@ -46,11 +46,11 @@
                     <dt th:text="#{ep.app.loadtest.target-count}">Target count</dt>
                     <dd th:text="${run.targetCount}"></dd>
                     <dt th:text="#{ep.common.created}">Created</dt>
-                    <dd th:text="${#temporals.format(run.createdAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.createdAt}"></dd>
+                    <dd ep:time="${run.createdAt}" ep:time-format="datetime-seconds"></dd>
                     <dt th:if="${run.startedAt != null}" th:text="#{ep.app.loadtest.started}">Started</dt>
-                    <dd th:if="${run.startedAt != null}" th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.startedAt}"></dd>
+                    <dd th:if="${run.startedAt != null}" ep:time="${run.startedAt}" ep:time-format="datetime-seconds"></dd>
                     <dt th:if="${run.completedAt != null}" th:text="#{ep.app.loadtest.completed}">Completed</dt>
-                    <dd th:if="${run.completedAt != null}" th:text="${#temporals.format(run.completedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.completedAt}"></dd>
+                    <dd th:if="${run.completedAt != null}" ep:time="${run.completedAt}" ep:time-format="datetime-seconds"></dd>
                 </dl>
             </div>
         </div>

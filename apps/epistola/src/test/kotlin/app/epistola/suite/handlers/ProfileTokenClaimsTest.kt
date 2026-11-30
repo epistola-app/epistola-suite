@@ -32,7 +32,7 @@ class ProfileTokenClaimsTest {
     }
 
     @Test
-    fun `renders iat and exp human-readable in UTC`() {
+    fun `hands iat and exp over as instants, for the page to write in the reader's zone`() {
         // 2026-06-18T10:30:00Z
         val iat = Instant.parse("2026-06-18T10:30:00Z")
         val exp = Instant.parse("2026-06-18T11:30:00Z")
@@ -42,18 +42,19 @@ class ProfileTokenClaimsTest {
             flatRolesClaimName = "roles",
         )
 
-        assertThat(rows.first { it.claim == "iat" }.value).isEqualTo("2026-06-18 10:30:00 UTC")
-        assertThat(rows.first { it.claim == "exp" }.value).isEqualTo("2026-06-18 11:30:00 UTC")
+        assertThat(rows.first { it.claim == "iat" }.at).isEqualTo(iat)
+        assertThat(rows.first { it.claim == "exp" }.at).isEqualTo(exp)
+        assertThat(rows.first { it.claim == "iat" }.value).isEqualTo("2026-06-18T10:30:00Z")
     }
 
     @Test
-    fun `renders epoch-second timestamps human-readable`() {
+    fun `reads epoch-second timestamps as instants`() {
         val rows = ProfileTokenClaims.extract(
             mapOf("exp" to Instant.parse("2026-06-18T11:30:00Z").epochSecond),
             flatRolesClaimName = "roles",
         )
 
-        assertThat(rows.first { it.claim == "exp" }.value).isEqualTo("2026-06-18 11:30:00 UTC")
+        assertThat(rows.first { it.claim == "exp" }.at).isEqualTo(Instant.parse("2026-06-18T11:30:00Z"))
     }
 
     @Test

@@ -138,8 +138,7 @@
     <!-- Reusable row markup (newest-first). -->
     <tbody th:fragment="audit-rows(entries)" th:remove="tag">
         <tr th:each="entry : ${entries}">
-            <td class="audit-time" th:data-ts="${entry.occurredAt}"
-                th:text="#{ep.audit.list.utc(${#temporals.format(entry.occurredAt, 'yyyy-MM-dd HH:mm:ss')})}">2026-01-01 00:00:00 UTC</td>
+            <td class="audit-time" ep:time="${entry.occurredAt}" ep:time-format="datetime-seconds"></td>
             <td>
                 <span class="audit-action" th:text="${entry.action}">CreateTheme</span>
                 <span th:if="${entry.isRead}" class="audit-read-tag" title="Data access (read)" th:title="#{ep.audit.list.data-access-read}">read</span>

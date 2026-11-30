@@ -22,7 +22,7 @@
                           style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
                           th:text="#{ep.support-requests.requests.requested(${#labels.of(supportRequest.requestedPriority)})}">Requested: Medium</span>
                     <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"><th:block th:text="#{ep.support-requests.requests.submitted}">Submitted</th:block>
-                          <span th:text="${#temporals.format(supportRequest.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${supportRequest.createdAt}">2026-01-01</span></span>
+                          <span ep:time="${supportRequest.createdAt}">2026-01-01</span></span>
                 </div>
 
                 <!-- Description -->
@@ -101,7 +101,7 @@
                                         <span th:if="${comment.source.name() == 'GITHUB'}" class="badge badge-outline" style="margin-left: var(--ep-space-2);" th:text="#{ep.support-requests.requests.github}">GitHub</span>
                                     </span>
                                     <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
-                                          th:text="${#temporals.format(comment.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${comment.createdAt}">2026-01-01</span>
+                                         ep:time="${comment.createdAt}">2026-01-01</span>
                                 </div>
                                 <div style="white-space: pre-wrap;" th:text="${comment.body}">Comment text</div>
                             </div>

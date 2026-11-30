@@ -73,10 +73,10 @@
             <dt th:text="#{ep.common.name}">Name</dt>
             <dd th:text="${apiKey.name}" data-testid="api-key-name"></dd>
             <dt th:text="#{ep.common.created}">Created</dt>
-            <dd th:text="${#temporals.format(apiKey.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${apiKey.createdAt}"></dd>
+            <dd ep:time="${apiKey.createdAt}"></dd>
             <dt th:if="${apiKey.expiresAt != null}" th:text="#{ep.app.applications.expires}">Expires</dt>
             <dd th:if="${apiKey.expiresAt != null}"
-                th:text="${#temporals.format(apiKey.expiresAt, 'yyyy-MM-dd')}"></dd>
+               ep:time="${apiKey.expiresAt}" ep:time-format="date"></dd>
         </dl>
     </th:block>
 </body>

@@ -122,7 +122,7 @@
                                     <th:block th:insert="~{quality/fragments/badges :: status-badge(${f.effectiveStatus})}" />
                                     <th:block th:insert="~{quality/fragments/badges :: outdated-badge(${f})}" />
                                 </td>
-                                <td class="text-muted" style="font-size: var(--ep-text-sm);" th:text="${#temporals.format(f.lastSeenAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${f.lastSeenAt}">2026-01-01</td>
+                                <td class="text-muted" style="font-size: var(--ep-text-sm);" ep:time="${f.lastSeenAt}">2026-01-01</td>
                             </tr>
                         </tbody>
                     </table>

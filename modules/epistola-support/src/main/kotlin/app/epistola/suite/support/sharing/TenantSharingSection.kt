@@ -99,6 +99,8 @@ data class TenantSharingView(
     val withheld: Map<String, UiText> = emptyMap(),
     /** How the choice stands now, when it is not simply in effect: shared, but nothing can be sent yet, and why. */
     val notice: UiText? = null,
+    /** The time the [notice] speaks of, where it holds the marker `⁂` (`epistola-web/time :: in-sentence`); null when it names none. */
+    val noticeAt: java.time.Instant? = null,
 ) {
     /** The label of [value]. */
     val label: UiText get() = section.choices.firstOrNull { it.value == value }?.label ?: UiText.verbatim(value)

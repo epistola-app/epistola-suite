@@ -73,9 +73,9 @@
                                 </dd>
                             </th:block>
                             <dt th:text="#{ep.common.created}">Created</dt>
-                            <dd th:text="${#temporals.format(stencil.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${stencil.createdAt}"></dd>
+                            <dd ep:time="${stencil.createdAt}"></dd>
                             <dt th:text="#{ep.app.stencils.last-modified}">Last modified</dt>
-                            <dd th:text="${#temporals.format(stencil.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${stencil.updatedAt}"></dd>
+                            <dd ep:time="${stencil.updatedAt}"></dd>
                         </dl>
                     </div>
                 </div>

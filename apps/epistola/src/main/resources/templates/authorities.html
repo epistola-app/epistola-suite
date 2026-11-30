@@ -149,7 +149,7 @@
                     <td th:title="${grant.authority + '/' + grant.namespace}"><strong th:text="${grant.namespace}">acme</strong></td>
                     <td th:text="${#labels.of(grant.grantedThrough)}">Administrator</td>
                     <td>
-                        <span th:text="${#temporals.format(grant.grantedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${grant.grantedAt}">2026-10-22 10:00</span>
+                        <span ep:time="${grant.grantedAt}">2026-10-22 10:00</span>
                         <span th:if="${grant.grantedByName != null}" class="text-muted text-sm" th:text="'by ' + ${grant.grantedByName}">by Local Admin</span>
                     </td>
                     <td class="actions">

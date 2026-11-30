@@ -82,7 +82,7 @@
                         <td th:text="${item.handlerName != null} ? ${item.handlerName} : #{ep.support-requests.requests.this-inbox}">This inbox</td>
                         <td th:text="${item.createdByName != null} ? ${item.createdByName} : '—'">User</td>
                         <td th:text="${item.replyCount}">0</td>
-                        <td th:text="${#temporals.format(item.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${item.createdAt}">2026-01-01</td>
+                        <td ep:time="${item.createdAt}">2026-01-01</td>
                     </tr>
                 </tbody>
             </table>

@@ -40,13 +40,19 @@ data class PublishLiveChoice(
     val anyLive: Boolean get() = environments.any { it.liveNow.isNotEmpty() }
 }
 
-/** How much a deployed version is used, as people read it on the environment and catalog pages. */
+/**
+ * How much a deployed version is used, as people read it on the environment and catalog pages.
+ *
+ * The time is not written here: the sentence holds the marker [TIME_MARKER] where it goes, and the
+ * template writes the view's `lastUsedAt` there (`epistola-web/time :: in-sentence`), in the reader's zone.
+ */
 object DeploymentUsageText {
-    private val WHEN = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    /** Where the time goes in the sentence (see `epistola-web/time`). */
+    const val TIME_MARKER = "⁂"
 
     fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): UiText = when {
         lastUsedAt == null || documentsRequested == 0L -> UiText("ep.app.usage.never")
-        documentsRequested == 1L -> UiText("ep.app.usage.one", WHEN.format(lastUsedAt))
-        else -> UiText("ep.app.usage.many", documentsRequested, WHEN.format(lastUsedAt))
+        documentsRequested == 1L -> UiText("ep.app.usage.one", TIME_MARKER)
+        else -> UiText("ep.app.usage.many", documentsRequested, TIME_MARKER)
     }
 }

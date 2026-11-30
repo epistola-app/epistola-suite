@@ -141,8 +141,7 @@
                         <dd data-testid="catalog-overview-release">
                             <th:block th:if="${catalog.latestRelease != null}">
                                 <span th:text="'v' + ${catalog.latestRelease.version}">v1.0.0</span>
-                                <span th:if="${catalog.latestRelease.releasedAt != null}" class="text-muted"
-                                      th:text="'· ' + ${#temporals.format(catalog.latestRelease.releasedAt, 'd MMM yyyy')}">· 17 Oct 2026</span>
+                                <span th:if="${catalog.latestRelease.releasedAt != null}" class="text-muted">· <span ep:time="${catalog.latestRelease.releasedAt}" ep:time-format="day-month"></span></span>
                             </th:block>
                             <span th:if="${catalog.latestRelease == null}" class="text-muted" th:text="#{ep.app.home.not-yet}">Not yet</span>
                         </dd>

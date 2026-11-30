@@ -99,10 +99,10 @@
                         </th:block>
                     </dd>
                     <dt th:text="#{ep.app.templates.requested}">Requested</dt>
-                    <dd th:text="${#temporals.format(job.requestedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${job.requestedAt}"></dd>
+                    <dd ep:time="${job.requestedAt}" ep:time-format="datetime-seconds"></dd>
                     <th:block th:if="${job.formAsked}">
                         <dt th:text="#{ep.app.templates.form-submitted}">Form submitted</dt>
-                        <dd th:if="${job.submittedAt != null}" th:text="${#temporals.format(job.submittedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${job.submittedAt}"></dd>
+                        <dd th:if="${job.submittedAt != null}" ep:time="${job.submittedAt}" ep:time-format="datetime-seconds"></dd>
                         <dd th:if="${job.submittedAt == null}" class="text-muted" th:text="#{ep.app.templates.not-yet}">Not yet</dd>
                         <th:block th:if="${job.editedFields != null and !#lists.isEmpty(job.editedFields)}">
                             <dt th:text="#{ep.app.templates.changed-in-the-form}">Changed in the form</dt>
@@ -113,7 +113,7 @@
                     </th:block>
                     <th:block th:if="${job.completedAt != null}">
                         <dt th:text="#{ep.app.templates.finished}">Finished</dt>
-                        <dd th:text="${#temporals.format(job.completedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${job.completedAt}"></dd>
+                        <dd ep:time="${job.completedAt}" ep:time-format="datetime-seconds"></dd>
                     </th:block>
                     <th:block th:if="${job.filename != null}">
                         <dt th:text="#{ep.app.templates.file-name}">File name</dt>

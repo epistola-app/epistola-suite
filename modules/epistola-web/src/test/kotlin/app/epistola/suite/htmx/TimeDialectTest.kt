@@ -88,5 +88,7 @@ class TimeDialectTest {
         assertThat(sentence("Op ⁂ ingesteld"))
             .isEqualTo("""<p>Op <span data-local-time="2026-11-30T12:05:07Z" data-local-time-format="date">2026-11-30 UTC</span> ingesteld</p>""")
         assertThat(sentence("⁂ & more")).endsWith("""</span> &amp; more</p>""")
+        // A sentence that names no time is written whole, with no empty time in it.
+        assertThat(sentence("Not sent yet: waits to be activated.")).isEqualTo("<p>Not sent yet: waits to be activated.</p>")
     }
 }

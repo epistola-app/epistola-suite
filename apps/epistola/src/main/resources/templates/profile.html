@@ -99,7 +99,7 @@
                         <tbody>
                             <tr th:each="row : ${claimRows}">
                                 <td><code th:text="${row.claim}">sub</code></td>
-                                <td th:text="${row.value}">abc-123</td>
+                                <td><th:block th:if="${row.at != null}"><span ep:time="${row.at}" ep:time-format="datetime-seconds"></span></th:block><th:block th:unless="${row.at != null}" th:text="${row.value}">abc-123</th:block></td>
                             </tr>
                         </tbody>
                     </table>

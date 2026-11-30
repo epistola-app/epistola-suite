@@ -59,7 +59,7 @@
                     </td>
                     <td th:text="${app.seesAllDocuments} ? #{ep.app.applications.every-document} : #{ep.app.applications.only-its-own}">Only its own</td>
                     <td th:text="${app.activeKeyCount}">1</td>
-                    <td th:text="${#temporals.format(app.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${app.createdAt}"></td>
+                    <td ep:time="${app.createdAt}"></td>
                 </tr>
             </tbody>
         </table>

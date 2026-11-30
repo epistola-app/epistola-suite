@@ -14,22 +14,11 @@
  * Hooks:
  * - #audit-tz                → filled with the browser timezone, sent so the
  *   server interprets the From/To wall-clock values in it
- * - .audit-time[data-ts]     → re-rendered in the browser's timezone
- *   (falls back to the server-rendered UTC text when JavaScript is unavailable)
+ * Times are written through `ep:time` and shown in the browser's zone by local-time.js.
  */
 (function () {
   if (window.__epAuditInit) return;
   window.__epAuditInit = true;
-
-  var fmt = new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
 
   function fillTimezone() {
     var tz = document.getElementById('audit-tz');
@@ -42,21 +31,8 @@
     }
   }
 
-  function formatAuditTimes() {
-    document.querySelectorAll('.audit-time[data-ts]').forEach(function (el) {
-      if (el.dataset.tsDone) return;
-      var d = new Date(el.getAttribute('data-ts'));
-      if (!isNaN(d.getTime())) {
-        el.textContent = fmt.format(d);
-        el.title = el.getAttribute('data-ts');
-        el.dataset.tsDone = '1';
-      }
-    });
-  }
-
   function init() {
     fillTimezone();
-    formatAuditTimes();
   }
 
   document.addEventListener('htmx:load', init);

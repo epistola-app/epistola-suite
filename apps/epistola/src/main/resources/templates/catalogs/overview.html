@@ -193,7 +193,7 @@
                                     <span class="badge badge-outline" th:text="#{ep.app.catalog-pages.in-progress}">In progress</span>
                                 </th:block>
                                 <th:block th:unless="${row.draft}">
-                                    <span th:text="#{ep.app.catalog-pages.published(${#temporals.format(row.publishedAt, 'yyyy-MM-dd')})}">Published 2026-10-01</span>
+                                    <span th:insert="~{epistola-web/time :: in-sentence(#{ep.app.catalog-pages.published('⁂')}, ${row.publishedAt}, 'date')}">Published 2026-10-01</span>
                                 </th:block>
                             </td>
                             <td data-testid="catalog-version-live">
