@@ -56,6 +56,30 @@ class LocalTimeAmsterdamUiTest : BasePlaywrightTest() {
         assertThat(shown).isEqualTo("1 Dec 2026")
     }
 
+    @Test
+    fun `a clock time inside an element whose tooltip is the full time leaves that tooltip showing`() {
+        val tenantKey = TenantKey.of("local-time-nest-${System.nanoTime()}")
+        withMediator { TestNamespaces.createTenant(tenantKey, "Local Time Nested UI Test").execute() }
+        gotoAndReady("/tenants/${tenantKey.value}/environments")
+
+        // As ep:time-title around ep:time writes it (the consumers dashboard), swapped in by htmx.
+        val titles = page.evaluate(
+            """
+            () => {
+              const box = document.createElement('div');
+              box.innerHTML = '<div data-local-time-title="2026-11-30T12:05:07.000Z" data-local-time-format="datetime-seconds" title="2026-11-30 12:05:07 UTC">' +
+                '<span data-local-time="2026-11-30T12:05:07.000Z" data-local-time-format="time">12:05:07 UTC</span></div>';
+              document.body.appendChild(box);
+              document.dispatchEvent(new CustomEvent('htmx:load', { detail: { elt: box } }));
+              const outer = box.firstElementChild, inner = outer.firstElementChild;
+              return [outer.title, inner.title, inner.textContent];
+            }
+            """.trimIndent(),
+        ) as List<*>
+
+        assertThat(titles).`as`("the date and time in Amsterdam, not a bare UTC clock on the inner time").containsExactly("2026-11-30 13:05:07", "", "13:05:07")
+    }
+
     private companion object {
         const val AMSTERDAM = "Europe/Amsterdam"
         val FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")

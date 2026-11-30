@@ -118,7 +118,11 @@
       if (!date) return;
       const utc = element.textContent.trim();
       element.textContent = format(element.dataset.localTimeFormat, date, pageLanguage);
-      if (!element.title) element.title = utc;
+      // The UTC time goes in the title, unless an element around it has the full time there
+      // (ep:time-title around a clock time), which an own title would hide.
+      const titled =
+        element.parentElement && element.parentElement.closest('[data-local-time-title]');
+      if (!element.title && !titled) element.title = utc;
       element.dataset.localTimeShown = 'true';
     });
     within(scope, '[data-local-time-title]').forEach(function (element) {
