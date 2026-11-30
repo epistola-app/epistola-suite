@@ -87,22 +87,36 @@ for it:
   `trigger: incomplete`: the form asks for exactly those two.
 
 The demo needs `epistola.generation.interactive.public-base-url` set to the address the browser uses,
-such as `http://localhost:4000`. Without it, the dialog offers no form and a request's `interactive`
-is ignored: the job renders as if it had not been sent.
+such as `http://localhost:4000`. Without it, the dialog offers no form, and a request's `interactive`
+cannot be honoured (see below).
+
+## When no form can be served
+
+Without a `public-base-url`, or with the tenant's `interactive-generation` toggle off, Suite cannot
+serve a form. A request that asks for one is then:
+
+- **refused** with `trigger: always` (`400`, a validation error on `interactive.trigger`): the
+  caller asked that a person complete the data every time, so rendering what it sent would do the
+  opposite;
+- **rendered from the caller's data** with `trigger: incomplete`, as a server that predates
+  interactive generation would: the response carries no `interactive`, which is how the caller
+  tells.
+
+Both are logged as a warning naming the reason.
 
 ## Settings
 
 Under `epistola.generation.interactive`:
 
-| Setting                | Default | What it does                                                                                                                                       |
-| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `public-base-url`      | none    | The address people reach this installation at; links are built on it. **Required**: without it `interactive` is ignored, whatever the toggle says. |
-| `default-expiry`       | 24h     | How long a job waits for the person when the caller names no `expiresInMinutes`.                                                                   |
-| `max-expiry`           | 7d      | The longest wait a caller may ask for; longer is refused. At most 30 days.                                                                         |
-| `link-lifetime`        | 15m     | How long a link can be opened. Between 1 minute and 1 hour.                                                                                        |
-| `session-idle-timeout` | 60m     | How long a person's session on the form lasts without a request; never past the job's wait.                                                        |
-| `allowed-origins`      | none    | Origins a caller **without** an application (a bearer token, the demo secret) may use as `returnUrl` or in `links`.                                |
-| `preview-concurrency`  | 4       | Previews this node renders at once, over all forms. Each form also gets one preview at a time and 20 a minute. Beyond that the form gets 429.      |
+| Setting                | Default | What it does                                                                                                                                  |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `public-base-url`      | none    | The address people reach this installation at; links are built on it. **Required**: without it no form is served, whatever the toggle says.   |
+| `default-expiry`       | 24h     | How long a job waits for the person when the caller names no `expiresInMinutes`.                                                              |
+| `max-expiry`           | 7d      | The longest wait a caller may ask for; longer is refused. At most 30 days.                                                                    |
+| `link-lifetime`        | 15m     | How long a link can be opened. Between 1 minute and 1 hour.                                                                                   |
+| `session-idle-timeout` | 60m     | How long a person's session on the form lasts without a request; never past the job's wait.                                                   |
+| `allowed-origins`      | none    | Origins a caller **without** an application (a bearer token, the demo secret) may use as `returnUrl` or in `links`.                           |
+| `preview-concurrency`  | 4       | Previews this node renders at once, over all forms. Each form also gets one preview at a time and 20 a minute. Beyond that the form gets 429. |
 
 **Retention.** A waiting job lives in the partition of the month it was created in, so
 `epistola.partitions.retention-months` must keep that partition for the longest wait. The boot is

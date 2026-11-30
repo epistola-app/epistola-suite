@@ -169,6 +169,13 @@ enum class ValidationCode(val wire: String) {
     URL_NOT_ALLOWED("URL_NOT_ALLOWED"),
 
     /**
+     * An interactive generation request with `trigger: always` that no form can serve: the
+     * installation has no public base URL, or the tenant has the feature off. Suite's own code, not
+     * (yet) one the contract registers, so the API sends the entry without it.
+     */
+    INTERACTIVE_GENERATION_UNAVAILABLE("INTERACTIVE_GENERATION_UNAVAILABLE"),
+
+    /**
      * A number above a maximum the installation sets, such as an interactive request's expiry above
      * `epistola.generation.interactive.max-expiry`. The contract's constraint code `maximum`, which a
      * domain rule reuses when the bound is the installation's rather than the schema's.

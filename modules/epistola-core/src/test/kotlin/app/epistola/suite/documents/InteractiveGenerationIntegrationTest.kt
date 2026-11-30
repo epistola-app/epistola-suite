@@ -168,6 +168,21 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `always without the feature is refused, since the caller asked that a person complete the data`() = withReleasedTemplate(featureOn = false) { setup ->
+        val error = assertThrows<ValidationException> {
+            execute(setup.generate(complete, InteractiveGeneration(trigger = InteractiveTrigger.ALWAYS)))
+        }
+
+        assertThat(error.field).isEqualTo("interactive.trigger")
+        assertThat(error.code).isEqualTo(ValidationCode.INTERACTIVE_GENERATION_UNAVAILABLE)
+        // Refused before anything is stored: the caller gets no job to render the unchecked data.
+        val stored = jdbi.withHandle<Int, Exception> { handle ->
+            handle.createQuery("SELECT count(*) FROM document_generation_requests WHERE tenant_key = :t").bind("t", setup.tenant.id.value).mapTo(Int::class.java).one()
+        }
+        assertThat(stored).isZero()
+    }
+
+    @Test
     fun `incomplete with complete data renders at once, and still echoes the form`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate(complete, incomplete))
 

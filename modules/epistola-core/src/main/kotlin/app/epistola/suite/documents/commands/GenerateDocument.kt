@@ -46,6 +46,7 @@ import app.epistola.suite.templates.services.VariantSelectionCriteria
 import app.epistola.suite.templates.validation.MissingDataField
 import app.epistola.suite.time.EpistolaClock
 import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
 import app.epistola.suite.validation.validate
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
@@ -73,9 +74,11 @@ import tools.jackson.databind.node.ObjectNode
  * @property filename Optional filename for the generated document
  * @property correlationId Client-provided ID for tracking documents across systems
  * @property interactive Ask a person to complete the data in a form first (contract ADR 0011,
- *   alpha). Ignored, as a server that predates it would, while the tenant's
- *   `interactive-generation` toggle is off or the installation has no public base URL; the result's
- *   [DocumentGenerationRequest.interactive] is then null, which is how a caller tells.
+ *   alpha). While the tenant's `interactive-generation` toggle is off or the installation has no
+ *   public base URL, no form can be served: `trigger: always` is refused, because the caller asked
+ *   for a person to complete the data every time; `trigger: incomplete` is ignored, as a server
+ *   that predates it would, and the result's [DocumentGenerationRequest.interactive] is null, which
+ *   is how a caller tells. Either way it is logged as a warning.
  * @property requestId The new request's id. A fresh one by default; the web UI chooses it up front,
  *   because the return URL it hands the form carries a token signed over it.
  */
@@ -141,7 +144,7 @@ class GenerateDocumentHandler(
 
         log.info("Generating single document tenant={} template={} variant={} catalog={} version={}", command.tenantId, command.templateId, target.variantKey, command.catalogKey, target.releaseVersion ?: target.draft?.label)
 
-        val interactive = command.interactive?.takeIf { interactiveAvailable(command) }
+        val interactive = command.interactive?.let { requested -> honoured(command, requested) }
         val form = interactive?.let { planForm(command, target, it) }
         val application = DocumentVisibility.submittingApplication()
 
@@ -204,9 +207,28 @@ class GenerateDocumentHandler(
         }
     }
 
-    /** Honoured only when the installation can serve forms and the tenant has the feature on. */
-    private fun interactiveAvailable(command: GenerateDocument): Boolean = interactiveProperties.configured &&
-        mediator.query(ResolveFeatureToggles(command.tenantKey))[KnownFeatures.INTERACTIVE_GENERATION] == true
+    /**
+     * [requested], when a form can be served: the installation has a public base URL and the tenant
+     * has the feature on. Otherwise `always` is refused, since the caller asked that a person complete
+     * the data every time, and `incomplete` is dropped, so the request renders from the caller's data.
+     */
+    private fun honoured(command: GenerateDocument, requested: InteractiveGeneration): InteractiveGeneration? {
+        val unavailable = when {
+            !interactiveProperties.configured -> "this installation has no public address for forms (epistola.generation.interactive.public-base-url)"
+            mediator.query(ResolveFeatureToggles(command.tenantKey))[KnownFeatures.INTERACTIVE_GENERATION] != true -> "the interactive-generation feature is off for this tenant"
+            else -> return requested
+        }
+        if (requested.trigger == InteractiveTrigger.ALWAYS) {
+            log.warn("Interactive generation refused, a person must complete the data but no form can be served reason=\"{}\"", unavailable)
+            throw ValidationException(
+                "interactive.trigger",
+                "A person must complete this document's data first, but no form can be served: $unavailable",
+                ValidationCode.INTERACTIVE_GENERATION_UNAVAILABLE,
+            )
+        }
+        log.warn("Interactive generation ignored, the document renders from the caller's data reason=\"{}\"", unavailable)
+        return null
+    }
 
     /** What the form will be: whether it asks, what for, and until when. Refuses an expiry above the maximum. */
     private fun planForm(command: GenerateDocument, target: GenerationTarget, interactive: InteractiveGeneration): PlannedForm {

@@ -127,13 +127,24 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
     }
 
     @Test
-    fun `without the feature the request is answered as a server that predates it would`() {
+    fun `without the feature an incomplete request is answered as a server that predates it would`() {
         val caller = caller(featureOn = false)
 
-        val body = generate(caller, "{}", """{"trigger": "always"}""").body!!
+        val body = generate(caller, "{}", """{"trigger": "incomplete"}""").body!!
 
         assertThat(JsonPath.read<String>(body, "$.status")).isEqualTo("pending")
         assertThat(JsonPath.read<Any?>(body, "$.interactive")).isNull()
+    }
+
+    @Test
+    fun `without the feature a request that must have a form is refused, not rendered from the caller's data`() {
+        val caller = caller(featureOn = false)
+
+        val response = generate(caller, "{}", """{"trigger": "always"}""")
+
+        assertThat(response.statusCode).describedAs(response.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(JsonPath.read<String>(response.body!!, "$.type")).isEqualTo("https://epistola.app/errors/validation-error")
+        assertThat(JsonPath.read<List<String>>(response.body!!, "$.errors[*].field")).containsExactly("interactive.trigger")
     }
 
     @Test
