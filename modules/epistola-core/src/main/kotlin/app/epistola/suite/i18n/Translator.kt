@@ -33,20 +33,11 @@ class Translator(
         return if (text == MISSING || text == key) null else text
     }
 
-    /** [key] in the current request's language, or [default] (the English kept where a text is declared) when [key] is null or undefined. */
-    fun tOrDefault(key: String?, default: String, vararg args: Any?): String = key?.let { tOrNull(currentLocale(), it, *args) } ?: default
-
     /** The label of an enum constant declared [ShownOnScreen] (see [EnumLabels]) in [locale], or null. */
     fun label(locale: Locale, value: Enum<*>): String? = if (EnumLabels.isShown(value)) tOrNull(locale, EnumLabels.key(value)) else null
 
     /** The longer text beside that label (`….explanation`) in [locale], or null. */
     fun explain(locale: Locale, value: Enum<*>): String? = if (EnumLabels.isShown(value)) tOrNull(locale, EnumLabels.explanationKey(value)) else null
-
-    /** [label] in the current request's language. */
-    fun label(value: Enum<*>): String? = label(currentLocale(), value)
-
-    /** [explain] in the current request's language. */
-    fun explain(value: Enum<*>): String? = explain(currentLocale(), value)
 
     /** The language of the current request, or the installation default outside one. */
     fun currentLocale(): Locale = LocaleContextHolder.getLocaleContext()?.locale ?: properties.default
