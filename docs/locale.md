@@ -1,4 +1,4 @@
-# Locale
+# Document locale
 
 > **TL;DR** — Every render resolves one effective **BCP-47 locale** through a
 > three-step chain: **variant attribute → tenant default → app default**. That
@@ -7,6 +7,9 @@
 > document language (`/Lang`, read by screen readers). The **same chain feeds
 > both the editor preview and the PDF renderer**, so what you see in the editor
 > is what the document produces.
+
+> This page is about the language of **documents**. The language of the **interface** — the
+> screens, chosen by the person reading them — is a separate setting: [`ui-i18n.md`](ui-i18n.md).
 
 ## The locale chain
 
@@ -167,84 +170,10 @@ The one intentional difference is **time-of-day**: the editor previews
 datetimes in **UTC**, while the renderer uses the configured render timezone
 (`Europe/Amsterdam` by default). Date-only patterns are unaffected.
 
-## Interface language
-
-The interface is available in English and Dutch (ADR 0057): every page, dialog and menu of the application is
-translated, including the support, audit and version-check modules. The choice lives in the session only; a stored
-per-user choice (`users.ui_locale`) comes later.
-
-Everything above is the language of a **document**. The language of the **interface** (labels, buttons,
-messages) is a separate setting that never reads `tenants.default_locale` or `epistola.i18n.default-locale`: a
-tenant's documents being Dutch says nothing about the language of the person editing them.
-
-```yaml
-epistola:
-  i18n:
-    ui:
-      locales: [en, nl] # the interface languages people may choose
-      default-locale: en # for anyone who has not chosen and whose browser matches none
-```
-
-| Property                          | Default    | Effect                                                                                                                                                                              |
-| --------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `epistola.i18n.ui.locales`        | `[en, nl]` | The languages offered. Dropping one turns it off without a release: nobody is offered or served it. Each entry needs bundles on the classpath, or the application refuses to start. |
-| `epistola.i18n.ui.default-locale` | `en`       | The language of anyone who has not chosen and whose browser matches none. Must be one of `locales`. A Dutch installation sets `nl`.                                                 |
-
-On the Helm chart, set them through `config.env`: `EPISTOLA_I18N_UI_LOCALES` (comma separated) and
-`EPISTOLA_I18N_UI_DEFAULT_LOCALE`. The chart has no dedicated values for them, as it has none for the
-document locale either.
-
-**Resolution order** (`UiLocaleResolver`, Spring's `localeResolver` bean), considering only offered languages:
-
-1. an explicit locale a caller put on the request (the seam for an embedding host; nothing sets it yet);
-2. the session's locale, written by the language switch (`POST /ui/locale`, in the user menu and on the login page);
-3. the browser's `Accept-Language`, matched against the offered languages;
-4. `epistola.i18n.ui.default-locale`.
-
-A language that is no longer offered is skipped. The switch is hidden when only one language is offered, and names
-each language in itself. `<html lang>` follows the resolved language.
-
-**Where the text lives.** Each module owns `src/main/resources/i18n/<bundle>.properties` (English, complete) and
-`<bundle>_nl.properties`; one message source finds every bundle on the classpath. Messages are
-`java.text.MessageFormat` (a literal apostrophe is written `''`, plurals use `choice`). Keys start with
-`ep.<bundle>.`; enum labels are `ep.label.<Enum>.<CONSTANT>` and error translations `ep.error.<code>`. The guard
-`I18nKeysTest` and `pnpm i18n:report` check them ([`.agents/rules/i18n.md`](../.agents/rules/i18n.md)); the words
-to use in Dutch are in the [interface glossary](i18n-glossary.md).
-
-**Keys name what a text is for**: `ep.<bundle>.<area>.<purpose>` (`ep.version-check.sharing.off-version`), in short
-kebab-case segments; a word several modules share lives in `ep.common.*`. `I18nKeysTest` rejects a name that is a
-sentence, ends in a number or repeats a segment.
-
-**Texts for scripts.** Static scripts do not hold words. The shell writes the ones they say as data attributes on
-the hidden element `#ep-ui-texts` (`ep.app.js.*`, `layout/shell.html`), and scripts read them with
-`window.epistolaText(name, fallback)`; the English in a script is only the fallback for a page without the element.
-
-**REST, MCP, logs and catalog content stay English.** An error keeps its English where it is thrown; the UI
-looks up `ep.error.<code>` in the person's language and shows the English when there is none.
-
-### What is still English on a Dutch page
-
-A Dutch session shows English for:
-
-- the template, theme and stencil editors (ADR 0057 leaves the editor module to its own pull request): the editor
-  panels, the quality panel inside the editor, the editor's save-conflict prompts and the JSON `detail` texts the
-  editor script shows;
-- the changelog content (release notes are written in English);
-- messages of code-less domain exceptions and of `GENERIC` validation sites, which are shown as they are thrown
-  (a coded error is translated through `ep.error.<code>` when that exists);
-- what the support connection records about its own work, which is diagnostic data: the last error of a check,
-  the reason a sync or a usage report was skipped, and the system notes on a support request;
-- REST, MCP and log text, by design.
-
-The public form (`/forms/{id}`) speaks the language of the form (`interactive.locale`), else the tenant's default
-locale, matched by language to an offered one; only the editor behind its data form (`data-form.js`) is not translated yet.
-
-A language tag matches an offered language exactly first, then by language: `nl-NL` is served by `nl`.
-
 ## See also
 
 - [`docs/generation.md`](generation.md) — PDF render pipeline
 - [`docs/attributes.md`](attributes.md) — variant attributes (`system.*`)
 - [`docs/code-lists.md`](code-lists.md) — the `system.bcp-47` code list backing locale validation
 - [`docs/fonts.md`](fonts.md) — the other cross-surface render capability
-- [`docs/i18n-glossary.md`](i18n-glossary.md) — the Dutch words of the interface
+- [`docs/ui-i18n.md`](ui-i18n.md) — the language of the interface, a separate setting

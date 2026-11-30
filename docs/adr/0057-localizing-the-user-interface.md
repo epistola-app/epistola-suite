@@ -138,7 +138,7 @@ Values are BCP-47 language tags. Today they are bare languages (`en`, `nl`); a r
 such as `nl-BE` fits later without renaming anything, and finds its bundle the way Java does
 (`_nl_BE`, then `_nl`, then English). The names match `users.ui_locale`, Spring's `LocaleResolver`
 and the document setting; the `ui` segment is what tells `epistola.i18n.ui.default-locale` (the
-interface) apart from `epistola.i18n.default-locale` (documents), and `docs/locale.md` says so next
+interface) apart from `epistola.i18n.default-locale` (documents), and `docs/ui-i18n.md` says so next
 to both. The switch still says "Language" to people.
 
 - **`locales`** turns a language off without a release: an operator drops a work-in-progress
@@ -372,7 +372,7 @@ gets a test that its English `detail` is unchanged.
   That is the price of keeping prose out of keys.
 - **`users` gains a nullable column.** It is additive; an older release ignores it, so the
   migration is rollback-compatible.
-- **Two configuration properties are added**, documented in `docs/locale.md` and the Helm chart.
+- **Two configuration properties are added**, documented in `docs/ui-i18n.md` and the Helm chart.
   Adding them is additive; renaming them later would be a break.
 - **No other stable surface changes.** REST and MCP text stays English and unchanged, and the stored
   content of catalogs is untouched.
@@ -448,6 +448,6 @@ interface in #1475. Where the build differs from the decision above, or settles 
   `modules/guards/src/test/resources/i18n-unfinished-languages.txt`.
 - **A key-shaped string literal in Kotlin counts as a use**, so a key kept alive only by a stale
   literal is not reported as unused.
-- **Still English on a Dutch page**, as `docs/locale.md` lists: the template, theme and stencil
+- **Still English on a Dutch page**, as `docs/ui-i18n.md` lists: the template, theme and stencil
   editors and the JSON they read (the editor step), the changelog content, code-less domain exception
   messages, what the support connection records about its own work, and REST, MCP and logs.
