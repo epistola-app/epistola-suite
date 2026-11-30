@@ -113,11 +113,32 @@ element.
 
 - Numbers follow the page's language: `#numbers.formatDecimal` writes `1,5 KB` on a Dutch page, and
   `{0,number}` in a message groups as `12.345`.
-- Timestamps keep their ISO form (`yyyy-MM-dd HH:mm`), which reads the same in both languages; where a
-  pattern spells a month (`d MMM yyyy`), the month name follows the language.
-- The time zone a time is shown in is not a language matter. Today it is UTC on most pages and the
-  browser's on the logs and audit pages; [ADR 0058](adr/0058-times-on-screen-in-the-browsers-time-zone.md)
-  (proposed) chooses the browser's everywhere.
+- **Every time is shown in the reader's time zone**
+  ([ADR 0058](adr/0058-times-on-screen-in-the-browsers-time-zone.md)). A template never formats a time
+  itself; it writes the value with `ep:time`, and the server puts it on the page in UTC with its label:
+
+  ```html
+  <span ep:time="${release.publishedAt}">2026-11-30 12:05</span>
+  <span ep:time="${node.joinedAt}" ep:time-format="datetime-seconds">…</span>
+  <span ep:time-title="${node.lastSeenAt}" th:text="${node.name}">node-1</span>
+  ```
+
+  `local-time.js`, loaded by the shell and the public form, rewrites each one in the browser's zone and
+  the page's language, on load and after every HTMX swap, and keeps the UTC time in the tooltip.
+  `ep:time-title` does the same for a tooltip.
+
+- **The shapes** are `TimeFormat`'s: `datetime` (`yyyy-MM-dd HH:mm`, the default),
+  `datetime-seconds`, `date`, `time`, `time-millis`, `day-month` (`30 Nov 2026`), `long`, `month` and
+  `month-name`. The ISO shapes read the same in both languages; the ones that spell a month follow the
+  language.
+- **A day is not an instant.** A `LocalDate` (a statistics month, a support end date) is written as it
+  is, and the script leaves it alone.
+- **A time inside a sentence** goes through `epistola-web/time :: in-sentence`, with the sentence
+  resolved around a marker so its key stays a literal:
+  `~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}`.
+- **A typed-in time** is read in the browser's zone: a form carries
+  `<input type="hidden" name="tz" data-browser-tz>`, which the script fills.
+- `ScreenTimeUsageTest` refuses `#temporals` in a template and a `DateTimeFormatter` pattern in UI code.
 
 ## Checking it
 
