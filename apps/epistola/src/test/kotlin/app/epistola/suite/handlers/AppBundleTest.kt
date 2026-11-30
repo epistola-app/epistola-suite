@@ -11,8 +11,6 @@ import app.epistola.suite.i18n.UiLocaleProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import java.time.Instant
-import java.util.Date
 import java.util.Locale
 
 /** The messages of the app's chrome with arguments, as the application loads them: plurals, joined names, numbers and dates, the way back. */
@@ -69,9 +67,9 @@ class AppBundleTest {
         assertThat(en.t(Locale.ENGLISH, "ep.app.usage.many", 12345, "today")).startsWith("12,345 documents")
         assertThat(nl.t(dutchLocale, "ep.app.usage.many", 12345, "vandaag")).startsWith("12.345 documenten")
 
-        // Noon UTC, as the support badge passes a date, so the day holds in any server zone.
-        val firstOfAugust = Date.from(Instant.parse("2026-08-01T12:00:00Z"))
-        assertThat(en.t(Locale.ENGLISH, "ep.version-check.badge.until", firstOfAugust)).isEqualTo("Supported until 1 Aug 2026")
-        assertThat(nl.t(dutchLocale, "ep.version-check.badge.until", firstOfAugust)).isEqualTo("Ondersteund tot 1 aug 2026")
+        // A day, as the support badge passes it: the same in every zone, spelled in each language.
+        val until = UiText("ep.version-check.badge.until", UiText.day(java.time.LocalDate.of(2026, 8, 1)))
+        assertThat(until.resolve(en, Locale.ENGLISH)).isEqualTo("Supported until 1 Aug 2026")
+        assertThat(until.resolve(nl, dutchLocale)).isEqualTo("Ondersteund tot 1 aug 2026")
     }
 }
