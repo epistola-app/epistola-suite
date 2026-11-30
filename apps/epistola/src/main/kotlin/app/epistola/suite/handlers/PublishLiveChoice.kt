@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 
 /**
@@ -41,18 +42,13 @@ data class PublishLiveChoice(
 }
 
 /**
- * How much a deployed version is used, as people read it on the environment and catalog pages.
- *
- * The time is not written here: the sentence holds the marker [TIME_MARKER] where it goes, and the
- * template writes the view's `lastUsedAt` there (`epistola-web/time :: in-sentence`), in the reader's zone.
+ * How much a deployed version is used, as people read it on the environment and catalog pages: a
+ * sentence with the last use in it, which the page writes in the reader's zone (`epistola-web/time :: timed`).
  */
 object DeploymentUsageText {
-    /** Where the time goes in the sentence (see `epistola-web/time`). */
-    const val TIME_MARKER = "⁂"
-
-    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): UiText = when {
-        lastUsedAt == null || documentsRequested == 0L -> UiText("ep.app.usage.never")
-        documentsRequested == 1L -> UiText("ep.app.usage.one", TIME_MARKER)
-        else -> UiText("ep.app.usage.many", documentsRequested, TIME_MARKER)
+    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): TimedText = when {
+        lastUsedAt == null || documentsRequested == 0L -> TimedText(UiText("ep.app.usage.never"), null)
+        documentsRequested == 1L -> TimedText(UiText("ep.app.usage.one", TimedText.MARKER), lastUsedAt.toInstant())
+        else -> TimedText(UiText("ep.app.usage.many", documentsRequested, TimedText.MARKER), lastUsedAt.toInstant())
     }
 }

@@ -57,6 +57,9 @@ class EnvironmentDetailPageTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var jdbi: Jdbi
 
+    @Autowired
+    private lateinit var usage: DeploymentUsage
+
     @Test
     fun `the page lists every release served, each with its own undeploy, and offers only unserved releases again`() {
         val (tenant, production) = tenantWithReleases("env-page")
@@ -93,6 +96,18 @@ class EnvironmentDetailPageTest : BaseIntegrationTest() {
         assertThat(withMediator { ListDeployments(tenant.id, environmentKey = production.key).query() }.map { it.version }).containsExactly("1.0.0")
         assertThat(withMediator { ListDeploymentHistory(production).query() }.first().version).isEqualTo("1.0.0")
         assertThat(page(tenant, "production")).contains("Deployed letters v1.0.0").contains("replacing v1.0.1")
+    }
+
+    @Test
+    fun `a used release says how often and when, the time written for the reader's zone`() {
+        val (tenant, production) = tenantWithReleases("env-usage")
+        withMediator { DeployCatalogRelease(production, testCatalog(production.tenantKey, LETTERS), "1.0.1").execute() }
+        usage.record(production.key, testCatalog(production.tenantKey, LETTERS), "1.0.1", requests = 3)
+        usage.flush()
+
+        val cell = page(tenant, "production").substringAfter("data-testid=\"environment-usage\">").substringBefore("</td>")
+
+        assertThat(cell).startsWith("3 documents, last on <span data-local-time=\"").endsWith(" UTC</span>").doesNotContain("⁂")
     }
 
     @Test

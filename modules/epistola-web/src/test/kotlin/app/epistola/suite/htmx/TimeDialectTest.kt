@@ -4,9 +4,12 @@
 
 package app.epistola.suite.htmx
 
+import app.epistola.suite.i18n.Translator
+import app.epistola.suite.i18n.UiLocaleProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.context.support.StaticMessageSource
 import org.thymeleaf.context.Context
 import org.thymeleaf.spring6.SpringTemplateEngine
 import org.thymeleaf.templatemode.TemplateMode
@@ -18,8 +21,14 @@ import java.util.Locale
 
 /** `ep:time` and `ep:time-title` as a page renders them (ADR 0058). */
 class TimeDialectTest {
+    private val translator = Translator(
+        StaticMessageSource().apply { addMessage("ep.test.used", Locale.ENGLISH, "{0} documents, last on {1}") },
+        UiLocaleProperties(),
+    )
+
     private val engine = SpringTemplateEngine().apply {
         addDialect(TimeDialect())
+        addDialect(TextDialect(translator, UiLocaleProperties()))
         // The shared fragments from the classpath, and the template under test as a string.
         addTemplateResolver(
             ClassLoaderTemplateResolver().apply {
@@ -90,5 +99,14 @@ class TimeDialectTest {
         assertThat(sentence("⁂ & more")).endsWith("""</span> &amp; more</p>""")
         // A sentence that names no time is written whole, with no empty time in it.
         assertThat(sentence("Not sent yet: waits to be activated.")).isEqualTo("<p>Not sent yet: waits to be activated.</p>")
+    }
+
+    @Test
+    fun `a sentence a handler built is written with its time, on the marker the Kotlin side names`() {
+        fun timed(t: TimedText?) = render("""<p th:insert="~{epistola-web/time :: timed(${'$'}{t}, 'date')}"></p>""", "t" to t)
+
+        assertThat(timed(TimedText(UiText("ep.test.used", 3, TimedText.MARKER), at)))
+            .isEqualTo("""<p>3 documents, last on <span data-local-time="2026-11-30T12:05:07Z" data-local-time-format="date">2026-11-30 UTC</span></p>""")
+        assertThat(timed(null)).isEqualTo("<p></p>")
     }
 }

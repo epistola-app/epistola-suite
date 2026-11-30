@@ -77,4 +77,14 @@ class ScreenTimeTest {
         assertThat(ScreenTime.isoOf(Instant.parse("2026-11-30T12:05:07.999999Z"))).isEqualTo("2026-11-30T12:05:07.999Z")
         assertThat(ScreenTime.isoOf(Instant.parse("2026-11-30T12:05:00Z"))).isEqualTo("2026-11-30T12:05:00Z")
     }
+
+    @Test
+    fun `the browser's zone is read as the forms send it, and UTC when it names none`() {
+        assertThat(BrowserZone.of("Europe/Amsterdam")).isEqualTo(ZoneId.of("Europe/Amsterdam"))
+        assertThat(BrowserZone.of(" +02:00 ")).isEqualTo(ZoneOffset.ofHours(2))
+        assertThat(BrowserZone.of(null)).isEqualTo(ZoneOffset.UTC)
+        assertThat(BrowserZone.of("")).isEqualTo(ZoneOffset.UTC)
+        assertThat(BrowserZone.of("Mars/Olympus")).isEqualTo(ZoneOffset.UTC)
+        assertThat(BrowserZone.startOfDay(LocalDate.of(2026, 12, 1), "Europe/Amsterdam")).isEqualTo(Instant.parse("2026-11-30T23:00:00Z"))
+    }
 }

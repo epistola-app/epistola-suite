@@ -15,6 +15,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogPage
 import app.epistola.suite.handlers.CatalogViews.deployments
 import app.epistola.suite.handlers.CatalogViews.draftBar
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
@@ -215,7 +216,7 @@ class CatalogHandler {
         val lastUsedAt: java.time.OffsetDateTime? = null,
     ) {
         /** How much it is used, as people read it. */
-        val usage: UiText get() = DeploymentUsageText.of(documentsRequested, lastUsedAt)
+        val usage: TimedText get() = DeploymentUsageText.of(documentsRequested, lastUsedAt)
     }
 
     /** One release as the catalog page shows it: the release, and what may be done with it. */

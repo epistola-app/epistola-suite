@@ -35,6 +35,7 @@ import app.epistola.suite.handlers.DeployRefusalView
 import app.epistola.suite.handlers.DeploymentUsageText
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.environmentId
 import app.epistola.suite.htmx.executeOrFormError
@@ -465,7 +466,7 @@ class EnvironmentHandler(
         /** When the last was; null when none was, so it may be safe to undeploy. */
         val lastUsedAt: OffsetDateTime? = null,
         /** How much it is used, as people read it. */
-        val usage: UiText = DeploymentUsageText.of(documentsRequested, lastUsedAt),
+        val usage: TimedText = DeploymentUsageText.of(documentsRequested, lastUsedAt),
         /** What a request naming no version gets here. */
         val latest: Boolean = false,
     )

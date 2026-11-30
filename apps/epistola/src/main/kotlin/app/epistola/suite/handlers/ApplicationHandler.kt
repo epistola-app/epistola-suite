@@ -22,6 +22,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
+import app.epistola.suite.htmx.BrowserZone
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.UiText
@@ -41,7 +42,6 @@ import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
 /**
@@ -495,7 +495,7 @@ class ApplicationHandler(
     private fun parseExpiresAt(raw: String, timeZone: String): ParsedExpiry {
         if (raw.isBlank()) return ParsedExpiry.Ok(null)
         return try {
-            ParsedExpiry.Ok(startOfDayIn(LocalDate.parse(raw), timeZone))
+            ParsedExpiry.Ok(BrowserZone.startOfDay(LocalDate.parse(raw), timeZone))
         } catch (_: DateTimeParseException) {
             ParsedExpiry.Err(UiText("ep.app.application.expires-valid-date"))
         }
@@ -551,13 +551,4 @@ data class ApplicationReturnUrls(
     val offered: Boolean get() = withheld == null
 
     enum class Withheld { NO_PUBLIC_ADDRESS, FEATURE_OFF }
-}
-
-/**
- * The start of [day] in the browser's time zone [timeZone], as typed into a date field: a region id
- * (`Europe/Amsterdam`). A blank or unknown one reads the day in UTC, as before the browser sent it.
- */
-internal fun startOfDayIn(day: LocalDate, timeZone: String?): java.time.Instant {
-    val zone = timeZone?.trim()?.takeIf { it in java.time.ZoneId.getAvailableZoneIds() }?.let { java.time.ZoneId.of(it) } ?: ZoneOffset.UTC
-    return day.atStartOfDay(zone).toInstant()
 }

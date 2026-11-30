@@ -8,6 +8,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -44,6 +45,40 @@ enum class TimeFormat(val code: String, val pattern: String) {
  * it from, or null for a value that names no instant (a day, a wall-clock time), which stays as it is.
  */
 data class ShownTime(val text: String, val instant: String?)
+
+/**
+ * A sentence with a time in it (ADR 0058): [text] holds [MARKER] as the argument where the time goes,
+ * and [at] is that time (null when the sentence names none). The two travel together because the
+ * sentence alone would show the marker: a page writes it with `epistola-web/time :: timed(t, format)`,
+ * which puts [at] there as `ep:time` does, and `#text.of` refuses a text that carries the marker.
+ *
+ * ```kotlin
+ * TimedText(UiText("ep.app.usage.one", TimedText.MARKER), lastUsedAt)
+ * ```
+ */
+data class TimedText(val text: UiText, val at: Instant?) {
+    companion object {
+        /** Where the time goes in the sentence; `epistola-web/time` splits the resolved sentence on it. */
+        const val MARKER = "⁂"
+    }
+}
+
+/** Whether this text, or a text among its arguments, holds [TimedText.MARKER]: it only reads right through `epistola-web/time :: timed`. */
+internal fun UiText.carriesTimeMarker(): Boolean = args.any {
+    it == TimedText.MARKER || (it is UiText && it.carriesTimeMarker()) || (it is UiList && it.items.any { item -> item.carriesTimeMarker() })
+}
+
+/**
+ * The time zone a form sent from the browser (`local-time.js` fills every `input[data-browser-tz]`),
+ * so a day or time typed in is read where the person is.
+ */
+object BrowserZone {
+    /** The zone [raw] names (`Europe/Amsterdam`, or an offset); UTC when it is blank or names none. */
+    fun of(raw: String?): ZoneId = raw?.trim()?.takeIf { it.isNotEmpty() }?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneOffset.UTC
+
+    /** The start of [day] in the zone [raw] names: a date typed into a field, as the moment that day begins there. */
+    fun startOfDay(day: LocalDate, raw: String?): Instant = day.atStartOfDay(of(raw)).toInstant()
+}
 
 /** Turns a value from a model into the text a page shows before `local-time.js` rewrites it. */
 object ScreenTime {

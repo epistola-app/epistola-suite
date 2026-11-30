@@ -5,6 +5,7 @@
 package app.epistola.suite.support.requests.ui
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
@@ -58,36 +59,35 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
             followsPreset = consent.followsDefault,
             decidedBy = if (consent.inForce) consent.consentedBy else consent.withdrawnBy,
             decidedAt = if (consent.inForce) consent.consentedAt else consent.withdrawnAt,
-            notice = if (consent.inForce) waiting(settings)?.text else null,
-            noticeAt = if (consent.inForce) waiting(settings)?.at else null,
+            notice = if (consent.inForce) waiting(settings) else null,
         )
     }
 
     /** Why support requests the tenant shares are not sent now, or null while they are. They wait here; nothing is lost. */
-    private fun waiting(settings: SupportRequestSharingSettings): Waiting? = when (settings.connection) {
+    private fun waiting(settings: SupportRequestSharingSettings): TimedText? = when (settings.connection) {
         SupportRequestSharingConnection.READY ->
-            if (settings.unreachable) Waiting(UiText("ep.support-requests.sharing.unreachable")) else null
+            if (settings.unreachable) untimed(UiText("ep.support-requests.sharing.unreachable")) else null
 
-        SupportRequestSharingConnection.OFF -> Waiting(UiText("ep.support-requests.sharing.off"))
+        SupportRequestSharingConnection.OFF -> untimed(UiText("ep.support-requests.sharing.off"))
 
-        SupportRequestSharingConnection.NOT_CONNECTED -> Waiting(UiText("ep.support-requests.sharing.not-connected"))
+        SupportRequestSharingConnection.NOT_CONNECTED -> untimed(UiText("ep.support-requests.sharing.not-connected"))
 
-        SupportRequestSharingConnection.PENDING -> Waiting(UiText("ep.support-requests.sharing.pending"))
+        SupportRequestSharingConnection.PENDING -> untimed(UiText("ep.support-requests.sharing.pending"))
 
-        SupportRequestSharingConnection.NOT_SELECTED -> Waiting(UiText("ep.support-requests.sharing.not-selected"))
+        SupportRequestSharingConnection.NOT_SELECTED -> untimed(UiText("ep.support-requests.sharing.not-selected"))
 
-        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> Waiting(UiText("ep.support-requests.sharing.no-service"))
+        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> untimed(UiText("ep.support-requests.sharing.no-service"))
 
         SupportRequestSharingConnection.PAUSED -> {
             val until = settings.pause?.until
             val reason = settings.pause?.reason.orEmpty()
-            // The pause ends at a moment the page writes in the reader's zone: the sentence holds the marker for it.
-            if (until != null) Waiting(UiText("ep.support-requests.sharing.paused-until", TIME_MARKER, reason), until) else Waiting(UiText("ep.support-requests.sharing.paused", reason))
+            // The pause ends at a moment the page writes in the reader's zone.
+            if (until != null) TimedText(UiText("ep.support-requests.sharing.paused-until", TimedText.MARKER, reason), until) else untimed(UiText("ep.support-requests.sharing.paused", reason))
         }
     }
 
-    /** Why requests wait, and the moment the text speaks of (where it holds [TIME_MARKER]). */
-    private data class Waiting(val text: UiText, val at: java.time.Instant? = null)
+    /** A reason to wait that names no time. */
+    private fun untimed(text: UiText) = TimedText(text, null)
 
     override fun installationView(connectionId: UUID): InstallationSharingView {
         val default = GetSupportRequestSharingDefault(connectionId).query()
@@ -131,9 +131,6 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
     }
 
     companion object {
-        /** Where the time goes in a notice's sentence (`epistola-web/time :: in-sentence`). */
-        private const val TIME_MARKER = "⁂"
-
         const val SHARE = "SHARE"
         const val NO = "NO"
     }

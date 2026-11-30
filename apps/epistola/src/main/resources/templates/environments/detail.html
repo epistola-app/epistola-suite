@@ -95,7 +95,7 @@
                                       title="The highest served: requests without a version get it" th:title="#{ep.app.operations.highest-served-requests}" th:text="#{ep.app.operations.latest-here}">Latest here</span>
                             </td>
                             <td ep:time="${row.deployedAt}"></td>
-                            <td data-testid="environment-usage"><th:block th:insert="~{epistola-web/time :: in-sentence(${#text.of(row.usage)}, ${row.lastUsedAt}, 'datetime')}">Not used since it was deployed</th:block></td>
+                            <td data-testid="environment-usage"><th:block th:insert="~{epistola-web/time :: timed(${row.usage}, 'datetime')}">Not used since it was deployed</th:block></td>
                             <td class="actions" th:if="${canDeploy}">
                                 <form method="post" style="display: inline;"
                                       th:action="@{/tenants/{tenantId}/environments/{environmentId}/deployments/{catalogId}/undeploy(tenantId=${tenantId},environmentId=${environment.id},catalogId=${row.catalogKey})}">

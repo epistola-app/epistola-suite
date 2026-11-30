@@ -75,8 +75,8 @@
                            hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                            hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters" hx-trigger="change" />
                 </div>
-                <!-- Browser timezone, sent so the server interprets the From/To wall-clock values in it. -->
-                <input type="hidden" name="tz" id="audit-tz" />
+                <!-- The browser's time zone (local-time.js fills it), so the server reads the From/To wall-clock values in it. -->
+                <input type="hidden" name="tz" data-browser-tz />
             </form>
 
             <div id="audit-results">
@@ -117,10 +117,6 @@
             </div>
         </div>
 
-        <!-- Fills #audit-tz and renders times in the browser's timezone; re-runs on
-             htmx:load so newly swapped-in rows are formatted too; falls back to the
-             server-rendered UTC text when JavaScript is unavailable. -->
-        <script th:src="@{/audit/audit.js}"></script>
     </th:block>
 
     <!-- Response for "Load older": rows appended below, then a refreshed older sentinel. -->

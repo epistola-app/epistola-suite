@@ -185,7 +185,7 @@
                         <td>
                             <span th:text="${#text.of(v.label)}">Share support requests with Epistola support</span>
                             <p class="form-hint" style="margin: 0;" th:if="${v.notice != null}"
-                               th:attr="data-testid='support-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: in-sentence(${#text.of(v.notice)}, ${v.noticeAt}, 'datetime')}">Not sent yet.</th:block></p>
+                               th:attr="data-testid='support-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: timed(${v.notice}, 'datetime')}">Not sent yet.</th:block></p>
                             <div th:if="${v.section.key == 'mirror' and v.value != 'OFF'}">
                                 <a th:href="@{'/tenants/' + ${tenantId} + '/support/mirror'}" data-testid="support-sharing-catalogs" th:text="#{ep.support.overview.manage-catalogs}">Manage catalogs</a>
                             </div>
@@ -222,7 +222,7 @@
                         <th:block th:if="${!v.followsPreset and v.decidedBy == null}" th:text="#{ep.support.overview.chosen}">Chosen for this tenant.</th:block>
                     </p>
                     <p class="form-hint" th:if="${v.notice != null}"
-                       th:attr="data-testid='support-connection-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: in-sentence(${#text.of(v.notice)}, ${v.noticeAt}, 'datetime')}">Not sent yet.</th:block></p>
+                       th:attr="data-testid='support-connection-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: timed(${v.notice}, 'datetime')}">Not sent yet.</th:block></p>
                     <label class="ep-row ep-gap-3" th:each="c : ${v.section.choices}">
                         <input type="radio" th:name="${v.section.key} + '.choice'" th:value="${c.value}" th:checked="${v.value == c.value}"
                                th:disabled="${v.withheld.containsKey(c.value)}">

@@ -18,12 +18,25 @@ import java.util.Locale
  * rendering request's language.
  */
 class TextExpressions(private val translator: Translator, private val locale: Locale) {
-    /** [text] in this request's language; nothing for null. Anything but a [UiText] is a bug in the handler. */
+    /**
+     * [text] in this request's language; nothing for null. Anything but a [UiText] is a bug in the handler,
+     * and so is a text with a time in it ([TimedText]), which would show its marker here.
+     */
     fun of(text: Any?): String = when (text) {
         null -> ""
-        is UiText -> text.resolve(translator, locale)
+
+        is UiText -> {
+            require(!text.carriesTimeMarker()) { "${text.key} has a time in it: put it in a TimedText and write it with epistola-web/time :: timed(…)" }
+            text.resolve(translator, locale)
+        }
+
+        is TimedText -> throw IllegalArgumentException("A TimedText (${text.text.key}) is written with epistola-web/time :: timed(…), not #text.of")
+
         else -> throw IllegalArgumentException("#text.of expects a UiText, got ${text::class.simpleName}")
     }
+
+    /** The sentence of [timed] in this request's language, the marker still in it: for `epistola-web/time :: timed` alone. */
+    fun sentence(timed: TimedText?): String = timed?.text?.resolve(translator, locale).orEmpty()
 
     /** [texts] one after the other in this request's language, between [separator]s. */
     fun list(texts: Collection<Any?>, separator: String): String = texts.joinToString(separator) { of(it) }

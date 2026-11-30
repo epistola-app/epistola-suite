@@ -7,8 +7,13 @@
 
     <th:block th:replace="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}"/>
 
-  The marker is ⁂. A sentence without it (a notice that names no time) is written whole. The format
-  is a TimeFormat code (docs/ui-i18n.md).
+  The marker is ⁂ (TimedText.MARKER). A sentence without it (a notice that names no time) is written
+  whole. The format is a TimeFormat code (docs/ui-i18n.md).
+
+  A sentence a handler builds is a TimedText, the sentence and its time together, written with `timed`:
+
+    <th:block th:insert="~{epistola-web/time :: timed(${row.usage}, 'datetime')}"/>
 */-->
 <th:block th:fragment="in-sentence(sentence, at, format)"><th:block th:if="${#strings.contains(sentence, '⁂')}"><th:block th:text="${#strings.substringBefore(sentence, '⁂')}"></th:block><span ep:time="${at}" ep:time-format="${format}"></span><th:block th:text="${#strings.substringAfter(sentence, '⁂')}"></th:block></th:block><th:block th:unless="${#strings.contains(sentence, '⁂')}" th:text="${sentence}"></th:block></th:block>
+<th:block th:fragment="timed(t, format)"><th:block th:if="${t != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(${#text.sentence(t)}, ${t.at}, ${format})}"></th:block></th:block></th:block>
 </html>

@@ -8,6 +8,7 @@ import app.epistola.suite.audit.AuditEntry
 import app.epistola.suite.audit.queries.AuditPageDirection
 import app.epistola.suite.audit.queries.ListAuditEntries
 import app.epistola.suite.common.ids.TenantId
+import app.epistola.suite.htmx.BrowserZone
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
@@ -20,7 +21,6 @@ import org.springframework.web.servlet.function.ServerResponse
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.UUID
 
 /**
@@ -140,11 +140,8 @@ class AuditHandler {
         )
     }
 
-    /** The browser's IANA timezone (sent as `tz`), or UTC when absent/invalid. */
-    private fun browserZone(request: ServerRequest): ZoneId = request.queryParam("tz")
-        ?.takeIf { it.isNotBlank() }
-        ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
-        ?: ZoneOffset.UTC
+    /** The browser's time zone, sent as `tz` (`local-time.js` fills it), or UTC when absent or invalid. */
+    private fun browserZone(request: ServerRequest): ZoneId = BrowserZone.of(request.queryParam("tz"))
 
     private fun cursor(request: ServerRequest): Cursor? {
         val ts = request.queryParam("ts")?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return null

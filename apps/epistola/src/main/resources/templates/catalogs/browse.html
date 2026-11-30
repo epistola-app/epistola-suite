@@ -225,7 +225,7 @@
                                 </div>
                                 <div class="catalog-deployment-caption"><th:block th:text="#{ep.app.catalog-pages.since}">since</th:block>
                                     <span ep:time="${served.deployedAt}"></span>
-                                    · <span th:insert="~{epistola-web/time :: in-sentence(${#text.of(served.usage)}, ${served.lastUsedAt}, 'datetime')}"></span></div>
+                                    · <span th:insert="~{epistola-web/time :: timed(${served.usage}, 'datetime')}"></span></div>
                             </div>
 
                             <!--/* Following a draft (or pinned to a version): what the environment really uses. */-->

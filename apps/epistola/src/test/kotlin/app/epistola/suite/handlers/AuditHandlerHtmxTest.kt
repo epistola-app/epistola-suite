@@ -63,6 +63,19 @@ class AuditHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the filter window is read in the browser's zone, which the shared script fills in`() {
+        val tenantKey = seedAudit()
+
+        // 09:00–11:00 in Amsterdam (summer time, UTC+2) is the 07:00–09:00 UTC window around the seed.
+        val shifted = getHtmx("/tenants/$tenantKey/audit/search?from=2026-06-10T09:00&to=2026-06-10T11:00&tz=Europe/Amsterdam")
+        assertThat(shifted.body).contains("CreateTheme")
+        val unshifted = getHtmx("/tenants/$tenantKey/audit/search?from=2026-06-10T09:00&to=2026-06-10T11:00")
+        assertThat(unshifted.body).`as`("the same wall-clock window in UTC misses it").doesNotContain("CreateTheme")
+
+        assertThat(get("/tenants/$tenantKey/audit?$WINDOW").body).contains("<input type=\"hidden\" name=\"tz\" data-browser-tz")
+    }
+
+    @Test
     fun `HTMX search filters by outcome`() {
         val tenantKey = seedAudit()
 
