@@ -7,6 +7,7 @@ package app.epistola.suite.testing.i18n
 import org.springframework.beans.factory.config.BeanPostProcessor
 import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.context.HierarchicalMessageSource
 import org.springframework.context.MessageSource
 import org.springframework.context.MessageSourceResolvable
 import org.springframework.context.support.AbstractApplicationContext
@@ -36,8 +37,17 @@ class ScreenTimeMessageArguments : ApplicationContextInitializer<ConfigurableApp
         )
     }
 
-    /** [delegate], refusing a message whose arguments hold a moment. */
-    internal class RefusingMoments(private val delegate: MessageSource) : MessageSource {
+    /**
+     * [delegate], refusing a message whose arguments hold a moment. It stays hierarchical when the
+     * delegate is, so a child context (the management port's) still reaches its parent's messages.
+     */
+    internal class RefusingMoments(private val delegate: MessageSource) : HierarchicalMessageSource {
+        override fun setParentMessageSource(parent: MessageSource?) {
+            (delegate as? HierarchicalMessageSource)?.setParentMessageSource(parent)
+        }
+
+        override fun getParentMessageSource(): MessageSource? = (delegate as? HierarchicalMessageSource)?.parentMessageSource
+
         override fun getMessage(code: String, args: Array<out Any>?, defaultMessage: String?, locale: Locale?): String? = delegate.getMessage(code, checked(code, args), defaultMessage, locale)
 
         override fun getMessage(code: String, args: Array<out Any>?, locale: Locale?): String = delegate.getMessage(code, checked(code, args), locale)
