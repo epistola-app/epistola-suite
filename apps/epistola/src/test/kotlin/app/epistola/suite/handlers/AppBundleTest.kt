@@ -11,9 +11,11 @@ import app.epistola.suite.i18n.UiLocaleProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.time.Instant
+import java.util.Date
 import java.util.Locale
 
-/** The messages of the app's chrome with arguments, as the application loads them: plurals, joined names, the way back. */
+/** The messages of the app's chrome with arguments, as the application loads them: plurals, joined names, numbers and dates, the way back. */
 @Tag("unit")
 class AppBundleTest {
     private val english = UiLocaleProperties()
@@ -59,5 +61,17 @@ class AppBundleTest {
         assertThat(WorkspaceBuilder.backLabel("Epistola Demo Catalog", null).resolve(en, Locale.ENGLISH)).isEqualTo("Back to Epistola Demo Catalog")
         assertThat(WorkspaceBuilder.backLabel("Letters", "Redesign").resolve(nl, Locale.forLanguageTag("nl"))).isEqualTo("Terug naar de Letters catalog, Redesign")
         assertThat(nl.t(Locale.forLanguageTag("nl"), "ep.app.workspace.based-on", "1.2.0")).isEqualTo("Gebaseerd op v1.2.0")
+    }
+
+    @Test
+    fun `numbers and dates in a message are written the way each language writes them`() {
+        val dutchLocale = Locale.forLanguageTag("nl")
+        assertThat(en.t(Locale.ENGLISH, "ep.app.usage.many", 12345, "today")).startsWith("12,345 documents")
+        assertThat(nl.t(dutchLocale, "ep.app.usage.many", 12345, "vandaag")).startsWith("12.345 documenten")
+
+        // Noon UTC, as the support badge passes a date, so the day holds in any server zone.
+        val firstOfAugust = Date.from(Instant.parse("2026-08-01T12:00:00Z"))
+        assertThat(en.t(Locale.ENGLISH, "ep.version-check.badge.until", firstOfAugust)).isEqualTo("Supported until 1 Aug 2026")
+        assertThat(nl.t(dutchLocale, "ep.version-check.badge.until", firstOfAugust)).isEqualTo("Ondersteund tot 1 aug 2026")
     }
 }

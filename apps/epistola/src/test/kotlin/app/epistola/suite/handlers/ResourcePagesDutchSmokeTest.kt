@@ -5,6 +5,11 @@
 package app.epistola.suite.handlers
 
 import app.epistola.suite.DutchSmokeSupport
+import app.epistola.suite.assets.AssetMediaType
+import app.epistola.suite.assets.commands.UploadAsset
+import app.epistola.suite.common.ids.AssetKey
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -80,5 +85,20 @@ class ResourcePagesDutchSmokeTest : DutchSmokeSupport() {
         assertNoKeysOrMarkers(list)
         assertThat(dialog).contains("Afbeeldingsbestand", "Sleep een afbeelding hierheen of", "Uploaden").doesNotContain("Image file")
         assertNoKeysOrMarkers(dialog)
+    }
+
+    @Test
+    fun `an image's size is written with the decimal comma in Dutch`() {
+        val tenant = createTenant("Image size NL")
+        // 1536 bytes: 1.5 KB, the one number on the images list.
+        val prefix = """<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><title>"""
+        val suffix = "</title></svg>"
+        val svg = (prefix + "x".repeat(1536 - prefix.length - suffix.length) + suffix).toByteArray()
+        withMediator {
+            UploadAsset(testCatalog(tenant.id, "default"), "Logo", AssetMediaType.SVG, svg, null, null, AssetKey.of("logo"), catalogVersion = null).execute()
+        }
+
+        assertThat(dutchPage("/tenants/${tenant.id.value}/catalogs/default/images", dutchSession())).contains("1,5 KB").doesNotContain("1.5 KB")
+        assertThat(englishPage("/tenants/${tenant.id.value}/catalogs/default/images")).contains("1.5 KB")
     }
 }
