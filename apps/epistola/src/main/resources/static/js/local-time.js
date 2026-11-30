@@ -13,15 +13,14 @@
 (function () {
   'use strict';
 
-  const root = document.documentElement;
-  // The page's language; plain English writes the day first, as the server does.
-  const lang = !root.lang || root.lang === 'en' ? 'en-GB' : root.lang;
-  // A zone the page asks for (a stored choice, later); otherwise the browser's own.
-  const zone = root.dataset.localTimeZone || undefined;
+  // The page's language, for month names alone: each shape puts its parts in order itself, so it
+  // reads as the server's (British English would write "Sept" where the server writes "Sep").
+  const pageLanguage = document.documentElement.lang || 'en';
 
+  // Digits in the browser's own time zone.
   function parts(date, options) {
     const out = {};
-    new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: zone, hourCycle: 'h23' }, options))
+    new Intl.DateTimeFormat('en-GB', Object.assign({ hourCycle: 'h23' }, options))
       .formatToParts(date)
       .forEach(function (part) {
         out[part.type] = part.value;
@@ -29,8 +28,8 @@
     return out;
   }
 
-  function monthName(date, width) {
-    return new Intl.DateTimeFormat(lang, { timeZone: zone, month: width }).format(date);
+  function monthName(date, width, lang) {
+    return new Intl.DateTimeFormat(lang, { month: width }).format(date);
   }
 
   function isoDate(date) {
@@ -73,19 +72,25 @@
     'time-millis': function (d) {
       return clock(d, true, true);
     },
-    'day-month': function (d) {
-      return dayOfMonth(d) + ' ' + monthName(d, 'short') + ' ' + year(d);
+    'day-month': function (d, lang) {
+      return dayOfMonth(d) + ' ' + monthName(d, 'short', lang) + ' ' + year(d);
     },
-    long: function (d) {
+    long: function (d, lang) {
       return (
-        dayOfMonth(d) + ' ' + monthName(d, 'long') + ' ' + year(d) + ', ' + clock(d, false, false)
+        dayOfMonth(d) +
+        ' ' +
+        monthName(d, 'long', lang) +
+        ' ' +
+        year(d) +
+        ', ' +
+        clock(d, false, false)
       );
     },
     month: function (d) {
       return isoDate(d).slice(0, 7);
     },
-    'month-name': function (d) {
-      return monthName(d, 'long') + ' ' + year(d);
+    'month-name': function (d, lang) {
+      return monthName(d, 'long', lang) + ' ' + year(d);
     },
   };
 
@@ -95,8 +100,8 @@
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
-  function format(element, date) {
-    return (formats[element.dataset.localTimeFormat] || formats.datetime)(date);
+  function format(code, date, lang) {
+    return (formats[code] || formats.datetime)(date, lang);
   }
 
   function within(scope, selector) {
@@ -112,25 +117,27 @@
       const date = instant(element.dataset.localTime);
       if (!date) return;
       const utc = element.textContent.trim();
-      element.textContent = format(element, date);
+      element.textContent = format(element.dataset.localTimeFormat, date, pageLanguage);
       if (!element.title) element.title = utc;
       element.dataset.localTimeShown = 'true';
     });
     within(scope, '[data-local-time-title]').forEach(function (element) {
       const date = instant(element.dataset.localTimeTitle);
-      if (date) element.title = format(element, date);
+      if (date) element.title = format(element.dataset.localTimeFormat, date, pageLanguage);
     });
     within(scope, 'input[data-browser-tz]').forEach(function (input) {
       try {
-        input.value = zone || Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+        input.value = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
       } catch (e) {
         // Left blank: the server reads the time in UTC.
       }
     });
   }
 
-  // Exposed for the browser tests, which check the shapes in a pinned zone.
-  window.epistolaLocalTime = { format: (code, date) => (formats[code] || formats.datetime)(date) };
+  // Exposed for the browser tests, which hold each shape against the server's in a pinned zone.
+  window.epistolaLocalTime = {
+    format: (code, date, lang) => format(code, date, lang || pageLanguage),
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => localize(document));
