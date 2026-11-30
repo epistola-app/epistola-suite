@@ -17,6 +17,7 @@ import app.epistola.suite.support.mirror.OptInCatalogMirror
 import app.epistola.suite.support.privacy.SupportPrivacy
 import app.epistola.suite.support.privacy.TenantReferences
 import app.epistola.suite.testing.FakeSupportServer
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jdbi.v3.core.Jdbi
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -44,7 +44,7 @@ import org.springframework.util.LinkedMultiValueMap
 @Isolated("The privacy settings apply to the whole installation")
 class SupportPrivacyHtmxTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var store: SupportConnectionStore

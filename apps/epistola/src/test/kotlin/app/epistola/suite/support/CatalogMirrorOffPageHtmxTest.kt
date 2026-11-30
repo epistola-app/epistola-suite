@@ -5,16 +5,16 @@
 package app.epistola.suite.support
 
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 
 /** `/tenants/{t}/support/mirror` with the support connection off (the default): nothing to opt in to, and it says why. */
 class CatalogMirrorOffPageHtmxTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `with support off the page says so and where sharing is set, and the menu does not offer it`() {

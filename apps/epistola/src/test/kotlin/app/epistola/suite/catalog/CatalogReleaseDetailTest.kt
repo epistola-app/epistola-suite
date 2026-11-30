@@ -17,12 +17,12 @@ import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 
 /**
  * A release page shows what that release froze, not what the catalog looks like now.
@@ -34,7 +34,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate
 class CatalogReleaseDetailTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `the page shows the catalog details and resources the release froze, not today's`() {

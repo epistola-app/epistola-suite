@@ -10,10 +10,10 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.commands.SetTenantCatalogPublishingDefault
 import app.epistola.suite.tenants.commands.SetTenantDefaultLocale
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -24,7 +24,7 @@ import org.springframework.util.LinkedMultiValueMap
 class DefaultsHandlerTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `GET defaults renders the locale form with the effective value`() {
@@ -46,7 +46,7 @@ class DefaultsHandlerTest : BaseIntegrationTest() {
     fun `POST a valid locale persists the override and the saved page is shown`() {
         val tenant = createTenant("Defaults Update OK")
 
-        // TestRestTemplate follows the 303 by default → we land on the GET page
+        // TestHttpClient follows the 303 by default → we land on the GET page
         // with ?saved=true so the success banner is rendered.
         val response = postForm(
             "/tenants/${tenant.id.value}/defaults/locale",

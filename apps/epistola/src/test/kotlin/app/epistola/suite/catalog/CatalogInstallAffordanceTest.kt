@@ -7,10 +7,10 @@ package app.epistola.suite.catalog
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.catalog.system.SYSTEM_CATALOG_KEY
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 
 /**
  * "Install catalog" appears only while something is left to install.
@@ -22,7 +22,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate
 class CatalogInstallAffordanceTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `a fully installed subscribed catalog does not offer to install itself`() {

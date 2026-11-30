@@ -16,7 +16,9 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
+import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
@@ -33,8 +35,6 @@ import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpEntity
@@ -58,12 +58,12 @@ import java.util.UUID
         "epistola.generation.polling.enabled=false",
     ],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 @ActiveProfiles("test")
 class EpistolaStencilApiIT : IntegrationTestBase() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `a stencil edit that keeps its interface leaves every instance fitting`() {

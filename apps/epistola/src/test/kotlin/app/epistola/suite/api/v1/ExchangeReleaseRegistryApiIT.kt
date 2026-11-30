@@ -22,9 +22,11 @@ import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.FakeExchangeServer
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.SharedFakeExchange
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
@@ -39,8 +41,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpEntity
@@ -72,7 +72,7 @@ import java.util.UUID
         "epistola.generation.polling.enabled=false",
     ],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 @ActiveProfiles("test")
 @ResourceLock(SharedFakeExchange.RESOURCE_LOCK)
 class ExchangeReleaseRegistryApiIT : IntegrationTestBase() {
@@ -90,7 +90,7 @@ class ExchangeReleaseRegistryApiIT : IntegrationTestBase() {
     private val exchange: FakeExchangeServer get() = SharedFakeExchange.server
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var jdbi: Jdbi

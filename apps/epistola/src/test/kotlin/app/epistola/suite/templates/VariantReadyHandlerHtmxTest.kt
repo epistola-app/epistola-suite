@@ -19,6 +19,7 @@ import app.epistola.suite.stencils.commands.UpdateStencil
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.template.model.Node
@@ -28,7 +29,6 @@ import app.epistola.template.model.ThemeRef
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -43,7 +43,7 @@ import tools.jackson.databind.ObjectMapper
 class VariantReadyHandlerHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `detail page shows a new variant as not ready and offers marking it`() = fixture {

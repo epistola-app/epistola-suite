@@ -7,10 +7,10 @@ package app.epistola.suite.handlers
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 
 /**
@@ -25,7 +25,7 @@ import org.springframework.http.HttpStatus
 class ExchangeProtocolFailureHandlerTest : ExchangeHandlerTestBase() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `an issuer mismatch is explained on the settings page instead of failing the request`() {

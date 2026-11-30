@@ -25,12 +25,12 @@ import app.epistola.suite.quality.queries.ListQualityFindings
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.CreateVariant
 import app.epistola.suite.tenants.commands.SetTenantDefaultLocale
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -48,7 +48,7 @@ import org.springframework.util.LinkedMultiValueMap
 class QualityHandlerHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private val source = QualitySourceId("example")
 

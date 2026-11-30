@@ -36,7 +36,9 @@ import app.epistola.suite.security.TenantRole
 import app.epistola.suite.security.permissions
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
@@ -47,8 +49,6 @@ import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.core.io.ByteArrayResource
@@ -88,12 +88,12 @@ import java.util.UUID
         "epistola.generation.polling.enabled=false",
     ],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 @ActiveProfiles("test")
 class OperationPermissionContractIT : IntegrationTestBase() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     /** Where an operation's request goes, built from a seeded tenant. */
     private class Seeded(val tenant: TenantKey, val namespace: String) {

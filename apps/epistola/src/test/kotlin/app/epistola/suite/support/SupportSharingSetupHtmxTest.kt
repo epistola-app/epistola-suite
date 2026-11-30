@@ -18,6 +18,7 @@ import app.epistola.suite.support.usage.ForgetUsageSharing
 import app.epistola.suite.support.usage.GetUsageChoice
 import app.epistola.suite.support.usage.SetUsageChoice
 import app.epistola.suite.testing.FakeSupportServer
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterAll
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -46,7 +46,7 @@ class SupportSharingSetupHtmxTest : BaseIntegrationTest() {
     private fun epistola() = withMediator { EnsureConfiguredSupportConnection().execute() }
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var store: SupportConnectionStore

@@ -19,10 +19,10 @@ import app.epistola.suite.support.requests.commands.SyncSupportRequestPriority
 import app.epistola.suite.support.requests.desk.SetSupportDeskPriority
 import app.epistola.suite.support.requests.queries.GetSupportRequest
 import app.epistola.suite.support.requests.queries.ListSupportRequest
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
@@ -33,7 +33,7 @@ import java.time.OffsetDateTime
 class SupportRequestSubmitHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var jdbi: org.jdbi.v3.core.Jdbi

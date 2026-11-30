@@ -7,12 +7,12 @@ package app.epistola.suite.handlers
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.createApiKey
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -23,7 +23,7 @@ import java.util.UUID
 class ConsumerStatusHandlerTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var jdbi: Jdbi
@@ -159,7 +159,7 @@ class ConsumerStatusHandlerTest : BaseIntegrationTest() {
         }
 
         then {
-            // TestRestTemplate auto-follows redirects, so we observe the final 200 dashboard
+            // TestHttpClient auto-follows redirects, so we observe the final 200 dashboard
             // — proof that the non-HTMX path redirected to `/consumers` rather than rendering
             // a bare fragment.
             val response = result<org.springframework.http.ResponseEntity<String>>()

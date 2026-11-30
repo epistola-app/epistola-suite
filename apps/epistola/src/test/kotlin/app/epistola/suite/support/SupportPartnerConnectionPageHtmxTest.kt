@@ -10,11 +10,11 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.support.connection.EnsureConfiguredSupportConnection
 import app.epistola.suite.support.connection.TokenSupportConnectionCheckScheduler
 import app.epistola.suite.testing.FakeSupportServer
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertySource
  */
 class SupportPartnerConnectionPageHtmxTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var checks: TokenSupportConnectionCheckScheduler

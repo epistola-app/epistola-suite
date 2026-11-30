@@ -18,11 +18,11 @@ import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.FakeExchangeServer
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -36,7 +36,7 @@ import org.springframework.util.LinkedMultiValueMap
  */
 class ExchangeReleaseRegistryHtmxTest : ExchangeHandlerTestBase() {
 
-    @Autowired private lateinit var restTemplate: TestRestTemplate
+    @Autowired private lateinit var restTemplate: TestHttpClient
 
     private fun htmx() = HttpHeaders().apply { set("HX-Request", "true") }
 

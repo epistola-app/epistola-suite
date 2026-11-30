@@ -10,11 +10,11 @@ import app.epistola.suite.support.connection.DefaultSupportConnection
 import app.epistola.suite.support.connection.EnsureConfiguredSupportConnection
 import app.epistola.suite.support.connection.SupportConnectionStore
 import app.epistola.suite.support.requests.consent.GrantSupportRequestSyncConsent
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 
 /**
@@ -23,7 +23,7 @@ import org.springframework.http.HttpStatus
  */
 class SupportRequestSharingNoticeHtmxTest : AutoRegisteringSupportTestBase() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var store: SupportConnectionStore

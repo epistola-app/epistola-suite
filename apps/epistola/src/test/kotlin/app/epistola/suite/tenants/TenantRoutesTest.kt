@@ -14,12 +14,12 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.commands.DeleteTenant
 import app.epistola.suite.tenants.queries.ListTenants
 import app.epistola.suite.testing.TEST_TENANT_MEMBERSHIPS_HEADER
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -31,7 +31,7 @@ import org.springframework.util.LinkedMultiValueMap
 @Isolated("Tests in this class require exclusive database access (e.g. asserting empty tenant list)")
 class TenantRoutesTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `GET homepage returns tenant list page`() = fixture {

@@ -45,6 +45,7 @@ import app.epistola.suite.templates.model.Slot
 import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.BundledCatalogFingerprints
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withReleaseFingerprint
 import app.epistola.suite.testing.withRequiredDataExample
@@ -54,7 +55,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
@@ -75,7 +75,7 @@ import kotlin.io.path.writeText
 class CatalogListHandlerTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private fun htmxForm() = HttpHeaders().apply {
         contentType = MediaType.APPLICATION_FORM_URLENCODED

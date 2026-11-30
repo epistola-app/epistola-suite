@@ -9,11 +9,11 @@ import app.epistola.suite.catalog.commands.InstallFromCatalog
 import app.epistola.suite.catalog.commands.RegisterCatalog
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 
 /**
  * A catalog Epistola supplies (a `classpath:` source, ADR 0032) cannot be changed here, so its lists
@@ -23,7 +23,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate
 class SuppliedCatalogListsHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private val lists = listOf("templates", "themes", "stencils", "images", "fonts", "attributes", "code-lists")
 

@@ -5,10 +5,10 @@
 package app.epistola.suite.config
 
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.boot.web.server.autoconfigure.ServerProperties
 import org.springframework.http.HttpStatus
 import java.net.URI
@@ -27,7 +27,7 @@ import java.util.zip.GZIPInputStream
 class HtmxAssetServingIT : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var serverProperties: ServerProperties
@@ -92,7 +92,7 @@ class HtmxAssetServingIT : BaseIntegrationTest() {
 
     @Test
     fun `javascript assets are actually served gzip-compressed over the wire`() {
-        // Use the JDK HttpClient rather than TestRestTemplate: it neither adds
+        // Use the JDK HttpClient rather than TestHttpClient: it neither adds
         // `Accept-Encoding` on its own nor transparently decompresses, so the
         // `Content-Encoding` response header survives for us to assert on.
         val client = HttpClient.newHttpClient()
