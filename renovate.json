@@ -59,6 +59,14 @@
       "automerge": false
     },
     {
+      "description": "Spring Boot minor/major updates get their own PR, never automerged. A Boot minor deprecates APIs (4.2.0 deprecated TestRestTemplate for removal in 4.4.0), and allWarningsAsErrors turns that into a compile failure that blocks every other bump in the non-major group. Spring AI rides along because each of its minors is built against a specific Boot minor (2.1.0 against Boot 4.2.0). Patches stay in the non-major group.",
+      "matchPackageNames": ["org.springframework.boot*", "org.springframework.ai*"],
+      "matchUpdateTypes": ["minor", "major"],
+      "groupName": "spring-boot",
+      "groupSlug": "spring-boot",
+      "automerge": false
+    },
+    {
       "description": "Hold Gradle below 9.8: Kover 0.9.11 calls the Configuration.setVisible deprecated in 9.8, which org.gradle.warning.mode=fail turns into a build failure (Kotlin/kotlinx-kover#836). Drop this rule once a Kover release fixes it. gradle/gradle-distributions is the name the mise manager uses for .mise.toml.",
       "matchPackageNames": ["gradle", "gradle/gradle-distributions"],
       "allowedVersions": "<9.8.0"
