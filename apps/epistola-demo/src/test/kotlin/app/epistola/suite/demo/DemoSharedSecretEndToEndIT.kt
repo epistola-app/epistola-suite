@@ -6,7 +6,9 @@ package app.epistola.suite.demo
 
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
@@ -15,8 +17,6 @@ import app.epistola.suite.users.queries.GetUserByExternalId
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpEntity
@@ -50,11 +50,11 @@ import org.springframework.http.ResponseEntity
         "epistola.generation.polling.enabled=false",
     ],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 class DemoSharedSecretEndToEndIT : IntegrationTestBase() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     /**
      * A tenant the shared secret has no key for and no membership of. Built once — installing a

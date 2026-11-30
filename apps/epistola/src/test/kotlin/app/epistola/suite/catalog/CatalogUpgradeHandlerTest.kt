@@ -17,12 +17,12 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.BundledCatalogFingerprints
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.core.io.ByteArrayResource
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
@@ -52,7 +52,7 @@ private const val DEMO_CATALOG_URL = "classpath:epistola/catalogs/fixture/catalo
 class CatalogUpgradeHandlerTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private fun htmxGet() = HttpHeaders().apply { add("HX-Request", "true") }
 

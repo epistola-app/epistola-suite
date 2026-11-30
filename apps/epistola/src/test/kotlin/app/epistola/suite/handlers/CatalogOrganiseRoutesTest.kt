@@ -18,11 +18,11 @@ import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.tenants.commands.CreateTenant
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -32,7 +32,7 @@ import tools.jackson.databind.ObjectMapper
 
 class CatalogOrganiseRoutesTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var objectMapper: ObjectMapper

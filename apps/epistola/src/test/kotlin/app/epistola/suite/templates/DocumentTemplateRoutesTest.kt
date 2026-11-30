@@ -29,6 +29,7 @@ import app.epistola.suite.templates.queries.ListDocumentTemplates
 import app.epistola.suite.templates.queries.ListDocumentTemplatesHandler
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
@@ -36,7 +37,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -47,7 +47,7 @@ import tools.jackson.databind.ObjectMapper
 
 class DocumentTemplateRoutesTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var listDocumentTemplatesHandler: ListDocumentTemplatesHandler
@@ -628,7 +628,7 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
 
         then {
             val response = result<org.springframework.http.ResponseEntity<String>>()
-            // TestRestTemplate follows the 303 redirect to the template's Data contract tab
+            // TestHttpClient follows the 303 redirect to the template's Data contract tab
             assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
             assertThat(response.body).contains("HTMX Template").contains("data-testid=\"contract-start\"")
 

@@ -16,6 +16,7 @@ import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.recordBeforeContentHashes
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
@@ -23,7 +24,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 
 /**
  * The release page shows what identifies a release (ADR 0034): its content fingerprint, the other
@@ -33,7 +33,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate
  */
 class CatalogReleaseIdentityHtmxTest : BaseIntegrationTest() {
 
-    @Autowired private lateinit var restTemplate: TestRestTemplate
+    @Autowired private lateinit var restTemplate: TestHttpClient
 
     @Autowired private lateinit var jdbi: Jdbi
 

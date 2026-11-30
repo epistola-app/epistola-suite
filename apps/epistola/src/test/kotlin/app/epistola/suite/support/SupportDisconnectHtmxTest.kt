@@ -19,12 +19,12 @@ import app.epistola.suite.support.usage.SetUsageChoice
 import app.epistola.suite.support.usage.USAGE_SECTION
 import app.epistola.suite.testing.FakeSupportFault
 import app.epistola.suite.testing.FakeSupportResponse
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -42,7 +42,7 @@ class SupportDisconnectHtmxTest : AutoRegisteringSupportTestBase() {
     private fun epistola() = withMediator { EnsureConfiguredSupportConnection().execute() }
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var store: SupportConnectionStore

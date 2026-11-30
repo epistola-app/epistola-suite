@@ -6,10 +6,10 @@ package app.epistola.suite.handlers
 
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.security.SsoLoginFailureHandler
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 
 /**
@@ -23,7 +23,7 @@ import org.springframework.http.HttpStatus
 class LoginPageErrorHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private fun loginPage(path: String): String {
         val response = restTemplate.getForEntity(path, String::class.java)

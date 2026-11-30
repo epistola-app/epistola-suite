@@ -14,6 +14,11 @@ dependencies {
     api(project(":modules:epistola-core"))
 
     api("org.springframework.boot:spring-boot-starter-test")
+
+    // TestHttpClient: the HTTP client app tests use against the running server, on RestTestClient,
+    // built from the same request factory beans the client side of the app uses.
+    api("org.springframework.boot:spring-boot-resttestclient")
+    implementation("org.springframework.boot:spring-boot-http-client")
     api("org.testcontainers:testcontainers-postgresql")
     api("org.jetbrains.kotlin:kotlin-test-junit5")
 

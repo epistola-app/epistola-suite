@@ -7,7 +7,9 @@ package app.epistola.suite.api.v1
 import app.epistola.suite.EpistolaSuiteApplication
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
@@ -16,8 +18,6 @@ import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpEntity
@@ -61,12 +61,12 @@ import java.util.UUID
         "epistola.generation.polling.enabled=false",
     ],
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 @ActiveProfiles("test")
 class CollectEndpointSmokeIT : IntegrationTestBase() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `ping without auth or client identity returns UP without partition info`() {
@@ -212,7 +212,7 @@ class CollectEndpointSmokeIT : IntegrationTestBase() {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.headers.contentType.toString())
             .isEqualTo("application/vnd.epistola.v2+ndjson")
-        // We can't reliably check Content-Encoding here: TestRestTemplate's
+        // We can't reliably check Content-Encoding here: TestHttpClient's
         // underlying Apache client transparently decodes gzip and STRIPS the
         // Content-Encoding header. To verify negotiation actually happened,
         // see the `negotiates identity encoding` test below — it uses

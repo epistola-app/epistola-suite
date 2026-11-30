@@ -17,13 +17,13 @@ import app.epistola.suite.support.requests.desk.ResetSupportRequestHandling
 import app.epistola.suite.support.requests.desk.SetSupportRequestHandling
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TEST_PLATFORM_ROLES_HEADER
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -35,7 +35,7 @@ import org.springframework.util.LinkedMultiValueMap
 @Isolated("Who handles new support requests applies to the whole installation")
 class SupportDeskPageHtmxTest : AutoRegisteringSupportTestBase() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private val author = UserKey.of("00000000-0000-0000-0000-de5c00000002")
 

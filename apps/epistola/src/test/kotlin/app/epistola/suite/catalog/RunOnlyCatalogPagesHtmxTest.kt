@@ -6,10 +6,10 @@ package app.epistola.suite.catalog
 
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.TestPropertySource
 
@@ -21,7 +21,7 @@ import org.springframework.test.context.TestPropertySource
 class RunOnlyCatalogPagesHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     private fun get(tenant: Tenant, path: String): String {
         val response = restTemplate.getForEntity("/tenants/${tenant.id.value}$path", String::class.java)

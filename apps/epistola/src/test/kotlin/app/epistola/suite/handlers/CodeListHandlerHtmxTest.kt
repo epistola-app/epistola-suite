@@ -22,11 +22,11 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -64,7 +64,7 @@ import org.springframework.util.MultiValueMap
 class CodeListHandlerHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `HTMX delete returns 200 with list fragment and HX-Push-Url, never a 3xx`() = fixture {
@@ -98,7 +98,7 @@ class CodeListHandlerHtmxTest : BaseIntegrationTest() {
         }
 
         whenever {
-            // TestRestTemplate follows redirects exactly as a browser would,
+            // TestHttpClient follows redirects exactly as a browser would,
             // so the progressive-enhancement path (handler returns 303 →
             // GET the list) is observed end-to-end as the final 200 list page.
             postPlain("/tenants/${seeded.tenantKey}/catalogs/${seeded.catalogKey}/code-lists/${seeded.codeListKey}/delete")

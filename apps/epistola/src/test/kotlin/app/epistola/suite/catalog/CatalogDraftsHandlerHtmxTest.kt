@@ -37,6 +37,7 @@ import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.tenants.commands.SetTenantDefaultTheme
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
@@ -46,7 +47,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -66,7 +66,7 @@ import java.util.UUID
 class CatalogDraftsHandlerHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var objectMapper: ObjectMapper
@@ -589,10 +589,17 @@ class CatalogDraftsHandlerHtmxTest : BaseIntegrationTest() {
         String::class.java,
     )
 
+    /** A JSON save as the editor sends it (`editor-boot.js`): its `Accept` asks for a problem body on failure. */
     private fun send(method: HttpMethod, url: String, json: String): ResponseEntity<String> = restTemplate.exchange(
         url,
         method,
-        HttpEntity(json, HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }),
+        HttpEntity(
+            json,
+            HttpHeaders().apply {
+                contentType = MediaType.APPLICATION_JSON
+                accept = listOf(MediaType.APPLICATION_JSON)
+            },
+        ),
         String::class.java,
     )
 

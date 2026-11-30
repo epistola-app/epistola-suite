@@ -16,11 +16,11 @@ import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 
 /**
  * A release's code list opens read-only at its address, `…/catalogs/{namespace}/{key}@{version}/code-lists/{key}`
@@ -29,7 +29,7 @@ import org.springframework.boot.resttestclient.TestRestTemplate
 class ReleasedCodeListPageHtmxTest : BaseIntegrationTest() {
 
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `a released code list opens read-only, as the release holds it`() {

@@ -7,12 +7,12 @@ package app.epistola.suite.versioncheck
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.installation.InstallationService
 import app.epistola.suite.metadata.AppMetadataService
+import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.resttestclient.TestRestTemplate
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -26,7 +26,7 @@ import org.springframework.util.LinkedMultiValueMap
 @Isolated("Uses the global app_metadata check status")
 class DataSharingPageTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Autowired
     private lateinit var metadata: AppMetadataService

@@ -228,10 +228,10 @@ Extend `BaseIntegrationTest`. Boots the full app with security:
     classes = [EpistolaSuiteApplication::class],
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 )
-@AutoConfigureTestRestTemplate
+@AutoConfigureTestHttpClient
 class TenantRoutesTest : BaseIntegrationTest() {
     @Autowired
-    private lateinit var restTemplate: TestRestTemplate
+    private lateinit var restTemplate: TestHttpClient
 
     @Test
     fun `GET homepage returns tenant list`() = fixture {
@@ -247,6 +247,12 @@ class TenantRoutesTest : BaseIntegrationTest() {
     }
 }
 ```
+
+`TestHttpClient` (in `modules/testing`) stands in for Spring Boot's `TestRestTemplate`, which 4.2
+deprecated for removal in 4.4. It keeps the `getForEntity` / `postForEntity` / `exchange` shape,
+never throws on a 4xx or 5xx, and runs on Spring's `RestTestClient` with the request factory the app
+itself would use. `withRedirects(HttpRedirects.DONT_FOLLOW)` returns a copy that shows a redirect
+instead of following it.
 
 ### UI Tests (Playwright)
 
@@ -303,7 +309,7 @@ the build on any violation. See issue #418 for the history.
 - **Server-contract-only flows belong at the handler level**, not in a
   browser. Add a `*HandlerHtmxTest` (see `StencilHandlerHtmxTest`,
   `CodeListHandlerHtmxTest`): `@SpringBootTest(RANDOM_PORT)` +
-  `@AutoConfigureTestRestTemplate`, assert status/headers/body directly.
+  `@AutoConfigureTestHttpClient`, assert status/headers/body directly.
   Deterministic, fast, no Playwright.
 
 The shared helpers live in `PlaywrightHtmxSupport` (app test source set);
