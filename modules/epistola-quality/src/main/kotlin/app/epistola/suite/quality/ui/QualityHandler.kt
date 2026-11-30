@@ -115,7 +115,6 @@ class QualityHandler(
         val page = filters.toQuery(tenantId).query()
 
         return ServerResponse.ok().page("quality/list") {
-            "pageTitle" to translator.t("ep.quality.list.page-title")
             "tenant" to tenant
             "activeNavSection" to "quality"
             // The page is inside the catalog: the shell shows that catalog's bar and nav.
