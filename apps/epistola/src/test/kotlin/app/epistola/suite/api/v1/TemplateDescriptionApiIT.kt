@@ -71,7 +71,7 @@ class TemplateDescriptionApiIT : IntegrationTestBase() {
         assertThat(changed.statusCode).isEqualTo(HttpStatus.OK)
 
         val removed = call(HttpMethod.PATCH, "$templates/letter", key, """{"description": ""}""")
-        assertThat(JsonPath.read<Any?>(removed.body!!, "$.description")).isNull()
+        assertThat(readOptional<Any?>(removed.body!!, "$.description")).isNull()
     }
 
     @Test

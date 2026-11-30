@@ -139,11 +139,11 @@ class ContentAddressedReleasesApiIT : IntegrationTestBase() {
 
         val list = get("$catalog/releases", seeded)
         val versions = JsonPath.read<List<String?>>(list, "$.items[*].version")
-        val hashes = JsonPath.read<List<String?>>(list, "$.items[*].contentHash")
+        val hashes = readOptional<List<String?>>(list, "$.items[*].contentHash")
         assertThat(versions).containsExactly(null, "1.1.0", "1.0.0")
         assertThat(hashes[0]).`as`("a draft has none").isNull()
         assertThat(hashes.drop(1)).allSatisfy { assertThat(it).matches("v6:[0-9a-f]{64}") }
-        assertThat(hashes.drop(1)).`as`("made under V6: the fingerprint").isEqualTo(JsonPath.read<List<String?>>(list, "$.items[*].fingerprint").drop(1))
+        assertThat(hashes.drop(1)).`as`("made under V6: the fingerprint").isEqualTo(readOptional<List<String?>>(list, "$.items[*].fingerprint").drop(1))
         val v100 = hashes[2]!!
 
         assertThat(JsonPath.read<String>(get("$catalog/releases/1.0.0", seeded), "$.contentHash")).isEqualTo(v100)

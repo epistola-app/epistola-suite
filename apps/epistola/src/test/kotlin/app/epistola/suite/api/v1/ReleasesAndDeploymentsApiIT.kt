@@ -283,7 +283,7 @@ class ReleasesAndDeploymentsApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(deployed.body!!, "$.releaseId")).isEqualTo(next)
         assertThat(JsonPath.read<String>(deployed.body!!, "$.releaseName")).isEqualTo("Next release")
         val fromDraft = generated("production", null)
-        assertThat(JsonPath.read<String?>(fromDraft, "$.items[0].version")).isNull()
+        assertThat(readOptional<String?>(fromDraft, "$.items[0].version")).isNull()
         assertThat(JsonPath.read<String>(fromDraft, "$.items[0].releaseId")).isEqualTo(next)
         assertThat(JsonPath.read<String>(generated("production", "^1.0.0"), "$.items[0].version")).`as`("a range matches releases only").isEqualTo("1.0.1")
         assertThat(JsonPath.read<String>(exchange(HttpMethod.GET, "$environments/production/deployment-history", key).body!!, "$.items[0].status")).isEqualTo("draft")
