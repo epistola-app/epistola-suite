@@ -1,6 +1,6 @@
 # ADR 0057: Localizing the user interface
 
-- **Status:** Proposed (2026-11-29)
+- **Status:** Accepted (2026-11-30; every screen built, the editor follows)
 - **Date:** 2026-11-29
 - **Deciders:** Epistola team
 - **Tags:** i18n, ui, editor, errors
