@@ -96,6 +96,21 @@ class ApiErrorResponsesIT : IntegrationTestBase() {
     }
 
     @Test
+    fun `the QUERY method, which no operation takes, answers 405 rather than a firewall refusal`() {
+        val (tenantKey, key) = seedTenantAndKey()
+
+        val query = raw("QUERY /api/tenants/${tenantKey.value}/environments HTTP/1.1", key)
+
+        assertThat(query.status).`as`(query.body).isEqualTo(405)
+        assertThat(query.contentType).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE)
+        assertThat(JsonPath.read<String>(query.body, "$.type")).isEqualTo("https://epistola.app/errors/method-not-allowed")
+
+        // A method HTTP does not define is still refused by the firewall, before any routing.
+        val unknown = raw("FROB /api/tenants/${tenantKey.value}/environments HTTP/1.1", key)
+        assertThat(unknown.status).`as`(unknown.body).isEqualTo(400)
+    }
+
+    @Test
     fun `validating data for a template the release lacks answers 404`() {
         val (tenantKey, key) = seedTenantAndKey()
         val draft = withMediator { CatalogApiPaths.version(tenantKey) }
