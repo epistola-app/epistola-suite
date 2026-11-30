@@ -136,9 +136,18 @@ element.
 - **A time inside a sentence** goes through `epistola-web/time :: in-sentence`, with the sentence
   resolved around a marker so its key stays a literal:
   `~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}`.
+  A sentence a handler builds is a `TimedText`: the `UiText`, with `TimedText.MARKER` as the time's
+  argument, and the time itself, together. The page writes it with
+  `~{epistola-web/time :: timed(${row.usage}, 'datetime')}`; `#text.of` refuses a text that carries the
+  marker, which would otherwise show it.
 - **A typed-in time** is read in the browser's zone: a form carries
-  `<input type="hidden" name="tz" data-browser-tz>`, which the script fills.
-- `ScreenTimeUsageTest` refuses `#temporals` in a template and a `DateTimeFormatter` pattern in UI code.
+  `<input type="hidden" name="tz" data-browser-tz>`, which the script fills, and the handler reads it
+  with `BrowserZone.of` (UTC when it names none).
+- `ScreenTimeUsageTest` refuses `#temporals`, `#dates` and `#calendars` in a template and a
+  `DateTimeFormatter` pattern in UI code. A moment passed to a message as an argument
+  (`#{key(${run.at})}`) would print unconverted, and no template guard can see its type; in tests the
+  message source refuses one (`ScreenTimeMessageArguments` in `modules/testing`), so the page fails
+  where it renders. `LocalTimeFormatsUiTest` holds every shape the script writes to the server's.
 
 ## Checking it
 
