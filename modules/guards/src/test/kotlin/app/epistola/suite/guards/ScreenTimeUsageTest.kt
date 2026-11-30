@@ -19,13 +19,13 @@ class ScreenTimeUsageTest {
     fun `no template formats a time itself`() {
         val violations = RepoSources.uiAssetFiles().filter { it.toString().endsWith(".html") }.flatMap { path ->
             RepoSources.stripHtmlComments(Files.readString(path)).lineSequence().withIndex()
-                .filter { "#temporals." in it.value }
+                .filter { line -> TEMPLATE_FORMATTERS.any { it in line.value } }
                 .map { "${RepoSources.relativize(path)}:${it.index + 1}: ${it.value.trim()}" }
                 .toList()
         }
         assertTrue(
             violations.isEmpty(),
-            "Templates formatting a time with #temporals (write it with ep:time=\"\${…}\" or ep:time-title, and ep:time-format; docs/ui-i18n.md):\n" +
+            "Templates formatting a time with #temporals, #dates or #calendars (write it with ep:time=\"\${…}\" or ep:time-title, and ep:time-format; docs/ui-i18n.md):\n" +
                 violations.joinToString("\n"),
         )
     }
@@ -49,6 +49,9 @@ class ScreenTimeUsageTest {
         !path.endsWith("/htmx/ScreenTime.kt")
 
     private companion object {
+        /** Thymeleaf's own ways to format a time, each in the server's zone. */
+        val TEMPLATE_FORMATTERS = listOf("#temporals.", "#dates.", "#calendars.")
+
         val PATTERN_FORMATTER = Regex("""DateTimeFormatter\s*\.\s*ofPattern\(""")
 
         /** UI files that may build a pattern formatter, each for something that is not a time on screen. */

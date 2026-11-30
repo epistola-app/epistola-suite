@@ -85,7 +85,7 @@
             <pre th:attr="data-testid=${testId}" th:text="${summary.request.toText()}">GET …</pre>
             <p class="text-muted" th:if="${summary.lastRunAt == null}" th:text="#{ep.version-check.sharing.not-run-yet}">Not run yet.</p>
             <p class="text-muted" th:if="${summary.lastRunAt != null}"
-               th:text="#{ep.version-check.sharing.last-run-result(${summary.lastRunAt},${summary.lastResult})}">Last run: …</p>
+               ><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.version-check.sharing.last-run-result('⁂',${summary.lastResult})}, ${summary.lastRunAt}, 'datetime')}">Last run: …</th:block></p>
             <th:block th:if="${summary.lastRequest != null and summary.lastRequest != summary.request}">
                 <p class="text-muted" th:text="#{ep.version-check.sharing.last-run-sent}">The last run sent:</p>
                 <pre th:text="${summary.lastRequest.toText()}">GET …</pre>

@@ -10,6 +10,7 @@ import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.i18n.Translator
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
+import java.time.LocalDate
 import java.util.Locale
 
 /**
@@ -40,6 +41,7 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
     private fun resolveArg(arg: Any?, translator: Translator, locale: Locale): Any? = when {
         arg is UiText -> arg.resolve(translator, locale)
         arg is UiList -> arg.items.joinToString(arg.separator) { it.resolve(translator, locale) }
+        arg is UiDay -> ScreenTime.of(arg.day, TimeFormat.DAY_MONTH, locale)!!.text
         arg is List<*> && arg.all { it is UiText } -> arg.joinToString(", ") { (it as UiText).resolve(translator, locale) }
         else -> arg
     }
@@ -83,11 +85,25 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
         /** [items] one after the other between [separator]s, as an argument of a [UiText]. */
         fun list(items: List<UiText>, separator: String): Any = UiList(items, separator)
 
+        /**
+         * [day] as an argument of a [UiText], spelled `d MMM yyyy` in the reader's language (`31 Jan 2027`).
+         * A day names no moment, so it reads the same in every time zone (ADR 0058); a moment in a
+         * sentence is a [TimedText].
+         */
+        fun day(day: LocalDate): Any = UiDay(day)
+
         private fun asText(item: Any): UiText = item as? UiText ?: verbatim(item.toString())
 
         const val UNTRANSLATED_OPEN = "⟦untranslated:"
         const val UNTRANSLATED_CLOSE = "⟧"
     }
+}
+
+/** A day as one argument of a [UiText] ([UiText.day]). */
+class UiDay internal constructor(val day: LocalDate) {
+    override fun equals(other: Any?): Boolean = other is UiDay && other.day == day
+
+    override fun hashCode(): Int = day.hashCode()
 }
 
 /** Texts to be resolved and joined with a separator, as one argument of a [UiText]. */

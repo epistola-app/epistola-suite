@@ -58,6 +58,25 @@ class UiTextTest {
     }
 
     @Test
+    fun `#text of refuses a text with a time in it, which shows only through the timed fragment`() {
+        val usage = UiText("ep.test.hello", TimedText.MARKER)
+        assertThatThrownBy { TextExpressions(translator, en).of(usage) }.hasMessageContaining("TimedText")
+        assertThatThrownBy { TextExpressions(translator, en).of(UiText("ep.test.hello", usage)) }.hasMessageContaining("TimedText")
+        assertThatThrownBy { TextExpressions(translator, en).of(TimedText(usage, null)) }.hasMessageContaining("timed")
+        // The fragment resolves the sentence with the marker in it, to split there.
+        assertThat(TextExpressions(translator, en).sentence(TimedText(usage, null))).isEqualTo("Hello ⁂")
+        // A person's own text that happens to hold the character is no marker.
+        assertThat(TextExpressions(translator, en).of(UiText("ep.test.hello", "a ⁂ b"))).isEqualTo("Hello a ⁂ b")
+    }
+
+    @Test
+    fun `a day in a sentence is spelled in the reader's language, the same in every zone`() {
+        val until = UiText("ep.test.hello", UiText.day(java.time.LocalDate.of(2027, 3, 1)))
+        assertThat(TextExpressions(translator, en).of(until)).isEqualTo("Hello 1 Mar 2027")
+        assertThat(TextExpressions(translator, nl).of(until)).isEqualTo("Hallo 1 mrt 2027")
+    }
+
+    @Test
     fun `#labels of uses the declared label, and falls back to the generated English`() {
         // Declared, with a Dutch label.
         assertThat(LocalizedLabels(translator, nl).of(Shown.IN_PROGRESS)).isEqualTo("Bezig")
