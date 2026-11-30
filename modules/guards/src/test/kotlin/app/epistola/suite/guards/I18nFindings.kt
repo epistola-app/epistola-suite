@@ -88,6 +88,25 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
         }
     }
 
+    /**
+     * Production files that hold a Translator (a constructor parameter or a property) and are not on
+     * [TRANSLATOR_EDGES]: a handler that holds one translates early, and its model should carry a UiText.
+     */
+    val translatorOutsideEdges: List<String> = RepoSources.mainKotlinFiles().map { RepoSources.relativize(it) to Files.readString(it) }
+        .filter { (path, source) -> HOLDS_TRANSLATOR.containsMatchIn(source) && TRANSLATOR_EDGES.keys.none { path.endsWith(it) } }
+        .map { it.first }
+
+    /** [TRANSLATOR_EDGES] entries whose file no longer holds a Translator: delete them, so the list only shrinks. */
+    val staleTranslatorEdges: List<String> = TRANSLATOR_EDGES.keys.filter { edge ->
+        RepoSources.mainKotlinFiles().none { file -> RepoSources.relativize(file).endsWith(edge) && HOLDS_TRANSLATOR.containsMatchIn(Files.readString(file)) }
+    }
+
+    /** "pageTitle" put in a model by production Kotlin: the browser tab's title is the page template's `title` fragment. */
+    val pageTitleInModel: List<String> = RepoSources.mainKotlinFiles().flatMap { file ->
+        Files.readAllLines(file).withIndex().filter { PAGE_TITLE_IN_MODEL.containsMatchIn(it.value) && !it.value.trimStart().startsWith("*") && !it.value.trimStart().startsWith("//") }
+            .map { "${RepoSources.relativize(file)}:${it.index + 1}" }
+    }
+
     /** A call with a key that is not a literal, outside the places that declare why. */
     val nonLiteralRefused: List<SourceSpot> = index.nonLiteralCalls.filter { call -> ALLOWED_NON_LITERAL.keys.none { call.file.endsWith(it) } }
 
@@ -134,6 +153,30 @@ internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String,
          * The calls that take a key which is not a literal where they are written, and why that is sound.
          * Each is the other half of a literal elsewhere, or a declared family.
          */
+        private val HOLDS_TRANSLATOR = Regex("""\b(val|var)\s+\w+\s*:\s*(?:[a-z][\w.]*\.)?Translator\b""")
+        private val PAGE_TITLE_IN_MODEL = Regex("""(^|[^A-Za-z])(\"pageTitle\"\s+to\b|put\(\"pageTitle\")""")
+
+        /**
+         * The files that may hold a Translator, and why: each translates at an edge, where the text leaves for
+         * something that cannot resolve a UiText (a JSON body a script shows, a header, a dialect, a log).
+         * A handler shows text through a UiText in its model and the template; this list can only shrink,
+         * because [staleTranslatorEdges] fails once an entry no longer needs it.
+         */
+        val TRANSLATOR_EDGES = mapOf(
+            "epistola/src/main/kotlin/app/epistola/suite/config/UiExceptionFilter.kt" to "answers a failed request in the person's language before any page or handler runs",
+            "epistola-core/src/main/kotlin/app/epistola/suite/i18n/ErrorTexts.kt" to "turns an ep.error.<code> into the message of a response or a UiText",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/TextDialect.kt" to "#text.of: the template's door to a UiText",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/LabelsDialect.kt" to "#labels: the template's door to an enum's label",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/nav/NavMenuAggregator.kt" to "resolves the nav keys when the menu is built for a request",
+            "epistola/src/main/kotlin/app/epistola/suite/forms/InteractiveFormHandler.kt" to "JSON problems the form script shows",
+            "epistola/src/main/kotlin/app/epistola/suite/handlers/FontHandler.kt" to "JSON error body the upload script shows",
+            "epistola/src/main/kotlin/app/epistola/suite/handlers/AssetHandler.kt" to "JSON error body the upload script shows",
+            "epistola/src/main/kotlin/app/epistola/suite/handlers/CatalogListHandler.kt" to "JSON error body the catalog scripts show",
+            "epistola/src/main/kotlin/app/epistola/suite/handlers/CatalogOrganiseHandler.kt" to "JSON message the organise script shows",
+            "epistola/src/main/kotlin/app/epistola/suite/handlers/CodeListHandler.kt" to "JSON error body the code list script shows",
+            "epistola-quality/src/main/kotlin/app/epistola/suite/quality/ui/QualityHandler.kt" to "JSON the editor's quality panel reads",
+        )
+
         val ALLOWED_NON_LITERAL = mapOf(
             "epistola-core/src/main/kotlin/app/epistola/suite/i18n/Translator.kt" to "the Translator's own signature and delegation",
             "epistola-core/src/main/kotlin/app/epistola/suite/i18n/ErrorTexts.kt" to "ep.error.<code>, a declared family",

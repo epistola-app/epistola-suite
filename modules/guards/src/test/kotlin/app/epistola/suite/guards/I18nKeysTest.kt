@@ -121,4 +121,22 @@ class I18nKeysTest {
         "Key names (shape ep.<bundle>.<area>.<purpose>: kebab-case, at most ${I18nFindings.MAX_SEGMENT_WORDS} words a segment, no trailing number, no repeated segment, at most ${I18nFindings.MAX_KEY_LENGTH} characters)",
         findings.keyNameProblems.map { (def, why) -> "${def.key} ($why) at ${def.file}:${def.line}" },
     )
+
+    @Test
+    fun `no handler puts a pageTitle in a model, the page template gives the tab its title`() = assertNone(
+        "Production Kotlin putting \"pageTitle\" in a model (write a title fragment in the page template: <title th:fragment=\"title\" th:text=\"#{…}\">)",
+        findings.pageTitleInModel,
+    )
+
+    @Test
+    fun `a Translator is held only by an edge class on the allow-list`() = assertNone(
+        "Files holding a Translator that are not on I18nFindings.TRANSLATOR_EDGES (put a UiText in the model and let the template resolve it; a JSON body a script shows is an edge, listed with its reason)",
+        findings.translatorOutsideEdges,
+    )
+
+    @Test
+    fun `no edge on the allow-list holds a Translator for nothing`() = assertNone(
+        "I18nFindings.TRANSLATOR_EDGES entries whose file no longer holds a Translator (delete them)",
+        findings.staleTranslatorEdges,
+    )
 }
