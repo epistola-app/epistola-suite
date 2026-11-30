@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
       The design system's badge vocabulary is `badge badge-<variant>` (modules/design-system/
@@ -27,7 +27,7 @@
       newest answer there is, not a current one. Shown beside the status, never instead of it.
     */-->
     <span th:fragment="outdated-badge(finding)" th:if="${finding.outdated}" class="badge badge-outline"
-          data-testid="quality-outdated" title="The template changed since this was checked">Outdated</span>
+          data-testid="quality-outdated" th:title="#{ep.quality.finding.outdated.title}" title="The template changed since this was checked" th:text="#{ep.quality.finding.outdated}">Outdated</span>
 
     <!--/* Which source reported it. Always neutral — a source is not a severity. */-->
     <span th:fragment="source-badge(sourceId)" class="badge badge-outline"

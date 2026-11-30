@@ -6,6 +6,13 @@ package app.epistola.suite.config
 
 import app.epistola.suite.catalog.CatalogReadOnlyException
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.htmx.UiLocaleResolver
+import app.epistola.suite.i18n.EpistolaMessageSource
+import app.epistola.suite.i18n.ErrorTexts
+import app.epistola.suite.i18n.Translator
+import app.epistola.suite.i18n.UiLocaleProperties
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
 import jakarta.servlet.FilterChain
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
@@ -20,10 +27,13 @@ import java.sql.SQLException
 @Tag("unit")
 class UiExceptionFilterTest {
     private val objectMapper = JsonMapper.builder().build()
-    private val filter = UiExceptionFilter(objectMapper)
+    private val uiLocales = UiLocaleProperties()
+    private val translator = Translator(EpistolaMessageSource(uiLocales), uiLocales)
+    private val filter = UiExceptionFilter(objectMapper, translator, ErrorTexts(translator), UiLocaleResolver(uiLocales))
 
-    private fun runWith(accept: String?, isHtmx: Boolean, ex: Exception): MockHttpServletResponse {
+    private fun runWith(accept: String?, isHtmx: Boolean, ex: Exception, acceptLanguage: String? = null): MockHttpServletResponse {
         val request = MockHttpServletRequest("POST", "/tenants/t/themes")
+        if (acceptLanguage != null) request.addHeader("Accept-Language", acceptLanguage)
         if (accept != null) request.addHeader("Accept", accept)
         if (isHtmx) request.addHeader("HX-Request", "true")
         val response = MockHttpServletResponse()
@@ -150,5 +160,46 @@ class UiExceptionFilterTest {
         assertThat(response.errorMessage)
             .isEqualTo("Catalog 'system' cannot be changed here.")
         assertThat(response.contentAsString).isEmpty()
+    }
+
+    private fun detail(response: MockHttpServletResponse): String = objectMapper.readTree(response.contentAsString).get("detail").asString()
+
+    @Test
+    fun `the unexpected-error message is Dutch for a Dutch browser and still hides the cause`() {
+        val response = runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, IllegalStateException("boom"), acceptLanguage = "nl")
+
+        assertThat(response.status).isEqualTo(500)
+        assertThat(detail(response)).isEqualTo("Er is een onverwachte fout opgetreden.").doesNotContain("boom")
+    }
+
+    @Test
+    fun `a coded validation error is translated with its arguments, and English elsewhere`() {
+        val error = ValidationException("key", "Theme ID 'admin' is reserved and cannot be used", ValidationCode.KEY_RESERVED, listOf("Theme", "admin"))
+
+        assertThat(detail(runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, error, acceptLanguage = "nl")))
+            .isEqualTo("De ID 'admin' is gereserveerd en kan niet worden gebruikt voor een Theme.")
+        assertThat(detail(runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, error, acceptLanguage = "en")))
+            .isEqualTo("Theme ID 'admin' is reserved and cannot be used")
+    }
+
+    @Test
+    fun `a generic validation error stays English in Dutch`() {
+        val error = ValidationException("name", "Give the work a name")
+
+        assertThat(detail(runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, error, acceptLanguage = "nl"))).isEqualTo("Give the work a name")
+    }
+
+    @Test
+    fun `a known error without a Dutch translation falls back to its English message`() {
+        val response = runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, CatalogReadOnlyException(CatalogKey("system")), acceptLanguage = "nl")
+
+        assertThat(detail(response)).isEqualTo("Catalog 'system' cannot be changed here.")
+    }
+
+    @Test
+    fun `a truncation is reported in Dutch for a Dutch browser`() {
+        val response = runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, false, RuntimeException("x", SQLException("too long", "22001")), acceptLanguage = "nl")
+
+        assertThat(detail(response)).isEqualTo("Een ingevoerde waarde is te lang.")
     }
 }

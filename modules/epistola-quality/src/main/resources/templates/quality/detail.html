@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
       Built from the house detail-page vocabulary (see stencils/detail.html): `ep-panel
@@ -11,7 +11,7 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${finding.ruleId},
             backLinkHref=@{/tenants/{tenantId}/catalogs/{catalog}/quality(tenantId=${tenantId},catalog=${finding.catalogAddress})},
-            backLinkLabel='Quality',
+            backLinkLabel=#{ep.quality.list.title},
             actions=~{::quality-detail-actions}
         )}"></div>
 
@@ -36,7 +36,7 @@
                         <p th:if="${finding.docsUrl != null}" style="margin: 0;">
                             <a th:href="${finding.docsUrl}" target="_blank" rel="noopener"
                                class="ep-row ep-gap-1" style="display: inline-flex; font-size: var(--ep-text-sm);">
-                                <span>Read about this rule</span>
+                                <span th:text="#{ep.quality.detail.docs}">Read about this rule</span>
                                 <th:block th:replace="~{epistola-web/icon :: icon(name='external-link', class='ep-icon ep-icon-sm')}" />
                             </a>
                         </p>
@@ -46,51 +46,51 @@
                 <!--/* Where it is. */-->
                 <div class="ep-panel detail-section">
                     <div class="detail-section-header">
-                        <h3>Subject</h3>
+                        <h3 th:text="#{ep.quality.detail.subject}">Subject</h3>
                     </div>
                     <div class="detail-section-body">
                         <dl class="description-list">
-                            <dt>Template</dt>
+                            <dt th:text="#{ep.quality.finding.template}">Template</dt>
                             <dd><code th:text="${finding.templateKey}">invoice</code></dd>
 
-                            <dt>Catalog</dt>
+                            <dt th:text="#{ep.quality.finding.catalog}">Catalog</dt>
                             <dd><span class="badge badge-outline" th:text="${finding.catalogKey}">default</span></dd>
 
-                            <dt th:if="${finding.variantKey != null}">Variant</dt>
+                            <dt th:if="${finding.variantKey != null}" th:text="#{ep.quality.finding.variant}">Variant</dt>
                             <dd th:if="${finding.variantKey != null}"><code th:text="${finding.variantKey}">default</code></dd>
 
-                            <dt>Rule</dt>
+                            <dt th:text="#{ep.quality.finding.rule}">Rule</dt>
                             <dd><code th:text="${finding.ruleId}">example.empty-text</code></dd>
 
                             <!--/* Shown only when a source localizes. The message above is already
                                    the rendered text; this is the key a future locale render uses.
                                    `metadata` is deliberately NOT here — it is operational, not for
                                    the reader. */-->
-                            <dt th:if="${finding.messageCode != null}">Message key</dt>
+                            <dt th:if="${finding.messageCode != null}" th:text="#{ep.quality.detail.message-key}">Message key</dt>
                             <dd th:if="${finding.messageCode != null}"><code th:text="${finding.messageCode}">quality.example.empty-text</code></dd>
 
                             <!--/* A list because one problem can genuinely span several elements;
                                    the editor panel marks each of them (Phase 2). */-->
-                            <dt>Elements</dt>
+                            <dt th:text="#{ep.quality.detail.elements}">Elements</dt>
                             <dd>
                                 <span th:if="${!#lists.isEmpty(finding.nodeIds)}" th:each="n : ${finding.nodeIds}"
                                       class="badge badge-outline" th:text="${n}"
                                       style="margin-right: var(--ep-space-1);">node-1</span>
-                                <span th:if="${#lists.isEmpty(finding.nodeIds)}" class="text-muted">
+                                <span th:if="${#lists.isEmpty(finding.nodeIds)}" class="text-muted" th:text="#{ep.quality.detail.elements.none}">
                                     Not about a particular element
                                 </span>
                             </dd>
 
-                            <dt th:if="${finding.path != null}">Data path</dt>
+                            <dt th:if="${finding.path != null}" th:text="#{ep.quality.detail.data-path}">Data path</dt>
                             <dd th:if="${finding.path != null}"><code th:text="${finding.path}">$.customer.name</code></dd>
 
-                            <dt>First seen</dt>
+                            <dt th:text="#{ep.quality.finding.first-seen}">First seen</dt>
                             <dd th:text="${#temporals.format(finding.firstSeenAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${finding.firstSeenAt}">2026-01-01</dd>
 
-                            <dt>Last seen</dt>
+                            <dt th:text="#{ep.quality.finding.last-seen}">Last seen</dt>
                             <dd th:text="${#temporals.format(finding.lastSeenAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${finding.lastSeenAt}">2026-01-01</dd>
 
-                            <dt th:if="${finding.resolvedAt != null}">Resolved</dt>
+                            <dt th:if="${finding.resolvedAt != null}" th:text="#{ep.quality.finding.resolved}">Resolved</dt>
                             <dd th:if="${finding.resolvedAt != null}"
                                 th:text="${#temporals.format(finding.resolvedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${finding.resolvedAt}">2026-01-01</dd>
                         </dl>
@@ -101,7 +101,7 @@
                        here — the ledger does not know what a rule's context means. */-->
                 <div th:if="${!finding.context.isEmpty()}" class="ep-panel detail-section">
                     <div class="detail-section-header">
-                        <h3>Evidence</h3>
+                        <h3 th:text="#{ep.quality.detail.evidence}">Evidence</h3>
                     </div>
                     <div class="detail-section-body">
                         <pre style="margin: 0; overflow-x: auto;"><code th:text="${finding.context.toString()}">{}</code></pre>
@@ -113,11 +113,12 @@
                        both. */-->
                 <div class="ep-panel detail-section">
                     <div class="detail-section-header">
-                        <h3>Disposition</h3>
+                        <h3 th:text="#{ep.quality.detail.disposition}">Disposition</h3>
                     </div>
                     <div class="detail-section-body">
                         <p th:if="${finding.reconciled && finding.effectiveStatus.name() == 'OPEN'}"
-                           class="text-muted" style="margin: 0 0 var(--ep-space-4) 0; font-size: var(--ep-text-sm);">
+                           class="text-muted" style="margin: 0 0 var(--ep-space-4) 0; font-size: var(--ep-text-sm);"
+                           th:text="#{ep.quality.detail.disposition.hint}">
                             Fix the problem and this closes itself on the next check. If it is a false
                             positive, or does not apply here, ignore it with a reason.
                         </p>
@@ -125,7 +126,7 @@
                         <div th:if="${finding.effectiveStatus.name() == 'IGNORED'}"
                              class="alert" data-testid="quality-ignore-reason"
                              style="margin: 0 0 var(--ep-space-4) 0;">
-                            <strong>Ignored.</strong>
+                            <strong th:text="#{ep.quality.detail.ignored}">Ignored.</strong>
                             <span th:text="${finding.ignoreReason}">Reason</span>
                         </div>
 
@@ -135,7 +136,7 @@
                                     data-testid="quality-ignore-open"
                                     data-open-dialog="quality-ignore-dialog">
                                 <th:block th:replace="~{epistola-web/icon :: icon(name='ban', class='ep-icon')}" />
-                                Ignore with a reason
+                                <span th:text="#{ep.quality.detail.ignore}">Ignore with a reason</span>
                             </button>
 
                             <form th:if="${finding.effectiveStatus.name() == 'IGNORED'}"
@@ -144,7 +145,7 @@
                                   hx-swap="innerHTML">
                                 <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="quality-unignore">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='undo-2', class='ep-icon')}" />
-                                    Stop ignoring
+                                    <span th:text="#{ep.quality.detail.unignore}">Stop ignoring</span>
                                 </button>
                             </form>
 
@@ -158,11 +159,11 @@
                                 <button type="button" class="ep-btn ep-btn-primary ep-btn-sm"
                                         data-testid="quality-resolve"
                                         th:data-confirm-submit="'resolve-form-' + ${finding.key}"
-                                        data-confirm-submit-title="Resolve finding"
-                                        data-confirm-submit-message="Mark this finding as resolved?"
-                                        data-confirm-submit-label="Resolve">
+                                        th:data-confirm-submit-title="#{ep.quality.detail.resolve.title}"
+                                        th:data-confirm-submit-message="#{ep.quality.detail.resolve.message}"
+                                        th:data-confirm-submit-label="#{ep.quality.detail.resolve.confirm}">
                                     <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon')}" />
-                                    Mark resolved
+                                    <span th:text="#{ep.quality.detail.resolve}">Mark resolved</span>
                                 </button>
                             </form>
                         </div>
@@ -173,12 +174,12 @@
                     <th:block th:fragment="comments-section">
                         <div class="ep-panel detail-section">
                             <div class="detail-section-header">
-                                <h3>Discussion</h3>
+                                <h3 th:text="#{ep.quality.detail.discussion}">Discussion</h3>
                             </div>
                             <div class="detail-section-body">
                                 <div th:if="${#lists.isEmpty(comments)}" class="empty-state"
                                      data-testid="quality-no-comments" style="padding: var(--ep-space-4);">
-                                    <div class="empty-state-description">No comments yet.</div>
+                                    <div class="empty-state-description" th:text="#{ep.quality.detail.comments.none}">No comments yet.</div>
                                 </div>
 
                                 <div th:if="${!#lists.isEmpty(comments)}" class="ep-stack ep-gap-4"
@@ -201,11 +202,11 @@
                                     <div class="form-group">
                                         <textarea maxlength="4000" name="body" class="ep-textarea" rows="3"
                                                   data-testid="quality-comment-body"
-                                                  placeholder="Add a comment..." required></textarea>
+                                                  th:placeholder="#{ep.quality.detail.comment.placeholder}" placeholder="Add a comment..." required></textarea>
                                     </div>
                                     <div class="form-actions">
                                         <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm"
-                                                data-testid="quality-comment-submit">Comment</button>
+                                                data-testid="quality-comment-submit" th:text="#{ep.quality.detail.comment.submit}">Comment</button>
                                     </div>
                                 </form>
                             </div>
@@ -237,20 +238,20 @@
            data-testid="quality-open-editor"
            th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/editor(tenantId=${tenantId},catalogId=${finding.catalogAddress},id=${finding.templateKey},variantId=${finding.variantKey})}">
             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil', class='ep-icon')}" />
-            Open in editor
+            <span th:text="#{ep.quality.detail.open-editor}">Open in editor</span>
         </a>
         <a class="ep-btn ep-btn-outline"
            data-testid="quality-open-template"
            th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}(tenantId=${tenantId},catalogId=${finding.catalogAddress},id=${finding.templateKey})}">
             <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon')}" />
-            View template
+            <span th:text="#{ep.quality.detail.view-template}">View template</span>
         </a>
     </th:block>
 
     <th:block th:fragment="ignore-form">
         <div class="ep-dialog-header">
-            <h2>Ignore this finding</h2>
-            <button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" data-close-dialog aria-label="Close">
+            <h2 th:text="#{ep.quality.detail.ignore.title}">Ignore this finding</h2>
+            <button type="button" class="ep-btn ep-btn-ghost ep-btn-icon" data-close-dialog th:aria-label="#{ep.common.close}" aria-label="Close">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='x', class='ep-icon')}" />
             </button>
         </div>
@@ -259,16 +260,17 @@
               hx-target="#quality-finding-content"
               hx-swap="innerHTML">
             <div class="ep-dialog-body">
-                <p class="text-muted" style="margin: 0 0 var(--ep-space-4) 0; font-size: var(--ep-text-sm);">
+                <p class="text-muted" style="margin: 0 0 var(--ep-space-4) 0; font-size: var(--ep-text-sm);"
+                   th:text="#{ep.quality.detail.ignore.explanation}">
                     The ignore rides this finding's fingerprint, so it carries across publishes —
                     and lifts by itself if the problem materially changes.
                 </p>
 
                 <div class="form-group" th:classappend="${errors != null && errors['reason'] != null} ? 'error' : ''">
-                    <label class="ep-label" for="ignore-reason">Reason</label>
+                    <label class="ep-label" for="ignore-reason" th:text="#{ep.quality.detail.ignore.reason}">Reason</label>
                     <textarea maxlength="1000" id="ignore-reason" name="reason" class="ep-textarea" rows="3"
                               data-testid="quality-ignore-reason-input"
-                              placeholder="Why does this not apply?" required
+                              th:placeholder="#{ep.quality.detail.ignore.placeholder}" placeholder="Why does this not apply?" required
                               th:text="${formData != null} ? ${formData['reason']} : ''"></textarea>
                     <span class="form-error" th:if="${errors != null && errors['reason'] != null}"
                           data-testid="quality-ignore-error" th:text="${errors['reason']}">Required</span>
@@ -276,8 +278,8 @@
             </div>
 
             <div class="ep-dialog-footer">
-                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog>Cancel</button>
-                <button type="submit" class="ep-btn ep-btn-primary" data-testid="quality-ignore-submit">Ignore</button>
+                <button type="button" class="ep-btn ep-btn-outline" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-primary" data-testid="quality-ignore-submit" th:text="#{ep.quality.detail.ignore.submit}">Ignore</button>
             </div>
         </form>
     </th:block>

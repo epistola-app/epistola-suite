@@ -23,7 +23,7 @@ class QualityNavContributor : NavContributor {
         if (!context.hasPermission(Permission.INTEGRATIONS_MANAGE)) return emptyList()
         if (ResolveAvailableFeatures(context.tenantKey).query()[KnownFeatures.QUALITY] != true) return emptyList()
         return listOf(
-            NavItem("settings", "quality-settings", "Quality", "quality/settings", order = 25, stage = KnownFeatures.stageOf(KnownFeatures.QUALITY)),
+            NavItem("settings", "quality-settings", "ep.quality.nav.settings", "quality/settings", order = 25, stage = KnownFeatures.stageOf(KnownFeatures.QUALITY)),
         )
     }
 }

@@ -13,12 +13,12 @@
          th:with="ws=${workspace}, scope=${workspace?.catalog}">
         <div class="ws-bar-left">
             <button th:if="${ws != null}" sec:authorize="isAuthenticated()" type="button"
-                    class="app-nav-hamburger" aria-label="Show navigation" aria-expanded="false" aria-controls="ws-nav">
+                    class="app-nav-hamburger" th:aria-label="#{ep.app.shell.show-navigation}" aria-label="Show navigation" aria-expanded="false" aria-controls="ws-nav">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='menu', class='ep-icon')}" />
             </button>
             <a th:href="${ws != null} ? @{${ws.homeHref}} : @{/}" class="app-nav-logo"
-               th:title="${ws != null} ? 'Home of ' + ${ws.tenantName} : 'Epistola home'"
-               th:aria-label="${ws != null} ? 'Epistola — home of ' + ${ws.tenantName} : 'Epistola home'">
+               th:title="${ws != null} ? #{ep.app.shell.home-of(${ws.tenantName})} : #{ep.app.shell.home}"
+               th:aria-label="${ws != null} ? #{ep.app.shell.logo-label(${ws.tenantName})} : #{ep.app.shell.home}">
                 <img id="ws-logo" hx-preserve="true" class="app-nav-logo-mark" th:src="@{/design-system/epistola-logo.svg}" alt="" />
                 <span class="app-nav-logo-wordmark">Epistola</span>
             </a>
@@ -26,25 +26,25 @@
 
         <!--/* A platform page has no workspace: the bar says Platform and the page, with the
                platform pages in a menu, and the account menu. */-->
-        <div th:if="${ws == null and platformPage != null}" class="ws-crumbs" role="navigation" aria-label="Where you are">
+        <div th:if="${ws == null and platformPage != null}" class="ws-crumbs" role="navigation" th:aria-label="#{ep.app.shell.where-you-are}" aria-label="Where you are">
             <th:block th:if="${auth.has('TENANT_MANAGER') or auth.has('INSTALLATION_ADMINISTRATOR') or auth.has('PLATFORM_OBSERVER') or auth.has('SUPPORT_DESK')}">
                 <div class="app-nav-dropdown ws-menu">
                     <button type="button" class="app-nav-dropdown-trigger ws-crumb" id="ws-platform-trigger"
                             aria-expanded="false" aria-haspopup="true" aria-controls="ws-platform-menu"
                             data-testid="ws-crumb-platform">
-                        <span>Platform</span>
+                        <span th:text="#{ep.app.shell.platform}">Platform</span>
                         <th:block th:replace="~{epistola-web/icon :: icon(name='chevron-down', class='ep-icon ep-icon-sm app-nav-chevron')}" />
                     </button>
                     <div class="app-nav-dropdown-menu ws-menu-panel" id="ws-platform-menu" role="menu"
-                         aria-label="Platform pages" data-testid="ws-platform-menu">
-                        <a th:href="@{/}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Tenants</a>
+                         th:aria-label="#{ep.app.shell.platform-pages}" aria-label="Platform pages" data-testid="ws-platform-menu">
+                        <a th:href="@{/}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.tenants}">Tenants</a>
                         <th:block th:if="${auth.has('INSTALLATION_ADMINISTRATOR')}">
-                            <a th:href="@{/platform/banner}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Site banner</a>
-                            <a th:href="@{/platform/sharing}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Shared with Epistola</a>
-                            <a th:href="@{/platform/support}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Support connections</a>
+                            <a th:href="@{/platform/banner}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.site-banner}">Site banner</a>
+                            <a th:href="@{/platform/sharing}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.sharing}">Shared with Epistola</a>
+                            <a th:href="@{/platform/support}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.support-connections}">Support connections</a>
                         </th:block>
-                        <a th:if="${auth.has('INSTALLATION_ADMINISTRATOR') or auth.has('PLATFORM_OBSERVER')}" th:href="@{/platform/cluster}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" data-testid="ws-platform-cluster">Cluster</a>
-                        <a th:if="${auth.has('SUPPORT_DESK')}" th:href="@{/platform/support-requests}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" data-testid="ws-platform-support-requests">Support requests</a>
+                        <a th:if="${auth.has('INSTALLATION_ADMINISTRATOR') or auth.has('PLATFORM_OBSERVER')}" th:href="@{/platform/cluster}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" data-testid="ws-platform-cluster" th:text="#{ep.app.shell.cluster}">Cluster</a>
+                        <a th:if="${auth.has('SUPPORT_DESK')}" th:href="@{/platform/support-requests}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" data-testid="ws-platform-support-requests" th:text="#{ep.app.shell.support-requests}">Support requests</a>
                     </div>
                 </div>
                 <span class="ws-crumb-sep" aria-hidden="true">/</span>
@@ -52,7 +52,7 @@
             <span class="ws-crumb ws-crumb-here" th:text="${platformPage}" data-testid="ws-crumb-platform-page">Tenants</span>
         </div>
 
-        <div th:if="${ws != null}" class="ws-crumbs" role="navigation" aria-label="Where you are">
+        <div th:if="${ws != null}" class="ws-crumbs" role="navigation" th:aria-label="#{ep.app.shell.where-you-are}" aria-label="Where you are">
             <a class="ws-crumb" th:href="@{${ws.homeHref}}" data-testid="ws-crumb-tenant" th:text="${ws.tenantName}">Acme</a>
 
             <th:block th:if="${scope != null}">
@@ -66,7 +66,7 @@
                     </button>
                     <div class="app-nav-dropdown-menu ws-menu-panel" role="menu" data-testid="ws-catalog-menu">
                         <th:block th:unless="${ws.editableCatalogs.isEmpty()}">
-                            <div class="ws-menu-label">You can change</div>
+                            <div class="ws-menu-label" th:text="#{ep.app.shell.can-change}">You can change</div>
                             <a th:each="c : ${ws.editableCatalogs}" th:href="@{${c.href}}" class="app-nav-dropdown-item ws-menu-item"
                                role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}">
                                 <span th:text="${c.name}">Letters</span>
@@ -74,7 +74,7 @@
                             </a>
                         </th:block>
                         <th:block th:unless="${ws.readOnlyCatalogs.isEmpty()}">
-                            <div class="ws-menu-label">Read-only here</div>
+                            <div class="ws-menu-label" th:text="#{ep.app.shell.read-only-here}">Read-only here</div>
                             <a th:each="c : ${ws.readOnlyCatalogs}" th:href="@{${c.href}}" class="app-nav-dropdown-item ws-menu-item"
                                role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}" th:title="${c.readOnlyLabel}">
                                 <span th:text="${c.name}">Epistola Demo</span>
@@ -82,7 +82,7 @@
                             </a>
                         </th:block>
                         <div class="ws-menu-sep"></div>
-                        <a th:href="@{/tenants/{t}/catalogs(t=${ws.tenantKey})}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">All catalogs</a>
+                        <a th:href="@{/tenants/{t}/catalogs(t=${ws.tenantKey})}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.all-catalogs}">All catalogs</a>
                     </div>
                 </div>
 
@@ -111,8 +111,8 @@
                                     th:hx-get="@{/tenants/{t}/catalogs/{c}/drafts/new(t=${scope.bar.tenantKey},c=${scope.bar.segment.address})}"
                                     hx-target="#ws-dialog-mount" hx-swap="innerHTML">
                                 <span class="ws-menu-text">
-                                    <span>Start parallel work…</span>
-                                    <span class="ws-menu-detail">A large change, kept apart until it is ready</span>
+                                    <span th:text="#{ep.app.shell.parallel.start}">Start parallel work…</span>
+                                    <span class="ws-menu-detail" th:text="#{ep.app.shell.parallel.detail}">A large change, kept apart until it is ready</span>
                                 </span>
                             </button>
                         </th:block>
@@ -123,13 +123,13 @@
                                     th:hx-get="@{/tenants/{t}/catalogs/{c}/follow(t=${scope.bar.tenantKey},c=${scope.bar.segmentValue})}"
                                     hx-target="#ws-dialog-mount" hx-swap="innerHTML">
                                 <span class="ws-menu-text">
-                                    <span>Try it on an environment…</span>
-                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText ?: 'Documents there use it as it is changed'}">Documents there use it as it is changed</span>
+                                    <span th:text="#{ep.app.shell.follow.start}">Try it on an environment…</span>
+                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText} ?: #{ep.app.shell.follow.detail}">Documents there use it as it is changed</span>
                                 </span>
                             </button>
                         </th:block>
                         <div class="ws-menu-sep"></div>
-                        <a th:href="@{${scope.versionsHref}}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Published releases</a>
+                        <a th:href="@{${scope.versionsHref}}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.published-releases}">Published releases</a>
                     </div>
                 </div>
             </th:block>
@@ -155,28 +155,30 @@
             </a>
 
             <!--/* Help: how Epistola works and where things are, from every page of a tenant. */-->
-            <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="ws-crumb ws-help" title="Help" aria-label="Help"
+            <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="ws-crumb ws-help" th:title="#{ep.app.shell.help}" th:aria-label="#{ep.app.shell.help}" title="Help" aria-label="Help"
                th:attr="aria-current=${ws.section == 'Help'} ? 'page' : null" data-testid="ws-help">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='circle-help', class='ep-icon ep-icon-sm')}" />
-                <span>Help</span>
+                <span th:text="#{ep.app.shell.help}">Help</span>
             </a>
 
             <div class="app-nav-dropdown ws-menu ws-account" sec:authorize="isAuthenticated()">
                 <button type="button" class="app-nav-dropdown-trigger ws-crumb" data-testid="ws-account"
-                        aria-expanded="false" aria-haspopup="true" aria-label="Your account">
+                        aria-expanded="false" aria-haspopup="true" th:aria-label="#{ep.app.shell.account}" aria-label="Your account">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='user', class='ep-icon ep-icon-sm')}" />
                     <span class="ws-account-name" th:text="${currentUserDisplayName}">user</span>
                     <th:block th:replace="~{epistola-web/icon :: icon(name='chevron-down', class='ep-icon ep-icon-sm app-nav-chevron')}" />
                 </button>
                 <div class="app-nav-dropdown-menu ws-menu-panel ws-menu-right" role="menu">
-                    <a th:href="@{/profile}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Profile</a>
-                    <a th:href="@{/}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Switch tenant</a>
-                    <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Help</a>
-                    <a th:href="@{/api-docs}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" hx-boost="false" target="_blank" rel="noopener">API docs</a>
+                    <a th:href="@{/profile}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.profile}">Profile</a>
+                    <a th:href="@{/}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.switch-tenant}">Switch tenant</a>
+                    <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.help}">Help</a>
+                    <a th:href="@{/api-docs}" class="app-nav-dropdown-item ws-menu-item" role="menuitem" hx-boost="false" target="_blank" rel="noopener" th:text="#{ep.app.shell.api-docs}">API docs</a>
+                    <!--/* The language switch (ADR 0057): hidden when the installation offers one language. */-->
+                    <th:block th:replace="~{fragments/language-switch :: menu}" />
                     <div class="ws-menu-sep"></div>
                     <!--/* Not boosted: logging out may end at the identity provider, which HTMX cannot follow (LogoutNotBoostedTest). */-->
                     <form th:action="@{/logout}" method="post" class="ws-menu-form" hx-boost="false">
-                        <button type="submit" class="app-nav-dropdown-item ws-menu-item" role="menuitem">Log out</button>
+                        <button type="submit" class="app-nav-dropdown-item ws-menu-item" role="menuitem" th:text="#{ep.app.shell.log-out}">Log out</button>
                     </form>
                 </div>
             </div>
@@ -196,7 +198,7 @@
                 <a th:each="item : ${section}" th:href="@{${item.href}}" class="ws-nav-item"
                    th:classappend="${item.active} ? 'active' : ''" th:attr="data-testid=${'ws-nav-' + item.key},aria-current=${item.active} ? 'page' : null">
                     <th:block th:replace="~{epistola-web/icon :: icon(name=${item.icon}, class='ep-icon ep-icon-sm')}" />
-                    <span class="ws-nav-item-label" th:text="${item.label}">Templates</span>
+                    <span class="ws-nav-item-label" th:text="${#text.of(item.label)}">Templates</span>
                 </a>
             </div>
         </th:block>
@@ -206,7 +208,7 @@
             <div class="ws-nav-group">
                 <a th:href="@{${ws.homeHref}}" class="ws-nav-item" data-testid="ws-nav-home"
                    th:classappend="${ws.atHome} ? 'active' : ''" th:attr="aria-current=${ws.atHome} ? 'page' : null">
-                    <span>Home</span>
+                    <span th:text="#{ep.app.shell.home-link}">Home</span>
                 </a>
             </div>
             <div th:each="group : ${navGroups}" class="ws-nav-group" th:attr="data-testid=${group.testId}">
@@ -217,8 +219,8 @@
                        th:title="${c.readOnlyLabel}">
                         <span class="ws-nav-item-label" th:text="${c.name}">Letters</span>
                         <span th:unless="${c.editable}" class="ws-nav-note"
-                              th:title="${c.readOnlyLabel != null ? 'Read-only — ' + c.readOnlyLabel : 'Read-only'}"
-                              th:attr="aria-label=${c.readOnlyLabel != null ? 'Read-only: ' + c.readOnlyLabel : 'Read-only'}" role="img">
+                              th:title="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-because(${c.readOnlyLabel})} : #{ep.app.shell.read-only}"
+                              th:aria-label="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-reason(${c.readOnlyLabel})} : #{ep.app.shell.read-only}" role="img">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil-off', class='ep-icon ep-icon-sm')}" />
                         </span>
                     </a>
@@ -227,7 +229,7 @@
                    class="ws-nav-item" th:classappend="${item.active} ? 'active' : ''"
                    th:attr="data-testid=${'nav-item-' + item.sectionKey},aria-current=${item.active} ? 'page' : null">
                     <span class="ws-nav-item-label" th:text="${item.label}">Environments</span>
-                    <span th:if="${item.stage.badgeClass != null}" th:class="${'badge ' + item.stage.badgeClass}" th:text="${item.stage.label}">Beta</span>
+                    <span th:if="${item.stage.badgeClass != null}" th:class="${'badge ' + item.stage.badgeClass}" th:text="${#labels.of(item.stage)}">Beta</span>
                     <!-- A count beside the label, so something waiting is visible from any page. -->
                     <span th:if="${item.indicator != null}" th:class="${'badge ws-nav-count ' + item.indicator.badgeClass}"
                           th:title="${item.indicator.label}"
@@ -242,11 +244,11 @@
     <div th:fragment="side-strip" th:with="bar=${workspace.catalog.bar}" class="ws-side-strip" role="status"
          data-testid="catalog-parallel-banner" th:attr="data-catalog=${bar.catalogKey},data-draft=${bar.chosen.versionId}">
         <span>
-            <span th:text="'You are changing ' + ${bar.chosen.label} + ', parallel work kept apart from the next release.'">You are changing Redesign 2027.</span>
+            <span th:text="#{ep.app.shell.side-strip(${bar.chosen.label})}">You are changing Redesign 2027.</span>
             <strong th:if="${bar.followedByText != null}" data-testid="catalog-parallel-followed" th:text="${bar.followedByText} + '.'">Test follows it.</strong>
         </span>
         <span class="ep-row" style="gap: var(--ep-space-2);">
-            <a class="ep-btn ep-btn-outline ep-btn-sm" th:href="@{${bar.workHref}}" data-testid="catalog-parallel-back">Back to the next release</a>
+            <a class="ep-btn ep-btn-outline ep-btn-sm" th:href="@{${bar.workHref}}" data-testid="catalog-parallel-back" th:text="#{ep.app.shell.back-to-next}">Back to the next release</a>
         </span>
     </div>
 </body>

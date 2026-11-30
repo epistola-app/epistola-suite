@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Quality settings',
-            pageDescription='Which systems check the language of the templates in this tenant. A system that sends text outside this application checks only once you switch it on.',
+            pageTitle=#{ep.quality.settings.title},
+            pageDescription=#{ep.quality.settings.description},
             stage=${stage}
         )}"></div>
 
         <div class="alert alert-success" th:if="${param.saved}" data-testid="alert-success">
-            Quality settings saved.
+            <th:block th:text="#{ep.quality.settings.saved}">Quality settings saved.</th:block>
         </div>
 
         <div class="card">
@@ -20,7 +20,7 @@
                         <div class="feature-toggle-info">
                             <div class="feature-toggle-name" th:text="${provider.name}">LanguageTool</div>
                             <div class="feature-toggle-description" th:text="${provider.destination}">Where text goes.</div>
-                            <div class="feature-toggle-description" th:text="${'Runs ' + provider.runsOn + '.'}">Runs after a save.</div>
+                            <div class="feature-toggle-description" th:text="${provider.runsOn}">Runs after a save.</div>
                             <div class="feature-toggle-description" th:if="${provider.note != null}"
                                  data-testid="quality-provider-note" th:text="${provider.note}">Always on.</div>
                         </div>
@@ -31,8 +31,8 @@
                     </div>
 
                     <div class="form-actions" th:if="${hasSwitches}">
-                        <button type="submit" class="ep-btn ep-btn-primary">Save settings</button>
-                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline">Cancel</a>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.quality.settings.save}">Save settings</button>
+                        <a th:href="@{/tenants/{tenantId}(tenantId=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>

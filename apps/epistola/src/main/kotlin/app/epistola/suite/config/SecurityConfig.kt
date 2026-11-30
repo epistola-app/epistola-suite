@@ -208,6 +208,8 @@ class SecurityConfig(
                     // separate port in prod — so they never reach this chain.
                     .requestMatchers("/livez", "/readyz").permitAll()
                     .requestMatchers("/login", "/login-popup-success", "/error", "/errors/**").permitAll()
+                    // The language switch is on the login page too (ADR 0057).
+                    .requestMatchers(org.springframework.http.HttpMethod.POST, "/ui/locale").permitAll()
                     .requestMatchers("/css/**", "/js/**", "/fonts/**", "/images/**", "/design-system/**", "/favicon.ico").permitAll()
                     // The editor's static bundles: code only, no data. The interactive generation form,
                     // reachable without signing in, loads one (InteractiveFormSecurityConfig).

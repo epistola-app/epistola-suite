@@ -5,6 +5,7 @@
 package app.epistola.suite.features
 
 import app.epistola.suite.common.ids.FeatureKey
+import app.epistola.suite.i18n.ShownOnScreen
 
 object KnownFeatures {
     val SUPPORT_REQUESTS = FeatureKey.of("support-requests")
@@ -72,6 +73,7 @@ object KnownFeatures {
      * `modules/design-system/components.css` — `FeatureStageTest` guards that the enum and CSS agree
      * so a new stage can't ship as an unstyled badge.
      */
+    @ShownOnScreen
     enum class FeatureStage(val label: String?, val badgeClass: String?) {
         STABLE(null, null),
         BETA("Beta", "badge-beta"),

@@ -12,6 +12,7 @@ import app.epistola.suite.htmx.nav.NavContributor
 import app.epistola.suite.htmx.nav.NavGroup
 import app.epistola.suite.htmx.nav.NavIndicator
 import app.epistola.suite.htmx.nav.NavItem
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import org.springframework.stereotype.Component
@@ -27,56 +28,58 @@ import org.springframework.stereotype.Component
  * Support-tier groups and items are contributed by the support modules.
  */
 @Component
-class CoreNavContributor : NavContributor {
+class CoreNavContributor(
+    private val translator: Translator,
+) : NavContributor {
 
     override fun groups(context: UiRequestContext): List<NavGroup> = listOf(
-        NavGroup(key = "authoring", label = "Catalogs", order = 10, testId = "nav-group-catalogs"),
-        NavGroup(key = "documents", label = "Documents", order = 20, testId = "nav-group-documents"),
-        NavGroup(key = "operations", label = "Operations", order = 30, testId = "nav-group-operations"),
-        NavGroup(key = "settings", label = "Settings", order = 90, testId = "nav-group-settings"),
+        NavGroup(key = "authoring", label = "ep.app.nav.group.catalogs", order = 10, testId = "nav-group-catalogs"),
+        NavGroup(key = "documents", label = "ep.app.nav.group.documents", order = 20, testId = "nav-group-documents"),
+        NavGroup(key = "operations", label = "ep.app.nav.group.operations", order = 30, testId = "nav-group-operations"),
+        NavGroup(key = "settings", label = "ep.app.nav.group.settings", order = 90, testId = "nav-group-settings"),
     )
 
     override fun items(context: UiRequestContext): List<NavItem> = buildList {
         // Catalogs: the shell lists each catalog above these.
         if (context.hasPermission(Permission.CATALOG_VIEW)) {
-            add(NavItem("authoring", "catalogs", "All catalogs", "catalogs", 40, indicator = catalogUpdates(context)))
+            add(NavItem("authoring", "catalogs", "ep.app.nav.catalogs", "catalogs", 40, indicator = catalogUpdates(context)))
         }
 
         // Documents: where applications get them, and what was made.
-        add(NavItem("documents", "environments", "Environments", "environments", 10))
+        add(NavItem("documents", "environments", "ep.app.nav.environments", "environments", 10))
         if (context.hasPermission(Permission.DOCUMENT_VIEW)) {
-            add(NavItem("documents", "generation-history", "Generation", "generation-history", 20))
+            add(NavItem("documents", "generation-history", "ep.app.nav.generation", "generation-history", 20))
         }
         // An operational tool (ADR 0048): reading runs is diagnostics, starting one is managing them.
         if (context.hasPermission(Permission.DIAGNOSTICS_VIEW)) {
-            add(NavItem("documents", "load-tests", "Load tests", "load-tests", 30))
+            add(NavItem("documents", "load-tests", "ep.app.nav.load-tests", "load-tests", 30))
         }
 
         // Operations — per-item permissions
         if (context.hasPermission(Permission.DIAGNOSTICS_VIEW)) {
-            add(NavItem("operations", "consumers", "Consumers", "consumers", 30))
-            add(NavItem("operations", "logs", "Logs", "logs", 45))
+            add(NavItem("operations", "consumers", "ep.app.nav.consumers", "consumers", 30))
+            add(NavItem("operations", "logs", "ep.app.nav.logs", "logs", 45))
         }
         // The Audit item is contributed by the epistola-audit module's AuditNavContributor.
         if (context.hasPermission(Permission.CREDENTIALS_MANAGE)) {
-            add(NavItem("operations", "applications", "Applications", "applications", 40))
+            add(NavItem("operations", "applications", "ep.app.nav.applications", "applications", 40))
         }
 
         // Settings — managers only
         if (context.hasPermission(Permission.TENANT_SETTINGS)) {
-            add(NavItem("settings", "features", "Features", "features", 10))
-            add(NavItem("settings", "defaults", "Defaults", "defaults", 20))
+            add(NavItem("settings", "features", "ep.app.nav.features", "features", 10))
+            add(NavItem("settings", "defaults", "ep.app.nav.defaults", "defaults", 20))
         }
         // Settings that send tenant data out are their own permission (ADR 0048).
         if (context.hasPermission(Permission.INTEGRATIONS_MANAGE)) {
             // The tenant's connections to authorities, and the namespaces each grants it (ADR 0034).
-            add(NavItem("settings", "authorities", "Authorities & namespaces", "authorities", 25))
+            add(NavItem("settings", "authorities", "ep.app.nav.authorities", "authorities", 25))
             if (ResolveCatalogPublishingAvailability(context.tenantKey).query()) {
                 add(
                     NavItem(
                         "settings",
                         "exchange",
-                        "Exchange",
+                        "ep.app.nav.exchange",
                         "exchange",
                         30,
                         stage = KnownFeatures.stageOf(KnownFeatures.CATALOG_PUBLISHING),
@@ -98,7 +101,7 @@ class CoreNavContributor : NavContributor {
         if (waiting <= 0) return null
         return NavIndicator(
             count = waiting,
-            label = if (waiting == 1) "1 catalog has an update available" else "$waiting catalogs have updates available",
+            label = translator.t("ep.app.nav.catalogs-updates", waiting),
         )
     }
 }

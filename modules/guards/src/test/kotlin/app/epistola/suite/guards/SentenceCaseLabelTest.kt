@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
  * Headings, buttons, table headers, labels and dialog titles are in sentence case: "New template",
  * not "New Template". The UI had both side by side ("Create New Tenant" above "Getting started").
  * A capital after the first word is allowed for a proper noun or an acronym ([PROPER]) and for a
- * value the template fills in.
+ * value the template fills in. A label named by a message key is checked in its English text.
  */
 class SentenceCaseLabelTest {
 
@@ -22,9 +22,20 @@ class SentenceCaseLabelTest {
             Regex("""<(h[1-4]|button|th|label)\b[^>]*>([^<]*)<"""),
             Regex("""\b(pageTitle|title|dialogTitle)='([^'$]+)'"""),
         )
+        // A converted template names its text by key (`th:text="#{ep.x}"`, `pageTitle=#{ep.x}`): the check
+        // reads the English message from the bundle, so converting a template does not switch it off.
+        val keyedLabelText = listOf(
+            Regex("""<(h[1-4]|button|th|label)\b[^>]*\bth:text="#\{([^}(]+)"""),
+            Regex("""\b(pageTitle|title|dialogTitle)=#\{([^}(]+)"""),
+        )
+        val english = RepoSources.i18nBundleFiles().filter { !it.fileName.toString().contains("_") }
+            .flatMap { I18nIndex.readBundle(it) }.associate { it.key to it.value }
         val violations = RepoSources.uiAssetFiles().filter { it.toString().endsWith(".html") }.flatMap { path ->
             val html = RepoSources.stripHtmlComments(Files.readString(path))
-            labelText.flatMap { pattern -> pattern.findAll(html).map { it.groupValues[2].trim() } }
+            (
+                labelText.flatMap { pattern -> pattern.findAll(html).map { it.groupValues[2].trim() } } +
+                    keyedLabelText.flatMap { pattern -> pattern.findAll(html).mapNotNull { english[it.groupValues[2].trim()] } }
+                )
                 .filter { titleCased(it) }
                 .map { "${RepoSources.relativize(path)}: \"$it\"" }
         }.distinct()

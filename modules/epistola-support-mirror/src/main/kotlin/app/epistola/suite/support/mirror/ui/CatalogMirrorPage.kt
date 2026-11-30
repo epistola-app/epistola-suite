@@ -51,7 +51,7 @@ class CatalogMirrorNavContributor(
 ) : NavContributor {
     override fun items(context: UiRequestContext): List<NavItem> {
         if (!supportProperties.enabled || !context.hasPermission(Permission.INTEGRATIONS_MANAGE)) return emptyList()
-        return listOf(NavItem(SupportNavContributor.GROUP_KEY, SECTION, "Catalog mirror", "support/mirror", order = 20))
+        return listOf(NavItem(SupportNavContributor.GROUP_KEY, SECTION, "ep.support-mirror.nav.mirror", "support/mirror", order = 20))
     }
 
     companion object {

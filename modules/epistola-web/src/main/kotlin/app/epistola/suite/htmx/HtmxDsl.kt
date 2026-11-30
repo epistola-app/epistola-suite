@@ -757,7 +757,7 @@ class HtmxResponseBuilder(private val request: ServerRequest) {
                 }
                 val context = org.thymeleaf.context.WebContext(
                     application.buildExchange(request, response),
-                    java.util.Locale.getDefault(),
+                    org.springframework.web.servlet.support.RequestContextUtils.getLocale(request),
                     variables,
                 )
                 val spec = if (fragment.fragmentName != null) {

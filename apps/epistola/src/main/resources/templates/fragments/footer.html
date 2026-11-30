@@ -9,7 +9,7 @@
             <span class="app-footer-product">
                 <span class="app-footer-brand"><span th:text="${appName} ?: 'Epistola'">Epistola</span> <span class="version" th:text="'v' + (${appVersion} ?: 'dev')">v0.0.0</span></span>
                 <span class="app-footer-separator" aria-hidden="true">|</span>
-                <a th:href="@{/api-docs}" target="_blank" rel="noopener">API Docs</a>
+                <a th:href="@{/api-docs}" target="_blank" rel="noopener" th:text="#{ep.app.shell.api-docs}">API Docs</a>
                 <span class="app-footer-separator" aria-hidden="true">|</span>
                 <button type="button"
                         class="link-button"
@@ -21,7 +21,7 @@
                         hx-target="#changelog-dialog-content"
                         hx-swap="innerHTML"
                         hx-trigger="click once">
-                    Changelog
+                    <th:block th:text="#{ep.app.shell.changelog}">Changelog</th:block>
                 </button>
             </span>
             <!-- Installation-wide status (see FooterStatusContributor), e.g. the support badge. -->
@@ -37,7 +37,7 @@
 
         <dialog id="changelog-dialog" class="ep-dialog ep-dialog-wide" aria-labelledby="changelog-title">
             <div id="changelog-dialog-content">
-                <p class="changelog-loading">Loading changelog...</p>
+                <p class="changelog-loading" th:text="#{ep.app.shell.changelog.loading}">Loading changelog...</p>
             </div>
         </dialog>
 

@@ -13,6 +13,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VersionId
+import app.epistola.suite.i18n.ShownOnScreen
 import tools.jackson.databind.node.JsonNodeFactory
 import tools.jackson.databind.node.ObjectNode
 import java.time.Instant
@@ -53,6 +54,7 @@ value class QualitySourceId(
  * in-process source cannot express one. The REST ingest is where one could first arrive, and
  * [parse] exists so that lands as a rendering question rather than a 500.
  */
+@ShownOnScreen
 enum class QualitySeverity {
     INFO,
     WARNING,
@@ -85,6 +87,7 @@ enum class QualitySubjectType { TEMPLATE, VARIANT, VERSION, CONTRACT_VERSION }
  * `RESOLVED` is a person's note a person resolved: a check's finding is never stored resolved, it is
  * simply not shown once the check shown no longer reports it (ADR 0044).
  */
+@ShownOnScreen
 enum class EffectiveQualityStatus { OPEN, IGNORED, RESOLVED }
 
 /**

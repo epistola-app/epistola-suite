@@ -4,11 +4,14 @@
 
 package app.epistola.suite.htmx
 
+import app.epistola.suite.i18n.ShownOnScreen
+import app.epistola.suite.i18n.Translator
 import org.springframework.stereotype.Component
 import org.thymeleaf.context.IExpressionContext
 import org.thymeleaf.dialect.AbstractDialect
 import org.thymeleaf.dialect.IExpressionObjectDialect
 import org.thymeleaf.expression.IExpressionObjectFactory
+import java.util.Locale
 
 /**
  * Words for codes on screen. `#labels.of(status)` turns an enum constant or a code like
@@ -25,16 +28,41 @@ object Labels {
     }
 }
 
-/** Registers [Labels] as `#labels` in every template. */
+/**
+ * `#labels` as a template sees it, for one request's [locale] (ADR 0057).
+ *
+ * `of(status)` looks up `ep.label.<EnumSimpleName>.<CONSTANT>` for an enum declared
+ * [@ShownOnScreen][ShownOnScreen], and falls back to the generated English of [Labels.of] when the
+ * language has no label, so a screen never shows a constant. Codes that are not enum constants, and
+ * enums not declared, read as they always did.
+ */
+class LocalizedLabels(private val translator: Translator, private val locale: Locale) {
+    fun of(value: Any?): String {
+        if (value is Enum<*>) {
+            val type = if (value.javaClass.isEnum) value.javaClass else value.javaClass.superclass
+            if (type.isAnnotationPresent(ShownOnScreen::class.java)) {
+                translator.tOrNull(locale, labelKey(type.simpleName, value.name))?.let { return it }
+            }
+        }
+        return Labels.of(value)
+    }
+
+    companion object {
+        /** The key of an enum constant's label: `ep.label.<EnumSimpleName>.<CONSTANT>`. */
+        fun labelKey(enumSimpleName: String, constant: String): String = "ep.label.$enumSimpleName.$constant"
+    }
+}
+
+/** Registers `#labels` in every template, bound to the rendering request's locale. */
 @Component
-class LabelsDialect :
+class LabelsDialect(private val translator: Translator) :
     AbstractDialect("epistola-labels"),
     IExpressionObjectDialect {
     override fun getExpressionObjectFactory(): IExpressionObjectFactory = object : IExpressionObjectFactory {
         override fun getAllExpressionObjectNames(): Set<String> = setOf("labels")
 
-        override fun buildObject(context: IExpressionContext, expressionObjectName: String): Any? = if (expressionObjectName == "labels") Labels else null
+        override fun buildObject(context: IExpressionContext, expressionObjectName: String): Any? = if (expressionObjectName == "labels") LocalizedLabels(translator, context.locale) else null
 
-        override fun isCacheable(expressionObjectName: String): Boolean = true
+        override fun isCacheable(expressionObjectName: String): Boolean = false
     }
 }

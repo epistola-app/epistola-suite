@@ -7,13 +7,22 @@ package app.epistola.suite.htmx.nav
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.i18n.Translator
+import app.epistola.suite.i18n.UiLocaleProperties
 import app.epistola.suite.security.Permission
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.context.support.StaticMessageSource
+import java.util.Locale
 
 class NavMenuAggregatorTest {
 
     private val tenant = TenantKey.of("acme")
+
+    /** Labels in these tests are their own keys: a source without the key answers with the key. */
+    private val messages = StaticMessageSource().apply { setUseCodeAsDefaultMessage(true) }
+
+    private fun aggregator(contributors: List<NavContributor>, translator: Translator = Translator(messages, UiLocaleProperties())) = NavMenuAggregator(contributors, translator)
 
     private fun ctx(hasPermission: (Permission) -> Boolean = { true }) = UiRequestContext(tenant, hasPermission)
 
@@ -37,7 +46,7 @@ class NavMenuAggregatorTest {
                 )
             },
         )
-        val model = NavMenuAggregator(listOf(a)).build(ctx(), "/tenants/acme")
+        val model = aggregator(listOf(a)).build(ctx(), "/tenants/acme")
 
         assertThat(model.groups.map { it.key }).containsExactly("a", "b")
         assertThat(model.groups.first().items.map { it.sectionKey }).containsExactly("a1", "a2")
@@ -53,7 +62,7 @@ class NavMenuAggregatorTest {
             groups = listOf(NavGroup("authoring", "Authoring", order = 10)),
             items = { listOf(NavItem("authoring", "templates", "Templates", "templates", order = 10)) },
         )
-        val model = NavMenuAggregator(listOf(support, core)).build(ctx(), "/tenants/acme")
+        val model = aggregator(listOf(support, core)).build(ctx(), "/tenants/acme")
 
         assertThat(model.groups.map { it.key }).containsExactly("authoring")
     }
@@ -68,7 +77,7 @@ class NavMenuAggregatorTest {
                 }
             },
         )
-        val model = NavMenuAggregator(listOf(ops)).build(ctx(hasPermission = { it == Permission.DOCUMENT_VIEW }), "/tenants/acme")
+        val model = aggregator(listOf(ops)).build(ctx(hasPermission = { it == Permission.DOCUMENT_VIEW }), "/tenants/acme")
 
         assertThat(model.groups).isEmpty()
     }
@@ -81,7 +90,7 @@ class NavMenuAggregatorTest {
         val feedback = contributor { listOf(NavItem("support", "feedback", "Feedback", "feedback", order = 10)) }
         val backups = contributor { listOf(NavItem("support", "backups", "Backups", "backups", order = 20)) }
 
-        val model = NavMenuAggregator(listOf(feedback, owner, backups)).build(ctx(), "/tenants/acme")
+        val model = aggregator(listOf(feedback, owner, backups)).build(ctx(), "/tenants/acme")
 
         assertThat(model.groups).hasSize(1)
         val support = model.groups.single()
@@ -97,7 +106,7 @@ class NavMenuAggregatorTest {
                 NavItem("support", "backups", "Backups", "backups", order = 20, stage = KnownFeatures.FeatureStage.BETA),
             )
         }
-        val model = NavMenuAggregator(listOf(support)).build(ctx(), "/tenants/acme")
+        val model = aggregator(listOf(support)).build(ctx(), "/tenants/acme")
 
         val items = model.groups.single().items
         assertThat(items.single { it.sectionKey == "overview" }.stage).isEqualTo(KnownFeatures.FeatureStage.STABLE)
@@ -107,7 +116,7 @@ class NavMenuAggregatorTest {
     @Test
     fun `skips items referencing an undeclared group`() {
         val orphan = contributor { listOf(NavItem("ghost", "x", "X", "x", order = 0)) }
-        val model = NavMenuAggregator(listOf(orphan)).build(ctx(), "/tenants/acme")
+        val model = aggregator(listOf(orphan)).build(ctx(), "/tenants/acme")
         assertThat(model.groups).isEmpty()
     }
 
@@ -125,7 +134,7 @@ class NavMenuAggregatorTest {
                 NavGroup("support", "Support", 80),
             ),
         ) { sectionItems }
-        return NavMenuAggregator(listOf(c)).build(ctx(), path).activeNavSection
+        return aggregator(listOf(c)).build(ctx(), path).activeNavSection
     }
 
     @Test
@@ -146,9 +155,28 @@ class NavMenuAggregatorTest {
     @Test
     fun `group is active when a child item is active`() {
         val c = contributor(groups = listOf(NavGroup("authoring", "Authoring", 10))) { sectionItems }
-        val model = NavMenuAggregator(listOf(c)).build(ctx(), "/tenants/acme/templates")
+        val model = aggregator(listOf(c)).build(ctx(), "/tenants/acme/templates")
         val authoring = model.groups.single { it.key == "authoring" }
         assertThat(authoring.active).isTrue()
         assertThat(authoring.items.single { it.sectionKey == "templates" }.active).isTrue()
+    }
+
+    @Test
+    fun `labels are keys, resolved in the request's language when the menu renders`() {
+        val nl = Locale.forLanguageTag("nl")
+        messages.addMessage("ep.test.nav.group", nl, "Instellingen")
+        messages.addMessage("ep.test.nav.item", nl, "Kwaliteit")
+        val c = contributor(groups = listOf(NavGroup("settings", "ep.test.nav.group", 90))) {
+            listOf(NavItem("settings", "quality", "ep.test.nav.item", "quality/settings", 10))
+        }
+        val translator = Translator(messages, UiLocaleProperties(defaultLocale = "nl"))
+
+        val model = aggregator(listOf(c), translator).build(ctx(), "/tenants/acme")
+
+        assertThat(model.groups.single().label).isEqualTo("Instellingen")
+        assertThat(model.groups.single().items.single().label).isEqualTo("Kwaliteit")
+        // Another language has no entry: the key itself, which the key guard keeps from shipping.
+        val english = aggregator(listOf(c), Translator(messages, UiLocaleProperties(defaultLocale = "en"))).build(ctx(), "/tenants/acme")
+        assertThat(english.groups.single().label).isEqualTo("ep.test.nav.group")
     }
 }

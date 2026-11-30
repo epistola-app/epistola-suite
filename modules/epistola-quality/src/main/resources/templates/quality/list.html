@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Quality',
-            pageDescription='Findings reported against the templates of this catalog, from every source.',
+            pageTitle=#{ep.quality.list.title},
+            pageDescription=#{ep.quality.list.description},
             stage=${stage},
             actions=~{::quality-list-actions}
         )}"></div>
@@ -22,7 +22,7 @@
                     hx-target="#quality-findings"
                     hx-swap="innerHTML"
                     hx-include="[name='catalog'],[name='severity'],[name='source'],[name='template'],[name='q']">
-                <option value="">All statuses</option>
+                <option value="" th:text="#{ep.quality.filter.status.all}">All statuses</option>
                 <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}"
                         th:selected="${selectedStatus != null && selectedStatus.name() == s.name()}">OPEN</option>
             </select>
@@ -34,7 +34,7 @@
                     hx-target="#quality-findings"
                     hx-swap="innerHTML"
                     hx-include="[name='catalog'],[name='status'],[name='source'],[name='template'],[name='q']">
-                <option value="">All severities</option>
+                <option value="" th:text="#{ep.quality.filter.severity.all}">All severities</option>
                 <option th:each="s : ${severities}" th:value="${s.name()}" th:text="${#labels.of(s)}"
                         th:selected="${selectedSeverity != null && selectedSeverity.name() == s.name()}">ERROR</option>
             </select>
@@ -46,12 +46,12 @@
                     hx-target="#quality-findings"
                     hx-swap="innerHTML"
                     hx-include="[name='catalog'],[name='status'],[name='severity'],[name='template'],[name='q']">
-                <option value="">All sources</option>
+                <option value="" th:text="#{ep.quality.filter.source.all}">All sources</option>
                 <!--/* Sources that have a bean here. A finding from a remote checker or a person
                        still lists; it just has no entry to filter by until one exists. */-->
                 <option th:each="src : ${sources}" th:value="${src.id}" th:text="${src.name}"
                         th:selected="${selectedSource != null && selectedSource == src.id}">Example checks</option>
-                <option value="manual" th:selected="${selectedSource == 'manual'}">Raised by hand</option>
+                <option value="manual" th:selected="${selectedSource == 'manual'}" th:text="#{ep.quality.source.manual}">Raised by hand</option>
             </select>
 
             <!--/* The page is the catalog's: every filter request carries it. */-->
@@ -60,7 +60,7 @@
             <th:block th:replace="~{quality/list :: template-filter}"></th:block>
 
             <input type="search" name="q" class="ep-input ep-input-sm form-control-auto"
-                   placeholder="Search messages..."
+                   th:placeholder="#{ep.quality.filter.search.placeholder}" placeholder="Search messages..."
                    data-testid="quality-filter-search"
                    th:value="${searchTerm}"
                    hx-get th:hx-get="@{/tenants/{tenantId}/quality/search(tenantId=${tenantId})}"
@@ -76,21 +76,21 @@
                     <div class="empty-state-icon">
                         <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon ep-icon-xl')}" />
                     </div>
-                    <div class="empty-state-title">No findings</div>
-                    <div class="empty-state-description">Nothing to fix here — either your templates are clean, or no filter matches.</div>
+                    <div class="empty-state-title" th:text="#{ep.quality.list.empty.title}">No findings</div>
+                    <div class="empty-state-description" th:text="#{ep.quality.list.empty.description}">Nothing to fix here — either your templates are clean, or no filter matches.</div>
                 </div>
 
                 <th:block th:if="${!#lists.isEmpty(findings)}">
                     <table class="ep-table" data-testid="quality-table">
                         <thead>
                             <tr>
-                                <th>Severity</th>
-                                <th>Message</th>
-                                <th>Template</th>
-                                <th>Rule</th>
-                                <th>Source</th>
-                                <th>Status</th>
-                                <th>Last seen</th>
+                                <th th:text="#{ep.quality.finding.severity}">Severity</th>
+                                <th th:text="#{ep.quality.finding.message}">Message</th>
+                                <th th:text="#{ep.quality.finding.template}">Template</th>
+                                <th th:text="#{ep.quality.finding.rule}">Rule</th>
+                                <th th:text="#{ep.quality.finding.source}">Source</th>
+                                <th th:text="#{ep.quality.finding.status}">Status</th>
+                                <th th:text="#{ep.quality.finding.last-seen}">Last seen</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -126,24 +126,24 @@
                         </tbody>
                     </table>
 
-                    <nav th:if="${totalPages > 1}" class="ep-pagination" aria-label="Quality findings pagination" data-testid="quality-pagination">
+                    <nav th:if="${totalPages > 1}" class="ep-pagination" th:aria-label="#{ep.quality.list.pagination}" aria-label="Quality findings pagination" data-testid="quality-pagination">
                         <a th:if="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm"
                            data-testid="pagination-prev"
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/quality(tenantId=${tenantId},catalogSeg=${selectedCatalog},page=${prevPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            th:hx-get="@{/tenants/{tenantId}/quality/search(tenantId=${tenantId},catalog=${selectedCatalog},page=${prevPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            hx-target="#quality-findings"
-                           hx-swap="innerHTML">Previous</a>
-                        <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Previous</span>
+                           hx-swap="innerHTML" th:text="#{ep.quality.list.previous}">Previous</a>
+                        <span th:unless="${hasPrev}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.quality.list.previous}">Previous</span>
 
-                        <span class="ep-pagination-info" th:text="'Page ' + ${page} + ' of ' + ${totalPages} + ' (' + ${total} + ' findings)'"></span>
+                        <span class="ep-pagination-info" th:text="#{ep.quality.list.pager(${page},${totalPages},${total})}">Page 1 of 1 (1 finding)</span>
 
                         <a th:if="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm"
                            data-testid="pagination-next"
                            th:href="@{/tenants/{tenantId}/catalogs/{catalogSeg}/quality(tenantId=${tenantId},catalogSeg=${selectedCatalog},page=${nextPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            th:hx-get="@{/tenants/{tenantId}/quality/search(tenantId=${tenantId},catalog=${selectedCatalog},page=${nextPage},status=${selectedStatus},severity=${selectedSeverity},source=${selectedSource},template=${selectedTemplate},q=${searchTerm},sort=${sort},dir=${sortDir})}"
                            hx-target="#quality-findings"
-                           hx-swap="innerHTML">Next</a>
-                        <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Next</span>
+                           hx-swap="innerHTML" th:text="#{ep.quality.list.next}">Next</a>
+                        <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.quality.list.next}">Next</span>
                     </nav>
                 </th:block>
             </th:block>
@@ -168,7 +168,7 @@
             hx-target="#quality-findings"
             hx-swap="innerHTML"
             hx-include="[name='catalog'],[name='status'],[name='severity'],[name='source'],[name='q']">
-        <option value="">All templates</option>
+        <option value="" th:text="#{ep.quality.filter.template.all}">All templates</option>
         <!--/* catalogKey/templateKey: a template key is unique only within its catalog. */-->
         <option th:each="t : ${templates}"
                 th:value="${t.catalogKey + '/' + t.id}"
@@ -184,10 +184,10 @@
                 hx-swap="innerHTML"
                 data-open-dialog="quality-manual-dialog">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            Raise a finding
+            <span th:text="#{ep.quality.list.raise}">Raise a finding</span>
         </button>
         <a th:if="${canManageSettings}" class="ep-btn ep-btn-outline" data-testid="quality-settings-link"
-           th:href="@{/tenants/{tenantId}/quality/settings(tenantId=${tenantId})}">Settings</a>
+           th:href="@{/tenants/{tenantId}/quality/settings(tenantId=${tenantId})}" th:text="#{ep.quality.list.settings}">Settings</a>
     </th:block>
 </body>
 </html>

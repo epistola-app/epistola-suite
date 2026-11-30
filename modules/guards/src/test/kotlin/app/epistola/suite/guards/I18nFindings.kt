@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.guards
+
+import java.nio.file.Files
+
+/**
+ * What the key index says is wrong, as lists a guard asserts empty and `pnpm i18n:report` prints. One
+ * computation for both, so the report and the guard never disagree (ADR 0057 section 9).
+ */
+internal class I18nFindings(val index: I18nIndex, val bareAllowlist: Map<String, Int>) {
+
+    /** Languages that must have every English key. A language still being written is listed, not enforced. */
+    val finishedLanguages = setOf("nl")
+
+    val unfinishedLanguages: Set<String> = index.languages - "en" - finishedLanguages
+
+    private val english = index.definedIn("en")
+
+    /** Error translations are keyed by code and live in a language file only: English is at the throw site. */
+    private fun isErrorKey(key: String) = key.startsWith(ERROR_PREFIX)
+
+    /** A key a template or Kotlin file uses that English does not define. */
+    val usedNotDefined: List<KeyUse> = index.uses.filter { it.key !in english && !isErrorKey(it.key) } +
+        index.labelFamily.filter { it !in english }.map { KeyUse(it, "(declared enum label)", 0) }
+
+    /** A key a language defines and English lacks, `ep.error.*` excepted. */
+    val definedWithoutEnglish: List<KeyDefinition> = index.definitions.filter { it.language != "en" && it.key !in english && !isErrorKey(it.key) }
+
+    /** For each finished language, the English keys it lacks. */
+    val missingInFinished: Map<String, List<KeyDefinition>> = finishedLanguages.associateWith { language ->
+        val has = index.definedIn(language).keys
+        index.definitions.filter { it.language == "en" && it.key !in has }
+    }
+
+    /** Dutch (or any language) keys by bundle that English has but the language lacks, for the report. */
+    fun missingByBundle(language: String): Map<String, List<String>> = (missingInFinished[language] ?: index.definitions.filter { it.language == "en" && it.key !in index.definedIn(language).keys })
+        .groupBy({ it.bundle }, { it.key })
+
+    /** A key not starting `ep.<bundle>.`, nor `ep.label.` or `ep.error.`. */
+    val badPrefix: List<KeyDefinition> = index.definitions.filter {
+        !(it.key.startsWith("ep.${it.bundle}.") || it.key.startsWith(LABEL_PREFIX) || isErrorKey(it.key))
+    }
+
+    /** A key defined twice in one language, across every bundle. */
+    val duplicates: List<String> = index.definitions.groupBy { it.language to it.key }.filter { it.value.size > 1 }
+        .map { (id, defs) -> "${id.second} (${id.first}): ${defs.joinToString { "${it.file}:${it.line}" }}" }
+
+    /** An English key nothing uses. A label counts as used when its enum is declared. */
+    val unused: List<KeyDefinition> = index.definitions.filter { it.language == "en" && !isErrorKey(it.key) && it.key !in index.usedKeys() }
+
+    /** A declared enum constant without a label in English or in a finished language. */
+    val enumLabelsMissing: List<String> = index.declaredEnums.flatMap { (enum, constants) ->
+        constants.flatMap { constant ->
+            val key = "ep.label.$enum.$constant"
+            (listOf("en") + finishedLanguages).filter { key !in index.definedIn(it) }.map { "$key ($it)" }
+        }
+    }
+
+    /** A call with a key that is not a literal, outside the places that declare why. */
+    val nonLiteralRefused: List<SourceSpot> = index.nonLiteralCalls.filter { call -> ALLOWED_NON_LITERAL.keys.none { call.file.endsWith(it) } }
+
+    /** A single apostrophe in a message: it would be swallowed by `MessageFormat`; a literal one is written doubled. */
+    val singleApostrophe: List<KeyDefinition> = index.definitions.filter { SINGLE_APOSTROPHE.containsMatchIn(it.value) }
+
+    /** An `ep.error.` key that names no validation code or problem type. */
+    val errorKeysUnknown: List<KeyDefinition> = index.definitions.filter { isErrorKey(it.key) && it.key.removePrefix(ERROR_PREFIX) !in index.errorCodes }
+
+    /** Codes with no translation in [language], for the report: translations are optional. */
+    fun errorCodesWithoutTranslation(language: String): List<String> = index.errorCodes.sorted().filter { "$ERROR_PREFIX$it" !in index.definedIn(language) }
+
+    private val bareByFile: Map<String, Int> = index.bareText.groupingBy { it.file }.eachCount()
+
+    /** Files with more bare text than the allow-list grants. */
+    val bareOverBaseline: List<String> = bareByFile.filter { (file, count) -> count > (bareAllowlist[file] ?: 0) }
+        .map { (file, count) -> "$file: $count bare texts, allowed ${bareAllowlist[file] ?: 0}" }
+
+    /** Files with less than the allow-list grants: lower the baseline, so the ratchet stays tight. */
+    val bareUnderBaseline: List<String> = bareAllowlist.filter { (file, allowed) -> (bareByFile[file] ?: 0) < allowed }
+        .map { (file, allowed) -> "$file: ${bareByFile[file] ?: 0} bare texts, allowed $allowed" }
+
+    /** Templates that must hold no bare text, listed or not. */
+    val cleanViolations: List<String> = CLEAN_TEMPLATES.flatMap { suffix ->
+        index.bareText.filter { it.file.endsWith(suffix) }.map { "${it.file}:${it.line} \"${it.text}\"" } +
+            bareAllowlist.keys.filter { it.endsWith(suffix) }.map { "$it is on the allow-list but must be clean" }
+    }
+
+    fun bareCounts(): Map<String, Int> = bareByFile.toSortedMap()
+
+    companion object {
+        const val ERROR_PREFIX = "ep.error."
+        const val LABEL_PREFIX = "ep.label."
+        private val SINGLE_APOSTROPHE = Regex("""(?<!')'(?!')""")
+
+        /**
+         * The calls that take a key which is not a literal where they are written, and why that is sound.
+         * Each is the other half of a literal elsewhere, or a declared family.
+         */
+        val ALLOWED_NON_LITERAL = mapOf(
+            "epistola-core/src/main/kotlin/app/epistola/suite/i18n/Translator.kt" to "the Translator's own signature and delegation",
+            "epistola-core/src/main/kotlin/app/epistola/suite/i18n/ErrorTexts.kt" to "ep.error.<code>, a declared family",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/LabelsDialect.kt" to "ep.label.<Enum>.<CONSTANT>, a declared family",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/TextDialect.kt" to "#text.of resolves a UiText, whose key was a literal where it was built",
+            "epistola-web/src/main/kotlin/app/epistola/suite/htmx/nav/NavMenuAggregator.kt" to "nav labels are keys, literal where the NavGroup/NavItem is built",
+        )
+
+        /** Templates that hold no bare text; every other template is on the allow-list as it was. */
+        val CLEAN_TEMPLATES = listOf(
+            "modules/epistola-quality/src/main/resources/templates/quality/list.html",
+            "modules/epistola-quality/src/main/resources/templates/quality/detail.html",
+            "modules/epistola-quality/src/main/resources/templates/quality/manual-form.html",
+            "modules/epistola-quality/src/main/resources/templates/quality/settings.html",
+            "modules/epistola-quality/src/main/resources/templates/quality/fragments/badges.html",
+            "apps/epistola/src/main/resources/templates/layout/nav.html",
+            "apps/epistola/src/main/resources/templates/fragments/footer.html",
+            "apps/epistola/src/main/resources/templates/fragments/language-switch.html",
+            "modules/epistola-web/src/main/resources/templates/epistola-web/page-header.html",
+        )
+
+        val ALLOWLIST_PATH = "modules/guards/src/test/resources/i18n-bare-text-allowlist.tsv"
+
+        fun readAllowlist(): Map<String, Int> {
+            val file = RepoSources.repoRoot.resolve(ALLOWLIST_PATH)
+            if (!Files.exists(file)) return emptyMap()
+            return Files.readAllLines(file).filter { it.isNotBlank() && !it.startsWith("#") }.associate {
+                val (count, path) = it.split('\t', limit = 2)
+                path to count.toInt()
+            }
+        }
+
+        fun renderAllowlist(counts: Map<String, Int>): String = "# SPDX-FileCopyrightText: Epistola Nederland B.V.\n#\n# SPDX-License-Identifier: AGPL-3.0-only\n\n" +
+            "# Bare text in templates, per file, as it was when the ratchet began (ADR 0057 section 9).\n" +
+            "# A count may only fall: when a template is converted, lower or delete its line. Regenerate with\n" +
+            "# `./gradlew :modules:guards:i18nReport -PwriteAllowlist=true`; it refuses to raise a count.\n" +
+            counts.toSortedMap().entries.joinToString("") { "${it.value}\t${it.key}\n" }
+    }
+}
