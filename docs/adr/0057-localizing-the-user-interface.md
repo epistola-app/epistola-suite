@@ -192,7 +192,7 @@ nothing about the language of the person editing them. `<html lang>` follows the
   current request's language, or in an explicit locale for REST, MCP and work done outside a request
   (an HTMX trigger sent from the background has no request to take a language from).
 - **Handlers** put a `UiText` (a key and its arguments) in the model instead of a finished string,
-  and the template resolves it (`#text.of(…)`, next to `#labels`). Page titles, `"error" to …`
+  and the template resolves it (`#text.of(…)`, next to `#labels`). Page titles (the template's own), `"error" to …`
   entries and form errors (`FormBinder`) all go this way.
 - **Navigation** labels contributed through `NavContributor` (`NavGroup.label`, `NavItem.label`)
   become keys, resolved when the menu renders.
@@ -413,11 +413,14 @@ parallel once step 1 has landed.
 The foundation and the `epistola-quality` pilot landed in #1474, the rest of the server-rendered
 interface in #1475. Where the build differs from the decision above, or settles what it left open:
 
-- **Page titles and the shell's form error stay Strings.** The shared shell writes `${pageTitle}` for
-  every page, so handlers resolve those with `Translator`; everything else a view model shows is a
-  `UiText`, translated only at the edge (templates through `#text.of`, handlers for the shell's
-  Strings, `ErrorTexts`). A guard refuses a `Translator` default parameter or a `Translator` held by a
-  data class in main code.
+- **Page titles come from the page template.** The shell and the boosted layout take the browser tab's
+  title from the content template's own `title` fragment, written next to its heading, so a handler sets
+  no title and needs no `Translator` for it. The shell's form error (`globalFormError`) is a `UiText`
+  like everything else a view model shows, translated only at the edge (templates through `#text.of`,
+  `ErrorTexts`). Guards refuse a `"pageTitle"` in a model, a `Translator` default parameter, a
+  `Translator` held by a data class, and a `Translator` held outside the allow-list of edge classes
+  (`I18nFindings.TRANSLATOR_EDGES`: the dialects, `ErrorTexts`, the exception filter, the nav aggregator
+  and the handlers that build a JSON body a script shows); an entry that no longer needs it fails.
 - **Form and handler errors are `UiText`.** `FormData` errors, `globalFormError`, `dialogFormError`
   and the error values pages show carry `UiText`; the form binder names the field by the key of the
   label the form shows ("Tenant-ID is verplicht").

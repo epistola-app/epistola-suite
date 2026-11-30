@@ -80,12 +80,17 @@ Each module owns `src/main/resources/i18n/<bundle>.properties` (English, complet
 
 **In a template**, refer to a key: `th:text="#{ep.quality.list.title}"`, and `th:placeholder`,
 `th:aria-label` or `th:title` for attributes. The English left inside the element is only a design-time
-default. A template holds no bare text.
+default. A template holds no bare text. The browser tab's title is the page's own: a
+`<title th:fragment="title" th:text="#{ep.quality.list.page-title}">` as the first child of `<body>`, next
+to the heading, taking its arguments from the model (`#{ep.app.stencils.epistola(${stencil.name})}`). The
+shell and the boosted layout read it; a page without one shows "Epistola".
 
 **In a handler**, put a `UiText` in the model — a key and its arguments, not yet translated — and the
 template writes it with `#text.of(x)`. A view model or builder returns `UiText` and never holds a
-`Translator`; text is translated at the edge only, where the page's locale is known. Where the shell still
-wants a `String` (a page title, `globalFormError`), the handler resolves it with `translator.t(…)`.
+`Translator`; text is translated at the edge only, where the page's locale is known. The shell's form error
+(`globalFormError`), the nav indicator and the workspace crumb are `UiText` as well. A handler holds a
+`Translator` only to build a JSON body a script shows, where no template resolves it; those classes are on
+the allow-list `I18nFindings.TRANSLATOR_EDGES`, which can only shrink.
 
 **An enum on screen** is annotated `@ShownOnScreen`, gets `ep.label.<Enum>.<CONSTANT>` in both languages, and
 is written with `#labels.of(x)`; a longer text beside it (a tooltip) is
