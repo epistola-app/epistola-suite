@@ -341,8 +341,10 @@ class ApplicationHandler(
                 maxLength(100)
             }
             field("expiresAt") {}
+            // The browser's zone (local-time.js fills it), so the day typed in is that day where the person is.
+            field("tz") {}
         }
-        val expiry = parseExpiresAt(form["expiresAt"])
+        val expiry = parseExpiresAt(form["expiresAt"], form["tz"])
         val errors = form.errors.toMutableMap()
         expiry.errorOrNull()?.let { errors["expiresAt"] = it }
         if ((application.roles - grantableRoles(tenantKey)).isNotEmpty()) {
@@ -490,10 +492,10 @@ class ApplicationHandler(
         fun errorOrNull(): UiText? = (this as? Err)?.message
     }
 
-    private fun parseExpiresAt(raw: String): ParsedExpiry {
+    private fun parseExpiresAt(raw: String, timeZone: String): ParsedExpiry {
         if (raw.isBlank()) return ParsedExpiry.Ok(null)
         return try {
-            ParsedExpiry.Ok(LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant())
+            ParsedExpiry.Ok(startOfDayIn(LocalDate.parse(raw), timeZone))
         } catch (_: DateTimeParseException) {
             ParsedExpiry.Err(UiText("ep.app.application.expires-valid-date"))
         }
@@ -549,4 +551,13 @@ data class ApplicationReturnUrls(
     val offered: Boolean get() = withheld == null
 
     enum class Withheld { NO_PUBLIC_ADDRESS, FEATURE_OFF }
+}
+
+/**
+ * The start of [day] in the browser's time zone [timeZone], as typed into a date field: a region id
+ * (`Europe/Amsterdam`). A blank or unknown one reads the day in UTC, as before the browser sent it.
+ */
+internal fun startOfDayIn(day: LocalDate, timeZone: String?): java.time.Instant {
+    val zone = timeZone?.trim()?.takeIf { it in java.time.ZoneId.getAvailableZoneIds() }?.let { java.time.ZoneId.of(it) } ?: ZoneOffset.UTC
+    return day.atStartOfDay(zone).toInstant()
 }
