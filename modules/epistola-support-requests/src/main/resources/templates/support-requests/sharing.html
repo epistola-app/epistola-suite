@@ -1,29 +1,29 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* What is sent with a tenant's consent: on the tenant's Support page and with the installation preset. */-->
     <div th:fragment="statement" data-testid="support-request-sharing-statement">
-        <p>
+        <p th:text="#{ep.support-requests.sharing.support-requests-always}">
             Support requests always stay in this installation. With this tenant's consent, a support request also goes to
             Epistola support: at once when this installation hands new requests to Epistola support, or when its support
             desk passes one on. What is sent:
         </p>
         <ul data-testid="support-request-sharing-fields">
-            <li>its title and description;</li>
-            <li>its category, priority and status;</li>
-            <li>the address of the page it was submitted from, including the query string;</li>
-            <li>the browser console log of that page (its last 100 entries);</li>
-            <li>browser metadata: application version, browser, language, platform, window and screen size;</li>
-            <li>the screenshot, when one was taken;</li>
-            <li>comments added to it later, and status changes. While this installation keeps its tenants confidential, whoever
+            <li th:text="#{ep.support-requests.requests.its-title-and-description}">its title and description;</li>
+            <li th:text="#{ep.support-requests.sharing.category-priority-status}">its category, priority and status;</li>
+            <li th:text="#{ep.support-requests.sharing.address-page-submitted}">the address of the page it was submitted from, including the query string;</li>
+            <li th:text="#{ep.support-requests.sharing.browser-console-log}">the browser console log of that page (its last 100 entries);</li>
+            <li th:text="#{ep.support-requests.sharing.browser-metadata-application}">browser metadata: application version, browser, language, platform, window and screen size;</li>
+            <li th:text="#{ep.support-requests.sharing.screenshot-when-one}">the screenshot, when one was taken;</li>
+            <li th:text="#{ep.support-requests.sharing.comments-added-later}">comments added to it later, and status changes. While this installation keeps its tenants confidential, whoever
                 wrote a comment goes as a reference only; otherwise with their name and email address.</li>
         </ul>
-        <p>
+        <p th:text="#{ep.support-requests.sharing.tenants-key-goes}">
             The tenant's key goes with it. Epistola support may reply with comments and status changes, which appear
             on the support requests here. The name of who submitted an item is not sent: it goes as a reference, the same for
             every request of one person, so Epistola can tell that requests come from one person, never who.
         </p>
-        <p class="text-muted" data-testid="support-request-sharing-timing">
+        <p class="text-muted" data-testid="support-request-sharing-timing" th:text="#{ep.support-requests.sharing.consent-applies-support}">
             Consent applies to support requests submitted from the moment it is given. Requests submitted before that stay in
             this installation, also after consent is given. Withdrawing stops everything not sent yet; what Epistola
             already received stays there. Giving consent again carries on with support requests Epistola already received:

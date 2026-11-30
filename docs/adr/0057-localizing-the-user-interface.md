@@ -1,6 +1,6 @@
 # ADR 0057: Localizing the user interface
 
-- **Status:** Proposed (2026-11-29)
+- **Status:** Accepted (2026-11-30; every screen built, the editor follows)
 - **Date:** 2026-11-29
 - **Deciders:** Epistola team
 - **Tags:** i18n, ui, editor, errors
@@ -138,7 +138,7 @@ Values are BCP-47 language tags. Today they are bare languages (`en`, `nl`); a r
 such as `nl-BE` fits later without renaming anything, and finds its bundle the way Java does
 (`_nl_BE`, then `_nl`, then English). The names match `users.ui_locale`, Spring's `LocaleResolver`
 and the document setting; the `ui` segment is what tells `epistola.i18n.ui.default-locale` (the
-interface) apart from `epistola.i18n.default-locale` (documents), and `docs/locale.md` says so next
+interface) apart from `epistola.i18n.default-locale` (documents), and `docs/ui-i18n.md` says so next
 to both. The switch still says "Language" to people.
 
 - **`locales`** turns a language off without a release: an operator drops a work-in-progress
@@ -192,7 +192,7 @@ nothing about the language of the person editing them. `<html lang>` follows the
   current request's language, or in an explicit locale for REST, MCP and work done outside a request
   (an HTMX trigger sent from the background has no request to take a language from).
 - **Handlers** put a `UiText` (a key and its arguments) in the model instead of a finished string,
-  and the template resolves it (`#text.of(…)`, next to `#labels`). Page titles, `"error" to …`
+  and the template resolves it (`#text.of(…)`, next to `#labels`). Page titles (the template's own), `"error" to …`
   entries and form errors (`FormBinder`) all go this way.
 - **Navigation** labels contributed through `NavContributor` (`NavGroup.label`, `NavItem.label`)
   become keys, resolved when the menu renders.
@@ -372,7 +372,7 @@ gets a test that its English `detail` is unchanged.
   That is the price of keeping prose out of keys.
 - **`users` gains a nullable column.** It is additive; an older release ignores it, so the
   migration is rollback-compatible.
-- **Two configuration properties are added**, documented in `docs/locale.md` and the Helm chart.
+- **Two configuration properties are added**, documented in `docs/ui-i18n.md` and the Helm chart.
   Adding them is additive; renaming them later would be a break.
 - **No other stable surface changes.** REST and MCP text stays English and unchanged, and the stored
   content of catalogs is untouched.
@@ -413,11 +413,14 @@ parallel once step 1 has landed.
 The foundation and the `epistola-quality` pilot landed in #1474, the rest of the server-rendered
 interface in #1475. Where the build differs from the decision above, or settles what it left open:
 
-- **Page titles and the shell's form error stay Strings.** The shared shell writes `${pageTitle}` for
-  every page, so handlers resolve those with `Translator`; everything else a view model shows is a
-  `UiText`, translated only at the edge (templates through `#text.of`, handlers for the shell's
-  Strings, `ErrorTexts`). A guard refuses a `Translator` default parameter or a `Translator` held by a
-  data class in main code.
+- **Page titles come from the page template.** The shell and the boosted layout take the browser tab's
+  title from the content template's own `title` fragment, written next to its heading, so a handler sets
+  no title and needs no `Translator` for it. The shell's form error (`globalFormError`) is a `UiText`
+  like everything else a view model shows, translated only at the edge (templates through `#text.of`,
+  `ErrorTexts`). Guards refuse a `"pageTitle"` in a model, a `Translator` default parameter, a
+  `Translator` held by a data class, and a `Translator` held outside the allow-list of edge classes
+  (`I18nFindings.TRANSLATOR_EDGES`: the dialects, `ErrorTexts`, the exception filter, the nav aggregator
+  and the handlers that build a JSON body a script shows); an entry that no longer needs it fails.
 - **Form and handler errors are `UiText`.** `FormData` errors, `globalFormError`, `dialogFormError`
   and the error values pages show carry `UiText`; the form binder names the field by the key of the
   label the form shows ("Tenant-ID is verplicht").
@@ -448,6 +451,6 @@ interface in #1475. Where the build differs from the decision above, or settles 
   `modules/guards/src/test/resources/i18n-unfinished-languages.txt`.
 - **A key-shaped string literal in Kotlin counts as a use**, so a key kept alive only by a stale
   literal is not reported as unused.
-- **Still English on a Dutch page**, as `docs/locale.md` lists: the template, theme and stencil
+- **Still English on a Dutch page**, as `docs/ui-i18n.md` lists: the template, theme and stencil
   editors and the JSON they read (the editor step), the changelog content, code-less domain exception
   messages, what the support connection records about its own work, and REST, MCP and logs.

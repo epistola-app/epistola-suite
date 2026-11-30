@@ -31,6 +31,7 @@ import app.epistola.suite.handlers.ThemePicker
 import app.epistola.suite.handlers.WorkspaceBuilder
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogNamed
@@ -178,7 +179,6 @@ class DocumentTemplateHandler(
         val model = templateListModel(request, tenantId, segment)
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId.key, s) { "/tenants/${tenantId.key}/catalogs/${it.value}/templates" } }
         return ServerResponse.ok().page("templates/list") {
-            "pageTitle" to "Templates - Epistola"
             "catalogs" to catalogs
             "draftBar" to bar
             putAll(model)
@@ -282,7 +282,6 @@ class DocumentTemplateHandler(
         tenantId: TenantId,
         catalogs: List<Catalog>,
     ) {
-        "pageTitle" to "Templates - Epistola"
         "catalogs" to catalogs
         // Behind the create dialog (no HTMX): the list of the catalog the dialog names.
         putAll(templateListModel(request, tenantId, request.catalogParam()))
@@ -324,7 +323,7 @@ class DocumentTemplateHandler(
         requirePermission(tenantId.key, Permission.TEMPLATE_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.templates.slug-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -337,7 +336,7 @@ class DocumentTemplateHandler(
                 asTemplateId()
                 newResourceKey("Template")
             }
-            field("name") {
+            field("name", label = "ep.common.name") {
                 required()
             }
             // Optional; its ceiling is counted in code points, as the command counts it.
@@ -466,14 +465,15 @@ class DocumentTemplateHandler(
         // is built, read-only (the page passes `canSave: false`, the editor refuses every change),
         // and a banner says so and why before anyone tries.
         val editorCanSave = draftBar.editable && auth.has(Permission.TEMPLATE_EDIT)
-        val readOnlyNote = when {
+        val readOnlyNote: UiText? = when {
             editorCanSave -> null
 
-            !draftBar.editable ->
-                "You can see how this template is built, but not change it here. " +
-                    (draftBar.readOnlyExplanation ?: "This catalog cannot be changed here.")
+            !draftBar.editable -> UiText(
+                "ep.app.templates.read-only-note",
+                draftBar.readOnlyReason?.let { UiText.explanation(it) } ?: UiText("ep.app.catalog-pages.merge-read-only"),
+            )
 
-            else -> "You can see how this template is built, but changing templates needs the author role."
+            else -> UiText("ep.app.templates.read-only-note-role")
         }
 
         return ServerResponse.ok().render(

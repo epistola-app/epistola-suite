@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.quality.detail.page-title(${finding.ruleId})}">… - Quality - Epistola</title>
     <!--/*
       Built from the house detail-page vocabulary (see stencils/detail.html): `ep-panel
       detail-section` for a card, `detail-section-header` + `detail-section-body` inside it,
@@ -26,7 +27,7 @@
                             <th:block th:insert="~{quality/fragments/badges :: severity-badge(${finding.severity})}" />
                             <th:block th:insert="~{quality/fragments/badges :: status-badge(${finding.effectiveStatus})}" />
                             <th:block th:insert="~{quality/fragments/badges :: outdated-badge(${finding})}" />
-                            <span class="badge badge-outline" th:text="${sourceName}">Example checks</span>
+                            <span class="badge badge-outline" th:text="${#text.of(sourceName)}">Example checks</span>
                         </div>
 
                         <p data-testid="quality-finding-message"
@@ -50,10 +51,10 @@
                     </div>
                     <div class="detail-section-body">
                         <dl class="description-list">
-                            <dt th:text="#{ep.quality.finding.template}">Template</dt>
+                            <dt th:text="#{ep.common.template}">Template</dt>
                             <dd><code th:text="${finding.templateKey}">invoice</code></dd>
 
-                            <dt th:text="#{ep.quality.finding.catalog}">Catalog</dt>
+                            <dt th:text="#{ep.common.catalog}">Catalog</dt>
                             <dd><span class="badge badge-outline" th:text="${finding.catalogKey}">default</span></dd>
 
                             <dt th:if="${finding.variantKey != null}" th:text="#{ep.quality.finding.variant}">Variant</dt>
@@ -273,7 +274,7 @@
                               th:placeholder="#{ep.quality.detail.ignore.placeholder}" placeholder="Why does this not apply?" required
                               th:text="${formData != null} ? ${formData['reason']} : ''"></textarea>
                     <span class="form-error" th:if="${errors != null && errors['reason'] != null}"
-                          data-testid="quality-ignore-error" th:text="${errors['reason']}">Required</span>
+                          data-testid="quality-ignore-error" th:text="${#text.of(errors['reason'])}">Required</span>
                 </div>
             </div>
 

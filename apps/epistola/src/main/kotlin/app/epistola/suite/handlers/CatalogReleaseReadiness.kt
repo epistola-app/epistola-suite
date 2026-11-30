@@ -21,6 +21,7 @@ import app.epistola.suite.catalog.releases.CatalogRelease
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.DraftNumberAssessment
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
@@ -163,12 +164,12 @@ data class CatalogReleaseReadiness(
      * Why the impact is what it is, breaking first, with each resource named as people know it:
      * `Code list Languages: entry 'nl' removed` rather than the evaluator's `codeList 'languages': …`.
      */
-    val impactReasons: List<String>
+    val impactReasons: List<UiText>
         get() = numbering?.reasons.orEmpty().map { reason ->
-            val match = REASON.matchEntire(reason) ?: return@map reason
+            val match = REASON.matchEntire(reason) ?: return@map UiText.verbatim(reason)
             val (type, key, text) = match.destructured
             val name = changes.resources.firstOrNull { it.type == type && it.slug == key }?.name ?: key
-            "${typeLabel(type)} $name: $text"
+            UiText("ep.app.catalog-pages.impact-reason", typeLabel(type), name, text)
         }
 
     /** Ready marks are set as part of publishing: the viewer may set them, so they are no reason to stop. */
@@ -192,23 +193,23 @@ data class CatalogReleaseReadiness(
 
     /** The changed resources, then the catalog settings that changed, with a readable kind, for the "what changes" list. */
     val changedForPeople: List<PublishedChange>
-        get() = changed.map { PublishedChange(typeLabel(it.type), it.name ?: it.slug, it.state, it.mergedForReview) } + settingChangesForPeople
+        get() = changed.map { PublishedChange(typeLabel(it.type), it.name ?: it.slug, it.state, it.mergedForReview, typeKey = it.type) } + settingChangesForPeople
 
     /** [settingChanges] in words: `Shared (Dependency) — locked to v1.0.0`, `Default theme (Catalog setting)`. */
     val settingChangesForPeople: List<PublishedChange>
-        get() = settingChanges.map { PublishedChange(typeLabel(it.type), it.name, it.state, detail = detailOf(it), entry = it.entry) }
+        get() = settingChanges.map { PublishedChange(typeLabel(it.type), it.name, it.state, detail = detailOf(it), entry = it.entry, typeKey = it.type) }
 
     /** A resource type as people say it, for templates. */
-    fun labelOf(type: String): String = typeLabel(type)
+    fun labelOf(type: String): UiText = typeLabel(type)
 
     /** [changedForPeople] by kind, for the publish dialog's grouped list: "Templates (13)", "Themes (3)". */
     val changesByKind: List<ChangeGroup> get() = groupByKind(changedForPeople)
 
     /** How many changes and of which sort, for the publish dialog's summary: "16 changes: 13 added, 3 changed". */
-    val changeSummary: String? get() = summarize(changedForPeople)
+    val changeSummary: UiText? get() = summarize(changedForPeople)
 
     /** One kind of change in the grouped list, headed by its plural. */
-    data class ChangeGroup(val heading: String, val changes: List<PublishedChange>)
+    data class ChangeGroup(val heading: UiText, val changes: List<PublishedChange>)
 
     /** The [changedForPeople] a merge wrote as merged content, for "these were merged, review them". */
     val mergedForPeople: List<PublishedChange> get() = changedForPeople.filter { it.mergedForReview }
@@ -219,12 +220,14 @@ data class CatalogReleaseReadiness(
      * entry (`catalogDependency/shared`) and, for a dependency, what it is locked to now ([detail]).
      */
     data class PublishedChange(
-        val kind: String,
+        val kind: UiText,
         val name: String,
         val state: CatalogResourceState,
         val mergedForReview: Boolean = false,
-        val detail: String? = null,
+        val detail: UiText? = null,
         val entry: String? = null,
+        /** The resource type as stored (`theme`), which names the plural of [kind] in a heading. */
+        val typeKey: String = "",
     )
 
     /** Whether to offer "Mark all ready": the viewer may mark, and a changed resource is not ready. */
@@ -248,41 +251,56 @@ data class CatalogReleaseReadiness(
 
     companion object {
         /** [changes] by kind, kinds in the order they first appear (resources before catalog settings). */
-        fun groupByKind(changes: List<PublishedChange>): List<ChangeGroup> = changes.groupBy { it.kind }.map { (kind, inKind) -> ChangeGroup(pluralOf(kind), inKind) }
+        fun groupByKind(changes: List<PublishedChange>): List<ChangeGroup> = changes.groupBy { it.kind }.map { (kind, inKind) -> ChangeGroup(pluralOf(inKind.first().typeKey), inKind) }
 
         /** "16 changes: 13 added, 3 changed"; "1 change: 1 removed"; null when there is none. */
-        fun summarize(changes: List<PublishedChange>): String? {
+        fun summarize(changes: List<PublishedChange>): UiText? {
             if (changes.isEmpty()) return null
-            val sorts = listOf(
-                CatalogResourceState.NEW to "added",
-                CatalogResourceState.MODIFIED to "changed",
-                CatalogResourceState.REMOVED to "removed",
-            ).mapNotNull { (state, word) -> changes.count { it.state == state }.takeIf { it > 0 }?.let { "$it $word" } }
-            val total = "${changes.size} ${if (changes.size == 1) "change" else "changes"}"
-            return if (sorts.isEmpty()) total else "$total: ${sorts.joinToString(", ")}"
+            val added = changes.count { it.state == CatalogResourceState.NEW }
+            val changed = changes.count { it.state == CatalogResourceState.MODIFIED }
+            val removed = changes.count { it.state == CatalogResourceState.REMOVED }
+            val total = UiText("ep.app.catalog-pages.summary-total", changes.size)
+            val sorts = listOfNotNull(
+                added.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-added", it) },
+                changed.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-changed", it) },
+                removed.takeIf { it > 0 }?.let { UiText("ep.app.catalog-pages.summary-removed", it) },
+            )
+            return when (sorts.size) {
+                0 -> total
+                1 -> UiText("ep.app.catalog-pages.summary", total, sorts[0])
+                2 -> UiText("ep.app.catalog-pages.summary-text", total, sorts[0], sorts[1])
+                else -> UiText("ep.app.catalog-pages.summary-hint", total, sorts[0], sorts[1], sorts[2])
+            }
         }
 
-        /** A kind's plural, for a group heading. */
-        private fun pluralOf(kind: String): String = when {
-            kind.endsWith("y") -> kind.dropLast(1) + "ies"
-            else -> kind + "s"
+        private fun pluralOf(typeKey: String): UiText = when (typeKey) {
+            "template" -> UiText("ep.app.catalog-pages.plural-template")
+            "theme" -> UiText("ep.app.catalog-pages.plural-theme")
+            "stencil" -> UiText("ep.app.catalog-pages.plural-stencil")
+            "codeList" -> UiText("ep.app.catalog-pages.plural-code-list")
+            "attribute" -> UiText("ep.app.catalog-pages.plural-attribute")
+            "font" -> UiText("ep.app.catalog-pages.plural-font")
+            "image" -> UiText("ep.app.catalog-pages.plural-image")
+            "catalog" -> UiText("ep.app.catalog-pages.plural-catalog")
+            "catalogDependency" -> UiText("ep.app.catalog-pages.plural-dependency")
+            else -> UiText.verbatim(typeKey.replaceFirstChar { it.uppercase() } + "s")
         }
 
         /** `type 'key': reason`, as `ChangeReason` words it. */
         private val REASON = Regex("""^(\S+) '([^']+)': (.+)$""")
 
         /** A resource type as people say it. */
-        fun typeLabel(type: String): String = when (type) {
-            "template" -> "Template"
-            "theme" -> "Theme"
-            "stencil" -> "Stencil"
-            "codeList" -> "Code list"
-            "attribute" -> "Attribute"
-            "font" -> "Font"
-            "image" -> "Image"
-            "catalog" -> "Catalog setting"
-            "catalogDependency" -> "Dependency"
-            else -> type.replaceFirstChar { it.uppercase() }
+        fun typeLabel(type: String): UiText = when (type) {
+            "template" -> UiText("ep.common.template")
+            "theme" -> UiText("ep.app.catalog-pages.type-theme")
+            "stencil" -> UiText("ep.app.catalog-pages.type-stencil")
+            "codeList" -> UiText("ep.app.catalog-pages.type-code-list")
+            "attribute" -> UiText("ep.app.catalog-pages.type-attribute")
+            "font" -> UiText("ep.app.catalog-pages.type-font")
+            "image" -> UiText("ep.app.catalog-pages.type-image")
+            "catalog" -> UiText("ep.app.catalog-pages.type-catalog")
+            "catalogDependency" -> UiText("ep.app.catalog-pages.type-dependency")
+            else -> UiText.verbatim(type.replaceFirstChar { it.uppercase() })
         }
 
         /**
@@ -290,17 +308,23 @@ data class CatalogReleaseReadiness(
          * `now locked to v1.1.0 (was v1.0.0)` when moved, `was locked to v1.0.0` when removed. The
          * other catalog settings need no more than their name.
          */
-        fun detailOf(change: CatalogSettingChange): String? {
-            if (!change.isDependency) return change.description
-            fun DependencyLock.words() = when {
-                releaseVersion != null -> "locked to v$releaseVersion"
-                draftName != null -> "its draft $draftName, published along"
-                else -> "chosen when published"
+        fun detailOf(change: CatalogSettingChange): UiText? {
+            if (!change.isDependency) return change.description?.let { UiText.verbatim(it) }
+            fun DependencyLock.words(): UiText = when {
+                releaseVersion != null -> UiText("ep.app.catalog-pages.lock-version", releaseVersion)
+                draftName != null -> UiText("ep.app.catalog-pages.lock-draft", draftName)
+                else -> UiText("ep.app.catalog-pages.lock-chosen")
             }
             return when (change.state) {
                 CatalogResourceState.NEW -> change.lock?.words()
-                CatalogResourceState.MODIFIED -> change.lock?.words()?.let { now -> "now $now" + change.baseLock?.releaseVersion?.let { " (was v$it)" }.orEmpty() }
-                CatalogResourceState.REMOVED -> change.baseLock?.releaseVersion?.let { "was locked to v$it" }
+
+                CatalogResourceState.MODIFIED -> change.lock?.words()?.let { now ->
+                    val was = change.baseLock?.releaseVersion
+                    if (was == null) UiText("ep.app.catalog-pages.lock-now", now) else UiText("ep.app.catalog-pages.lock-now-was", now, was)
+                }
+
+                CatalogResourceState.REMOVED -> change.baseLock?.releaseVersion?.let { UiText("ep.app.catalog-pages.lock-was-locked", it) }
+
                 CatalogResourceState.RELEASED -> null
             }
         }

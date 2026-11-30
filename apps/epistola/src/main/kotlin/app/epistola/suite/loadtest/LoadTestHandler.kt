@@ -13,6 +13,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.environments.queries.ListEnvironments
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.htmxTriggerName
@@ -55,7 +56,6 @@ class LoadTestHandler(
         val runs = ListLoadTestRuns(tenantId = tenantKey, limit = 50).query()
 
         return ServerResponse.ok().page("loadtest/list") {
-            "pageTitle" to "Load tests - Epistola"
             "tenant" to tenant
             "tenantId" to tenantKey
             "runs" to runs
@@ -90,7 +90,6 @@ class LoadTestHandler(
             return request.htmx {
                 onFullPage {
                     page("loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
                         "tenantId" to tenantKey
                         "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                         "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -138,7 +137,6 @@ class LoadTestHandler(
         return request.htmx {
             onFullPage {
                 page("loadtest/new") {
-                    "pageTitle" to "Start load test - Epistola"
                     "tenantId" to tenantKey
                     "templates" to ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     "environments" to ListEnvironments(tenantId = tenantId).query()
@@ -165,25 +163,24 @@ class LoadTestHandler(
         val tenantId = TenantId(tenantKey)
 
         val form = request.form {
-            field("templateId") {
+            field("templateId", label = "ep.common.template") {
                 required()
                 // No asTemplateId() — value is composite "catalogKey/templateKey", parsed manually below
             }
-            field("variantId") {
+            field("variantId", label = "ep.app.loadtest.variant") {
                 required()
                 asVariantId()
             }
         }
 
         if (form.hasErrors()) {
-            val errorMessage = form.errors.values.firstOrNull() ?: "Form validation failed"
+            val errorMessage = form.errors.values.firstOrNull() ?: UiText("ep.app.loadtest.form-validation-failed")
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
                 onFullPage {
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -234,7 +231,7 @@ class LoadTestHandler(
                 redirect(url)
             }
         } catch (e: Exception) {
-            val errorMessage = e.message ?: "Failed to start load test"
+            val errorMessage = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.loadtest.failed-start-load")
 
             return request.htmx {
                 globalFormError("start-load-test-error", errorMessage)
@@ -242,7 +239,6 @@ class LoadTestHandler(
                     val templates = ListDocumentTemplates(tenantId = tenantId, catalogVersion = null).query()
                     val environments = ListEnvironments(tenantId = tenantId).query()
                     page(422, "loadtest/new") {
-                        "pageTitle" to "Start load test - Epistola"
                         "tenantId" to tenantKey
                         "templates" to templates
                         "environments" to environments
@@ -268,7 +264,6 @@ class LoadTestHandler(
         val template = GetDocumentTemplate(id = templateId, catalogVersion = null).query()
 
         return ServerResponse.ok().page("loadtest/detail") {
-            "pageTitle" to "Load test details - Epistola"
             "tenantId" to tenantKey
             "run" to run
             "template" to template
@@ -315,7 +310,6 @@ class LoadTestHandler(
         ).query()
 
         return ServerResponse.ok().page("loadtest/requests") {
-            "pageTitle" to "Load test request log - Epistola"
             "tenantId" to tenantKey
             "run" to run
             "requests" to requests

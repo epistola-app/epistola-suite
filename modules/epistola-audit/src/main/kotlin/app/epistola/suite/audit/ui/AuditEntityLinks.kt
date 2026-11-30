@@ -5,10 +5,11 @@
 package app.epistola.suite.audit.ui
 
 import app.epistola.suite.audit.AuditEntry
+import app.epistola.suite.htmx.UiText
 import org.springframework.stereotype.Component
 
 /** A readable label for an audited entity, plus an optional link to its resource page. */
-data class AuditEntityLink(val label: String, val href: String?)
+data class AuditEntityLink(val label: UiText, val href: String?)
 
 /**
  * Turns an audited entity (its `entity_type` + slash-separated id path, e.g. `variant` +
@@ -33,37 +34,37 @@ class AuditEntityLinks {
         val id = entry.entityId
         // EntityIdentifiable-only entries carry no typed path (e.g. a tenant slug, a document id) —
         // show what we have, no link.
-        if (type == null || id.isNullOrBlank()) return AuditEntityLink(label = id ?: "—", href = null)
+        if (type == null || id.isNullOrBlank()) return AuditEntityLink(label = UiText.verbatim(id ?: "—"), href = null)
 
         val seg = catalogAsOneSegment(type, id.split("/"))
         fun s(i: Int) = seg.getOrNull(i)
 
         return when (type) {
-            "template" -> AuditEntityLink("template ${s(2)}", templateHref(seg))
+            "template" -> AuditEntityLink(UiText("ep.audit.entity.template", s(2)), templateHref(seg))
 
-            "variant" -> AuditEntityLink("template ${s(2)} › variant ${s(3)}", templateHref(seg))
+            "variant" -> AuditEntityLink(UiText("ep.audit.entity.variant", s(2), s(3)), templateHref(seg))
 
-            "version" -> AuditEntityLink("template ${s(2)} › variant ${s(3)} › v${s(4)}", templateHref(seg))
+            "version" -> AuditEntityLink(UiText("ep.audit.entity.version", s(2), s(3), s(4)), templateHref(seg))
 
-            "contract-version" -> AuditEntityLink("template ${s(2)} › contract v${s(3)}", templateHref(seg))
+            "contract-version" -> AuditEntityLink(UiText("ep.audit.entity.contract-version", s(2), s(3)), templateHref(seg))
 
-            "theme" -> AuditEntityLink("theme ${s(2)}", catalogScoped("themes", seg))
+            "theme" -> AuditEntityLink(UiText("ep.audit.entity.theme", s(2)), catalogScoped("themes", seg))
 
-            "stencil" -> AuditEntityLink("stencil ${s(2)}", catalogScoped("stencils", seg))
+            "stencil" -> AuditEntityLink(UiText("ep.audit.entity.stencil", s(2)), catalogScoped("stencils", seg))
 
-            "stencil-version" -> AuditEntityLink("stencil ${s(2)} › v${s(3)}", catalogScoped("stencils", seg))
+            "stencil-version" -> AuditEntityLink(UiText("ep.audit.entity.stencil-version", s(2), s(3)), catalogScoped("stencils", seg))
 
             // No page of their own: the catalog's list of them.
-            "attribute" -> AuditEntityLink("attribute ${s(2)}", catalogList("attributes", seg))
+            "attribute" -> AuditEntityLink(UiText("ep.audit.entity.attribute", s(2)), catalogList("attributes", seg))
 
-            "code-list" -> AuditEntityLink("code list ${s(2)}", catalogScoped("code-lists", seg))
+            "code-list" -> AuditEntityLink(UiText("ep.audit.entity.code-list", s(2)), catalogScoped("code-lists", seg))
 
-            "font" -> AuditEntityLink("font ${s(2)}", catalogList("fonts", seg))
+            "font" -> AuditEntityLink(UiText("ep.audit.entity.font", s(2)), catalogList("fonts", seg))
 
-            "environment" -> AuditEntityLink("environment ${s(1)}", s(0)?.let { "/tenants/$it/environments/${s(1)}" })
+            "environment" -> AuditEntityLink(UiText("ep.audit.entity.environment", s(1)), s(0)?.let { "/tenants/$it/environments/${s(1)}" })
 
             // Unmapped but typed: keep the full path for context, no link.
-            else -> AuditEntityLink("$type $id", href = null)
+            else -> AuditEntityLink(UiText.verbatim("$type $id"), href = null)
         }
     }
 

@@ -6,6 +6,7 @@ package app.epistola.suite.exchange
 
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.crypto.Secret
+import app.epistola.suite.i18n.ShownOnScreen
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -16,6 +17,7 @@ import java.util.UUID
  * as `KnownFeatures.FeatureStage`: a status without a matching `.badge-*` rule in the design system
  * would ship as an unstyled badge, so `ExchangeStatusBadgeTest` holds the two together.
  */
+@ShownOnScreen
 enum class ExchangeConnectionStatus(val label: String, val badgeClass: String, val guidance: String? = null) {
     PENDING("Not connected", "badge-muted"),
     ACTIVE("Connected", "badge-success"),
@@ -54,6 +56,7 @@ enum class ExchangeConnectionStatus(val label: String, val badgeClass: String, v
  * decisions after which the retained ZIP is no longer needed. `FAILED` deliberately keeps
  * its archive: an administrator can retry it with a fresh idempotency key.
  */
+@ShownOnScreen
 enum class CatalogPublicationStatus(val label: String, val badgeClass: String) {
     READY("Ready to submit", "badge-info"),
     SUBMITTED("Submitted", "badge-info"),

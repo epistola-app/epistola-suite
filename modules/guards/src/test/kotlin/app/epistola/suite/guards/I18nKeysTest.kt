@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  */
 class I18nKeysTest {
     private val index = I18nIndex.build()
-    private val findings = I18nFindings(index, I18nFindings.readAllowlist())
+    private val findings = I18nFindings(index, I18nFindings.readAllowlist(), I18nFindings.readUnfinishedLanguages())
 
     private fun assertNone(problem: String, lines: List<Any>) = assertTrue(lines.isEmpty(), "$problem:\n" + lines.joinToString("\n") { "  $it" })
 
@@ -79,4 +79,64 @@ class I18nKeysTest {
 
     @Test
     fun `the converted templates hold no bare text at all`() = assertNone("Converted templates with bare text", findings.cleanViolations)
+
+    @Test
+    fun `a template kept once per language has its Dutch twin, with the same landmarks`() {
+        val landmark = Regex("""data-testid="([^"]+)"|th:fragment="([^"(]+)""")
+        fun landmarks(path: java.nio.file.Path) = landmark.findAll(java.nio.file.Files.readString(path)).map { it.groupValues[1].ifEmpty { it.groupValues[2] } }.toList().sorted()
+        for (english in I18nFindings.PER_LANGUAGE_TEMPLATES.keys) {
+            val en = RepoSources.repoRoot.resolve(english)
+            val nl = RepoSources.repoRoot.resolve(english.removeSuffix(".html") + "_nl.html")
+            assertTrue(java.nio.file.Files.exists(nl), "$english has no Dutch twin at $nl")
+            assertTrue(landmarks(en) == landmarks(nl), "$english and its Dutch twin differ in data-testid or fragment names")
+        }
+    }
+
+    @Test
+    fun `no Translator has a default and none is held by a data class, so text is translated at the edge`() {
+        val tail = Regex("""[A-Za-z.]*Translator\s*(\?\s*)?=""")
+        val problems = RepoSources.mainKotlinFiles().flatMap { file ->
+            val source = java.nio.file.Files.readString(file)
+            val name = RepoSources.repoRoot.relativize(file).toString()
+            val defaults = tail.findAll(source).map { "$name: a Translator with a default value" }.toList()
+            val held = Regex("""data class \w+\s*\(""").findAll(source).mapNotNull { match ->
+                var depth = 1
+                var at = match.range.last + 1
+                while (at < source.length && depth > 0) {
+                    when (source[at]) {
+                        '(' -> depth++
+                        ')' -> depth--
+                    }
+                    at++
+                }
+                "$name: a data class holding a Translator".takeIf { source.substring(match.range.last + 1, at).contains("Translator") }
+            }.toList()
+            defaults + held
+        }
+        assertNone("Translator rules (a view model returns UiText; the template or the handler's edge translates)", problems)
+    }
+
+    @Test
+    fun `a key names what its text is for, in a short kebab-case name`() = assertNone(
+        "Key names (shape ep.<bundle>.<area>.<purpose>: kebab-case, at most ${I18nFindings.MAX_SEGMENT_WORDS} words a segment, no trailing number, no repeated segment, at most ${I18nFindings.MAX_KEY_LENGTH} characters)",
+        findings.keyNameProblems.map { (def, why) -> "${def.key} ($why) at ${def.file}:${def.line}" },
+    )
+
+    @Test
+    fun `no handler puts a pageTitle in a model, the page template gives the tab its title`() = assertNone(
+        "Production Kotlin putting \"pageTitle\" in a model (write a title fragment in the page template: <title th:fragment=\"title\" th:text=\"#{…}\">)",
+        findings.pageTitleInModel,
+    )
+
+    @Test
+    fun `a Translator is held only by an edge class on the allow-list`() = assertNone(
+        "Files holding a Translator that are not on I18nFindings.TRANSLATOR_EDGES (put a UiText in the model and let the template resolve it; a JSON body a script shows is an edge, listed with its reason)",
+        findings.translatorOutsideEdges,
+    )
+
+    @Test
+    fun `no edge on the allow-list holds a Translator for nothing`() = assertNone(
+        "I18nFindings.TRANSLATOR_EDGES entries whose file no longer holds a Translator (delete them)",
+        findings.staleTranslatorEdges,
+    )
 }

@@ -19,11 +19,13 @@ import app.epistola.suite.handlers.buildAttributeOptions
 import app.epistola.suite.handlers.decorateVariants
 import app.epistola.suite.handlers.filterToUsedDescriptors
 import app.epistola.suite.handlers.resolveVariantAttributes
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.catalogVersion
 import app.epistola.suite.htmx.expectedRevision
 import app.epistola.suite.htmx.form
+import app.epistola.suite.htmx.formText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.templateId
@@ -47,7 +49,6 @@ import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.validation.DuplicateIdException
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.ValidationException
-import app.epistola.suite.validation.formMessage
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
@@ -65,12 +66,12 @@ class VariantRouteHandler {
             ?: return ServerResponse.badRequest().build()
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.templates.slug-id") {
                 required()
                 asVariantId()
                 newResourceKey("Variant")
             }
-            field("title") {
+            field("title", label = "ep.common.title") {
                 required()
                 maxLength(MAX_NAME_LENGTH)
             }
@@ -91,7 +92,7 @@ class VariantRouteHandler {
                 catalogVersion = request.catalogVersion(),
             ).execute()
         } catch (e: DuplicateIdException) {
-            return variantFormError(request, tenantId, templateId, "create-variant-error", e.formMessage)
+            return variantFormError(request, tenantId, templateId, "create-variant-error", e.formText())
         }
 
         return renderVariantsSection(request, tenantId, templateId)
@@ -152,7 +153,7 @@ class VariantRouteHandler {
             ?: return ServerResponse.badRequest().build()
 
         val form = request.form {
-            field("title") {
+            field("title", label = "ep.common.title") {
                 required()
                 maxLength(MAX_NAME_LENGTH)
             }
@@ -171,7 +172,7 @@ class VariantRouteHandler {
             ).execute()
         } catch (_: ResourceModifiedException) {
             // What was typed stays in the dialog; reopening it shows the other change to apply it to.
-            return variantFormError(request, tenantId, templateId, "edit-variant-error", "Someone else changed this variant since you opened it. Close this and open it again to see their change, then make yours.")
+            return variantFormError(request, tenantId, templateId, "edit-variant-error", UiText("ep.app.templates.variant-changed"))
         }
 
         return renderVariantsSection(request, tenantId, templateId)
@@ -199,7 +200,7 @@ class VariantRouteHandler {
         try {
             DeleteVariant(variantId = variantId, catalogVersion = request.catalogVersion()).execute()
         } catch (_: DefaultVariantDeletionException) {
-            return renderVariantsSection(request, tenantId, templateId, "Cannot delete the default variant")
+            return renderVariantsSection(request, tenantId, templateId, UiText("ep.app.templates.cannot-delete-default"))
         }
 
         return renderVariantsSection(request, tenantId, templateId)
@@ -214,7 +215,7 @@ class VariantRouteHandler {
         tenantId: TenantId,
         templateId: TemplateId,
         errorId: String,
-        message: String,
+        message: UiText,
     ): ServerResponse {
         val catalogId = request.catalogSegment().value
         return request.htmx {
@@ -238,7 +239,7 @@ class VariantRouteHandler {
             MarkVariantReady(variantId = variantId, catalogVersion = request.catalogVersion()).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         return renderVariantsSection(request, tenantId, templateId, error)
     }
@@ -253,7 +254,7 @@ class VariantRouteHandler {
             MarkTemplateReady(templateId = templateId, catalogVersion = request.catalogVersion()).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         return renderVariantsSection(request, tenantId, templateId, error)
     }
@@ -262,7 +263,7 @@ class VariantRouteHandler {
         request: ServerRequest,
         tenantId: TenantId,
         templateId: TemplateId,
-        errorMessage: String? = null,
+        errorMessage: UiText? = null,
     ): ServerResponse {
         val catalogId = request.catalogId()
         val segment = request.catalogSegment()

@@ -4,9 +4,11 @@
 
 package app.epistola.suite.banner
 
+import app.epistola.suite.i18n.ShownOnScreen
 import com.fasterxml.jackson.annotation.JsonIgnore
 
 /** Severity of the site banner — maps to a design-system `alert-*` variant. */
+@ShownOnScreen
 enum class SiteBannerSeverity { INFO, WARNING, ERROR }
 
 /**

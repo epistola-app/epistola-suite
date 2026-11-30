@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-deployments(${catalog.name})}">Deployments - … - Epistola</title>
     <!--/* A catalog's deployments (docs/workspace-shell.md): which published version each environment
            serves, and deploying another. Model: the catalog page's. */-->
     <th:block th:fragment="content">
@@ -9,7 +10,7 @@
             pageDescription='Which release of ' + ${catalog.name} + ' each environment uses. An application gets documents from the release deployed to its environment.'
         )}"></div>
         <div id="catalog-alert"></div>
-        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-live-error" th:text="${publicationError}"></div>
+        <div th:if="${publicationError != null}" class="alert alert-error" data-testid="catalog-live-error" th:text="${#text.of(publicationError)}"></div>
         <div th:replace="~{catalogs/browse :: live-section}"></div>
     </th:block>
 </body>

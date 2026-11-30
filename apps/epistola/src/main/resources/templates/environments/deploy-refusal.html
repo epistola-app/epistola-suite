@@ -1,30 +1,30 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/* A deployment refused for missing dependency releases: each one and why, and the offer to
            deploy them along when that would succeed (DeployRefusalView.deployableAlong). Shared by
            the environment page and the catalog page, which post the offer to their own deploy action. */-->
     <div th:fragment="refusal(refusal)" class="alert alert-error" data-testid="deploy-refusal">
         <p th:if="${!refusal.includedDependencies}"
-           th:text="${refusal.catalogKey} + ' v' + ${refusal.version} + ' needs releases of other catalogs that are not deployed to ' + ${refusal.environmentKey} + ', so it was not deployed:'">
+           th:text="#{ep.app.operations.refused-needs(${refusal.catalogKey},${refusal.version},${refusal.environmentKey})}">
             letters v1.4.0 needs releases of other catalogs that are not deployed to production, so it was not deployed:
         </p>
         <p th:if="${refusal.includedDependencies}"
-           th:text="${refusal.catalogKey} + ' v' + ${refusal.version} + ' was not deployed: it needs these releases, which cannot be used here, so nothing was.'">
+           th:text="#{ep.app.operations.refused-included(${refusal.catalogKey},${refusal.version})}">
             letters v1.4.0 was not deployed: it needs these releases, which cannot be used here, so nothing was.
         </p>
         <ul data-testid="deploy-refusal-missing">
             <li th:each="dependency : ${refusal.missing}" th:attr="data-reason=${dependency.reason}">
                 <strong th:text="${dependency.label}">exchange.epistola.app/epistola/system@3.2.0</strong>:
-                <span th:text="${dependency.explanation}">this tenant has it, but this environment does not serve it</span>
+                <span th:text="${dependency.reason == 'NOT_DEPLOYED'} ? #{ep.app.operations.missing.not-deployed} : (${dependency.reason == 'NOT_INSTALLED'} ? #{ep.app.operations.missing.not-installed} : #{ep.app.operations.missing.unavailable})">this tenant has it, but this environment does not serve it</span>
             </li>
         </ul>
         <form th:if="${refusal.deployableAlong}" method="post" th:action="@{${refusal.deployUrl}}" data-testid="deploy-with-dependencies">
             <input th:each="field : ${refusal.fields}" type="hidden" th:name="${field.key}" th:value="${field.value}">
             <input type="hidden" name="includeDependencies" value="true">
-            <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm">Deploy with what it needs</button>
+            <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" th:text="#{ep.app.operations.deploy-what-needs}">Deploy with what it needs</button>
         </form>
-        <p th:if="${!refusal.deployableAlong and !refusal.includedDependencies}" data-testid="deploy-with-dependencies-withheld">
+        <p th:if="${!refusal.deployableAlong and !refusal.includedDependencies}" data-testid="deploy-with-dependencies-withheld" th:text="#{ep.app.operations.deploying-what-needs}">
             Deploying with what it needs is not offered: only a release this tenant has, with its
             content, can be deployed along with it. Install the missing releases first, then try again.
         </p>

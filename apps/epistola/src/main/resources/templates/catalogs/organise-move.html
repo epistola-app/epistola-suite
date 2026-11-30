@@ -1,30 +1,31 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.organise-title-epistola(${#text.of(title)})}">… - Epistola</title>
 <!-- Single-resource move. The same component as the browser, focused on one resource: reusing it
      keeps preview, execute and blocker rendering in one place rather than growing a second
      implementation of each. -->
 <th:block th:fragment="content">
-    <div th:replace="~{epistola-web/page-header :: page-header(pageTitle=${title})}"></div>
+    <div th:replace="~{epistola-web/page-header :: page-header(pageTitle=${#text.of(title)})}"></div>
     <ep-catalog-organise
             th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply}">
-        <div class="ep-panel" style="padding: var(--ep-space-6);">Loading resource…</div>
+        <div class="ep-panel" style="padding: var(--ep-space-6);" th:text="#{ep.app.catalog-releases.loading-resource}">Loading resource…</div>
     </ep-catalog-organise>
 </th:block>
 
 <th:block th:fragment="dialog">
     <dialog id="move-resource-dialog" class="ep-dialog" data-testid="move-resource-dialog">
         <div class="ep-dialog-header">
-            <h3 th:text="${title}">Rename or move</h3>
+            <h3 th:text="${#text.of(title)}">Rename or move</h3>
         </div>
         <div class="ep-dialog-body">
             <ep-catalog-organise
                     th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply}">
-                <p class="text-muted">Loading resource…</p>
+                <p class="text-muted" th:text="#{ep.app.catalog-releases.loading-resource}">Loading resource…</p>
             </ep-catalog-organise>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-outline" data-close-dialog="move-resource-dialog">Close</button>
+            <button type="button" class="ep-btn ep-btn-outline" data-close-dialog="move-resource-dialog" th:text="#{ep.common.close}">Close</button>
         </div>
     </dialog>
 </th:block>

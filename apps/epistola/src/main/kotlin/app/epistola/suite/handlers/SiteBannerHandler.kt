@@ -8,6 +8,7 @@ import app.epistola.suite.banner.SiteBannerSeverity
 import app.epistola.suite.banner.commands.ClearSiteBanner
 import app.epistola.suite.banner.commands.SetSiteBanner
 import app.epistola.suite.banner.queries.GetSiteBanner
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.mediator.execute
@@ -28,8 +29,7 @@ class SiteBannerHandler {
     fun edit(request: ServerRequest): ServerResponse {
         val banner = GetSiteBanner().query()
         return ServerResponse.ok().page("platform/banner") {
-            "pageTitle" to "Site banner - Epistola"
-            "platformPage" to "Site banner"
+            "platformPage" to UiText("ep.app.shell.site-banner")
             "banner" to banner
             "severities" to SiteBannerSeverity.entries
         }

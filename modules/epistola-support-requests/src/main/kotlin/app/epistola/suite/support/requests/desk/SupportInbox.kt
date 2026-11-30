@@ -10,6 +10,7 @@ import app.epistola.suite.common.ResultPage
 import app.epistola.suite.common.ids.SupportRequestAssetKey
 import app.epistola.suite.common.ids.SupportRequestKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.RequiresPlatformRole
@@ -200,7 +201,7 @@ data class SupportInboxRequest(
     val messages: List<SupportDeskMessage>,
     val assets: List<SupportDeskAsset>,
     val escalationTargets: List<SupportEscalationTarget>,
-    val escalationBlocked: String?,
+    val escalationBlocked: UiText?,
     /** The connections attached besides the handler. */
     val attached: List<SupportAttachedConnection> = emptyList(),
     /** The connections that can be attached now: they take support requests, the tenant shares with them, and they are not on it yet. */
@@ -287,9 +288,9 @@ class GetSupportInboxRequestHandler(
         }
         val blocked = when {
             !request.handledHere -> null
-            targets.isEmpty() -> "No support connection takes support requests now: connect to Epistola support on the platform's Epistola support page."
+            targets.isEmpty() -> UiText("ep.support-requests.desk.no-connection")
             eligible.isNotEmpty() -> null
-            else -> "${facts.tenantName} does not share support requests now; its tenant administrator can change that on its Support page."
+            else -> UiText("ep.support-requests.desk.not-shared", facts.tenantName)
         }
         val attached = handle.createQuery(
             """

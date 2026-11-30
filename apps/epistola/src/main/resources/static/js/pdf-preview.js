@@ -64,7 +64,11 @@ async function previewPdf(button) {
     setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
   } catch (error) {
     console.error('PDF preview failed:', error);
-    alert('Failed to generate PDF preview: ' + error.message);
+    alert(
+      window
+        .epistolaText('pdf-failed', 'Failed to generate PDF preview: {0}')
+        .replace('{0}', error.message),
+    );
   } finally {
     button.innerHTML = originalContent;
     button.disabled = false;

@@ -43,5 +43,6 @@ tasks.register<JavaExec>("i18nReport") {
     workingDir = rootProject.projectDir
     dependsOn(tasks.named("testClasses"))
     if (project.hasProperty("writeAllowlist")) args("--write-allowlist")
+    if (project.hasProperty("bare")) args("--bare", project.property("bare").toString())
     outputs.upToDateWhen { false }
 }

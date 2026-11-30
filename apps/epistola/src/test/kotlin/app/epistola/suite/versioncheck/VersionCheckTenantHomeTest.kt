@@ -69,7 +69,7 @@ class VersionCheckTenantHomeTest : BaseIntegrationTest() {
         val response = restTemplate.getForEntity("/tenants/${tenant.id.value}", String::class.java)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).contains("Epistola v<span>1.0.0</span> is available")
+        assertThat(response.body).contains("Epistola v1.0.0 is available")
         assertThat(response.body).contains("This instance is running v0.9.0.")
         assertThat(response.body).contains("https://epistola.app/releases/epistola-suite/1.0.0")
     }
@@ -124,7 +124,7 @@ class VersionCheckTenantHomeTest : BaseIntegrationTest() {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).contains("version-ending-card")
-        assertThat(response.body).contains("Support ends on <span>2026-08-01</span>")
+        assertThat(response.body).contains("Support ends on 2026-08-01")
         assertThat(response.body).contains("Upgrade to v1.2.0 to stay supported.")
         // The amber deprecation banner supersedes the ordinary update banner.
         assertThat(response.body).doesNotContain("is available")
@@ -154,7 +154,7 @@ class VersionCheckTenantHomeTest : BaseIntegrationTest() {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).contains("version-prerelease-card")
-        assertThat(response.body).contains("You're running a pre-release (v<span>1.1.0-RC1</span>)")
+        assertThat(response.body).contains("You&#39;re running a pre-release (v1.1.0-RC1)")
         assertThat(response.body).contains("v1.1.0-RC2 is available.")
         assertThat(response.body).contains("https://epistola.app/releases/epistola-suite/1.0.0")
         // The neutral pre-release banner supersedes the terracotta "update available" one.

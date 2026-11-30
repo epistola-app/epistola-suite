@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support.platform.connection-page-title(${#text.of(connectionName)})}">… - Epistola</title>
     <!--/* One connection that registers through OAuth (RFC 7591, private_key_jwt): its registration, services and disconnect. */-->
     <th:block th:fragment="content">
     <div class="regular">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=${connectionName},
-            pageDescription='Its state, the services this installation uses over it, what it learns of tenants, and where it escalates.'
+            pageTitle=${#text.of(connectionName)},
+            pageDescription=#{ep.support.connection.state-services-installation}
         )}"></div>
 
         <p>
-            <a th:href="@{/platform/support}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="support-back">&larr; Support connections</a>
+            <a th:href="@{/platform/support}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="support-back" th:text="#{ep.support.connection.support-connections}">&larr; Support connections</a>
         </p>
 
         <th:block th:if="${c.registers}">
@@ -20,21 +21,21 @@
         <!--/* A connection that signs in with a token: how it stood at the last check. */-->
         <section th:unless="${c.registers}" class="ep-panel detail-section" data-testid="support-token-connection">
             <div class="detail-section-header">
-                <h2>Connection</h2>
+                <h2 th:text="#{ep.support.connection.connection-text}">Connection</h2>
                 <span th:insert="~{support/platform :: connection-state(${c})}"></span>
             </div>
             <div class="detail-section-body">
                 <dl class="description-list">
-                    <dt>Endpoint</dt>
+                    <dt th:text="#{ep.support.connection-new.endpoint}">Endpoint</dt>
                     <dd><code th:text="${c.endpoint}">https://desk.partner.example</code></dd>
-                    <dt>Services granted</dt>
-                    <dd th:text="${#lists.isEmpty(c.granted)} ? 'None' : ${#strings.listJoin(c.granted, ', ')}">requests</dd>
-                    <dt>Last check</dt>
-                    <dd th:text="${c.checkedAt} ? ${#temporals.format(c.checkedAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')} + ' UTC' : 'Not checked yet'">2026-11-10 09:00:00 UTC</dd>
-                    <dt th:if="${c.reason != null or c.lastError != null}">Last error</dt>
+                    <dt th:text="#{ep.support.connection.services-granted}">Services granted</dt>
+                    <dd th:text="${#lists.isEmpty(c.granted)} ? #{ep.common.none} : ${#strings.listJoin(c.granted, ', ')}">requests</dd>
+                    <dt th:text="#{ep.support.connection.last-check}">Last check</dt>
+                    <dd th:text="${c.checkedAt} ? #{ep.support.connection.utc(${#temporals.format(c.checkedAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')})} : #{ep.support.connection.not-checked-yet}">2026-11-10 09:00:00 UTC</dd>
+                    <dt th:if="${c.reason != null or c.lastError != null}" th:text="#{ep.support.connection.last-error}">Last error</dt>
                     <dd th:if="${c.reason != null or c.lastError != null}" th:text="${c.lastError ?: c.reason}">the token was refused</dd>
                 </dl>
-                <p class="text-muted text-sm" style="margin-bottom: 0;">It is checked every few minutes with the token it issued: whether it is active, and which services it grants.</p>
+                <p class="text-muted text-sm" style="margin-bottom: 0;" th:text="#{ep.support.connection.checked-few-minutes}">It is checked every few minutes with the token it issued: whether it is active, and which services it grants.</p>
             </div>
         </section>
 

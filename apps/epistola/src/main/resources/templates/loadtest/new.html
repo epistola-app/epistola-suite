@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.loadtest.start-load-test-epistola}">Start load test - Epistola</title>
     <th:block th:fragment="content">
 
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='New load test',
+            pageTitle=#{ep.app.loadtest.new-load-test},
             backLinkHref=@{/tenants/{tenantId}/load-tests(tenantId=${tenantId})},
-            backLinkLabel='Load tests'
+            backLinkLabel=#{ep.app.loadtest.load-tests}
         )}"></div>
 
         <div class="card create-form-card" style="max-width: 40rem;">
@@ -15,22 +16,22 @@
                       th:hx-post="@{/tenants/{id}/load-tests(id=${tenantId})}">
                     <div th:replace="~{epistola-web/form-error :: form-error(id='start-load-test-error')}"></div>
                     <fieldset style="border: none; padding: 0; margin: 0 0 var(--ep-space-6) 0;">
-                        <legend style="font-size: var(--ep-text-lg); font-weight: 600; margin-bottom: var(--ep-space-4);">Template configuration</legend>
+                        <legend style="font-size: var(--ep-text-lg); font-weight: 600; margin-bottom: var(--ep-space-4);" th:text="#{ep.app.loadtest.template-configuration}">Template configuration</legend>
 
                         <div class="form-group">
-                            <label class="ep-label" for="templateId">Template</label>
+                            <label class="ep-label" for="templateId" th:text="#{ep.common.template}">Template</label>
                             <select id="templateId" name="templateId" class="ep-select" required
                                     th:hx-get="@{/tenants/{tenantId}/load-tests/new(tenantId=${tenantId})}"
                                     hx-target="#template-options-section"
                                     hx-include="closest form"
                                     hx-swap="innerHTML">
-                                <option value="">Select a template...</option>
+                                <option value="" th:text="#{ep.app.loadtest.select-a-template}">Select a template...</option>
                                 <option th:each="template : ${templates}"
                                         th:value="${template.namespace + '/' + template.catalogKey + '/' + template.id}"
                                         th:text="${template.name} + ' (' + ${template.catalogKey} + '/' + ${template.id} + ')'">
                                 </option>
                             </select>
-                            <span class="form-hint">Select the template to test</span>
+                            <span class="form-hint" th:text="#{ep.app.loadtest.select-template-test}">Select the template to test</span>
                         </div>
 
                         <div id="template-options-section">
@@ -41,19 +42,19 @@
                     </fieldset>
 
                     <fieldset style="border: none; padding: 0; margin: 0 0 var(--ep-space-6) 0;">
-                        <legend style="font-size: var(--ep-text-lg); font-weight: 600; margin-bottom: var(--ep-space-4);">Load test parameters</legend>
+                        <legend style="font-size: var(--ep-text-lg); font-weight: 600; margin-bottom: var(--ep-space-4);" th:text="#{ep.app.loadtest.load-test-parameters}">Load test parameters</legend>
 
                         <div class="form-group">
-                            <label class="ep-label" for="targetCount">Target count</label>
+                            <label class="ep-label" for="targetCount" th:text="#{ep.app.loadtest.target-count}">Target count</label>
                             <input type="number" id="targetCount" name="targetCount" class="ep-input"
                                    required value="100" min="1" max="10000">
-                            <span class="form-hint">Number of documents to generate (1-10,000)</span>
+                            <span class="form-hint" th:text="#{ep.app.loadtest.number-documents-generate}">Number of documents to generate (1-10,000)</span>
                         </div>
                     </fieldset>
 
                     <div class="form-actions">
-                        <button type="submit" class="ep-btn ep-btn-primary">Start load test</button>
-                        <a th:href="@{/tenants/{id}/load-tests(id=${tenantId})}" class="ep-btn ep-btn-outline">Cancel</a>
+                        <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.app.loadtest.start-load-test}">Start load test</button>
+                        <a th:href="@{/tenants/{id}/load-tests(id=${tenantId})}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
                     </div>
                 </form>
             </div>
@@ -61,15 +62,15 @@
 
         <div class="ep-panel detail-section" style="margin-top: var(--ep-space-6); max-width: 40rem;">
             <div class="detail-section-header">
-                <h2>Load test information</h2>
+                <h2 th:text="#{ep.app.loadtest.load-test-information}">Load test information</h2>
             </div>
             <div class="detail-section-body" style="font-size: var(--ep-text-sm); color: var(--ep-muted-foreground);">
                 <ul class="ep-stack" style="margin: 0; padding-left: var(--ep-space-4);">
-                    <li><strong>Target count:</strong> Number of documents to generate in the test</li>
-                    <li><strong>Batch submission:</strong> All documents are submitted as a single batch for efficient processing</li>
-                    <li><strong>Metrics collected:</strong> Response times (avg, min, max, p50, p95, p99), requests/sec, success rate</li>
-                    <li><strong>Document retention:</strong> Generated documents follow standard retention policy (30 days by default)</li>
-                    <li><strong>Release:</strong> The run renders the release the chosen environment serves, or the catalog's latest release when no environment is chosen</li>
+                    <li><strong th:text="#{ep.app.loadtest.target-count-text}">Target count:</strong> <th:block th:text="#{ep.app.loadtest.target-count-help}">Number of documents to generate in the test</th:block></li>
+                    <li><strong th:text="#{ep.app.loadtest.batch-submission}">Batch submission:</strong> <th:block th:text="#{ep.app.loadtest.batch-help}">All documents are submitted as a single batch for efficient processing</th:block></li>
+                    <li><strong th:text="#{ep.app.loadtest.metrics-collected}">Metrics collected:</strong> <th:block th:text="#{ep.app.loadtest.metrics-help}">Response times (avg, min, max, p50, p95, p99), requests/sec, success rate</th:block></li>
+                    <li><strong th:text="#{ep.app.loadtest.document-retention}">Document retention:</strong> <th:block th:text="#{ep.app.loadtest.retention-help}">Generated documents follow standard retention policy (30 days by default)</th:block></li>
+                    <li><strong th:text="#{ep.app.loadtest.release}">Release:</strong> <th:block th:text="#{ep.app.loadtest.release-help}">The run renders the release the chosen environment serves, or the catalog's latest release when no environment is chosen</th:block></li>
                 </ul>
             </div>
         </div>
@@ -78,29 +79,29 @@
     <!--/* Empty state fragment: shown when no template is selected */-->
     <th:block th:fragment="template-options-empty">
         <div class="form-group">
-            <label class="ep-label" for="variantId">Variant</label>
+            <label class="ep-label" for="variantId" th:text="#{ep.app.loadtest.variant}">Variant</label>
             <select id="variantId" name="variantId" class="ep-select" disabled>
-                <option value="">Select a template first...</option>
+                <option value="" th:text="#{ep.app.loadtest.select-a-template-first}">Select a template first...</option>
             </select>
-            <span class="form-hint">Template variant to use</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.template-variant-to-use}">Template variant to use</span>
         </div>
 
         <div class="form-group">
-            <label class="ep-label" for="environmentId">Environment</label>
+            <label class="ep-label" for="environmentId" th:text="#{ep.app.loadtest.environment}">Environment</label>
             <select id="environmentId" name="environmentId" class="ep-select" disabled>
-                <option value="">Select a template first...</option>
+                <option value="" th:text="#{ep.app.loadtest.select-a-template-first}">Select a template first...</option>
             </select>
-            <span class="form-hint">Renders the release this environment serves</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.renders-release-environment}">Renders the release this environment serves</span>
         </div>
 
         <fieldset style="border: none; padding: 0; margin: 0;">
-            <legend style="font-size: var(--ep-text-sm); font-weight: 600; margin-bottom: var(--ep-space-2);">Test data</legend>
+            <legend style="font-size: var(--ep-text-sm); font-weight: 600; margin-bottom: var(--ep-space-2);" th:text="#{ep.app.loadtest.test-data}">Test data</legend>
             <div class="form-group">
-                <label class="ep-label" for="testData">JSON data</label>
+                <label class="ep-label" for="testData" th:text="#{ep.app.loadtest.json-data}">JSON data</label>
                 <textarea id="testData" name="testData" class="ep-textarea" required
                           rows="6" style="font-family: monospace;"
-                          placeholder="Select a template to load data examples..."></textarea>
-                <span class="form-hint">Select a template to load data examples, or enter JSON manually</span>
+                          placeholder="Select a template to load data examples..." th:placeholder="#{ep.app.loadtest.select-template-load}"></textarea>
+                <span class="form-hint" th:text="#{ep.app.loadtest.select-template-load-data}">Select a template to load data examples, or enter JSON manually</span>
             </div>
         </fieldset>
     </th:block>
@@ -108,7 +109,7 @@
     <!--/* Dynamic fragment: populated when a template is selected */-->
     <th:block th:fragment="template-options">
         <div class="form-group">
-            <label class="ep-label" for="variantId">Variant</label>
+            <label class="ep-label" for="variantId" th:text="#{ep.app.loadtest.variant}">Variant</label>
             <select id="variantId" name="variantId" class="ep-select" required
                     th:hx-get="@{/tenants/{tenantId}/load-tests/new(tenantId=${tenantId})}"
                     hx-target="#template-options-section"
@@ -116,71 +117,71 @@
                     hx-swap="innerHTML">
                 <option th:each="variant : ${variants}"
                         th:value="${variant.id}"
-                        th:text="${variant.title} + ${variant.isDefault ? ' (default)' : ''}"
+                        th:text="${variant.isDefault} ? #{ep.app.loadtest.variant-default(${variant.title})} : ${variant.title}"
                         th:selected="${#strings.toString(variant.id) == selectedVariantId}">
                 </option>
             </select>
-            <span class="form-hint">Template variant to use</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.template-variant-to-use}">Template variant to use</span>
         </div>
 
         <!--/* Environment: renders the release it serves; none renders the latest release */-->
         <div class="form-group">
-            <label class="ep-label" for="environmentId">Environment</label>
+            <label class="ep-label" for="environmentId" th:text="#{ep.app.loadtest.environment}">Environment</label>
             <select id="environmentId" name="environmentId" class="ep-select"
                     th:hx-get="@{/tenants/{tenantId}/load-tests/new(tenantId=${tenantId})}"
                     hx-target="#template-options-section"
                     hx-include="closest form"
                     hx-swap="innerHTML">
-                <option value="">None: the latest release</option>
+                <option value="" th:text="#{ep.app.loadtest.none-the-latest-release}">None: the latest release</option>
                 <option th:each="env : ${environments}"
                         th:value="${env.id}"
                         th:text="${env.name} + ' (' + ${env.id} + ')'"
                         th:selected="${#strings.toString(env.id) == selectedEnvironmentId}">
                 </option>
             </select>
-            <span class="form-hint">Renders the release this environment serves, or the catalog's latest release without one</span>
+            <span class="form-hint" th:text="#{ep.app.loadtest.renders-release-environment-serves}">Renders the release this environment serves, or the catalog's latest release without one</span>
         </div>
 
         <fieldset style="border: none; padding: 0; margin: 0;">
-            <legend style="font-size: var(--ep-text-sm); font-weight: 600; margin-bottom: var(--ep-space-2);">Test data</legend>
+            <legend style="font-size: var(--ep-text-sm); font-weight: 600; margin-bottom: var(--ep-space-2);" th:text="#{ep.app.loadtest.test-data}">Test data</legend>
 
             <!--/* Template has data examples: show example selector */-->
             <th:block th:if="${!#lists.isEmpty(dataExamples)}">
                 <div class="form-group">
-                    <label class="ep-label" for="exampleId">Data example</label>
+                    <label class="ep-label" for="exampleId" th:text="#{ep.app.loadtest.data-example}">Data example</label>
                     <select id="exampleId" name="exampleId" class="ep-select"
                             th:hx-get="@{/tenants/{tenantId}/load-tests/new(tenantId=${tenantId})}"
                             hx-target="#template-options-section"
                             hx-include="closest form"
                             hx-swap="innerHTML">
-                        <option value="">Select a data example...</option>
+                        <option value="" th:text="#{ep.app.loadtest.select-a-data-example}">Select a data example...</option>
                         <option th:each="example : ${dataExamples}"
                                 th:value="${example.id}"
                                 th:text="${example.name}"
                                 th:selected="${example.id == selectedExampleId}">
                         </option>
                     </select>
-                    <span class="form-hint">Select a pre-defined data example to use as test data</span>
+                    <span class="form-hint" th:text="#{ep.app.loadtest.select-pre-defined}">Select a pre-defined data example to use as test data</span>
                 </div>
                 <div class="form-group">
-                    <label class="ep-label" for="testData">JSON data</label>
+                    <label class="ep-label" for="testData" th:text="#{ep.app.loadtest.json-data}">JSON data</label>
                     <textarea id="testData" name="testData" class="ep-textarea" required
                               rows="10" style="font-family: monospace;"
                               th:readonly="${!#strings.isEmpty(selectedExampleId)}"
                               th:text="${testData}"></textarea>
-                    <span class="form-hint" th:if="${#strings.isEmpty(selectedExampleId)}">Select a data example above, or enter JSON manually</span>
-                    <span class="form-hint" th:unless="${#strings.isEmpty(selectedExampleId)}">Pre-filled from selected data example (read-only)</span>
+                    <span class="form-hint" th:if="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.select-data-example}">Select a data example above, or enter JSON manually</span>
+                    <span class="form-hint" th:unless="${#strings.isEmpty(selectedExampleId)}" th:text="#{ep.app.loadtest.pre-filled-selected}">Pre-filled from selected data example (read-only)</span>
                 </div>
             </th:block>
 
             <!--/* Template has no data examples: show manual JSON entry */-->
             <th:block th:if="${#lists.isEmpty(dataExamples)}">
                 <div class="form-group">
-                    <label class="ep-label" for="testData">JSON data</label>
+                    <label class="ep-label" for="testData" th:text="#{ep.app.loadtest.json-data}">JSON data</label>
                     <textarea id="testData" name="testData" class="ep-textarea" required
                               rows="10" style="font-family: monospace;"
-                              placeholder="Enter JSON test data..."></textarea>
-                    <span class="form-hint">This template has no data examples. Enter JSON test data manually.</span>
+                              placeholder="Enter JSON test data..." th:placeholder="#{ep.app.loadtest.enter-json-test-data}"></textarea>
+                    <span class="form-hint" th:text="#{ep.app.loadtest.template-no-data}">This template has no data examples. Enter JSON test data manually.</span>
                 </div>
             </th:block>
         </fieldset>

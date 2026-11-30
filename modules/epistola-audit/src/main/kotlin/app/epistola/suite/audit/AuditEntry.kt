@@ -5,6 +5,7 @@
 package app.epistola.suite.audit
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -42,10 +43,10 @@ data class AuditEntry(
     val isRead: Boolean get() = operation == "READ"
 
     /** Display label for the actor; falls back when the user row is gone or unauthenticated. */
-    val actorLabel: String
+    val actorLabel: UiText
         get() = when {
-            actorDisplayName != null -> actorDisplayName
-            actorUserId != null -> "(deleted user)"
-            else -> "(unauthenticated)"
+            actorDisplayName != null -> UiText.verbatim(actorDisplayName)
+            actorUserId != null -> UiText("ep.audit.actor.deleted-user")
+            else -> UiText("ep.audit.actor.unauthenticated")
         }
 }

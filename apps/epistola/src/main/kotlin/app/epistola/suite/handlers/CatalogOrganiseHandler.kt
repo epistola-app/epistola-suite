@@ -24,7 +24,9 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -50,7 +52,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * graph included) can hand off here with it already selected.
  */
 @Component
-class CatalogOrganiseHandler {
+class CatalogOrganiseHandler(
+    private val translator: Translator,
+) {
     fun page(request: ServerRequest): ServerResponse {
         if (!request.relocationEnabled()) return ServerResponse.notFound().build()
         val tenantKey = request.tenantKey()
@@ -58,7 +62,6 @@ class CatalogOrganiseHandler {
             "layout/shell",
             mapOf(
                 "contentView" to "catalogs/organise",
-                "pageTitle" to "Create a shared catalog - Epistola",
                 "tenantId" to tenantKey.value,
                 "tenant" to GetTenant(tenantKey).query(),
                 "activeNavSection" to "catalogs",
@@ -95,9 +98,9 @@ class CatalogOrganiseHandler {
         // Which of the two the reader chose (Rename… or Move to another catalog…); both when neither.
         val mode = request.param("mode").orElse("").takeIf { it == "rename" || it == "move" }.orEmpty()
         val title = when (mode) {
-            "rename" -> "Rename"
-            "move" -> "Move to another catalog"
-            else -> "Rename or move"
+            "rename" -> UiText("ep.app.catalog-pages.organise-rename")
+            "move" -> UiText("ep.app.refactoring.move-title")
+            else -> UiText("ep.app.catalog-pages.organise-rename-or-move")
         }
         return request.htmx {
             fragment("catalogs/organise-move", "dialog") {
@@ -110,7 +113,6 @@ class CatalogOrganiseHandler {
             }
             onFullPage {
                 page("catalogs/organise-move") {
-                    "pageTitle" to "$title - Epistola"
                     "tenant" to GetTenant(tenantKey).query()
                     "activeNavSection" to "catalogs"
                     "tenantId" to tenantKey.value
@@ -181,7 +183,7 @@ class CatalogOrganiseHandler {
         return try {
             json(previewDto(MoveCatalogResources(request.tenantKey(), relocations, body.planFingerprint.orEmpty(), body.workingDraft(request.tenantKey())).execute()))
         } catch (_: StaleCatalogResourceMovePlanException) {
-            conflict(mapOf("code" to "stale-plan", "message" to "Something changed since you previewed; preview again"))
+            conflict(mapOf("code" to "stale-plan", "message" to translator.t("ep.app.catalog-pages.organise-stale")))
         } catch (exception: CatalogResourceMoveBlockedException) {
             conflict(mapOf("code" to "move-blocked", "blockers" to exception.blockers))
         }
@@ -213,7 +215,7 @@ class CatalogOrganiseHandler {
             // A key that is no slug, or a name the command refuses (ValidationException is one).
             ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON).body(mapOf("code" to "invalid", "message" to exception.message))
         } catch (_: DuplicateIdException) {
-            conflict(mapOf("code" to "catalog-exists", "message" to "A catalog with the key '${body.key.trim()}' already exists"))
+            conflict(mapOf("code" to "catalog-exists", "message" to translator.t("ep.app.organise.catalog-key-already", body.key.trim())))
         }
     }
 
@@ -250,7 +252,7 @@ class CatalogOrganiseHandler {
     private fun conflict(body: Any) = ServerResponse.status(409).contentType(MediaType.APPLICATION_JSON).body(body)
 
     private fun unknownType() = ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON)
-        .body(mapOf("code" to "unknown-type", "message" to "A resource type in the request is not one that can be moved"))
+        .body(mapOf("code" to "unknown-type", "message" to translator.t("ep.app.organise.resource-type-request")))
 
     /** `type:namespace/catalog/key`, as [ResourceAddress.id] writes it; null for anything else. */
     private fun parseAddress(id: String): ResourceAddress? = ResourceAddress.parse(id)

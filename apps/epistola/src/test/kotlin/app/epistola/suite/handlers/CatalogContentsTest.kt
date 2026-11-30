@@ -48,7 +48,7 @@ class CatalogContentsTest {
 
         assertThat(contents.groups.first { it.type == "image" }.items.single().href).isEqualTo("/tenants/acme/catalogs/letters/images")
         assertThat(contents.groups.first { it.type == "codeList" }.createWithheld).isTrue()
-        assertThat(contents.withheldLabels).containsExactly("fonts", "attributes", "code lists")
+        assertThat(contents.withheldLabels.map { it.english() }).containsExactly("fonts", "attributes", "code lists")
         assertThat(contents.addable.map { it.type }).doesNotContain("font", "attribute", "codeList")
         assertThat(contents.groups.first { it.type == "template" }.mayCreate).isTrue()
     }
@@ -76,7 +76,7 @@ class CatalogContentsTest {
             listOf(resource("theme", "brand", "Brand"), resource("template", "invoice", "Invoice"), resource("template", "reminder", "Reminder")),
         ) { true }
 
-        val labels = contents.groups.associate { it.type to it.countLabel }
+        val labels = contents.groups.associate { it.type to it.countLabel.english() }
         assertThat(labels["theme"]).isEqualTo("Theme")
         assertThat(labels["template"]).isEqualTo("Templates")
         assertThat(labels["font"]).isEqualTo("Fonts")

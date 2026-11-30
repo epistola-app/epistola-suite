@@ -4,8 +4,8 @@
 - **Date:** 2026-11-30
 - **Deciders:** Epistola team
 - **Tags:** ui, i18n, time
-- **Related:** [ADR 0057](0057-localizing-the-user-interface.md) (the interface language, whose
-  locale this formats with); [`docs/locale.md`](../locale.md) (the render time zone of a
+- **Related:** [ADR 0057](0057-localizing-the-user-interface.md) and
+  [`docs/ui-i18n.md`](../ui-i18n.md) (the interface language, whose locale this formats with); [`docs/locale.md`](../locale.md) (the render time zone of a
   document, which this ADR leaves alone); [`docs/clock.md`](../clock.md)
 
 ## Context
@@ -140,4 +140,4 @@ One pull request, after ADR 0057's pages are merged, since it touches the same t
 2. All 106 template calls and the Kotlin-formatted times moved to the helper; the `UTC`
    arguments and suffixes dropped; the logs and audit filters and the key expiry read in the zone.
 3. The guards, the handler tests with and without the cookie, a pinned Playwright zone, the docs
-   (`docs/locale.md`, the cookie in `docs/auth.md`) and a changelog fragment.
+   (`docs/ui-i18n.md`, the cookie in `docs/auth.md`) and a changelog fragment.

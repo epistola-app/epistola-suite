@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="nl" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <title th:fragment="title" th:text="#{ep.app.help.page-title}">Help - Epistola</title>
+    <!--/* The Dutch twin of help.html (ADR 0057): long prose is one template per language. A place the help names: a link for whoever may open it, its name alone for whoever may not,
+           so the page reads the same for everyone and leads nobody to a refusal (HelpHandler). */-->
+    <th:block th:fragment="place(label, href, may)"><a th:if="${may}" th:href="${href}" class="help-place" th:text="${label}" data-testid="help-place-link">Environments</a><strong th:unless="${may}" class="help-place-off" th:text="${label}" title="Je rol omvat dit niet. Je beheerder kan je toegang geven." data-testid="help-place-off">API keys</strong></th:block>
+
+    <th:block th:fragment="content"
+              th:with="t=${tenantId},
+                       catalogsHref=@{/tenants/{t}/catalogs(t=${t})},
+                       environmentsHref=@{/tenants/{t}/environments(t=${t})},
+                       generationHref=@{/tenants/{t}/generation-history(t=${t})},
+                       apiKeysHref=@{/tenants/{t}/applications(t=${t})},
+                       homeHref=@{/tenants/{t}(t=${t})},
+                       mayCatalogs=${auth.has('CATALOG_VIEW')},
+                       mayDocuments=${auth.has('DOCUMENT_VIEW')},
+                       mayApiKeys=${auth.has('CREDENTIALS_MANAGE')}">
+        <div th:replace="~{epistola-web/page-header :: page-header(
+            pageTitle='Help',
+            pageDescription='Hoe Epistola werkt en waar je dingen vindt. Ben je nieuw? Lees het van boven naar beneden. Zoek je iets? Begin bij Ik wil…'
+        )}"></div>
+
+        <div class="help" data-testid="help-page">
+            <nav class="help-toc" aria-label="Op deze pagina">
+                <a href="#help-basics">Epistola in het kort</a>
+                <a href="#help-words">Woorden die je tegenkomt</a>
+                <a href="#help-finding">Je weg vinden</a>
+                <a href="#help-tasks">Ik wil…</a>
+                <a href="#help-first">Je eerste document</a>
+                <a href="#help-tips">Goed om te weten</a>
+                <a href="#help-more">Meer hulp</a>
+            </nav>
+
+            <!-- What Epistola does, in four steps. -->
+            <section id="help-basics" class="help-section" data-testid="help-basics">
+                <h2>Epistola in het kort</h2>
+                <p class="help-lead">
+                    Epistola maakt documenten, zoals brieven, facturen, overzichten en contracten, van templates.
+                    Je ontwerpt een template één keer. De applicaties van je organisatie sturen Epistola de gegevens van elk
+                    document, zoals een naam, een bedrag of een lijst met regels, en Epistola geeft een kant-en-klare PDF terug.
+                </p>
+                <ol class="help-flow">
+                    <li class="help-flow-step">
+                        <span class="help-flow-icon"><th:block th:replace="~{epistola-web/icon :: icon(name='pencil', class='ep-icon')}" /></span>
+                        <strong>Ontwerpen</strong>
+                        <span>Bouw een template in de visuele editor. Code is niet nodig.</span>
+                    </li>
+                    <li class="help-flow-step">
+                        <span class="help-flow-icon"><th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon')}" /></span>
+                        <strong>Publiceren</strong>
+                        <span>Maak van je wijzigingen een release met een nummer, zoals v1.2.0.</span>
+                    </li>
+                    <li class="help-flow-step">
+                        <span class="help-flow-icon"><th:block th:replace="~{epistola-web/icon :: icon(name='radio', class='ep-icon')}" /></span>
+                        <strong>Uitrollen</strong>
+                        <span>Kies welke release een omgeving, zoals Test of Productie, gebruikt.</span>
+                    </li>
+                    <li class="help-flow-step">
+                        <span class="help-flow-icon"><th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon')}" /></span>
+                        <strong>Genereren</strong>
+                        <span>Applicaties vragen om documenten en Epistola maakt ze van wat is uitgerold.</span>
+                    </li>
+                </ol>
+                <div class="alert alert-info help-callout">
+                    <strong>Een template wijzigen is veilig.</strong>
+                    Je wijzigingen worden bewaard terwijl je werkt, maar applicaties blijven krijgen wat ze eerder kregen, totdat je
+                    een release publiceert en uitrolt.
+                </div>
+            </section>
+
+            <!-- The words the screens use, each in a sentence or two. -->
+            <section id="help-words" class="help-section" data-testid="help-words">
+                <h2>Woorden die je tegenkomt</h2>
+                <dl class="help-glossary">
+                    <div class="help-term">
+                        <dt>Tenant</dt>
+                        <dd>De eigen ruimte van je organisatie in Epistola: alles wat je ziet, hoort erbij. Werk je voor meer dan één? Gebruik <em>Van tenant wisselen</em> in je accountmenu.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Catalog</dt>
+                        <dd>Een verzameling templates en alles waaruit ze zijn opgebouwd. Een catalog wordt als geheel gepubliceerd, met één versienummer.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Template</dt>
+                        <dd>Het ontwerp van één soort document, zoals een factuur of een herinneringsbrief.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Variant</dt>
+                        <dd>Een andere uitvoering van dezelfde template, voor een andere taal, een ander merk of een andere doelgroep. Kenmerken, zoals "taal", zeggen welke variant welke is.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Datacontract</dt>
+                        <dd>De gegevens die een template van de applicatie verwacht, zoals de naam van een klant. Het bevat voorbeeldgegevens, zodat je het document kunt zien voordat een applicatie echte gegevens stuurt.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Stencil</dt>
+                        <dd>Een onderdeel dat in veel templates wordt gebruikt, zoals een briefhoofd of een voettekst. Wijzig het één keer en elke template die het gebruikt, volgt.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Thema</dt>
+                        <dd>Lettertypen, kleuren, paginaformaat en marges, gedeeld door de templates die het gebruiken.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Volgende release</dt>
+                        <dd>Je werk in uitvoering aan een catalog. Elke wijziging die je maakt, komt hier terecht, totdat je het publiceert.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Release</dt>
+                        <dd>Een catalog zoals hij was toen hij werd gepubliceerd, met een nummer zoals v1.3.0. Een release verandert nooit, dus je weet altijd wat een applicatie kreeg.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Omgeving</dt>
+                        <dd>Een plek waar applicaties documenten krijgen, zoals Test of Productie. Elke omgeving gebruikt de releases die ernaartoe zijn uitgerold.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Uitrollen</dt>
+                        <dd>Een omgeving een release laten gebruiken. Uitrol intrekken haalt hem weer weg.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>API-sleutel</dt>
+                        <dd>Het geheim dat een applicatie gebruikt om Epistola om documenten te vragen.</dd>
+                    </div>
+                    <div class="help-term">
+                        <dt>Alleen-lezen catalog</dt>
+                        <dd>Een catalog die je hier kunt gebruiken maar niet wijzigen, zoals een door Epistola geleverde. Een badge zegt waarom.</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <!-- The screen, piece by piece: the bar, then the side nav in both places. -->
+            <section id="help-finding" class="help-section" data-testid="help-finding">
+                <h2>Je weg vinden</h2>
+                <p>Elke pagina heeft hetzelfde kader: een balk bovenaan die zegt waar je bent, en een zijmenu links voor de plek waar je bent.</p>
+
+                <figure class="help-screen" aria-label="De balk bovenaan elke pagina">
+                    <div class="help-screen-bar">
+                        <span class="help-screen-crumbs">
+                            <span class="help-screen-chip"><span class="help-marker">1</span> Acme</span>
+                            <span aria-hidden="true">/</span>
+                            <span class="help-screen-chip"><span class="help-marker">2</span> Letters ▾</span>
+                            <span aria-hidden="true">/</span>
+                            <span class="help-screen-chip"><span class="help-marker">3</span> Volgende release ▾</span>
+                        </span>
+                        <span class="help-screen-crumbs">
+                            <span class="help-screen-chip"><span class="help-marker">4</span> Publiceren…</span>
+                            <span class="help-screen-chip"><span class="help-marker">5</span> Help</span>
+                            <span class="help-screen-chip"><span class="help-marker">6</span> Jij ▾</span>
+                        </span>
+                    </div>
+                    <div class="help-screen-body">
+                        <span class="help-screen-side"><span class="help-marker">7</span> Menu</span>
+                        <span class="help-screen-page">De pagina</span>
+                    </div>
+                </figure>
+                <ol class="help-legend">
+                    <li><strong>Je tenant.</strong> Klik erop om terug te gaan naar de homepagina.</li>
+                    <li><strong>De catalog waarin je zit.</strong> Klik erop om naar een andere catalog te wisselen.</li>
+                    <li><strong>Wat je wijzigt.</strong> Bijna altijd de volgende release. Het menu bevat ook gepubliceerde releases, je werk uitproberen op een omgeving en parallel werk voor grote wijzigingen.</li>
+                    <li><strong>Wat nog niet is gepubliceerd,</strong> en <em>Publiceren…</em> om er een release van te maken.</li>
+                    <li><strong>Help:</strong> deze pagina.</li>
+                    <li><strong>Je account:</strong> je profiel, van tenant wisselen, de API-documentatie en uitloggen.</li>
+                    <li><strong>Het zijmenu.</strong> Het verandert met waar je bent, zoals hieronder.</li>
+                </ol>
+
+                <div class="help-columns">
+                    <div class="ep-panel help-panel" data-testid="help-outside">
+                        <h3>Buiten een catalog</h3>
+                        <p class="text-muted">Op de homepagina en de pagina's voor je hele tenant.</p>
+                        <dl class="help-places">
+                            <dt><span th:replace="~{help_nl :: place(label='Home', href=${homeHref}, may=true)}"></span></dt>
+                            <dd>Hoe elke catalog ervoor staat, en de eerste stappen als je nieuw bent.</dd>
+                            <dt><span th:replace="~{help_nl :: place(label='Alle catalogs', href=${catalogsHref}, may=${mayCatalogs})}"></span></dt>
+                            <dd>Elke catalog, met de catalogs die je het laatst wijzigde erboven in het menu.</dd>
+                            <dt><span th:replace="~{help_nl :: place(label='Omgevingen', href=${environmentsHref}, may=true)}"></span></dt>
+                            <dd>Waar applicaties documenten krijgen en welke releases elke omgeving gebruikt. Je kunt daar een document proberen.</dd>
+                            <dt><span th:replace="~{help_nl :: place(label='Generatie', href=${generationHref}, may=${mayDocuments})}"></span></dt>
+                            <dd>De documenten die zijn gemaakt en of elk is gelukt.</dd>
+                            <dt>Beheer</dt>
+                            <dd>Voor beheerders: API-sleutels, logs, het auditspoor en hoe het systeem draait.</dd>
+                            <dt>Instellingen</dt>
+                            <dd>Voor beheerders: functies, standaardwaarden en de namen die je catalogs mogen gebruiken.</dd>
+                        </dl>
+                    </div>
+                    <div class="ep-panel help-panel" data-testid="help-inside">
+                        <h3>In een catalog</h3>
+                        <p class="text-muted">Zodra je een catalog opent, gaat het menu over die catalog.</p>
+                        <dl class="help-places">
+                            <dt>Overzicht</dt>
+                            <dd>Wat nog niet is gepubliceerd en wat je hierna kunt doen.</dd>
+                            <dt>Templates</dt>
+                            <dd>De documenten die deze catalog maakt. Open er een om hem te wijzigen.</dd>
+                            <dt>Stencils, thema's, afbeeldingen, lettertypen</dt>
+                            <dd>De bouwstenen waaruit templates zijn gemaakt.</dd>
+                            <dt>Kenmerken, codelijsten</dt>
+                            <dd>Labels die varianten onderscheiden en lijsten met waarden waaruit ze kiezen.</dd>
+                            <dt>Releases</dt>
+                            <dd>Alles wat tot nu toe is gepubliceerd, en het werk in uitvoering.</dd>
+                            <dt>Uitrol</dt>
+                            <dd>Welke release elke omgeving gebruikt, en een andere uitrollen.</dd>
+                            <dt>Afhankelijkheden</dt>
+                            <dd>Andere catalogs die deze gebruikt en de catalogs die hem gebruiken.</dd>
+                            <dt>Instellingen</dt>
+                            <dd>De naam en beschrijving van de catalog.</dd>
+                        </dl>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tasks, as people would ask them. -->
+            <section id="help-tasks" class="help-section" data-testid="help-tasks">
+                <h2>Ik wil…</h2>
+                <div class="help-tasks">
+                    <details class="help-task" open>
+                        <summary>Een brief, een factuur of een ander document wijzigen</summary>
+                        <p>Open de catalog en ga naar <strong>Templates</strong>. Kies de template en kies dan <em>Editor openen</em> bij de variant die je wilt wijzigen. De editor bewaart terwijl je werkt en het voorbeeld ernaast toont het resultaat met de voorbeeldgegevens.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Zien wat ik heb gewijzigd</summary>
+                        <p>De balk bovenaan zegt wat nog niet is gepubliceerd. Het <strong>Overzicht</strong> van de catalog toont elke wijziging.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Applicaties mijn wijzigingen laten gebruiken</summary>
+                        <p>Kies <em>Publiceren…</em> in de balk bovenaan. Die zegt wat er wordt gepubliceerd en maakt een release. Rol die release daarna uit op de pagina <strong>Uitrol</strong> van de catalog, of op de pagina van een
+                            <span th:replace="~{help_nl :: place(label='omgeving', href=${environmentsHref}, may=true)}"></span>.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Een wijziging uitproberen voordat ik hem publiceer</summary>
+                        <p>Het voorbeeld in de editor toont het document meteen. Om het te proberen zoals een applicatie het krijgt, open je het menu op <em>Volgende release</em> in de balk en kies je <em>Uitproberen op een omgeving…</em>: een testomgeving gebruikt dan je werk terwijl je opslaat. Productie gebruikt alleen releases.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Terug naar een eerdere release</summary>
+                        <p>Open de
+                            <span th:replace="~{help_nl :: place(label='omgeving', href=${environmentsHref}, may=true)}"></span>
+                            en trek de uitrol van de nieuwere release in: de omgeving gaat terug naar de release die daarvoor was uitgerold. Is de eerdere release daar niet meer uitgerold? Rol hem dan eerst opnieuw uit.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Hetzelfde briefhoofd of dezelfde voettekst in veel templates gebruiken</summary>
+                        <p>Maak er een <strong>stencil</strong> van, bij de Stencils van de catalog, en plaats hem in elke template. Als je de stencil wijzigt, wijzigt elke template die hem gebruikt.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Lettertypen, kleuren of het paginaformaat wijzigen</summary>
+                        <p>Ga naar de <strong>Thema's</strong> van de catalog. Een thema wordt gedeeld, dus één wijziging geldt voor elke template die het gebruikt.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Een template in een andere taal maken</summary>
+                        <p>Open de template en kies <em>Nieuwe variant</em> op het tabblad Varianten. Geef hem de taal en ontwerp hem zoals elke andere.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Een applicatie verbinden</summary>
+                        <p>De applicatie heeft een
+                            <span th:replace="~{help_nl :: place(label='API-sleutel', href=${apiKeysHref}, may=${mayApiKeys})}"></span>
+                            en een release die naar een omgeving is uitgerold. Het tabblad <strong>API</strong> van elke template toont precies wat de applicatie moet sturen.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Een document vinden dat is gemaakt</summary>
+                        <p><span th:replace="~{help_nl :: place(label='Generatie', href=${generationHref}, may=${mayDocuments})}"></span>
+                            toont de documenten die zijn gemaakt, de nieuwste eerst, met of elk is gelukt.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Aan een grote wijziging werken zonder kleine op te houden</summary>
+                        <p>Open het menu op <em>Volgende release</em> in de balk en kies <em>Parallel werk starten…</em>. De grote wijziging wordt apart gehouden terwijl kleine correcties zoals gewoonlijk worden gepubliceerd. De balk wordt oranje zolang je erin zit, zodat je het altijd weet.</p>
+                    </details>
+                    <details class="help-task">
+                        <summary>Iets openen dat ik niet kan zien of wijzigen</summary>
+                        <p>Wat je ziet, hangt af van je rol. Plekken op deze pagina zonder link horen niet bij je rol. Je beheerder kan je toegang geven.</p>
+                    </details>
+                </div>
+            </section>
+
+            <!-- The way from nothing to a document, as the home page's getting started has it. -->
+            <section id="help-first" class="help-section" data-testid="help-first">
+                <h2>Je eerste document</h2>
+                <ol class="help-steps">
+                    <li><strong>Kies een catalog.</strong> Open er een via
+                        <span th:replace="~{help_nl :: place(label='Alle catalogs', href=${catalogsHref}, may=${mayCatalogs})}"></span>, of maak er een met <em>Nieuwe catalog</em>.</li>
+                    <li><strong>Maak een template.</strong> Kies bij de Templates van de catalog <em>Nieuwe template</em>. Beschrijf op het tabblad Datacontract de gegevens die je applicatie gaat sturen en voeg een voorbeeld toe.</li>
+                    <li><strong>Ontwerp hem.</strong> Kies <em>Editor openen</em>. Voeg tekst, tabellen en afbeeldingen toe en zet de gegevens uit de data waar ze horen. Het voorbeeld toont het resultaat.</li>
+                    <li><strong>Publiceer.</strong> Kies <em>Publiceren…</em> in de balk bovenaan.</li>
+                    <li><strong>Rol uit.</strong> Rol de release uit naar een omgeving, bijvoorbeeld Test.</li>
+                    <li><strong>Maak een document.</strong> Probeer er een op de pagina van de
+                        <span th:replace="~{help_nl :: place(label='omgeving', href=${environmentsHref}, may=true)}"></span>, of laat je applicatie erom vragen.</li>
+                </ol>
+            </section>
+
+            <section id="help-tips" class="help-section" data-testid="help-tips">
+                <h2>Goed om te weten</h2>
+                <ul class="help-tips">
+                    <li><strong>Bewaard is niet gepubliceerd.</strong> Je werk wordt bewaard terwijl je bezig bent en applicaties zien het pas zodra het is gepubliceerd en uitgerold.</li>
+                    <li><strong>Een release verandert nooit.</strong> Om er een te wijzigen, wijzig je de volgende release en publiceer je opnieuw; de nieuwe release krijgt een hoger nummer.</li>
+                    <li><strong>Catalogs kunnen elkaar gebruiken.</strong> Een catalog kan stencils en thema's van een andere gebruiken, wat zijn pagina Afhankelijkheden toont.</li>
+                    <li><strong>Sommige catalogs zijn alleen-lezen.</strong> Je kunt ze in je templates gebruiken, maar ze hier niet wijzigen.</li>
+                    <li><strong>Je rol bepaalt wat je ziet.</strong> Een ander ziet misschien menu-items die jij niet ziet.</li>
+                    <li><strong>Wat is er nieuw?</strong> De wijzigingslog, in de voettekst onderaan elke pagina, zegt wat er in elke versie van Epistola is veranderd.</li>
+                </ul>
+            </section>
+
+            <section id="help-more" class="help-section" data-testid="help-more">
+                <h2>Meer hulp</h2>
+                <div class="help-columns">
+                    <a class="ep-panel help-panel help-link-card" href="https://epistola.app/nl/learn" target="_blank" rel="noopener" hx-boost="false">
+                        <span class="ep-row">
+                            <th:block th:replace="~{epistola-web/icon :: icon(name='book-open', class='ep-icon')}" />
+                            <strong>Handleidingen</strong>
+                            <th:block th:replace="~{epistola-web/icon :: icon(name='external-link', class='ep-icon ep-icon-sm')}" />
+                        </span>
+                        <span class="text-muted">Stapsgewijze handleidingen op epistola.app.</span>
+                    </a>
+                    <a class="ep-panel help-panel help-link-card" th:href="@{/api-docs}" target="_blank" rel="noopener" hx-boost="false">
+                        <span class="ep-row">
+                            <th:block th:replace="~{epistola-web/icon :: icon(name='zap', class='ep-icon')}" />
+                            <strong>API-documentatie</strong>
+                            <th:block th:replace="~{epistola-web/icon :: icon(name='external-link', class='ep-icon ep-icon-sm')}" />
+                        </span>
+                        <span class="text-muted">Voor ontwikkelaars die een applicatie verbinden.</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+    </th:block>
+</body>
+</html>

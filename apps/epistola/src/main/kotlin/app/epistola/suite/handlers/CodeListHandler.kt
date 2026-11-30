@@ -29,6 +29,7 @@ import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.catalogVersion
@@ -41,6 +42,7 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -57,6 +59,7 @@ import tools.jackson.databind.ObjectMapper
 @Component
 class CodeListHandler(
     private val objectMapper: ObjectMapper,
+    private val translator: Translator,
 ) {
 
     fun list(request: ServerRequest): ServerResponse {
@@ -70,7 +73,6 @@ class CodeListHandler(
         // The segment may name a draft (`letters@<draft>`); its rows are then the draft's.
         val segment = request.catalogSegment()
         val bar = CatalogDraftBar.of(tenantId.key, segment) { "/tenants/${tenantId.key}/catalogs/${it.value}/code-lists" }
-        "pageTitle" to "Code lists - Epistola"
         "tenant" to tenant
         "tenantId" to tenantId.key
         "catalogs" to ListCatalogs(tenantId.key).query()
@@ -110,7 +112,7 @@ class CodeListHandler(
         requirePermission(tenantId.key, Permission.REFERENCE_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.codelists.slug") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -122,13 +124,13 @@ class CodeListHandler(
                 asCodeListId()
                 newResourceKey("Code list")
             }
-            field("displayName") {
+            field("displayName", label = "ep.app.codelists.display-name") {
                 required()
                 maxLength(100)
             }
-            field("description") { maxLength(2000) }
+            field("description", label = "ep.common.form.description") { maxLength(2000) }
             field("sourceType") { required() }
-            field("sourceUrl") { maxLength(2000) }
+            field("sourceUrl", label = "ep.app.codelists.source-url") { maxLength(2000) }
             field("entriesJson") {}
         }
 
@@ -143,7 +145,7 @@ class CodeListHandler(
         val slug = CodeListKey.validateOrNull(form["slug"])!!
         val catalog = catalogSegment.catalogIn(request.tenantId())
         val sourceType = runCatching { CodeListSource.valueOf(form["sourceType"]) }.getOrNull()
-            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to "Unknown source type")), tenantId)
+            ?: return renderCreateError(request, FormData(form.formData, mapOf("sourceType" to UiText("ep.app.code-list.unknown-source-type"))), tenantId)
 
         val entries = if (sourceType == CodeListSource.INLINE) {
             parseInlineEntries(request.params().getFirst("entriesJson").orEmpty())
@@ -221,7 +223,6 @@ class CodeListHandler(
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         val editable = draftBar.editable
         return ServerResponse.ok().page("code-lists/detail") {
-            "pageTitle" to "${codeList.displayName} - Code list"
             "tenant" to tenant
             "tenantId" to tenantId.key
             "catalogSegment" to segment.value
@@ -255,14 +256,13 @@ class CodeListHandler(
             if (request.isHtmx) {
                 ServerResponse.badRequest()
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(mapOf("error" to (e.message ?: "Cannot delete")))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.codelists.cannot-delete"))))
             } else {
                 val codeList = GetCodeList(codeListId, catalogVersion = request.catalogVersion()).query()
                     ?: return ServerResponse.notFound().build()
                 val tenant = GetTenant(tenantId.key).query()
                     ?: return ServerResponse.notFound().build()
                 ServerResponse.ok().page("code-lists/detail") {
-                    "pageTitle" to "${codeList.displayName} - Code list"
                     "tenant" to tenant
                     "tenantId" to tenantId.key
                     "codeList" to codeList
@@ -270,7 +270,7 @@ class CodeListHandler(
                     "entries" to ListCodeListEntries(codeListId, catalogVersion = request.catalogVersion()).query()
                     "editable" to IsCatalogEditable(codeListId.catalogId).query()
                     "includeHidden" to false
-                    "error" to (e.message ?: "Cannot delete")
+                    "error" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.codelists.cannot-delete"))
                 }
             }
         }

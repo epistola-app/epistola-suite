@@ -95,4 +95,12 @@ class UiLocaleResolverTest {
         resolver.setLocale(request, null, null)
         assertThat(request.session.getAttribute(UiLocaleResolver.SESSION_ATTRIBUTE)).isNull()
     }
+
+    @Test
+    fun `a regional tag from the explicit locale or the session is served by the offered language`() {
+        assertThat(resolver.resolveLocale(request(explicit = Locale.forLanguageTag("nl-NL"))).toLanguageTag()).isEqualTo("nl")
+        assertThat(resolver.resolveLocale(request(session = "nl-NL")).toLanguageTag()).isEqualTo("nl")
+        assertThat(resolver.resolveLocale(request(session = "en-US", acceptLanguage = "nl")).toLanguageTag()).isEqualTo("en")
+        assertThat(resolver.resolveLocale(request(session = "de", acceptLanguage = "nl")).toLanguageTag()).`as`("not offered: the next source").isEqualTo("nl")
+    }
 }

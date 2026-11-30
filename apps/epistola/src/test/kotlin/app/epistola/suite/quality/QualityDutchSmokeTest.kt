@@ -4,7 +4,7 @@
 
 package app.epistola.suite.quality
 
-import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.DutchSmokeSupport
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
@@ -20,60 +20,13 @@ import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.springframework.boot.test.web.server.LocalServerPort
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 
 /**
  * Each quality page, rendered for a Dutch session (ADR 0057): the page is Dutch, shows no message key and
  * no untranslated marker, and none of its English texts. The English wording is covered by
  * [QualityHandlerHtmxTest], which runs in English.
  */
-class QualityDutchSmokeTest : BaseIntegrationTest() {
-
-    @LocalServerPort
-    private var port: Int = 0
-
-    /** No cookie jar and no redirects: the Dutch session is sent by hand, as a browser would. */
-    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
-
-    private fun send(method: String, path: String, headers: Map<String, String> = emptyMap(), body: String? = null): HttpResponse<String> {
-        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
-            .method(method, if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body))
-        headers.forEach { (k, v) -> builder.header(k, v) }
-        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
-    }
-
-    /** A session in Dutch, chosen through the language switch. */
-    private fun dutchSession(): String {
-        val response = send("POST", "/ui/locale", mapOf("Content-Type" to "application/x-www-form-urlencoded", "HX-Request" to "true"), "locale=nl")
-        return response.headers().allValues("Set-Cookie").first { it.startsWith("sid=") }.substringBefore(';')
-    }
-
-    /** The page at [path], following redirects by hand so the cookie travels with each hop. */
-    private fun page(path: String, headers: Map<String, String>): String {
-        var at = path
-        repeat(4) {
-            val response = send("GET", at, headers)
-            if (response.statusCode() !in 300..399) {
-                assertThat(response.statusCode()).`as`(at).isEqualTo(200)
-                return response.body()
-            }
-            at = URI.create(response.headers().firstValue("Location").orElseThrow()).let { it.rawPath + (it.rawQuery?.let { q -> "?$q" } ?: "") }
-        }
-        error("Too many redirects from $path")
-    }
-
-    private fun dutchPage(path: String, cookie: String): String = page(path, mapOf("Cookie" to cookie))
-
-    private fun assertNoKeysOrMarkers(page: String) {
-        assertThat(page).doesNotContain("⟦untranslated")
-        assertThat(Regex("""\bep\.(quality|app|common|label|error|core|audit|support[a-z-]*)[.-][a-z]""").find(page)?.value)
-            .`as`("a message key shown on the page")
-            .isNull()
-    }
+class QualityDutchSmokeTest : DutchSmokeSupport() {
 
     private data class Scenario(val tenant: TenantKey, val catalog: String, val template: String, val finding: String)
 
@@ -140,7 +93,7 @@ class QualityDutchSmokeTest : BaseIntegrationTest() {
     @Test
     fun `the same pages are English in English`() {
         val s = scenario()
-        val page = page("/tenants/${s.tenant.value}/catalogs/${s.catalog}/quality", emptyMap())
+        val page = englishPage("/tenants/${s.tenant.value}/catalogs/${s.catalog}/quality")
 
         assertThat(page).contains("""lang="en"""", "Raise a finding", "All statuses", "Last seen").doesNotContain("Bevinding melden")
         assertNoKeysOrMarkers(page)

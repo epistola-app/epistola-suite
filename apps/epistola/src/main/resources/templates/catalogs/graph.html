@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.catalog-dependencies-epistola}">Catalog dependencies - Epistola</title>
 <!--/*
     The catalogs of a tenant and which uses which, drawn as SVG on the server (CatalogGraphView): what
     everything builds on stands at the left, an arrow runs from a catalog to the catalogs it uses,
@@ -10,10 +11,10 @@
 */-->
 <th:block th:fragment="content">
     <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Catalog dependencies',
+            pageTitle=#{ep.app.catalog-pages.catalog-dependencies},
             backLinkHref=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel='Catalogs',
-            pageDescription='Which catalogs build on which. An arrow points from a catalog to a catalog it uses, with the versions it allows and the published release it is tied to. Select a catalog to open it.'
+            backLinkLabel=#{ep.app.catalog-pages.catalogs},
+            pageDescription=#{ep.app.catalog-pages.which-catalogs-build}
         )}"></div>
     <div class="ep-panel detail-section">
         <div class="detail-section-body">
@@ -23,11 +24,11 @@
 </th:block>
 
 <th:block th:fragment="graph(view)">
-    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty">
+    <p th:if="${view.isEmpty}" class="text-muted" style="margin: 0;" data-testid="catalog-graph-empty" th:text="#{ep.app.catalog-pages.no-uses-another}">
         No catalog uses another yet.
     </p>
     <div th:unless="${view.isEmpty}" style="overflow-x: auto;" data-testid="catalog-graph">
-        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Catalog dependency graph"
+        <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Catalog dependency graph" th:aria-label="#{ep.app.catalog-pages.catalog-dependency-graph}"
              th:attr="viewBox='0 0 ' + ${view.width} + ' ' + ${view.height},width=${view.width},height=${view.height}"
              style="max-width: none; font-family: inherit;">
             <defs>
@@ -39,7 +40,7 @@
                 <path th:attr="d=${arrow.path}" marker-end="url(#catalog-graph-arrow)"
                       th:style="'fill: none; stroke: var(--ep-muted-foreground); stroke-width: 1.5;' + (${arrow.untied} ? ' stroke-dasharray: 4 3;' : '')"/>
                 <text th:attr="x=${arrow.labelX},y=${arrow.labelY}" text-anchor="middle"
-                      style="font-size: 11px; fill: var(--ep-muted-foreground); paint-order: stroke; stroke: var(--ep-card); stroke-width: 4px; stroke-linejoin: round;" th:text="${arrow.label}">^1.0.0 · v1.2.0</text>
+                      style="font-size: 11px; fill: var(--ep-muted-foreground); paint-order: stroke; stroke: var(--ep-card); stroke-width: 4px; stroke-linejoin: round;" th:text="${#text.of(arrow.label)}">^1.0.0 · v1.2.0</text>
             </g>
             <th:block th:each="box : ${view.nodes}">
                 <a th:if="${box.href != null}" th:attr="href=${box.href}" data-testid="catalog-graph-node" th:data-catalog="${box.key}">
@@ -50,7 +51,7 @@
                     <foreignObject th:attr="x=${box.textX},y=${box.textY},width=${box.textWidth},height=${box.textHeight}">
                         <div xmlns="http://www.w3.org/1999/xhtml" class="catalog-graph-box">
                             <div class="catalog-graph-box-name" th:title="${box.label}" th:text="${box.label}">Letters</div>
-                            <div class="catalog-graph-box-detail" th:title="${box.detail}" th:text="${box.detail}">letters</div>
+                            <div class="catalog-graph-box-detail" th:title="${#text.of(box.detail)}" th:text="${#text.of(box.detail)}">letters</div>
                         </div>
                     </foreignObject>
                 </a>
@@ -60,7 +61,7 @@
                     <foreignObject th:attr="x=${box.textX},y=${box.textY},width=${box.textWidth},height=${box.textHeight}">
                         <div xmlns="http://www.w3.org/1999/xhtml" class="catalog-graph-box catalog-graph-box-missing">
                             <div class="catalog-graph-box-name" th:title="${box.label}" th:text="${box.label}">shared</div>
-                            <div class="catalog-graph-box-detail" th:title="${box.detail}" th:text="${box.detail}">Not in this tenant</div>
+                            <div class="catalog-graph-box-detail" th:title="${#text.of(box.detail)}" th:text="${#text.of(box.detail)}">Not in this tenant</div>
                         </div>
                     </foreignObject>
                 </g>

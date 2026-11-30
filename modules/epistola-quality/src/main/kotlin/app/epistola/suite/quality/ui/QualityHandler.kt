@@ -20,6 +20,7 @@ import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.form
@@ -114,7 +115,6 @@ class QualityHandler(
         val page = filters.toQuery(tenantId).query()
 
         return ServerResponse.ok().page("quality/list") {
-            "pageTitle" to translator.t("ep.quality.list.page-title")
             "tenant" to tenant
             "activeNavSection" to "quality"
             // The page is inside the catalog: the shell shows that catalog's bar and nav.
@@ -153,7 +153,6 @@ class QualityHandler(
         val tenant = GetTenant(tenantId.key).query()
 
         return ServerResponse.ok().page("quality/detail") {
-            "pageTitle" to translator.t("ep.quality.detail.page-title", finding.ruleId)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "activeNavSection" to "quality"
@@ -161,7 +160,7 @@ class QualityHandler(
             "catalogSegment" to segment.value
             "finding" to finding
             "comments" to GetFindingComments(tenantId.key, findingKey).query()
-            "sourceName" to sourceName(finding.sourceId)
+            "sourceName" to sourceNameText(finding.sourceId)
         }
     }
 
@@ -223,7 +222,7 @@ class QualityHandler(
 
         val form = request.form { field("body") { required() } }
         // Only spaces passes the browser's `required`: say so by the box.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", translator.t("ep.quality.comments.empty")) }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-comment-error", UiText("ep.quality.comments.empty")) }
 
         AddFindingComment(tenantId.key, findingKey, form["body"]).execute()
         val finding = GetQualityFinding(tenantId.key, findingKey).query() ?: return ServerResponse.notFound().build()
@@ -306,7 +305,7 @@ class QualityHandler(
             field("severity") { required() }
         }
         // A message of only spaces passes the browser's `required`; the other fields are pickers.
-        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", translator.t("ep.quality.manual.incomplete")) }
+        if (form.hasErrors()) return request.htmx { globalFormError("quality-manual-error", UiText("ep.quality.manual.incomplete")) }
 
         // `template` carries catalogKey/templateKey as one value; a malformed pair is a crafted
         // request, not something the form can produce.
@@ -360,7 +359,7 @@ class QualityHandler(
                 "catalogSegment" to finding.catalogAddress
                 "finding" to finding
                 "comments" to GetFindingComments(tenantKey, findingKey).query()
-                "sourceName" to sourceName(finding.sourceId)
+                "sourceName" to sourceNameText(finding.sourceId)
             }
             onFullPage { redirect(detailPath(tenantKey, finding)) }
         }
@@ -384,6 +383,12 @@ class QualityHandler(
      * source that made them and a remote checker has no bean here at all, so there is frequently no
      * `displayName` to look up. Showing the raw id beats showing nothing.
      */
+    private fun sourceNameText(sourceId: QualitySourceId): UiText = when (sourceId) {
+        QualitySourceId.MANUAL -> UiText("ep.quality.source.manual")
+        else -> UiText.verbatim(registry.displayName(sourceId) ?: sourceId.value)
+    }
+
+    /** [sourceNameText] as text, for the JSON the editor panel reads: the script cannot resolve a [UiText]. */
     private fun sourceName(sourceId: QualitySourceId): String = when (sourceId) {
         QualitySourceId.MANUAL -> translator.t("ep.quality.source.manual")
         else -> registry.displayName(sourceId) ?: sourceId.value

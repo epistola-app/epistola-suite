@@ -17,6 +17,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogPageModel
 import app.epistola.suite.handlers.CatalogViews.listWithError
 import app.epistola.suite.handlers.CatalogViews.section
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
@@ -25,6 +26,7 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -37,7 +39,9 @@ import org.springframework.web.servlet.function.ServerResponse
 
 /** The catalogs list: creating a catalog, subscribing to one, deleting one. */
 @Component
-class CatalogListHandler {
+class CatalogListHandler(
+    private val translator: Translator,
+) {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -45,7 +49,6 @@ class CatalogListHandler {
         val saved = request.param("saved").isPresent
 
         return ServerResponse.ok().page("catalogs/list") {
-            "pageTitle" to "Catalogs - Epistola"
             "activeNavSection" to "catalogs"
             catalogListModel(request)
             if (saved) "saved" to true
@@ -80,14 +83,14 @@ class CatalogListHandler {
         requirePermission(tenantId.key, Permission.CATALOG_MANAGE)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.catalogs.catalog-id") {
                 required()
                 pattern("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
                 minLength(3)
                 maxLength(50)
                 asCatalogId()
             }
-            field("name") {
+            field("name", label = "ep.common.name") {
                 required()
             }
         }
@@ -178,14 +181,14 @@ class CatalogListHandler {
         requirePermission(tenantId.key, Permission.CATALOG_MANAGE)
 
         val form = request.form {
-            field("sourceUrl") {
+            field("sourceUrl", label = "ep.app.catalogs.catalog-url") {
                 required()
                 maxLength(2000)
             }
         }
 
         if (form.hasErrors()) {
-            return registerError(request, "Catalog URL is required.")
+            return registerError(request, UiText("ep.app.catalog-list.url-required"))
         }
 
         val sourceUrl = form.formData["sourceUrl"]!!
@@ -214,10 +217,10 @@ class CatalogListHandler {
             }
         } catch (e: ValidationException) {
             // The URL itself was refused (scheme, file roots, address): say why, it is the user's input.
-            registerError(request, "Failed to register catalog: ${e.message}")
+            registerError(request, UiText("ep.app.catalog-list.failed-register", e.message))
         } catch (e: Exception) {
             log.warn("Failed to register catalog reason=\"{}\"", e.message, e)
-            registerError(request, "Failed to register catalog. Check that the URL points to a valid catalog manifest.")
+            registerError(request, UiText("ep.app.catalog-list.failed-register-check"))
         }
     }
 
@@ -227,7 +230,7 @@ class CatalogListHandler {
      * dialogFieldErrors would re-render the body and reset the authType <select>
      * / credential toggle, so we keep the operational failure text-only here.
      */
-    private fun registerError(request: ServerRequest, message: String): ServerResponse = request.htmx {
+    private fun registerError(request: ServerRequest, message: UiText): ServerResponse = request.htmx {
         dialogFormError("subscribe-catalog-error", message)
         // The subscribe form keeps a real no-JS fallback (method="post" th:action),
         // so this branch is reachable — re-embed the dialog rather than dropping the
@@ -264,18 +267,18 @@ class CatalogListHandler {
             if (request.isHtmx) {
                 ServerResponse.status(422)
                     .header("Content-Type", "application/json")
-                    .body(mapOf("error" to (e.message ?: "Catalog is in use by other catalogs")))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-use-other"))))
             } else {
-                listWithError(request, e.message ?: "Catalog is in use by other catalogs")
+                listWithError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-use-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)
             if (request.isHtmx) {
                 ServerResponse.status(422)
                     .header("Content-Type", "application/json")
-                    .body(mapOf("error" to (e.message ?: "Failed to remove catalog.")))
+                    .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))))
             } else {
-                listWithError(request, e.message ?: "Failed to remove catalog.")
+                listWithError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.failed-to-remove-catalog"))
             }
         }
     }

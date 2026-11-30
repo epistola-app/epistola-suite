@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support.platform.page-title}">Support connections - Epistola</title>
     <th:block th:fragment="content">
     <div class="regular">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Support connections',
-            pageDescription='The parties this installation shares with, such as Epistola support or a partner: whether each is active, which services it grants, and what tenants share with it.',
+            pageTitle=#{ep.support.platform.support-connections},
+            pageDescription=#{ep.support.platform.parties-installation-shares},
             actions=~{::support-connection-actions}
         )}"></div>
 
         <p>
-            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="support-back">&larr; Back to tenants</a>
+            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="support-back" th:text="#{ep.support.platform.back-tenants}">&larr; Back to tenants</a>
         </p>
 
         <th:block th:replace="~{support/platform :: connections}"></th:block>
@@ -32,7 +33,7 @@
         <button type="button" class="ep-btn ep-btn-primary" th:hx-get="@{/platform/support/connections/new}"
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true" data-testid="support-connection-add-open">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            Add connection
+            <th:block th:text="#{ep.support.connection-new.add}">Add connection</th:block>
         </button>
     </th:block>
 
@@ -49,20 +50,20 @@
     <!--/* The other support connections, such as a partner's (ADR 0053): signed in with a token they issued. */-->
     <!--/* Every support connection (ADR 0053), however it signs in: a table, each name leading to its own page. */-->
     <section th:fragment="connections" id="support-connections" class="ep-panel detail-section" data-testid="support-connections">
-        <div class="detail-section-header"><h2>Connections</h2></div>
+        <div class="detail-section-header"><h2 th:text="#{ep.support.platform.connections}">Connections</h2></div>
         <div class="detail-section-body">
-            <p class="text-muted text-sm" style="margin-top: 0;">
+            <p class="text-muted text-sm" style="margin-top: 0;" th:text="#{ep.support.platform.party-installation-shares}">
                 Every party this installation shares with, Epistola support among them. Open one to change it, set its
                 privacy, or register with it.
             </p>
             <div th:if="${#lists.isEmpty(connections)}" class="empty-state" data-testid="support-connections-empty">
-                <div class="empty-state-title">No support connections yet</div>
+                <div class="empty-state-title" th:text="#{ep.support.platform.no-support-connections}">No support connections yet</div>
                 <div class="empty-state-description">
-                    Add one with Add connection. With <code>epistola.support.enabled=true</code> (Helm: <code>support.enabled</code>)
-                    Epistola support's is added at the next start.
+                    <th:block th:text="#{ep.support.platform.add-one}">Add one with Add connection. With</th:block> <code th:text="#{ep.support.platform.epistola-support-enabled}">epistola.support.enabled=true</code> <th:block th:text="#{ep.support.platform.helm-open}">(Helm:</th:block> <code th:text="#{ep.support.platform.support-enabled}">support.enabled</code>)
+                    <th:block th:text="#{ep.support.platform.added-next-start}">Epistola support's is added at the next start.</th:block>
                 </div>
             </div>
-            <div th:unless="${#lists.isEmpty(connections)}" class="ep-table-scroll" role="region" aria-label="Support connections" tabindex="0">
+            <div th:unless="${#lists.isEmpty(connections)}" class="ep-table-scroll" role="region" aria-label="Support connections" th:aria-label="#{ep.support.platform.support-connections}" tabindex="0">
                 <table class="ep-table ep-table-fixed">
                     <colgroup>
                         <col style="width: 30%" />
@@ -73,11 +74,11 @@
                     </colgroup>
                     <thead>
                         <tr>
-                            <th>Connection</th>
-                            <th>Signs in</th>
-                            <th>State</th>
-                            <th>Services granted</th>
-                            <th>Last checked</th>
+                            <th th:text="#{ep.support.connection.connection-text}">Connection</th>
+                            <th th:text="#{ep.support.platform.signs}">Signs in</th>
+                            <th th:text="#{ep.support.platform.state}">State</th>
+                            <th th:text="#{ep.support.connection.services-granted}">Services granted</th>
+                            <th th:text="#{ep.support.platform.last-checked}">Last checked</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -87,10 +88,10 @@
                                    data-testid="support-connection-open">Partner</a>
                                 <div class="text-muted text-sm" style="overflow-wrap: anywhere;" th:text="${c.endpoint}">https://desk.partner.example</div>
                             </td>
-                            <td class="text-sm" th:text="${c.registers} ? 'OAuth registration' : 'Token'">Token</td>
+                            <td class="text-sm" th:text="${c.registers} ? #{ep.support.platform.oauth-registration} : #{ep.support.connection-new.token}">Token</td>
                             <td th:insert="~{support/platform :: connection-state(${c})}"></td>
-                            <td class="text-sm" th:text="${#lists.isEmpty(c.granted)} ? 'None' : ${#strings.listJoin(c.granted, ', ')}">requests</td>
-                            <td class="text-sm" th:text="${c.checkedAt} ? ${#temporals.format(c.checkedAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC' : 'Not yet'">2026-11-09 10:00 UTC</td>
+                            <td class="text-sm" th:text="${#lists.isEmpty(c.granted)} ? #{ep.common.none} : ${#strings.listJoin(c.granted, ', ')}">requests</td>
+                            <td class="text-sm" th:text="${c.checkedAt} ? #{ep.support.connection.utc(${#temporals.format(c.checkedAt, 'yyyy-MM-dd HH:mm', 'UTC')})} : #{ep.support.platform.not-yet}">2026-11-09 10:00 UTC</td>
                         </tr>
                     </tbody>
                 </table>
@@ -100,30 +101,30 @@
 
     <!--/* A connection's state as a badge, whatever it signs in with. */-->
     <th:block th:fragment="connection-state(c)">
-        <span th:if="${c.standing.name() == 'ACTIVE' and c.lastError == null}" class="badge badge-success">Connected</span>
-        <span th:if="${c.standing.name() == 'ACTIVE' and c.lastError != null}" class="badge badge-warning">Unreachable</span>
-        <span th:if="${c.standing.name() == 'REFUSED'}" class="badge badge-error">Refused</span>
+        <span th:if="${c.standing.name() == 'ACTIVE' and c.lastError == null}" class="badge badge-success" th:text="#{ep.support.overview.connected}">Connected</span>
+        <span th:if="${c.standing.name() == 'ACTIVE' and c.lastError != null}" class="badge badge-warning" th:text="#{ep.support.platform.unreachable}">Unreachable</span>
+        <span th:if="${c.standing.name() == 'REFUSED'}" class="badge badge-error" th:text="#{ep.support.platform.refused}">Refused</span>
         <th:block th:if="${c.standing.name() == 'NOT_CHECKED'}">
-            <span th:if="${!c.registers}" class="badge badge-muted">Not checked yet</span>
-            <span th:if="${c.registers and c.state == 'Disabled'}" class="badge badge-muted">Off</span>
-            <span th:if="${c.registers and (c.state == 'Unregistered' or c.state == 'Expired' or c.state == 'Disconnected')}" class="badge badge-warning">Not registered</span>
-            <span th:if="${c.registers and c.state == 'Pending'}" class="badge badge-info">Waiting for activation</span>
-            <span th:if="${c.registers and c.state == 'Declined'}" class="badge badge-muted">Declined</span>
+            <span th:if="${!c.registers}" class="badge badge-muted" th:text="#{ep.support.connection.not-checked-yet}">Not checked yet</span>
+            <span th:if="${c.registers and c.state == 'Disabled'}" class="badge badge-muted" th:text="#{ep.common.off}">Off</span>
+            <span th:if="${c.registers and (c.state == 'Unregistered' or c.state == 'Expired' or c.state == 'Disconnected')}" class="badge badge-warning" th:text="#{ep.support.platform.not-registered-text}">Not registered</span>
+            <span th:if="${c.registers and c.state == 'Pending'}" class="badge badge-info" th:text="#{ep.support.platform.waiting-activation}">Waiting for activation</span>
+            <span th:if="${c.registers and c.state == 'Declined'}" class="badge badge-muted" th:text="#{ep.support.platform.declined}">Declined</span>
         </th:block>
     </th:block>
 
     <!--/* One connection's settings, privacy and removal, on its own page. Model: c (SupportConnectionListing), allConnections, serviceNames. */-->
     <th:block th:fragment="connection-settings">
         <section class="ep-panel detail-section" data-testid="support-connection-settings">
-            <div class="detail-section-header"><h2>Settings</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.common.settings}">Settings</h2></div>
             <div class="detail-section-body">
                 <form th:action="@{/platform/support/connections/{id}(id=${c.id})}" method="post" class="ep-stack" data-testid="support-connection-edit">
                     <div class="form-group">
-                        <label class="ep-label" for="support-edit-name">Name</label>
+                        <label class="ep-label" for="support-edit-name" th:text="#{ep.common.name}">Name</label>
                         <input class="ep-input" id="support-edit-name" type="text" name="name" maxlength="100" th:value="${c.name}" required>
                     </div>
                     <div class="form-group" th:unless="${c.registers}" role="group" aria-labelledby="support-edit-services-label">
-                        <span class="ep-label" id="support-edit-services-label">Services used</span>
+                        <span class="ep-label" id="support-edit-services-label" th:text="#{ep.support.platform.services-used}">Services used</span>
                         <div class="ep-row ep-row-wrap ep-gap-4">
                             <label th:each="sv : ${serviceNames}" class="ep-row ep-gap-1"><input type="checkbox" name="services" th:value="${sv}" th:checked="${#lists.contains(c.selected, sv)}"> <span th:text="${sv}">requests</span></label>
                         </div>
@@ -131,61 +132,66 @@
                     <!--/* A connection that registers selects its services in its Services panel; they are kept as they are. */-->
                     <input th:if="${c.registers}" th:each="sv : ${c.selected}" type="hidden" name="services" th:value="${sv}">
                     <div class="form-group" th:unless="${c.registers}">
-                        <label class="ep-label" for="support-edit-token">New token</label>
-                        <input class="ep-input" id="support-edit-token" type="password" name="token" maxlength="4096" autocomplete="off" placeholder="Leave empty to keep it">
+                        <label class="ep-label" for="support-edit-token" th:text="#{ep.support.platform.new-token}">New token</label>
+                        <input class="ep-input" id="support-edit-token" type="password" name="token" maxlength="4096" autocomplete="off" placeholder="Leave empty to keep it" th:placeholder="#{ep.support.platform.leave-empty-keep}">
                     </div>
                     <div class="form-group">
-                        <label class="ep-label" for="support-edit-escalates">Escalates to</label>
+                        <label class="ep-label" for="support-edit-escalates" th:text="#{ep.support.platform.escalates}">Escalates to</label>
                         <select class="ep-select form-control-auto" id="support-edit-escalates" name="escalatesTo" data-testid="support-connection-escalates-to">
-                            <option value="" th:selected="${c.escalatesTo == null}">No one</option>
+                            <option value="" th:selected="${c.escalatesTo == null}" th:text="#{ep.support.platform.no-one}">No one</option>
                             <option th:each="o : ${allConnections}" th:if="${o.id != c.id}" th:value="${o.id}" th:text="${o.name}"
                                     th:selected="${c.escalatesTo != null and c.escalatesTo == o.id}">Epistola support</option>
                         </select>
-                        <span class="form-hint">Where a request goes when this connection asks to escalate it.</span>
+                        <span class="form-hint" th:text="#{ep.support.platform.where-request-goes}">Where a request goes when this connection asks to escalate it.</span>
                     </div>
-                    <div><button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-connection-save">Save</button></div>
+                    <div><button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-connection-save" th:text="#{ep.common.save}">Save</button></div>
                 </form>
             </div>
         </section>
 
         <section class="ep-panel detail-section" data-testid="support-connection-privacy-panel">
-            <div class="detail-section-header"><h2>Privacy</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.privacy}">Privacy</h2></div>
             <div class="detail-section-body">
                 <form th:action="@{/platform/support/connections/{id}/privacy(id=${c.id})}" method="post" class="ep-stack" data-testid="support-connection-privacy">
                     <div class="form-group">
-                        <label class="ep-label" for="support-privacy-identity">What this connection learns of tenants</label>
+                        <label class="ep-label" for="support-privacy-identity" th:text="#{ep.support.platform.what-connection-learns}">What this connection learns of tenants</label>
                         <select class="ep-select form-control-auto" id="support-privacy-identity" name="tenantIdentity">
-                            <option value="CONFIDENTIAL" th:selected="${c.privacy.tenantIdentity.name() == 'CONFIDENTIAL'}">Confidential: each tenant as a reference</option>
-                            <option value="NAMED" th:selected="${c.privacy.tenantIdentity.name() == 'NAMED'}">Named: tenant keys as they are</option>
+                            <option value="CONFIDENTIAL" th:selected="${c.privacy.tenantIdentity.name() == 'CONFIDENTIAL'}" th:text="#{ep.support.platform.confidential-tenant-reference}">Confidential: each tenant as a reference</option>
+                            <option value="NAMED" th:selected="${c.privacy.tenantIdentity.name() == 'NAMED'}" th:text="#{ep.support.platform.named-tenant-keys}">Named: tenant keys as they are</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="ep-label" for="support-privacy-telemetry">How much telemetry carries</label>
+                        <label class="ep-label" for="support-privacy-telemetry" th:text="#{ep.support.platform.how-much-telemetry}">How much telemetry carries</label>
                         <select class="ep-select form-control-auto" id="support-privacy-telemetry" name="telemetry">
-                            <option value="PSEUDONYMISED" th:selected="${c.privacy.telemetry.name() == 'PSEUDONYMISED'}">Pseudonymised: messages without their values</option>
-                            <option value="FULL" th:selected="${c.privacy.telemetry.name() == 'FULL'}">Full</option>
+                            <option value="PSEUDONYMISED" th:selected="${c.privacy.telemetry.name() == 'PSEUDONYMISED'}" th:text="#{ep.support.platform.pseudonymised-messages-without}">Pseudonymised: messages without their values</option>
+                            <option value="FULL" th:selected="${c.privacy.telemetry.name() == 'FULL'}" th:text="#{ep.support.platform.full}">Full</option>
                         </select>
                     </div>
                     <p class="text-muted text-sm" style="margin: 0;" data-testid="support-connection-privacy-source"
-                       th:text="${c.privacy.followsInstallation} ? 'Now: the configured default (epistola.support.privacy).' : (${c.privacy.fromConfiguration} ? 'Now: from this connection\'s configuration.' : 'Now: set by ' + (${c.privacy.setBy} ?: 'a removed user') + '.')">Now: the configured default.</p>
-                    <div><button type="submit" class="ep-btn ep-btn-outline ep-btn-sm">Save privacy</button></div>
+                       >
+                        <th:block th:if="${c.privacy.followsInstallation}" th:text="#{ep.support.platform.now-configured-default}">Now: the configured default.</th:block>
+                        <th:block th:if="${!c.privacy.followsInstallation and c.privacy.fromConfiguration}" th:text="#{ep.support.platform.now-from-config}">Now: from this connection's configuration.</th:block>
+                        <th:block th:if="${!c.privacy.followsInstallation and !c.privacy.fromConfiguration and c.privacy.setBy != null}" th:text="#{ep.support.platform.now-set-by(${c.privacy.setBy})}">Now: set by Admin.</th:block>
+                        <th:block th:if="${!c.privacy.followsInstallation and !c.privacy.fromConfiguration and c.privacy.setBy == null}" th:text="#{ep.support.platform.now-set-by-removed}">Now: set by a removed user.</th:block>
+                    </p>
+                    <div><button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.support.platform.save-privacy}">Save privacy</button></div>
                 </form>
             </div>
         </section>
 
         <section class="ep-panel detail-section danger-zone" data-testid="support-connection-remove-panel">
-            <div class="detail-section-header"><h2>Remove this connection</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.connection}">Remove this connection</h2></div>
             <div class="detail-section-body ep-stack">
-                <p style="margin: 0;">Requests it handles return to the support desk's inbox, and nothing more goes to it. What it has, it keeps.</p>
+                <p style="margin: 0;" th:text="#{ep.support.platform.requests-handles-return}">Requests it handles return to the support desk's inbox, and nothing more goes to it. What it has, it keeps.</p>
                 <p th:unless="${c.canRemove}" class="text-muted" style="margin: 0;" data-testid="support-connection-remove-disconnect-first">
-                    It is registered through OAuth: disconnect it above first, so the registration ends at the other side too.
-                    <th:block th:if="${c.state == 'Disabled'}">Support is off (epistola.support.enabled=false): turn it on to disconnect.</th:block>
+                    <th:block th:text="#{ep.support.platform.registered-through-oauth}">It is registered through OAuth: disconnect it above first, so the registration ends at the other side too.</th:block>
+                    <th:block th:if="${c.state == 'Disabled'}" th:text="#{ep.support.platform.support-off-epistola}">Support is off (epistola.support.enabled=false): turn it on to disconnect.</th:block>
                 </p>
                 <form th:if="${c.canRemove}" th:action="@{/platform/support/connections/{id}/remove(id=${c.id})}" method="post">
                     <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="support-connection-remove"
-                            data-confirm-submit data-confirm-submit-title="Remove connection"
+                            data-confirm-submit data-confirm-submit-title="Remove connection" th:data-confirm-submit-title="#{ep.support.platform.remove-connection}"
                             th:attr="data-confirm-submit-message=|Requests ${c.name} handles return to the support desk's inbox, and nothing more goes to it. What it has, it keeps.|"
-                            data-confirm-submit-label="Remove" data-confirm-submit-class="ep-btn-primary">Remove</button>
+                            data-confirm-submit-label="Remove" th:data-confirm-submit-label="#{ep.common.remove}" data-confirm-submit-class="ep-btn-primary" th:text="#{ep.common.remove}">Remove</button>
                 </form>
             </div>
         </section>
@@ -193,88 +199,88 @@
 
     <section th:fragment="defaults" id="support-defaults" class="ep-panel detail-section" data-testid="support-defaults">
         <div class="detail-section-header">
-            <h2>Setup for every tenant</h2>
+            <h2 th:text="#{ep.support.platform.setup-tenant}">Setup for every tenant</h2>
             <button type="button" class="ep-btn ep-btn-outline ep-btn-sm" th:unless="${defaultsEditing == true or #lists.isEmpty(defaults)}" data-testid="support-defaults-change"
-                    th:attr="hx-get=@{/platform/support/connections/{id}/defaults/edit(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML">Change</button>
+                    th:attr="hx-get=@{/platform/support/connections/{id}/defaults/edit(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML" th:text="#{ep.support.overview.change}">Change</button>
         </div>
         <div class="detail-section-body ep-stack">
             <div class="alert alert-success" th:if="${defaultsNotice != null}" role="status" data-testid="support-defaults-notice"
-                 th:text="${defaultsNotice}">Saved.</div>
-            <p class="text-muted text-sm" style="margin: 0;">
+                 th:text="${#text.of(defaultsNotice)}">Saved.</div>
+            <p class="text-muted text-sm" style="margin: 0;" th:text="#{ep.support.platform.what-tenants-share}">
                 What tenants share with this connection until they set it up themselves, and tenants created later too.
                 You agree on their behalf; a tenant administrator can still change it for their own tenant on its Support page.
             </p>
-            <p th:if="${#lists.isEmpty(defaults)}" class="text-muted" style="margin: 0;" data-testid="support-defaults-nothing">
+            <p th:if="${#lists.isEmpty(defaults)}" class="text-muted" style="margin: 0;" data-testid="support-defaults-nothing" th:text="#{ep.support.platform.nothing-set-up}">
                 Nothing to set up yet: this installation uses no service over this connection that tenants share.
             </p>
 
             <th:block th:unless="${defaultsEditing}">
                 <dl class="description-list" data-testid="support-defaults-summary">
                     <th:block th:each="view : ${defaults}">
-                        <dt th:text="${view.section.title}">Support requests</dt>
+                        <dt th:text="${#text.of(view.section.title)}">Support requests</dt>
                         <dd th:attr="data-section=${view.section.key}">
-                            <span th:if="${view.notAllowed}" data-testid="support-defaults-not-allowed">Not allowed: no tenant shares it</span>
-                            <span th:if="${view.required}" data-testid="support-defaults-required">Required: every tenant shares it, without a choice</span>
-                            <span th:if="${view.restriction == null and view.isSet}" th:text="${view.label}">Share support requests</span>
+                            <span th:if="${view.notAllowed}" data-testid="support-defaults-not-allowed" th:text="#{ep.support.platform.not-allowed-no-tenant}">Not allowed: no tenant shares it</span>
+                            <span th:if="${view.required}" data-testid="support-defaults-required" th:text="#{ep.support.platform.required-tenant-shares}">Required: every tenant shares it, without a choice</span>
+                            <span th:if="${view.restriction == null and view.isSet}" th:text="${#text.of(view.label)}">Share support requests</span>
                             <span th:if="${view.restriction == null and !view.isSet}" class="text-muted"
-                                  th:text="${view.section.offersNoPreset} ? 'Not set: each tenant sets it up' : 'Not set: not shared until set'">Not set</span>
+                                  th:text="${view.section.offersNoPreset} ? #{ep.support.platform.not-set-tenant} : #{ep.support.platform.not-set-shared}">Not set</span>
                             <span th:if="${view.restriction == null and view.isSet}" class="text-muted text-xs" style="display: block;"
-                                  th:text="(${view.fromConfiguration} ? 'From the configuration' : 'Set by ' + (${view.setBy} ?: 'a removed user')) + ' on ' + ${#temporals.format(view.setAt, 'yyyy-MM-dd', 'UTC')}">set by an administrator</span>
+                                  ><th:block th:if="${view.fromConfiguration}" th:text="#{ep.support.platform.from-config-on(${#temporals.format(view.setAt, 'yyyy-MM-dd', 'UTC')})}">From the configuration on 2026-11-06</th:block><th:block th:if="${!view.fromConfiguration and view.setBy != null}" th:text="#{ep.support.platform.set-by-on(${view.setBy},${#temporals.format(view.setAt, 'yyyy-MM-dd', 'UTC')})}">Set by Admin on 2026-11-06</th:block><th:block th:if="${!view.fromConfiguration and view.setBy == null}" th:text="#{ep.support.platform.set-by-removed-on(${#temporals.format(view.setAt, 'yyyy-MM-dd', 'UTC')})}">Set by a removed user on 2026-11-06</th:block></span>
                         </dd>
                     </th:block>
                 </dl>
                 <p class="text-muted text-sm" style="margin: 0;" th:if="${defaults.?[fromConfiguration].size() > 0}" data-testid="support-defaults-from-configuration">
-                    Parts come from the installation's configuration (Helm <code>support.tenantDefaults</code>); changing them here replaces them.
+                    <th:block th:text="#{ep.support.platform.parts-from-config}">Parts come from the installation's configuration (Helm</th:block> <code th:text="#{ep.support.platform.support-tenantdefaults}">support.tenantDefaults</code><th:block th:text="#{ep.support.platform.parts-replace}">); changing them here replaces them.</th:block>
                 </p>
             </th:block>
 
             <form th:if="${defaultsEditing}" th:attr="hx-post=@{/platform/support/connections/{id}/defaults(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML"
                   th:action="@{/platform/support/connections/{id}/defaults(id=${connectionId})}" method="post" class="ep-stack" data-testid="support-defaults-form">
-                <div class="alert alert-error" th:if="${defaultsError != null}" role="alert" data-testid="support-defaults-error" th:text="${defaultsError}">Agree first.</div>
+                <div class="alert alert-error" th:if="${defaultsError != null}" role="alert" data-testid="support-defaults-error" th:text="${#text.of(defaultsError)}">Agree first.</div>
                 <fieldset th:each="view : ${defaults}" class="form-group"
                           style="border: 0; border-top: 1px solid var(--ep-border-color); padding: var(--ep-space-4) 0 0; margin: 0;"
                           th:attr="data-testid='sharing-default-' + ${view.section.key}"
                           th:with="selected=${defaultsChosen[view.section.key] ?: view.formValue}">
-                    <legend class="ep-label" style="font-size: var(--ep-text-base); padding: 0;" th:text="${view.section.title}">Support requests</legend>
-                    <p class="form-hint" style="margin-top: 0;" th:text="${view.section.summary}">What is shared.</p>
+                    <legend class="ep-label" style="font-size: var(--ep-text-base); padding: 0;" th:text="${#text.of(view.section.title)}">Support requests</legend>
+                    <p class="form-hint" style="margin-top: 0;" th:text="${#text.of(view.section.summary)}">What is shared.</p>
                     <div class="ep-stack" style="gap: var(--ep-space-2);">
                         <label class="ep-row" style="gap: var(--ep-space-2);" th:if="${view.section.offersNoPreset}">
                             <input type="radio" th:name="${view.field}" value="NONE" th:checked="${selected == 'NONE'}"
                                    th:attr="data-testid='sharing-default-' + ${view.section.key} + '-none'">
-                            <span>No preset: each tenant sets it up itself</span>
+                            <span th:text="#{ep.support.platform.no-preset-tenant}">No preset: each tenant sets it up itself</span>
                         </label>
                         <label class="ep-row" style="gap: var(--ep-space-2);" th:each="c : ${view.section.choices}">
                             <input type="radio" th:name="${view.field}" th:value="${c.value}" th:checked="${selected == c.value}"
                                    th:disabled="${view.withheld.containsKey(c.value)}"
                                    th:attr="data-testid='sharing-default-' + ${view.section.key} + '-' + ${#strings.toLowerCase(c.value)}">
-                            <span th:text="${c.label}">Share</span>
+                            <span th:text="${#text.of(c.label)}">Share</span>
                         </label>
-                        <p class="form-hint" style="margin: 0;" th:each="r : ${#sets.toSet(view.withheld.values())}" th:text="${r}"
+                        <p class="form-hint" style="margin: 0;" th:each="r : ${#sets.toSet(view.withheld.values())}" th:text="${#text.of(r)}"
                            th:attr="data-testid='sharing-default-' + ${view.section.key} + '-withheld'">Not available.</p>
                         <label class="ep-row" style="gap: var(--ep-space-2);" th:if="${view.section.offersRequired}">
                             <input type="radio" th:name="${view.field}" value="REQUIRED" th:checked="${selected == 'REQUIRED'}"
                                    th:attr="data-testid='sharing-default-' + ${view.section.key} + '-required'">
-                            <span>Required: every tenant shares this, without a choice, and its Support page does not show it</span>
+                            <span th:text="#{ep.support.platform.required-tenant-shares-without}">Required: every tenant shares this, without a choice, and its Support page does not show it</span>
                         </label>
                         <label class="ep-row" style="gap: var(--ep-space-2);">
                             <input type="radio" th:name="${view.field}" value="NOT_ALLOWED" th:checked="${selected == 'NOT_ALLOWED'}"
                                    th:attr="data-testid='sharing-default-' + ${view.section.key} + '-not-allowed'">
-                            <span>Not allowed: no tenant may share this, and choices already made are withdrawn</span>
+                            <span th:text="#{ep.support.platform.not-allowed-no}">Not allowed: no tenant may share this, and choices already made are withdrawn</span>
                         </label>
                     </div>
                     <details style="margin-top: var(--ep-space-2);">
-                        <summary class="text-sm" style="cursor: pointer;">What a tenant agrees to share</summary>
+                        <summary class="text-sm" style="cursor: pointer;" th:text="#{ep.support.platform.what-tenant-agrees}">What a tenant agrees to share</summary>
                         <div class="text-sm" style="margin-top: var(--ep-space-2);"><div th:replace="~{__${view.section.statementFragment}__}"></div></div>
                     </details>
                 </fieldset>
                 <label class="ep-row text-sm" style="gap: var(--ep-space-2); border-top: 1px solid var(--ep-border-color); padding-top: var(--ep-space-4);">
                     <input type="checkbox" name="agree" value="true" data-testid="support-defaults-agree">
-                    <span>I agree on behalf of every tenant that uses this setup to share what is chosen above</span>
+                    <span th:text="#{ep.support.platform.agree-behalf-tenant}">I agree on behalf of every tenant that uses this setup to share what is chosen above</span>
                 </label>
                 <div class="ep-row">
-                    <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-defaults-save">Save setup for every tenant</button>
+                    <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-defaults-save" th:text="#{ep.support.platform.save-setup-tenant}">Save setup for every tenant</button>
                     <button type="button" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-defaults-cancel"
-                            th:attr="hx-get=@{/platform/support/connections/{id}/defaults(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML">Cancel</button>
+                            th:attr="hx-get=@{/platform/support/connections/{id}/defaults(id=${connectionId})}" hx-target="#support-defaults" hx-swap="outerHTML" th:text="#{ep.common.cancel}">Cancel</button>
                 </div>
             </form>
         </div>
@@ -292,7 +298,7 @@
 
         <section class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Connection</h2>
+                <h2 th:text="#{ep.support.connection.connection-text}">Connection</h2>
                 <span data-testid="support-state">
                 <span th:if="${kind == 'Disabled'}" th:remove="tag"><span class="badge badge-muted">Off</span></span>
                 <span th:if="${kind == 'Unregistered'}" th:remove="tag"><span class="badge badge-warning">Not registered</span></span>
@@ -305,21 +311,19 @@
                 </span>
             </div>
             <div class="detail-section-body ep-stack">
-                <div class="alert alert-info" th:if="${notice != null}" role="status" data-testid="support-notice" th:text="${notice}">Checked just now.</div>
+                <div class="alert alert-info" th:if="${notice != null}" role="status" data-testid="support-notice" th:text="${#text.of(notice)}">Checked just now.</div>
                 <th:block th:if="${kind == 'Disabled'}">
                     <p>
-                        This installation does not connect to Epistola support: nothing is registered and nothing is sent.
-                        To connect it, set <code>epistola.support.enabled=true</code> (Helm: <code>support.enabled</code>) and restart.
-                        Then register it here, and send the claim code it shows to Epistola support.
+                        <th:block th:text="#{ep.support.platform.installation-not-connect}">This installation does not connect to Epistola support: nothing is registered and nothing is sent. To connect it, set</th:block> <code th:text="#{ep.support.platform.epistola-support-enabled}">epistola.support.enabled=true</code> <th:block th:text="#{ep.support.platform.helm-open}">(Helm:</th:block> <code th:text="#{ep.support.platform.support-enabled}">support.enabled</code><th:block th:text="#{ep.support.platform.restart-register-here}">) and restart. Then register it here, and send the claim code it shows to Epistola support.</th:block>
                     </p>
                 </th:block>
 
                 <th:block th:if="${kind == 'Unregistered'}">
-                    <p th:if="${o.autoRegister}">
+                    <p th:if="${o.autoRegister}" th:text="#{ep.support.platform.installation-not-registered}">
                         This installation has not registered with the support service yet. It tries at every check;
                         the last error below says what stopped it.
                     </p>
-                    <p th:unless="${o.autoRegister}" data-testid="support-register-explained">
+                    <p th:unless="${o.autoRegister}" data-testid="support-register-explained" th:text="#{ep.support.platform.nothing-goes-epistola}">
                         Nothing goes to Epistola support until you register. Registering applies for support: it sends
                         this installation's name, company, environment, the e-mail address below, its installation id and
                         a public key to the support service. Epistola then contacts you at that address to activate it.
@@ -328,94 +332,86 @@
 
                 <th:block th:if="${kind == 'Expired'}">
                     <p data-testid="support-expired">
-                        <th:block th:if="${s.claimCodeExpiresAt != null}">The claim code expired on
-                            <span th:text="${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-12 14:02 UTC</span>
-                            before Epistola activated this installation, so the support service removed the registration.</th:block>
-                        <th:block th:if="${s.claimCodeExpiresAt == null}">The support service removed the registration before Epistola activated this installation.</th:block>
-                        Register to apply again.
+                        <th:block th:if="${s.claimCodeExpiresAt != null}"><th:block th:text="#{ep.support.platform.claim-code-expired}">The claim code expired on</th:block>
+                            <span th:text="#{ep.support.connection.utc(${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-12 14:02 UTC</span>
+                            <th:block th:text="#{ep.support.platform.before-epistola-activated}">before Epistola activated this installation, so the support service removed the registration.</th:block></th:block>
+                        <th:block th:if="${s.claimCodeExpiresAt == null}" th:text="#{ep.support.platform.support-service-removed}">The support service removed the registration before Epistola activated this installation.</th:block>
+                        <th:block th:text="#{ep.support.platform.register-apply-again}">Register to apply again.</th:block>
                     </p>
                 </th:block>
 
                 <th:block th:if="${kind == 'Pending'}">
                     <div class="alert alert-info" th:if="${s.replacedExpiredAt != null}" role="status" data-testid="support-replaced-expired">
-                        The previous registration expired before Epistola activated this installation, so it registered again on
-                        <span th:text="${#temporals.format(s.replacedExpiredAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-12 14:05 UTC</span>.
+                        <th:block th:text="#{ep.support.platform.replaced-expired}">The previous registration expired before Epistola activated this installation, so it registered again on</th:block>
+                        <span th:text="#{ep.support.connection.utc(${#temporals.format(s.replacedExpiredAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-12 14:05 UTC</span>.
                     </div>
                     <p data-testid="support-waiting">
-                        Waiting for Epistola.
-                        <th:block th:if="${!o.contact.adminEmail.isEmpty()}">Epistola will contact you at
-                            <strong th:text="${o.contact.adminEmail}">beheer@gemeente.example</strong> to activate this installation.</th:block>
-                        <th:block th:if="${o.contact.adminEmail.isEmpty()}">This installation gave no e-mail address
-                            (<code>epistola.installation.admin-email</code>), so contact Epistola support yourself.</th:block>
-                        Until then it uses no support service.
+                        <th:block th:text="#{ep.support.platform.waiting-epistola}">Waiting for Epistola.</th:block>
+                        <th:block th:if="${!o.contact.adminEmail.isEmpty()}"><th:block th:text="#{ep.support.platform.contact-at}">Epistola will contact you at</th:block>
+                            <strong th:text="${o.contact.adminEmail}">beheer@gemeente.example</strong> <th:block th:text="#{ep.support.platform.contact-to-activate}">to activate this installation.</th:block></th:block>
+                        <th:block th:if="${o.contact.adminEmail.isEmpty()}"><th:block th:text="#{ep.support.platform.installation-gave-no}">This installation gave no e-mail address (</th:block><code th:text="#{ep.support.platform.epistola-installation-admin}">epistola.installation.admin-email</code><th:block th:text="#{ep.support.platform.contact-epistola-support}">), so contact Epistola support yourself.</th:block></th:block>
+                        <th:block th:text="#{ep.support.platform.until-uses-no}">Until then it uses no support service.</th:block>
                     </p>
                     <p class="text-sm text-muted">
-                        Reference: <code th:text="${s.claimCode}" data-testid="support-claim-code">ABCD-EFGH</code>.
-                        Mention it if you contact Epistola support first.
-                        <th:block th:if="${s.claimCodeExpiresAt != null and !o.claimCodeExpired}"><span data-testid="support-claim-code-expires">If Epistola has not activated
-                            this installation by <span th:text="${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-12 14:02 UTC</span>,
-                            the registration lapses and you can apply again.</span></th:block>
-                        <span th:if="${o.claimCodeExpired}" data-testid="support-claim-code-expired">The registration lapsed on
-                            <span th:text="${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-12 14:02 UTC</span>;
-                            the next check finds out whether Epistola activated it in time.</span>
+                        <th:block th:text="#{ep.support.platform.reference}">Reference:</th:block> <code th:text="${s.claimCode}" data-testid="support-claim-code">ABCD-EFGH</code><th:block th:text="#{ep.support.platform.mention-reference}">. Mention it if you contact Epistola support first.</th:block>
+                        <th:block th:if="${s.claimCodeExpiresAt != null and !o.claimCodeExpired}"><span data-testid="support-claim-code-expires"><th:block th:text="#{ep.support.platform.epistola-not-activated}">If Epistola has not activated this installation by</th:block> <span th:text="#{ep.support.connection.utc(${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-12 14:02 UTC</span><th:block th:text="#{ep.support.platform.registration-lapses-apply}">, the registration lapses and you can apply again.</th:block></span></th:block>
+                        <span th:if="${o.claimCodeExpired}" data-testid="support-claim-code-expired"><th:block th:text="#{ep.support.platform.registration-lapsed}">The registration lapsed on</th:block>
+                            <span th:text="#{ep.support.connection.utc(${#temporals.format(s.claimCodeExpiresAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-12 14:02 UTC</span><th:block th:text="#{ep.support.platform.next-check-finds}">; the next check finds out whether Epistola activated it in time.</th:block></span>
                     </p>
                 </th:block>
 
                 <th:block th:if="${kind == 'Active'}">
-                    <p>Epistola activated this installation. The services below are in use as far as you selected them and Epistola granted them.</p>
+                    <p th:text="#{ep.support.platform.epistola-activated-installation}">Epistola activated this installation. The services below are in use as far as you selected them and Epistola granted them.</p>
                     <div class="alert alert-warning" th:if="${o.pause != null}" role="status" data-testid="support-paused">
-                        <strong>Paused by Epistola:</strong>
+                        <strong th:text="#{ep.support.platform.paused-epistola}">Paused by Epistola:</strong>
                         <span th:text="${o.pausedServices}">Support requests</span>,
-                        <th:block th:if="${o.pause.until != null}">until <span th:text="${#temporals.format(o.pause.until, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-20</span>.</th:block>
-                        <th:block th:if="${o.pause.until == null}">until Epistola resumes it.</th:block>
-                        Epistola says: “<span th:text="${o.pause.reason}">Planned maintenance</span>”.
-                        Support requests and catalogs waiting to be sent go out once the pause ends; telemetry is dropped meanwhile.
+                        <th:block th:if="${o.pause.until != null}"><th:block th:text="#{ep.support.platform.until}">until</th:block> <span th:text="#{ep.support.connection.utc(${#temporals.format(o.pause.until, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-20</span>.</th:block>
+                        <th:block th:if="${o.pause.until == null}" th:text="#{ep.support.platform.until-epistola-resumes}">until Epistola resumes it.</th:block>
+                        <th:block th:text="#{ep.support.platform.epistola-says}">Epistola says: “</th:block><span th:text="${o.pause.reason}">Planned maintenance</span><th:block th:text="#{ep.support.platform.pause-after}">”. Support requests and catalogs waiting to be sent go out once the pause ends; telemetry is dropped meanwhile.</th:block>
                     </div>
                 </th:block>
 
                 <th:block th:if="${kind == 'Declined'}">
                     <p data-testid="support-declined">
-                        Epistola declined this installation<th:block th:if="${s.at != null}"> on
-                        <span th:text="${#temporals.format(s.at, 'yyyy-MM-dd', 'UTC')}">2026-11-06</span></th:block>, so it uses no
-                        support service. Contact Epistola support if you think this is a mistake; Register again applies again.
+                        <th:block th:text="#{ep.support.platform.epistola-declined-installation}">Epistola declined this installation</th:block><th:block th:if="${s.at != null}"> <th:block th:text="#{ep.common.on}">on</th:block>
+                        <span th:text="${#temporals.format(s.at, 'yyyy-MM-dd', 'UTC')}">2026-11-06</span></th:block><th:block th:text="#{ep.support.platform.uses-no-support}">, so it uses no support service. Contact Epistola support if you think this is a mistake; Register again applies again.</th:block>
                     </p>
                 </th:block>
 
                 <th:block th:if="${kind == 'Refused'}">
                     <p>
-                        The support service refused this installation's registration
-                        (<span th:text="${s.reason}" data-testid="support-refused-reason">invalid_client</span>), for example because
-                        Epistola revoked it. Register again to apply again.
+                        <th:block th:text="#{ep.support.platform.support-service-refused}">The support service refused this installation's registration</th:block>
+                        (<span th:text="${s.reason}" data-testid="support-refused-reason">invalid_client</span><th:block th:text="#{ep.support.platform.example-because-epistola}">), for example because Epistola revoked it. Register again to apply again.</th:block>
                     </p>
                 </th:block>
 
                 <th:block th:if="${kind == 'Disconnected'}">
                     <p data-testid="support-disconnected">
-                        Disconnected<th:block th:if="${s.by != null}"> by <span th:text="${s.by}">Admin</span></th:block>
-                        on <span th:text="${#temporals.format(s.at, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06 21:00 UTC</span>.
-                        Nothing is sent to Epistola support, and every tenant's choice of what to share was cleared.
-                        <th:block th:if="${s.outcome.name() == 'CONFIRMED'}">Epistola support ended the registration.</th:block>
-                        <th:block th:if="${s.outcome.name() == 'ALREADY_GONE'}">Epistola support no longer accepted the registration, so there was nothing to end there.</th:block>
-                        <th:block th:if="${s.outcome.name() == 'LOCAL_ONLY'}">It was removed here only, so Epistola support keeps the registration and what it holds of this installation until it removes them; ask them to.</th:block>
+                        <th:block th:text="#{ep.support.platform.disconnected-word}">Disconnected</th:block><th:block th:if="${s.by != null}"> <th:block th:text="#{ep.support.platform.by}">by</th:block> <span th:text="${s.by}">Admin</span></th:block>
+                        <th:block th:text="#{ep.common.on}">on</th:block> <span th:text="#{ep.support.connection.utc(${#temporals.format(s.at, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 21:00 UTC</span>.
+                        <th:block th:text="#{ep.support.platform.disconnected-after}">Nothing is sent to Epistola support, and every tenant's choice of what to share was cleared.</th:block>
+                        <th:block th:if="${s.outcome.name() == 'CONFIRMED'}" th:text="#{ep.support.platform.epistola-support-ended}">Epistola support ended the registration.</th:block>
+                        <th:block th:if="${s.outcome.name() == 'ALREADY_GONE'}" th:text="#{ep.support.platform.epistola-support-no}">Epistola support no longer accepted the registration, so there was nothing to end there.</th:block>
+                        <th:block th:if="${s.outcome.name() == 'LOCAL_ONLY'}" th:text="#{ep.support.platform.removed-here-only}">It was removed here only, so Epistola support keeps the registration and what it holds of this installation until it removes them; ask them to.</th:block>
                     </p>
-                    <p>Register to connect again. Each tenant then sets up what it shares again.</p>
+                    <p th:text="#{ep.support.platform.register-connect-again}">Register to connect again. Each tenant then sets up what it shares again.</p>
                 </th:block>
 
                 <dl class="description-list" th:if="${kind != 'Disabled'}" data-testid="support-details" style="overflow-wrap: anywhere;">
-                    <dt>Support service</dt>
-                    <dd><code th:text="${o.issuer != null} ? ${o.issuer} : 'Not resolved yet'">https://support.epistola.app</code></dd>
+                    <dt th:text="#{ep.support.platform.support-service}">Support service</dt>
+                    <dd><code th:text="${o.issuer != null} ? ${o.issuer} : #{ep.support.platform.not-resolved-yet}">https://support.epistola.app</code></dd>
                     <th:block th:if="${kind == 'Pending' or kind == 'Active' or kind == 'Refused' or kind == 'Expired' or kind == 'Declined'}">
-                        <dt>Client id</dt>
+                        <dt th:text="#{ep.support.platform.client-id}">Client id</dt>
                         <dd><code th:text="${s.clientId}">sc_…</code></dd>
                     </th:block>
-                    <dt>Installation id</dt>
+                    <dt th:text="#{ep.support.platform.installation-id}">Installation id</dt>
                     <dd><code th:text="${o.installationId}">0190…</code></dd>
-                    <dt>Last check</dt>
-                    <dd th:text="${o.checkedAt != null} ? ${#temporals.format(o.checkedAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')} + ' UTC' : 'Not checked yet'"
+                    <dt th:text="#{ep.support.connection.last-check}">Last check</dt>
+                    <dd th:text="${o.checkedAt != null} ? #{ep.support.connection.utc(${#temporals.format(o.checkedAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')})} : #{ep.support.connection.not-checked-yet}"
                         data-testid="support-checked-at">2026-11-05 14:02:11 UTC</dd>
-                    <dt>Last error</dt>
+                    <dt th:text="#{ep.support.connection.last-error}">Last error</dt>
                     <dd data-testid="support-last-error">
-                        <span th:if="${o.lastError == null and o.nodeWarning == null}">None</span>
+                        <span th:if="${o.lastError == null and o.nodeWarning == null}" th:text="#{ep.common.none}">None</span>
                         <span th:if="${o.lastError != null}" th:text="${o.lastError}">connection refused</span>
                         <span th:if="${o.lastError == null and o.nodeWarning != null}" th:text="${o.nodeWarning}"
                               data-testid="support-node-warning">this node's clock is off</span>
@@ -424,77 +420,76 @@
 
                 <form th:if="${o.canRegister}" th:attr="hx-post=@{/platform/support/connections/{id}/register(id=${connectionId})}" hx-target="#support-connection" hx-swap="outerHTML"
                       th:action="@{/platform/support/connections/{id}/register(id=${connectionId})}" method="post" class="ep-stack" data-testid="support-register-form">
-                    <p class="text-sm" style="margin: 0;">Check who Epistola contacts about this installation; you can correct it here.</p>
+                    <p class="text-sm" style="margin: 0;" th:text="#{ep.support.platform.check-who-epistola}">Check who Epistola contacts about this installation; you can correct it here.</p>
                     <div class="form-group">
-                        <label class="ep-label" for="support-company">Company or organisation</label>
+                        <label class="ep-label" for="support-company" th:text="#{ep.support.platform.company-organisation}">Company or organisation</label>
                         <input class="ep-input" id="support-company" name="companyName" maxlength="200" required th:value="${o.contact.companyName}" data-testid="support-register-company">
                     </div>
                     <div class="form-group">
-                        <label class="ep-label" for="support-email">E-mail address</label>
+                        <label class="ep-label" for="support-email" th:text="#{ep.support.platform.mail-address}">E-mail address</label>
                         <input class="ep-input" id="support-email" name="adminEmail" type="email" maxlength="200" required th:value="${o.contact.adminEmail}" data-testid="support-register-email">
-                        <span class="form-hint">Epistola may contact you at this address about activating this installation and about its support.</span>
+                        <span class="form-hint" th:text="#{ep.support.platform.epistola-contact-address}">Epistola may contact you at this address about activating this installation and about its support.</span>
                     </div>
-                    <div><button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-register">Register</button></div>
+                    <div><button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-register" th:text="#{ep.support.platform.register}">Register</button></div>
                 </form>
 
                 <div class="ep-row" th:if="${o.canCheck or o.canRegisterAgain}">
                     <form th:if="${o.canCheck}" th:attr="hx-post=@{/platform/support/connections/{id}/check(id=${connectionId})}" hx-target="#support-connection" hx-swap="outerHTML"
                           th:action="@{/platform/support/connections/{id}/check(id=${connectionId})}" method="post">
-                        <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-check-now">Check now</button>
+                        <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-check-now" th:text="#{ep.support.platform.check-now}">Check now</button>
                     </form>
                     <form th:if="${o.canRegisterAgain}" th:attr="hx-post=@{/platform/support/connections/{id}/register-again(id=${connectionId})}" hx-target="#support-connection" hx-swap="outerHTML"
                           th:action="@{/platform/support/connections/{id}/register-again(id=${connectionId})}" method="post">
                         <input type="hidden" name="confirmed" value="true">
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="support-register-again"
                                 data-confirm-submit
-                                data-confirm-submit-title="Register again"
-                                th:attr="data-confirm-submit-message=${o.registerAgainNeedsConfirm} ? 'This installation registers again with a new key and a new reference. If you are already in touch with Epistola support, mention the new reference.' : 'This installation registers again with a new key and applies for support again.'"
-                                data-confirm-submit-label="Register again"
-                                data-confirm-submit-class="ep-btn-primary">Register again</button>
+                                data-confirm-submit-title="Register again" th:data-confirm-submit-title="#{ep.support.platform.register-again}"
+                                th:attr="data-confirm-submit-message=${o.registerAgainNeedsConfirm} ? #{ep.support.platform.installation-registers-again} : #{ep.support.platform.installation-registers-again-new}"
+                                data-confirm-submit-label="Register again" th:data-confirm-submit-label="#{ep.support.platform.register-again}"
+                                data-confirm-submit-class="ep-btn-primary" th:text="#{ep.support.platform.register-again}">Register again</button>
                     </form>
                 </div>
             </div>
         </section>
 
         <section class="ep-panel detail-section" th:if="${o.canSelect}">
-            <div class="detail-section-header"><h2>Services</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.services}">Services</h2></div>
             <div class="detail-section-body ep-stack">
                 <p>
-                    Choose the services this installation uses. A service is in use only when you selected it here
-                    <em>and</em> Epistola granted it. Saving needs no connection to the support service; a service you
-                    deselect stops at once.
+                    <th:block th:text="#{ep.support.platform.choose-services-installation}">Choose the services this installation uses. A service is in use only when you selected it here</th:block>
+                    <em th:text="#{ep.support.platform.text}">and</em> <th:block th:text="#{ep.support.platform.epistola-granted-saving}">Epistola granted it. Saving needs no connection to the support service; a service you deselect stops at once.</th:block>
                 </p>
                 <form th:attr="hx-post=@{/platform/support/connections/{id}/services(id=${connectionId})}" hx-target="#support-connection" hx-swap="outerHTML"
                       th:action="@{/platform/support/connections/{id}/services(id=${connectionId})}" method="post" data-testid="support-services-form">
-                    <div class="ep-table-scroll" role="region" aria-label="Support services" tabindex="0">
+                    <div class="ep-table-scroll" role="region" aria-label="Support services" th:aria-label="#{ep.support.platform.support-services}" tabindex="0">
                     <table class="ep-table" data-testid="support-services">
                         <thead>
                             <tr>
-                                <th scope="col">Service</th>
-                                <th scope="col">Selected here</th>
-                                <th scope="col">Granted by Epistola</th>
-                                <th scope="col">In use</th>
+                                <th scope="col" th:text="#{ep.support.platform.service}">Service</th>
+                                <th scope="col" th:text="#{ep.support.platform.selected-here}">Selected here</th>
+                                <th scope="col" th:text="#{ep.support.platform.granted-epistola}">Granted by Epistola</th>
+                                <th scope="col" th:text="#{ep.support.platform.use}">In use</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr th:each="service : ${o.services}" th:attr="data-scope=${service.name}">
                                 <th scope="row" style="text-align: left;">
-                                    <label th:for="${'support-service-' + service.name}" th:text="${service.title}">Telemetry</label>
-                                    <span th:if="${service.noLongerOffered}" class="form-hint" data-testid="support-service-retired">No longer offered by Epistola.</span>
-                                    <span th:unless="${service.known}" class="form-hint" data-testid="support-service-unknown">Not known to this version of Epistola; kept, but not used.</span>
+                                    <label th:for="${'support-service-' + service.name}" th:text="${#text.of(service.title)}">Telemetry</label>
+                                    <span th:if="${service.noLongerOffered}" class="form-hint" data-testid="support-service-retired" th:text="#{ep.support.platform.no-longer-offered}">No longer offered by Epistola.</span>
+                                    <span th:unless="${service.known}" class="form-hint" data-testid="support-service-unknown" th:text="#{ep.support.platform.not-known-version}">Not known to this version of Epistola; kept, but not used.</span>
                                 </th>
                                 <td>
                                     <input type="checkbox" name="services" th:id="${'support-service-' + service.name}" th:value="${service.name}"
                                            th:checked="${service.selected}" th:attr="data-testid=${'support-service-select-' + service.name}">
                                 </td>
                                 <td data-testid="support-service-granted">
-                                    <span th:if="${service.granted}" class="badge badge-success">Granted</span>
-                                    <span th:unless="${service.granted}" class="badge badge-muted">Not granted</span>
+                                    <span th:if="${service.granted}" class="badge badge-success" th:text="#{ep.support.platform.granted}">Granted</span>
+                                    <span th:unless="${service.granted}" class="badge badge-muted" th:text="#{ep.support.platform.not-granted}">Not granted</span>
                                 </td>
                                 <td data-testid="support-service-in-use">
-                                    <span th:if="${service.inUse}" class="badge badge-success">In use</span>
-                                    <span th:if="${service.paused}" class="badge badge-warning" data-testid="support-service-paused">Paused by Epistola</span>
-                                    <span th:if="${!service.inUse and !service.paused}" class="badge badge-muted">Not in use</span>
+                                    <span th:if="${service.inUse}" class="badge badge-success" th:text="#{ep.support.platform.use}">In use</span>
+                                    <span th:if="${service.paused}" class="badge badge-warning" data-testid="support-service-paused" th:text="#{ep.support.overview.paused-epistola}">Paused by Epistola</span>
+                                    <span th:if="${!service.inUse and !service.paused}" class="badge badge-muted" th:text="#{ep.support.platform.not-use}">Not in use</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -502,18 +497,17 @@
                     </div>
                     <p class="form-hint" data-testid="support-services-source">
                         <th:block th:if="${o.selection.fromConfiguration}">
-                            Until you save, the selection comes from the configuration (<code>epistola.support.services</code>,
-                            Helm <code>support.services</code>). Once saved here, this selection wins.
+                            <th:block th:text="#{ep.support.platform.until-save-selection}">Until you save, the selection comes from the configuration (</th:block><code th:text="#{ep.support.platform.epistola-support-services}">epistola.support.services</code>,
+                            <th:block th:text="#{ep.support.platform.helm-word}">Helm</th:block> <code th:text="#{ep.support.platform.support-services-text}">support.services</code>)<th:block th:text="#{ep.support.platform.once-saved-here}">. Once saved here, this selection wins.</th:block>
                         </th:block>
                         <th:block th:unless="${o.selection.fromConfiguration}">
-                            Saved<th:block th:if="${o.selection.savedBy != null}"> by <span th:text="${o.selection.savedBy}">Admin</span></th:block><th:block th:if="${o.selection.savedAt != null}">
-                            on <span th:text="${#temporals.format(o.selection.savedAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06 09:00 UTC</span></th:block>;
-                            the configuration (<code>epistola.support.services</code>) no longer applies.
+                            <th:block th:text="#{ep.support.platform.saved}">Saved</th:block><th:block th:if="${o.selection.savedBy != null}"> <th:block th:text="#{ep.support.platform.by}">by</th:block> <span th:text="${o.selection.savedBy}">Admin</span></th:block><th:block th:if="${o.selection.savedAt != null}">
+                            <th:block th:text="#{ep.common.on}">on</th:block> <span th:text="#{ep.support.connection.utc(${#temporals.format(o.selection.savedAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 09:00 UTC</span></th:block><th:block th:text="#{ep.support.platform.configuration}">; the configuration (</th:block><code th:text="#{ep.support.platform.epistola-support-services}">epistola.support.services</code><th:block th:text="#{ep.support.platform.no-longer-applies}">) no longer applies.</th:block>
                         </th:block>
                     </p>
-                    <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-services-save">Save services</button>
+                    <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="support-services-save" th:text="#{ep.support.platform.save-services}">Save services</button>
                 </form>
-                <p class="text-muted" th:unless="${kind == 'Active'}">Epistola grants services once it has activated this installation.</p>
+                <p class="text-muted" th:unless="${kind == 'Active'}" th:text="#{ep.support.platform.epistola-grants-services}">Epistola grants services once it has activated this installation.</p>
             </div>
         </section>
 
@@ -522,9 +516,9 @@
 
 
         <section class="ep-panel detail-section danger-zone" th:if="${o.canDisconnect}" data-testid="support-disconnect-panel">
-            <div class="detail-section-header"><h2 th:text="|Disconnect from ${connectionName}|">Disconnect from Epistola support</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.disconnect-from(${#text.of(connectionName)})}">Disconnect from Epistola support</h2></div>
             <div class="detail-section-body ep-stack">
-                <p data-testid="support-disconnect-explained">
+                <p data-testid="support-disconnect-explained" th:text="#{ep.support.platform.ends-installations-connection}">
                     Ends this installation's connection with Epistola support: Epistola support ends the registration, and here
                     nothing is sent any more, the registration is forgotten, and every tenant's choice of what to share and the
                     setup for every tenant are cleared. Feedback stays in this installation. To connect again, register;
@@ -535,18 +529,18 @@
                           th:action="@{/platform/support/connections/{id}/disconnect(id=${connectionId})}" method="post">
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="support-disconnect"
                                 data-confirm-submit
-                                th:attr="data-confirm-submit-title=|Disconnect from ${connectionName}|"
-                                data-confirm-submit-message="Epistola support ends this installation's registration, and this installation forgets it. Every tenant's choice of what to share is cleared here. Connecting again needs a new activation by Epistola."
-                                data-confirm-submit-label="Disconnect">Disconnect</button>
+                                th:attr="data-confirm-submit-title=#{ep.support.platform.disconnect-from(${#text.of(connectionName)})}"
+                                data-confirm-submit-message="Epistola support ends this installation's registration, and this installation forgets it. Every tenant's choice of what to share is cleared here. Connecting again needs a new activation by Epistola." th:data-confirm-submit-message="#{ep.support.platform.epistola-support-ends}"
+                                data-confirm-submit-label="Disconnect" th:data-confirm-submit-label="#{ep.support.platform.disconnect}" th:text="#{ep.support.platform.disconnect}">Disconnect</button>
                     </form>
                     <form th:if="${offerLocalOnly}" th:attr="hx-post=@{/platform/support/connections/{id}/disconnect(id=${connectionId})}" hx-target="#support-connection" hx-swap="outerHTML"
                           th:action="@{/platform/support/connections/{id}/disconnect(id=${connectionId})}" method="post">
                         <input type="hidden" name="localOnly" value="true">
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="support-disconnect-local"
                                 data-confirm-submit
-                                data-confirm-submit-title="Remove here only"
-                                data-confirm-submit-message="This installation forgets the connection without telling Epistola support, which keeps the registration and what it holds until Epistola removes them. Every tenant's choice of what to share is cleared here."
-                                data-confirm-submit-label="Remove here only">Remove here only</button>
+                                data-confirm-submit-title="Remove here only" th:data-confirm-submit-title="#{ep.support.platform.remove-here-only}"
+                                data-confirm-submit-message="This installation forgets the connection without telling Epistola support, which keeps the registration and what it holds until Epistola removes them. Every tenant's choice of what to share is cleared here." th:data-confirm-submit-message="#{ep.support.platform.installation-forgets-connection}"
+                                data-confirm-submit-label="Remove here only" th:data-confirm-submit-label="#{ep.support.platform.remove-here-only}" th:text="#{ep.support.platform.remove-here-only}">Remove here only</button>
                     </form>
                 </div>
             </div>

@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.sharing
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.mediator.Query
@@ -53,7 +54,7 @@ class SharingNotAllowedException(section: String) : IllegalStateException("This 
  */
 object SharingRestrictions {
     /** What a tenant reads where it cannot opt in. */
-    const val NOT_ALLOWED_REASON = "Not allowed in this installation. An installation administrator decides this."
+    val NOT_ALLOWED_REASON: UiText = UiText("ep.support.sharing.not-allowed-reason")
 
     fun of(handle: Handle, section: String, connectionId: UUID): SharingRestriction? = handle
         .createQuery("SELECT restriction FROM support_sharing_restriction WHERE connection_id = :connection AND section = :section")

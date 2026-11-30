@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/* The browser tab's title (docs/ui-i18n.md): the page template's own `title` fragment, written
+       next to its heading; "Epistola" for a page that has none. */-->
+<title th:fragment="title" th:replace="~{__${contentView}__ :: title} ?: ~{layout/title :: fallback}">Epistola</title>
+<title th:fragment="fallback">Epistola</title>
+</html>

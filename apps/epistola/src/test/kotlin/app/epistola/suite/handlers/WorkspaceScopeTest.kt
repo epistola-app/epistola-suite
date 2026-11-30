@@ -68,36 +68,36 @@ class WorkspaceScopeTest {
 
     @Test
     fun `the bar names the next version plainly, parallel work by its name`() {
-        assertThat(WorkspaceBuilder.scope(bar(work, published), null, "/tenants/acme/templates", everything).versionLabel)
+        assertThat(WorkspaceBuilder.scope(bar(work, published), null, "/tenants/acme/templates", everything).versionLabel.english())
             .isEqualTo("Next release")
 
         val parallel = WorkspaceBuilder.scope(bar(work, published, onRedesign), null, "/tenants/acme/templates", everything)
-        assertThat(parallel.versionLabel).isEqualTo("Redesign")
+        assertThat(parallel.versionLabel.english()).isEqualTo("Redesign")
         assertThat(parallel.sideWork).isTrue()
     }
 
     @Test
     fun `a published version's page and a catalog that cannot be changed here each say so`() {
-        assertThat(WorkspaceBuilder.scope(bar(work, published), "v1.1.0, published", "/tenants/acme/catalogs/acme/letters/releases/1.1.0", everything).versionLabel)
+        assertThat(WorkspaceBuilder.scope(bar(work, published), "v1.1.0, published", "/tenants/acme/catalogs/acme/letters/releases/1.1.0", everything).versionLabel.english())
             .isEqualTo("v1.1.0, published")
 
         val supplied = WorkspaceBuilder.scope(bar(emptyList(), published, readOnlyReason = CatalogReadOnlyReason.SUPPLIED_BY_EPISTOLA, installed = release("1.2.0")), null, "/", everything)
-        assertThat(supplied.versionLabel).isEqualTo("v1.2.0")
+        assertThat(supplied.versionLabel.english()).isEqualTo("v1.2.0")
         assertThat(supplied.readOnly).isTrue()
-        assertThat(supplied.readOnlyLabel).isEqualTo("Supplied by Epistola")
+        assertThat(supplied.bar.readOnlyReason).isEqualTo(CatalogReadOnlyReason.SUPPLIED_BY_EPISTOLA)
         assertThat(supplied.offerVersionMenu).isFalse()
         assertThat(supplied.statusHref).`as`("nothing to publish in a catalog that cannot be changed here").isNull()
 
         val runOnly = WorkspaceBuilder.scope(bar(emptyList(), emptyList(), readOnlyReason = CatalogReadOnlyReason.EDITING_DISABLED), null, "/", everything)
-        assertThat(runOnly.versionLabel).isEqualTo("No release yet")
-        assertThat(runOnly.readOnlyLabel).isEqualTo("This installation only runs releases")
+        assertThat(runOnly.versionLabel.english()).isEqualTo("No release yet")
+        assertThat(runOnly.bar.readOnlyReason).isEqualTo(CatalogReadOnlyReason.EDITING_DISABLED)
     }
 
     @Test
     fun `the version menu lists the next version first, then parallel work by name and what it started from, each at the same page`() {
         val versions = WorkspaceBuilder.scope(bar(work, published), null, "/tenants/acme/templates", everything).versions
 
-        assertThat(versions.map { it.label to it.detail }).containsExactly(
+        assertThat(versions.map { it.label.english() to it.detail?.english() }).containsExactly(
             "Next release" to "Based on v1.2.0",
             "Redesign" to "Parallel work, started from v1.1.0",
         )
@@ -144,11 +144,11 @@ class WorkspaceScopeTest {
 
     @Test
     fun `the way back names the catalog, and the parallel work when it was that`() {
-        assertThat(WorkspaceBuilder.backLabel(WorkspaceBuilder.scope(bar(work, published), null, "/", everything))).isEqualTo("Back to the Letters catalog")
-        assertThat(WorkspaceBuilder.backLabel(WorkspaceBuilder.scope(bar(work, published, onRedesign), null, "/", everything)))
+        assertThat(WorkspaceBuilder.backLabel(WorkspaceBuilder.scope(bar(work, published), null, "/", everything)).english()).isEqualTo("Back to the Letters catalog")
+        assertThat(WorkspaceBuilder.backLabel(WorkspaceBuilder.scope(bar(work, published, onRedesign), null, "/", everything)).english())
             .`as`("a name as people wrote it").isEqualTo("Back to the Letters catalog, Redesign")
         val demo = WorkspaceBuilder.scope(bar(work, published).copy(catalogName = "Epistola Demo Catalog"), null, "/", everything)
-        assertThat(WorkspaceBuilder.backLabel(demo)).`as`("no second \"catalog\"").isEqualTo("Back to Epistola Demo Catalog")
+        assertThat(WorkspaceBuilder.backLabel(demo).english()).`as`("no second \"catalog\"").isEqualTo("Back to Epistola Demo Catalog")
     }
 
     @Test

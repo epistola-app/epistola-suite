@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The create-API-key dialog on an application's page. Rendered off ApplicationHandler:
@@ -13,7 +13,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='create-api-key-dialog',
-            title='New API key',
+            title=#{ep.app.applications.new-api-key},
             closeUrl=@{/tenants/{t}/applications/{a}(t=${tenantId},a=${app.id})},
             content=~{::key-form})}"></div>
     </th:block>
@@ -25,30 +25,30 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='create-api-key-error')}"></div>
         <div class="ep-dialog-body">
             <p class="form-hint" style="margin-top: 0;">
-                The key authenticates as <strong th:text="${app.name}">Case system</strong>, with its roles.
+                <th:block th:text="#{ep.app.applications.key-authenticates}">The key authenticates as</th:block> <strong th:text="${app.name}">Case system</strong><th:block th:text="#{ep.app.applications.with-its-roles}">, with its roles.</th:block>
             </p>
             <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
-                <label class="ep-label" for="name">Name</label>
+                <label class="ep-label" for="name" th:text="#{ep.common.name}">Name</label>
                 <input type="text" id="name" name="name" class="ep-input"
                        required maxlength="100"
-                       placeholder="e.g. production-2026"
+                       placeholder="e.g. production-2026" th:placeholder="#{ep.app.applications.production}"
                        th:value="${formData?.name}"
                        autofocus>
-                <span class="form-hint">A short label so you can tell this key apart when rotating it. Max 100 characters.</span>
-                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${errors.name}"></span>
+                <span class="form-hint" th:text="#{ep.app.applications.short-label-tell}">A short label so you can tell this key apart when rotating it. Max 100 characters.</span>
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('expiresAt')} ? 'error' : ''">
-                <label class="ep-label" for="expiresAt">Expires (optional)</label>
+                <label class="ep-label" for="expiresAt" th:text="#{ep.app.applications.expires-optional}">Expires (optional)</label>
                 <input type="date" id="expiresAt" name="expiresAt" class="ep-input"
                        th:value="${formData?.expiresAt}">
-                <span class="form-hint">Leave blank for a key that never expires.</span>
-                <span class="form-error" th:if="${errors?.containsKey('expiresAt')}" th:text="${errors.expiresAt}"></span>
+                <span class="form-hint" th:text="#{ep.app.applications.leave-blank-key}">Leave blank for a key that never expires.</span>
+                <span class="form-error" th:if="${errors?.containsKey('expiresAt')}" th:text="${#text.of(errors.expiresAt)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="create-api-key-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Create API key</button>
+                    data-close-dialog="create-api-key-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.applications.create-api-key}">Create API key</button>
         </div>
     </form>
 </body>

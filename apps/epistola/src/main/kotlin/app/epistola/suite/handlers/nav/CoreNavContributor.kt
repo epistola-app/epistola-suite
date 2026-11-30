@@ -8,11 +8,11 @@ import app.epistola.suite.catalog.queries.CountCatalogsWithUpgradeAvailable
 import app.epistola.suite.exchange.ResolveCatalogPublishingAvailability
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.nav.NavContributor
 import app.epistola.suite.htmx.nav.NavGroup
 import app.epistola.suite.htmx.nav.NavIndicator
 import app.epistola.suite.htmx.nav.NavItem
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import org.springframework.stereotype.Component
@@ -28,15 +28,13 @@ import org.springframework.stereotype.Component
  * Support-tier groups and items are contributed by the support modules.
  */
 @Component
-class CoreNavContributor(
-    private val translator: Translator,
-) : NavContributor {
+class CoreNavContributor : NavContributor {
 
     override fun groups(context: UiRequestContext): List<NavGroup> = listOf(
         NavGroup(key = "authoring", label = "ep.app.nav.group.catalogs", order = 10, testId = "nav-group-catalogs"),
         NavGroup(key = "documents", label = "ep.app.nav.group.documents", order = 20, testId = "nav-group-documents"),
         NavGroup(key = "operations", label = "ep.app.nav.group.operations", order = 30, testId = "nav-group-operations"),
-        NavGroup(key = "settings", label = "ep.app.nav.group.settings", order = 90, testId = "nav-group-settings"),
+        NavGroup(key = "settings", label = "ep.common.settings", order = 90, testId = "nav-group-settings"),
     )
 
     override fun items(context: UiRequestContext): List<NavItem> = buildList {
@@ -101,7 +99,7 @@ class CoreNavContributor(
         if (waiting <= 0) return null
         return NavIndicator(
             count = waiting,
-            label = translator.t("ep.app.nav.catalogs-updates", waiting),
+            label = UiText("ep.app.nav.catalogs-updates", waiting),
         )
     }
 }

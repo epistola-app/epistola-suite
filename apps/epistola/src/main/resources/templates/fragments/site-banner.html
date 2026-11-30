@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
         Installation-wide site banner (maintenance/incident notices, demo warning).
@@ -18,8 +18,10 @@
             <button type="button"
                     class="site-banner-dismiss"
                     data-dismiss-banner
+                    th:aria-label="#{ep.app.site-banner.dismiss}"
+                    th:title="#{ep.app.site-banner.dismiss}"
                     aria-label="Dismiss banner"
-                    title="Dismiss">&times;</button>
+                    title="Dismiss">&#215;</button>
         </div>
     </th:block>
 </body>

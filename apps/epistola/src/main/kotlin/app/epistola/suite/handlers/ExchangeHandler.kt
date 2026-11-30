@@ -12,6 +12,7 @@ import app.epistola.suite.exchange.FindExchangeAuthorizationTenant
 import app.epistola.suite.exchange.GetExchangeSettings
 import app.epistola.suite.exchange.SetExchangeDefaultNamespace
 import app.epistola.suite.exchange.StartExchangeConnection
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
@@ -106,20 +107,19 @@ class ExchangeHandler {
     private fun onSettingsPage(tenantKey: TenantKey, action: () -> ServerResponse): ServerResponse = try {
         action()
     } catch (failure: ValidationException) {
-        renderSettings(tenantKey, failure.message)
+        renderSettings(tenantKey, UiText.verbatim(failure.message))
     } catch (failure: RestClientException) {
         log.warn("Exchange call failed tenant={} reason=\"{}\"", tenantKey, failure.message)
-        renderSettings(tenantKey, "Exchange could not be reached or refused the request. Try again, or forget the connection locally.")
+        renderSettings(tenantKey, UiText("ep.app.exchange.could-not-reached"))
     } catch (failure: ExchangeProtocolException) {
         // Reached Exchange, cannot use its answer — a version, issuer or endpoint problem an
         // operator has to act on. The message names what disagreed, so it is shown as-is:
         // "connect failed" without the reason is the least useful thing this page could say.
         log.warn("Exchange returned an unusable response tenant={} reason=\"{}\"", tenantKey, failure.message)
-        renderSettings(tenantKey, failure.message)
+        renderSettings(tenantKey, failure.message?.let { UiText.verbatim(it) })
     }
 
-    private fun renderSettings(tenantKey: TenantKey, error: String? = null): ServerResponse = ServerResponse.ok().page("exchange") {
-        "pageTitle" to "Exchange - Epistola"
+    private fun renderSettings(tenantKey: TenantKey, error: UiText? = null): ServerResponse = ServerResponse.ok().page("exchange") {
         "tenantId" to tenantKey
         "activeNavSection" to "exchange"
         "settings" to GetExchangeSettings(tenantKey).query()

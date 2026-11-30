@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.operations.logs-page-title}">Logs - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Logs',
-            pageDescription='Application log output for this tenant, plus system activity. Retained for a limited window. Times are shown in your browser timezone.'
+            pageTitle=#{ep.app.operations.logs},
+            pageDescription=#{ep.app.operations.application-log-output}
         )}"></div>
 
         <style>
@@ -36,40 +37,40 @@
                  Every field uses the same label-above-input structure so the row aligns. -->
             <form id="log-filters" class="log-filters">
                 <div class="log-filter">
-                    <label for="log-filter-q">Search</label>
+                    <label for="log-filter-q" th:text="#{ep.common.search}">Search</label>
                     <input id="log-filter-q" class="ep-input ep-input-sm" type="search" name="q"
-                           placeholder="Search message…" th:value="${searchQuery}" style="width: 22rem;"
+                           placeholder="Search message…" th:placeholder="#{ep.app.operations.search-message}" th:value="${searchQuery}" style="width: 22rem;"
                            hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
                            hx-target="#log-results" hx-swap="innerHTML" hx-include="#log-filters"
                            hx-trigger="search, keyup changed delay:400ms" />
                 </div>
                 <div class="log-filter">
-                    <label for="log-filter-level">Level</label>
+                    <label for="log-filter-level" th:text="#{ep.app.operations.level}">Level</label>
                     <select id="log-filter-level" class="ep-input ep-input-sm" name="level"
                             hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
                             hx-target="#log-results" hx-swap="innerHTML" hx-include="#log-filters" hx-trigger="change">
-                        <option value="">All levels</option>
+                        <option value="" th:text="#{ep.app.operations.all-levels}">All levels</option>
                         <option th:each="lvl : ${levels}" th:value="${lvl}" th:text="${lvl}"
                                 th:selected="${selectedLevel != null && selectedLevel == lvl}">LEVEL</option>
                     </select>
                 </div>
                 <div class="log-filter">
-                    <label for="log-filter-logger">Logger</label>
+                    <label for="log-filter-logger" th:text="#{ep.app.operations.logger}">Logger</label>
                     <input id="log-filter-logger" class="ep-input ep-input-sm" type="search" name="logger"
-                           placeholder="Filter by logger…" th:value="${loggerFilter}" style="width: 16rem;"
+                           placeholder="Filter by logger…" th:placeholder="#{ep.app.operations.filter-by-logger}" th:value="${loggerFilter}" style="width: 16rem;"
                            hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
                            hx-target="#log-results" hx-swap="innerHTML" hx-include="#log-filters"
                            hx-trigger="search, keyup changed delay:400ms" />
                 </div>
                 <div class="log-filter">
-                    <label for="log-filter-from">From</label>
+                    <label for="log-filter-from" th:text="#{ep.app.operations.from}">From</label>
                     <input id="log-filter-from" class="ep-input ep-input-sm" type="datetime-local" name="from"
                            th:value="${fromValue}"
                            hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
                            hx-target="#log-results" hx-swap="innerHTML" hx-include="#log-filters" hx-trigger="change" />
                 </div>
                 <div class="log-filter">
-                    <label for="log-filter-to">To</label>
+                    <label for="log-filter-to" th:text="#{ep.app.operations.to}">To</label>
                     <input id="log-filter-to" class="ep-input ep-input-sm" type="datetime-local" name="to"
                            th:value="${toValue}"
                            hx-get th:hx-get="@{/tenants/{tenantId}/logs/search(tenantId=${tenantId})}"
@@ -83,8 +84,8 @@
             <div id="log-results">
                 <th:block th:fragment="results">
                     <div th:if="${!hasRows}" class="empty-state">
-                        <div class="empty-state-title">No log entries</div>
-                        <div class="empty-state-description">Nothing matches the current filters.</div>
+                        <div class="empty-state-title" th:text="#{ep.app.operations.no-log-entries}">No log entries</div>
+                        <div class="empty-state-description" th:text="#{ep.app.operations.nothing-matches-current}">Nothing matches the current filters.</div>
                     </div>
 
                     <table th:if="${hasRows}" class="ep-table log-table">
@@ -98,12 +99,12 @@
                         </colgroup>
                         <thead>
                             <tr>
-                                <th>Time</th>
-                                <th>Level</th>
-                                <th>Logger</th>
-                                <th>Message</th>
-                                <th>Tenant</th>
-                                <th>Instance</th>
+                                <th th:text="#{ep.app.operations.time}">Time</th>
+                                <th th:text="#{ep.app.operations.level}">Level</th>
+                                <th th:text="#{ep.app.operations.logger}">Logger</th>
+                                <th th:text="#{ep.app.operations.message}">Message</th>
+                                <th th:text="#{ep.common.tenant}">Tenant</th>
+                                <th th:text="#{ep.app.operations.instance}">Instance</th>
                             </tr>
                         </thead>
                         <tbody id="log-rows">
@@ -149,7 +150,7 @@
             </td>
             <td>
                 <span th:if="${log.tenantKey != null}" th:text="${log.tenantKey}">tenant</span>
-                <span th:if="${log.tenantKey == null}" class="text-muted" title="System / background log">system</span>
+                <span th:if="${log.tenantKey == null}" class="text-muted" title="System / background log" th:title="#{ep.app.operations.system-background-log}">system</span>
             </td>
             <td class="text-muted log-logger" th:title="${log.instanceId}" th:text="${log.instanceId}">instance</td>
         </tr>
@@ -160,7 +161,7 @@
         <td colspan="6">
             <button type="button" class="ep-btn ep-btn-sm"
                     hx-get th:hx-get="@{/tenants/{tenantId}/logs/newer(tenantId=${tenantId}, ts=${newerCursorTs}, id=${newerCursorId})}"
-                    hx-include="#log-filters" hx-target="#log-load-newer" hx-swap="outerHTML">
+                    hx-include="#log-filters" hx-target="#log-load-newer" hx-swap="outerHTML" th:text="#{ep.app.operations.load-newer}">
                 Load newer
             </button>
         </td>
@@ -171,7 +172,7 @@
         <td colspan="6">
             <button type="button" class="ep-btn ep-btn-sm"
                     hx-get th:hx-get="@{/tenants/{tenantId}/logs/older(tenantId=${tenantId}, ts=${olderCursorTs}, id=${olderCursorId})}"
-                    hx-include="#log-filters" hx-target="#log-load-older" hx-swap="outerHTML">
+                    hx-include="#log-filters" hx-target="#log-load-older" hx-swap="outerHTML" th:text="#{ep.app.operations.load-older}">
                 Load older
             </button>
         </td>

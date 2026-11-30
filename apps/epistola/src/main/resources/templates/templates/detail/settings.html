@@ -1,13 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="tab-content">
         <!-- Details -->
         <div class="ep-panel detail-section">
-            <div class="detail-section-header"><h3>Details</h3></div>
+            <div class="detail-section-header"><h3 th:text="#{ep.app.templates.details}">Details</h3></div>
             <div class="detail-section-body">
                 <dl class="description-list">
-                    <dt>Name</dt>
+                    <dt th:text="#{ep.common.name}">Name</dt>
                     <dd>
                         <!-- Committing the field (blur / Enter via keydown JS) fires the native
                              change event, which hx-patches the new name and swaps this input
@@ -22,7 +22,7 @@
                                hx-trigger="change" hx-swap="outerHTML"
                                style="max-width: 300px;">
                     </dd>
-                    <dt><label for="template-description-input">Description</label></dt>
+                    <dt><label for="template-description-input" th:text="#{ep.common.form.description}">Description</label></dt>
                     <dd>
                         <!-- Plain-text notes for authors, travelling with the template in its
                              catalog (wire v8). Committing the field (blur) fires change, which
@@ -32,23 +32,23 @@
                                   th:fragment="description-input"
                                   name="description" th:text="${template.description}" th:disabled="${!editable}"
                                   data-testid="template-description-input" data-revert-on-error
-                                  placeholder="What this template is for, design decisions, known gaps. Not rendered."
+                                  placeholder="What this template is for, design decisions, known gaps. Not rendered." th:placeholder="#{ep.app.templates.what-template-design}"
                                   th:hx-patch="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/description(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                                   hx-trigger="change" hx-swap="outerHTML"
                                   style="max-width: 600px;"></textarea>
                     </dd>
-                    <dt>ID</dt>
+                    <dt th:text="#{ep.app.templates.id}">ID</dt>
                     <dd><code th:text="${template.id}"></code></dd>
-                    <dt>Catalog</dt>
+                    <dt th:text="#{ep.common.catalog}">Catalog</dt>
                     <dd>
                         <code th:text="${catalogId}">default</code>
                         <span style="margin-left: var(--ep-space-2);">
                             <th:block th:replace="~{fragments/refactoring :: actions('template', ${catalogSegment ?: template.catalogId.address}, ${template.id})}" />
                         </span>
                     </dd>
-                    <dt>Created</dt>
+                    <dt th:text="#{ep.common.created}">Created</dt>
                     <dd th:text="${#temporals.format(template.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${template.createdAt}"></dd>
-                    <dt>Modified</dt>
+                    <dt th:text="#{ep.app.templates.modified}">Modified</dt>
                     <dd th:text="${#temporals.format(template.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${template.updatedAt}"></dd>
                 </dl>
             </div>
@@ -56,9 +56,9 @@
 
         <!-- Default theme -->
         <div class="ep-panel detail-section" id="theme-section" th:fragment="theme-section">
-            <div class="detail-section-header"><h3>Default theme</h3></div>
+            <div class="detail-section-header"><h3 th:text="#{ep.app.templates.default-theme}">Default theme</h3></div>
             <div class="detail-section-body">
-                <p class="text-muted" style="margin-bottom: var(--ep-space-4); font-size: var(--ep-text-sm);">
+                <p class="text-muted" style="margin-bottom: var(--ep-space-4); font-size: var(--ep-text-sm);" th:text="#{ep.app.templates.set-default-theme}">
                     Set the default theme for all variants. Individual variants can override this in the editor.
                 </p>
                 <div class="form-row">
@@ -69,7 +69,7 @@
                                 data-error-target="#theme-select-error" aria-describedby="theme-select-error"
                                 th:hx-patch="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/theme(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                                 hx-trigger="change" hx-target="#theme-section" hx-swap="outerHTML">
-                            <option value="">No theme (use variant defaults)</option>
+                            <option value="" th:text="#{ep.app.templates.no-theme-use}">No theme (use variant defaults)</option>
                             <th:block th:each="catalog : ${themeCatalogs}">
                                 <optgroup th:label="${catalog.key}">
                                     <option th:each="theme : ${catalog.value}"
@@ -81,7 +81,7 @@
                             <!-- Catalogs this one does not declare: choosing a theme of one asks to
                                  add the dependency first (catalog-dependencies.js). -->
                             <th:block th:each="catalog : ${otherThemeCatalogs}">
-                                <optgroup th:label="${catalog.key + ' (adds a dependency)'}">
+                                <optgroup th:label="#{ep.app.templates.adds-dependency(${catalog.key})}">
                                     <option th:each="theme : ${catalog.value}"
                                             th:value="${theme.catalogId.address + '/' + theme.id}"
                                             th:text="${theme.name}"
@@ -99,7 +99,7 @@
 
         <!-- Output settings -->
         <div class="ep-panel detail-section" id="output-settings-section" th:fragment="output-settings">
-            <div class="detail-section-header"><h3>Output settings</h3></div>
+            <div class="detail-section-header"><h3 th:text="#{ep.app.templates.output-settings}">Output settings</h3></div>
             <div class="detail-section-body">
                 <label style="display: flex; align-items: flex-start; gap: var(--ep-space-3); cursor: pointer;">
                     <!-- Native HTMX: change hx-patches the checkbox state (an unchecked
@@ -114,8 +114,8 @@
                            th:hx-patch="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/pdfa(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                            hx-trigger="change" hx-target="#output-settings-section" hx-swap="outerHTML">
                     <span>
-                        <strong style="font-size: var(--ep-text-sm);">PDF/A-2b compliance</strong>
-                        <span class="text-muted" style="display: block; font-size: var(--ep-text-sm); margin-top: 2px;">
+                        <strong style="font-size: var(--ep-text-sm);" th:text="#{ep.app.templates.pdf-a-2b-compliance}">PDF/A-2b compliance</strong>
+                        <span class="text-muted" style="display: block; font-size: var(--ep-text-sm); margin-top: 2px;" th:text="#{ep.app.templates.enable-long-term}">
                             Enable for long-term archival. Embeds fonts and ICC color profile, resulting in larger files.
                         </span>
                     </span>
@@ -125,18 +125,18 @@
 
         <!-- Danger zone -->
         <div th:if="${auth.has('TEMPLATE_EDIT') and editable}" class="ep-panel detail-section danger-zone">
-            <div class="detail-section-header"><h3>Danger zone</h3></div>
+            <div class="detail-section-header"><h3 th:text="#{ep.app.templates.danger-zone}">Danger zone</h3></div>
             <div class="detail-section-body">
-                <p class="text-muted" style="margin-bottom: var(--ep-space-4); font-size: var(--ep-text-sm);">
+                <p class="text-muted" style="margin-bottom: var(--ep-space-4); font-size: var(--ep-text-sm);" th:text="#{ep.app.templates.permanently-delete-template}">
                     Permanently delete this template and all its variants, versions, and data.
                 </p>
                 <form th:action="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/delete(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                       method="post" id="delete-template-form" hx-boost="false">
                     <button type="button" class="ep-btn ep-btn-destructive ep-btn-sm" data-testid="delete-action"
                             data-confirm-submit
-                            data-confirm-submit-title="Delete template"
-                            data-confirm-submit-message="Are you sure you want to delete this template? This action cannot be undone."
-                            data-confirm-submit-label="Delete">Delete template</button>
+                            data-confirm-submit-title="Delete template" th:data-confirm-submit-title="#{ep.app.templates.delete-template}"
+                            data-confirm-submit-message="Are you sure you want to delete this template? This action cannot be undone." th:data-confirm-submit-message="#{ep.app.templates.sure-want-delete}"
+                            data-confirm-submit-label="Delete" th:data-confirm-submit-label="#{ep.common.delete}" th:text="#{ep.app.templates.delete-template}">Delete template</button>
                 </form>
             </div>
         </div>

@@ -48,7 +48,6 @@ class AuditHandler {
         val filters = filters(request)
         val page = query(filters, AuditPageDirection.OLDER, cursor = null)
         return ServerResponse.ok().page("audit/list") {
-            "pageTitle" to "Audit - Epistola"
             "tenantId" to filters.tenantKey
             "outcomes" to OUTCOMES
             "selectedOutcome" to filters.outcome

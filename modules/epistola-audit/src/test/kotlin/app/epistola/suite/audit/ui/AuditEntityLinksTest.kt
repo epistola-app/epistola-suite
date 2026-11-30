@@ -36,42 +36,42 @@ class AuditEntityLinksTest {
     @Test
     fun `a variant labels template plus variant and links to the template editor`() {
         val link = links.resolve(entry("variant", "demo/default/invoice/nl"))
-        assertThat(link.label).isEqualTo("template invoice › variant nl")
+        assertThat(link.label.english()).isEqualTo("template invoice › variant nl")
         assertThat(link.href).isEqualTo("/tenants/demo/catalogs/default/templates/invoice")
     }
 
     @Test
     fun `a template links to its editor`() {
         val link = links.resolve(entry("template", "demo/default/invoice"))
-        assertThat(link.label).isEqualTo("template invoice")
+        assertThat(link.label.english()).isEqualTo("template invoice")
         assertThat(link.href).isEqualTo("/tenants/demo/catalogs/default/templates/invoice")
     }
 
     @Test
     fun `a theme links to the catalog-scoped theme page`() {
         val link = links.resolve(entry("theme", "demo/default/corporate"))
-        assertThat(link.label).isEqualTo("theme corporate")
+        assertThat(link.label.english()).isEqualTo("theme corporate")
         assertThat(link.href).isEqualTo("/tenants/demo/catalogs/default/themes/corporate")
     }
 
     @Test
     fun `an environment links to the tenant-scoped environment page`() {
         val link = links.resolve(entry("environment", "demo/production"))
-        assertThat(link.label).isEqualTo("environment production")
+        assertThat(link.label.english()).isEqualTo("environment production")
         assertThat(link.href).isEqualTo("/tenants/demo/environments/production")
     }
 
     @Test
     fun `an unmapped type keeps the full path and has no link`() {
         val link = links.resolve(entry("asset", "demo/default/abc"))
-        assertThat(link.label).isEqualTo("asset demo/default/abc")
+        assertThat(link.label.english()).isEqualTo("asset demo/default/abc")
         assertThat(link.href).isNull()
     }
 
     @Test
     fun `a typeless entry falls back to the raw id with no link`() {
         val link = links.resolve(entry(null, "demo"))
-        assertThat(link.label).isEqualTo("demo")
+        assertThat(link.label.english()).isEqualTo("demo")
         assertThat(link.href).isNull()
     }
 
@@ -85,11 +85,11 @@ class AuditEntityLinksTest {
     fun `an id naming its catalog's namespace links to the catalog by namespace and key`() {
         // Written since catalogs are addressed by namespace and key: `tenant/namespace/catalog/…`.
         val variant = links.resolve(entry("variant", "upgrade/upgrade/weni-werk-brieven/ad-hoc-brief/default"))
-        assertThat(variant.label).isEqualTo("template ad-hoc-brief › variant default")
+        assertThat(variant.label.english()).isEqualTo("template ad-hoc-brief › variant default")
         assertThat(variant.href).isEqualTo("/tenants/upgrade/catalogs/upgrade/weni-werk-brieven/templates/ad-hoc-brief")
 
         val stencil = links.resolve(entry("stencil", "upgrade/upgrade/weni-huisstijl/weni-adres"))
-        assertThat(stencil.label).isEqualTo("stencil weni-adres")
+        assertThat(stencil.label.english()).isEqualTo("stencil weni-adres")
         assertThat(stencil.href).isEqualTo("/tenants/upgrade/catalogs/upgrade/weni-huisstijl/stencils/weni-adres")
 
         assertThat(links.resolve(entry("font", "acme/acme/brand/inter")).href).isEqualTo("/tenants/acme/catalogs/acme/brand/fonts")

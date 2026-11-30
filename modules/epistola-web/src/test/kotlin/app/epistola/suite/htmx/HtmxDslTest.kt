@@ -182,7 +182,7 @@ class HtmxDslTest {
             val request = createHtmxRequest()
             val formData = FormData(
                 formData = mapOf("slug" to "bad slug", "name" to "Env"),
-                errors = mapOf("slug" to "Invalid environment ID format"),
+                errors = mapOf("slug" to UiText.verbatim("Invalid environment ID format")),
             )
 
             val response = HtmxResponseBuilder(request).apply {
@@ -212,7 +212,7 @@ class HtmxDslTest {
                     template = "environments/dialog",
                     fragmentName = "environment-form",
                     formTarget = "#create-environment-form",
-                    formData = FormData(emptyMap(), mapOf("slug" to "taken")),
+                    formData = FormData(emptyMap(), mapOf("slug" to UiText.verbatim("taken"))),
                     statusCode = 409,
                 )
             }.build()
@@ -225,7 +225,7 @@ class HtmxDslTest {
             val request = createHtmxRequest()
 
             val response = HtmxResponseBuilder(request).apply {
-                dialogFormError("upload-font-error", "That font file is not a valid TTF/OTF.")
+                dialogFormError("upload-font-error", UiText.verbatim("That font file is not a valid TTF/OTF."))
             }.build()
 
             assertThat(response.statusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
@@ -240,11 +240,13 @@ class HtmxDslTest {
             val request = createHtmxRequest()
 
             val response = HtmxResponseBuilder(request).apply {
-                dialogFormError("upload-font-error", "Too large.", statusCode = 409)
+                dialogFormError("upload-font-error", UiText.verbatim("Too large."), statusCode = 409)
             }.build()
 
             assertThat(response.statusCode()).isEqualTo(HttpStatus.CONFLICT)
         }
+
+        private val errorsToShow = mapOf("slug" to UiText.verbatim("Slug is required"), "faces" to UiText.verbatim("At least one face file is required"))
 
         @Test
         fun `dialogFieldErrorsOob swaps only the OOB field spans and never re-renders the form body (uploads)`() {
@@ -254,7 +256,7 @@ class HtmxDslTest {
                 dialogFieldErrorsOob(
                     template = "fonts/new",
                     fragmentName = "field-errors",
-                    errors = mapOf("slug" to "Slug is required", "faces" to "At least one face file is required"),
+                    errors = errorsToShow,
                 )
             }
             val response = builder.build()
@@ -272,7 +274,7 @@ class HtmxDslTest {
             assertThat(oob.fragmentName).isEqualTo("field-errors")
             assertThat(oob.model).containsEntry(
                 "errors",
-                mapOf("slug" to "Slug is required", "faces" to "At least one face file is required"),
+                errorsToShow,
             )
         }
 
@@ -281,7 +283,7 @@ class HtmxDslTest {
             val request = createHtmxRequest()
 
             val response = HtmxResponseBuilder(request).apply {
-                dialogFieldErrorsOob("fonts/new", "field-errors", mapOf("faces" to "bad"), statusCode = 409)
+                dialogFieldErrorsOob("fonts/new", "field-errors", mapOf("faces" to UiText.verbatim("bad")), statusCode = 409)
             }.build()
 
             assertThat(response.statusCode()).isEqualTo(HttpStatus.CONFLICT)

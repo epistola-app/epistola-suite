@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.stencils.stencils-epistola}">Stencils - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Stencils',
-            searchPlaceholder='Search stencils...',
+            pageTitle=#{ep.app.stencils.stencils-text},
+            searchPlaceholder=#{ep.app.stencils.search-stencils},
             searchUrl=@{/tenants/{tenantId}/stencils/search(tenantId=${tenantId})},
             searchTargetId='stencil-rows',
             searchableTotal=${#lists.size(stencils)},
@@ -18,22 +19,22 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='puzzle', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No stencils yet</div>
+            <div class="empty-state-title" th:text="#{ep.app.stencils.no-stencils-yet}">No stencils yet</div>
             <!--/* A catalog that cannot be changed here offers no create button, so its empty state does not invite one. */-->
                     <div class="empty-state-description" data-testid="empty-state-description"
-                         th:text="${workspace?.catalog?.readOnly == true} ? 'This catalog is read-only here, so no stencils are added to it.' : 'Create a stencil to build reusable template components.'">Create a stencil to build reusable template components.</div>
+                         th:text="${workspace?.catalog?.readOnly == true} ? #{ep.app.stencils.catalog-read-only} : #{ep.app.stencils.create-stencil-build}">Create a stencil to build reusable template components.</div>
             <button th:if="${auth.has('STENCIL_EDIT') and workspace?.catalog?.readOnly != true}" type="button"
                     class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                     th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/stencils/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
                     hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                     data-testid="stencil-create-open">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                New stencil
+                <th:block th:text="#{ep.app.stencils.new-stencil}">New stencil</th:block>
             </button>
         </div>
 
         <div th:if="${!#lists.isEmpty(stencils)}"
-             class="ep-table-scroll" role="region" aria-label="Stencils table" tabindex="0"
+             class="ep-table-scroll" role="region" aria-label="Stencils table" th:aria-label="#{ep.app.stencils.stencils-table}" tabindex="0"
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
@@ -45,10 +46,10 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>Name</th>
-                    <th>Catalog</th>
-                    <th>Tags</th>
-                    <th>Last modified</th>
+                    <th th:text="#{ep.common.name}">Name</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
+                    <th th:text="#{ep.app.stencils.tags}">Tags</th>
+                    <th th:text="#{ep.app.stencils.last-modified}">Last modified</th>
                     <th></th>
                 </tr>
             </thead>
@@ -59,7 +60,7 @@
                            otherwise be left looking at an empty table that says nothing. */-->
                     <tr th:if="${#lists.isEmpty(stencils) and !#strings.isEmpty(searchTerm)}">
                         <td colspan="5" class="text-muted" style="text-align: center; padding: var(--ep-space-6);"
-                            th:text="'No stencils match your search.'"></td>
+                            th:text="#{ep.app.stencils.no-match-search}"></td>
                     </tr>
                     <tr th:each="stencil : ${stencils}">
                         <td th:title="${stencil.name}">
@@ -80,9 +81,9 @@
                                 <button th:if="${auth.has('STENCIL_EDIT')}"
                                         type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
-                                        data-confirm-title="Delete stencil"
-                                        th:attr="data-confirm-message='Delete stencil &quot;' + ${stencil.name} + '&quot;? Templates using copies of this stencil are not affected.',data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(stencil.catalogId) ?: stencil.catalogId.address},stencilId=${stencil.id})}"
-                                        data-confirm-target="#stencil-rows">Delete</button>
+                                        data-confirm-title="Delete stencil" th:data-confirm-title="#{ep.app.stencils.delete-stencil}"
+                                        th:attr="data-confirm-message=#{ep.app.stencils.delete-stencil-templates(${stencil.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/delete(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(stencil.catalogId) ?: stencil.catalogId.address},stencilId=${stencil.id})}"
+                                        data-confirm-target="#stencil-rows" th:text="#{ep.common.delete}">Delete</button>
                             </th:block>
                         </td>
                     </tr>
@@ -101,7 +102,7 @@
              element — th:replace (precedence 100) runs before th:if (300), so
              the two on the SAME element would include the dialog unconditionally.
              See docs/dialog-forms.md. -->
-        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, 'stencils')}"></div>
+        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, #{ep.app.from-other-catalogs.kind.stencils})}"></div>
 
         <div id="dialog-mount" data-dialog-mount>
             <th:block th:if="${openDialog}">
@@ -115,7 +116,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="stencil-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New stencil
+            <th:block th:text="#{ep.app.stencils.new-stencil}">New stencil</th:block>
         </button>
     </th:block>
 

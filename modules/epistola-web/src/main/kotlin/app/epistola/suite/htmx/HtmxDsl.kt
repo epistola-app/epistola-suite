@@ -278,12 +278,12 @@ class HtmxResponseBuilder(private val request: ServerRequest) {
      * ```
      *
      * @param errorId The id of the form's error slot element
-     * @param message The error message to display
+     * @param message The error message to display, resolved in the viewer's language by the template
      * @param statusCode The response status (default 422)
      */
     fun globalFormError(
         errorId: String,
-        message: String,
+        message: UiText,
         statusCode: Int = 422,
     ) {
         oob("epistola-web/form-error", "form-error-oob") {
@@ -586,7 +586,7 @@ class HtmxResponseBuilder(private val request: ServerRequest) {
      */
     fun dialogFormError(
         errorId: String,
-        message: String,
+        message: UiText,
         statusCode: Int = 422,
     ) = globalFormError(errorId, message, statusCode)
 
@@ -621,7 +621,7 @@ class HtmxResponseBuilder(private val request: ServerRequest) {
     fun dialogFieldErrorsOob(
         template: String,
         fragmentName: String,
-        errors: Map<String, String>,
+        errors: Map<String, UiText>,
         statusCode: Int = 422,
         model: ModelBuilder.() -> Unit = {},
     ) {

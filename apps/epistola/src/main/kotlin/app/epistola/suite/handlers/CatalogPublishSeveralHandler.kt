@@ -14,6 +14,7 @@ import app.epistola.suite.environments.Environment
 import app.epistola.suite.environments.commands.DeployCatalogRelease
 import app.epistola.suite.environments.queries.ListEnvironments
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.mediator.execute
@@ -52,7 +53,7 @@ class CatalogPublishSeveralHandler {
         val version: String?,
         val changeCount: Int,
         val publishedAlong: List<String>,
-        val blocked: String?,
+        val blocked: UiText?,
     ) {
         val offered: Boolean get() = blocked == null
     }
@@ -93,7 +94,7 @@ class CatalogPublishSeveralHandler {
                 null
             } catch (e: RuntimeException) {
                 log.info("Deploying after publishing several was refused catalog={} version={} environment={} reason=\"{}\"", catalog.catalogId.address, version, environment.id.value, e.message)
-                e.message ?: "It was refused."
+                e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.publish-several.refused")
             }
             DeploymentView(catalog.name, version, refusal)
         }
@@ -106,7 +107,6 @@ class CatalogPublishSeveralHandler {
         val auth = AuthContext.from(SecurityContext.current(), tenantId.key)
         val views = outcomes?.map { OutcomeView(names[it.catalog.address] ?: it.catalog.key.value, it) }
         return ServerResponse.ok().page("catalogs/publish") {
-            "pageTitle" to "Publish several catalogs - Epistola"
             "activeNavSection" to "catalogs"
             "tenantId" to tenantId.key
             "rows" to rows
@@ -152,7 +152,7 @@ class CatalogPublishSeveralHandler {
     data class Deployed(val environment: String, val deployments: List<DeploymentView>)
 
     /** One release deployed, or why it was not ([refusal]). */
-    data class DeploymentView(val name: String, val version: String, val refusal: String?)
+    data class DeploymentView(val name: String, val version: String, val refusal: UiText?)
 
     private fun rows(tenantId: TenantId): List<Row> {
         val editable = ListCatalogEditability(tenantId.key).query().editableCatalogs
@@ -181,19 +181,19 @@ class CatalogPublishSeveralHandler {
     }
 
     /** Why [readiness] cannot be published from here, as its own page says; null when it can. */
-    private fun blockedReason(readiness: CatalogReleaseReadiness): String? = when {
+    private fun blockedReason(readiness: CatalogReleaseReadiness): UiText? = when {
         readiness.offerPublish -> null
 
-        readiness.namespaceRefusal != null -> readiness.namespaceRefusal
+        readiness.namespaceRefusal != null -> readiness.namespaceRefusal?.let { UiText.verbatim(it) }
 
         readiness.unresolvedDependencies.isNotEmpty() ->
-            "It uses ${readiness.unresolvedDependencies.joinToString { it.catalogKey }}, which has nothing published or in progress to use."
+            UiText("ep.app.publish-several.uses-which-nothing", readiness.unresolvedDependencies.joinToString { it.catalogKey })
 
         readiness.blockingBorrowed.isNotEmpty() ->
-            "It uses ${readiness.blockingBorrowed.joinToString { it.name }}, which is not among its dependencies."
+            UiText("ep.app.publish-several.uses-which-not", readiness.blockingBorrowed.joinToString { it.name })
 
-        readiness.notReady.isNotEmpty() && !readiness.mayMarkReady -> "Some changes are not marked ready, and you may not mark them."
+        readiness.notReady.isNotEmpty() && !readiness.mayMarkReady -> UiText("ep.app.publish-several.some-changes-not")
 
-        else -> "It cannot be published yet; its page says why."
+        else -> UiText("ep.app.publish-several.cannot-published-yet")
     }
 }

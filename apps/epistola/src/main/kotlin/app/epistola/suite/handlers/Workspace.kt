@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.catalog.queries.CatalogReadOnlyReason
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.htmx.UiText
@@ -37,7 +38,7 @@ data class Workspace(
     val recentCatalogs: List<CatalogLink> = emptyList(),
     val catalog: CatalogScope?,
     val back: BackLink?,
-    val section: String?,
+    val section: UiText?,
     /** The page is the tenant's home. */
     val atHome: Boolean = false,
 ) {
@@ -51,7 +52,7 @@ data class Workspace(
             tenantKey.value,
             tenantName,
             catalogs,
-            catalog?.let { listOf(it.bar.segmentValue, it.name, it.versionLabel, it.sideWork, it.readOnly, it.readOnlyLabel, it.versions, it.statusHref, it.versionsHref) },
+            catalog?.let { listOf(it.bar.segmentValue, it.name, it.versionLabel, it.sideWork, it.readOnly, it.bar.readOnlyReason, it.versions, it.statusHref, it.versionsHref) },
             back,
             section,
         ).hashCode().toUInt().toString(36)
@@ -68,10 +69,18 @@ data class Workspace(
  * A catalog in the switcher and the tenant nav. [current] marks the one someone is in; [readOnlyLabel]
  * says why one that cannot be changed here cannot ("Supplied by Epistola").
  */
-data class CatalogLink(val key: String, val name: String, val editable: Boolean, val href: String, val current: Boolean, val readOnlyLabel: String? = null)
+data class CatalogLink(
+    val key: String,
+    val name: String,
+    val editable: Boolean,
+    val href: String,
+    val current: Boolean,
+    /** Why it cannot be changed here; a template says it in the viewer's language with `#labels.of`. */
+    val readOnlyReason: CatalogReadOnlyReason? = null,
+)
 
 /** Back to the catalog someone came from, named with the version they were in. */
-data class BackLink(val href: String, val label: String)
+data class BackLink(val href: String, val label: UiText)
 
 /** A link in a side nav; [icon] names an icon in the sprite. */
 data class NavLink(val key: String, val label: UiText, val href: String, val icon: String, val active: Boolean)
@@ -91,7 +100,7 @@ data class NavLink(val key: String, val label: UiText, val href: String, val ico
  */
 data class CatalogScope(
     val bar: CatalogDraftBar,
-    val versionLabel: String,
+    val versionLabel: UiText,
     val sideWork: Boolean,
     val sections: List<List<NavLink>>,
     val versions: List<VersionLink>,
@@ -101,15 +110,12 @@ data class CatalogScope(
     val name: String get() = bar.catalogName
     val readOnly: Boolean get() = bar.readOnly
 
-    /** Why the catalog cannot be changed here, short; null when it can. */
-    val readOnlyLabel: String? get() = bar.readOnlyLabel
-
     /** The version menu has something to switch to or start, beyond the published versions. */
     val offerVersionMenu: Boolean get() = bar.editable
 }
 
 /** A draft in the version menu. [detail] says what it is based on. */
-data class VersionLink(val label: String, val detail: String?, val href: String, val current: Boolean)
+data class VersionLink(val label: UiText, val detail: UiText?, val href: String, val current: Boolean)
 
 /** What a catalog's side nav is built from; kept apart so its links and gating are tested alone. */
 object CatalogNav {
@@ -143,7 +149,7 @@ object CatalogNav {
 
         val overview = if (bar.onParallelWork) bar.draftPageHref else CatalogPages.browse(TenantId(bar.tenantKey), bar.segment)
         val first = buildList {
-            add(link("overview", UiText("ep.app.catalog-nav.overview"), overview, "house"))
+            add(link("overview", UiText("ep.common.overview"), overview, "house"))
             // Quality findings are about this catalog's templates (alpha, behind its feature).
             if (qualityAvailable && may(Permission.TEMPLATE_VIEW)) add(link("quality", UiText("ep.app.catalog-nav.quality"), "$tenant/catalogs/$address/quality", "scan"))
         }
@@ -156,13 +162,13 @@ object CatalogNav {
             link("versions", UiText("ep.app.catalog-nav.releases"), "$tenant/catalogs/$address/releases", "history"),
             link("deployments", UiText("ep.app.catalog-nav.deployments"), "$tenant/catalogs/$address/deployments", "radio"),
             link("dependencies", UiText("ep.app.catalog-nav.dependencies"), "$tenant/catalogs/$segment/dependencies", "link"),
-            link("settings", UiText("ep.app.catalog-nav.settings"), "$tenant/catalogs/$segment/settings", "settings"),
+            link("settings", UiText("ep.common.settings"), "$tenant/catalogs/$segment/settings", "settings"),
         )
         return listOf(first, parts, catalog).filter { it.isNotEmpty() }
     }
 
     /** A catalog section in one version: where a page missing from that version leads. */
-    data class SectionInVersion(val label: String, val href: String, val overviewHref: String)
+    data class SectionInVersion(val label: String, val href: String, val overviewHref: String, val text: UiText)
 
     /**
      * The section and catalog version of a page about one resource
@@ -174,13 +180,13 @@ object CatalogNav {
         val parts = catalogPathParts(path.substringBefore('?')).drop(1)
         if (parts.size < 6 || parts[0] != "tenants" || parts[2] != "catalogs") return null
         val (tenant, segment, area) = Triple(parts[1], parts[3], parts[4])
-        val label = when (area) {
-            "templates" -> "Templates"
-            in PARTS.map { it.area } -> PARTS.first { it.area == area }.label
+        val (label, text) = when (area) {
+            "templates" -> "Templates" to UiText("ep.app.catalog-nav.templates")
+            in PARTS.map { it.area } -> PARTS.first { it.area == area }.let { it.label to it.text }
             else -> return null
         }
         val overview = if ('@' in segment) "/tenants/$tenant/catalogs/$segment/draft" else "/tenants/$tenant/catalogs/$segment/browse"
-        return SectionInVersion(label, "/tenants/$tenant/catalogs/$segment/$area", overview)
+        return SectionInVersion(label, "/tenants/$tenant/catalogs/$segment/$area", overview, text)
     }
 
     /** Which nav item of the catalog at [catalogAddress] (`namespace/key`) [path] belongs to; null when none does. */

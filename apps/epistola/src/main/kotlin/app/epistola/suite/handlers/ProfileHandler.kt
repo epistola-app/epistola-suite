@@ -45,7 +45,6 @@ class ProfileHandler(
             ?: emptyList()
 
         return ServerResponse.ok().page("profile") {
-            "pageTitle" to "Profile - Epistola"
             "activeNavSection" to "profile"
             // Resolve a tenant for the shell chrome (logo / nav). Null for users with no membership;
             // the shell interceptor degrades gracefully when tenantId is absent.

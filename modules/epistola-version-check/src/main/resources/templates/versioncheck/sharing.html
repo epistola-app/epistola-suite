@@ -1,52 +1,53 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.version-check.sharing.page-title}">Shared with Epistola - Epistola</title>
     <th:block th:fragment="content">
     <div class="regular" th:with="o=${overview}">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Shared with Epistola',
-            pageDescription='What this installation shares with Epistola, and exactly what each daily check sends. Everything is shared by default; turn off what you do not want with epistola.sharing.* (Helm: sharing).'
+            pageTitle=#{ep.version-check.sharing.shared-epistola},
+            pageDescription=#{ep.version-check.sharing.what-installation-shares}
         )}"></div>
 
         <p>
-            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="sharing-back">&larr; Back to tenants</a>
+            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="sharing-back" th:text="#{ep.version-check.sharing.back-tenants}">&larr; Back to tenants</a>
         </p>
 
-        <div class="alert alert-success" th:if="${param.checked}" data-testid="alert-success">
+        <div class="alert alert-success" th:if="${param.checked}" data-testid="alert-success" th:text="#{ep.version-check.sharing.enabled-checks-ran}">
             The enabled checks ran. Their results are below.
         </div>
 
         <section class="ep-panel form-section">
-            <h2>Settings</h2>
+            <h2 th:text="#{ep.common.settings}">Settings</h2>
             <table class="ep-table" data-testid="sharing-settings">
                 <tbody>
                     <tr>
-                        <th scope="row">Installation id</th>
+                        <th scope="row" th:text="#{ep.version-check.sharing.installation-id}">Installation id</th>
                         <td><code th:text="${o.installationId}">0190…</code></td>
-                        <td><code>epistola.sharing.installation-id</code></td>
-                        <td th:text="${o.sharing.installationId} ? 'Shared' : 'Not shared'">Shared</td>
+                        <td><code th:text="#{ep.version-check.sharing.epistola-installation-id}">epistola.sharing.installation-id</code></td>
+                        <td th:text="${o.sharing.installationId} ? #{ep.version-check.sharing.shared} : #{ep.version-check.sharing.not-shared}">Shared</td>
                     </tr>
                     <tr>
-                        <th scope="row">Suite version</th>
+                        <th scope="row" th:text="#{ep.version-check.sharing.suite-version}">Suite version</th>
                         <td><code th:text="${o.currentVersion}">1.4.0</code></td>
-                        <td><code>epistola.sharing.suite-version</code></td>
-                        <td th:text="${o.sharing.suiteVersion} ? 'Shared' : 'Not shared'">Shared</td>
+                        <td><code th:text="#{ep.version-check.sharing.epistola-suite-version}">epistola.sharing.suite-version</code></td>
+                        <td th:text="${o.sharing.suiteVersion} ? #{ep.version-check.sharing.shared} : #{ep.version-check.sharing.not-shared}">Shared</td>
                     </tr>
                     <tr>
-                        <th scope="row">Usage statistics</th>
-                        <td>Reserved: nothing is sent yet</td>
-                        <td><code>epistola.sharing.usage-statistics</code></td>
-                        <td th:text="${o.sharing.usageStatistics} ? 'Allowed' : 'Not allowed'">Allowed</td>
+                        <th scope="row" th:text="#{ep.version-check.sharing.usage-statistics}">Usage statistics</th>
+                        <td th:text="#{ep.version-check.sharing.reserved-nothing-sent}">Reserved: nothing is sent yet</td>
+                        <td><code th:text="#{ep.version-check.sharing.epistola-usage-statistics}">epistola.sharing.usage-statistics</code></td>
+                        <td th:text="${o.sharing.usageStatistics} ? #{ep.version-check.sharing.allowed} : #{ep.version-check.sharing.not-allowed}">Allowed</td>
                     </tr>
                     <tr>
-                        <th scope="row">Version check</th>
-                        <td>Releases and security advisories; sends nothing that identifies this installation</td>
-                        <td><code>epistola.version-check.enabled</code></td>
-                        <td th:text="${o.versionCheck.enabled} ? 'On' : 'Off'">On</td>
+                        <th scope="row" th:text="#{ep.version-check.sharing.version-check}">Version check</th>
+                        <td th:text="#{ep.version-check.sharing.releases-security-advisories}">Releases and security advisories; sends nothing that identifies this installation</td>
+                        <td><code th:text="#{ep.version-check.sharing.epistola-version-check}">epistola.version-check.enabled</code></td>
+                        <td th:text="${o.versionCheck.enabled} ? #{ep.version-check.sharing.text} : #{ep.common.off}">On</td>
                     </tr>
                 </tbody>
             </table>
-            <p class="text-muted">
+            <p class="text-muted" th:text="#{ep.version-check.sharing.never-shared-hostnames}">
                 Never shared: hostnames, tenant names or ids, users, document or template contents, configuration.
                 The address your requests come from is visible to Epistola; it is used only to look up the country and is
                 not stored.
@@ -54,24 +55,24 @@
         </section>
 
         <section class="ep-panel form-section">
-            <h2>Support badge</h2>
+            <h2 th:text="#{ep.version-check.sharing.support-badge}">Support badge</h2>
             <p>
-                Shown in the footer of every page; it cannot be hidden. Currently:
-                <a th:href="${o.badge.href}" target="_blank" rel="noopener noreferrer" th:text="${o.badge.text}"
+                <th:block th:text="#{ep.version-check.sharing.shown-footer-page}">Shown in the footer of every page; it cannot be hidden. Currently:</th:block>
+                <a th:href="${o.badge.href}" target="_blank" rel="noopener noreferrer" th:text="${#text.of(o.badge.text)}"
                    data-testid="sharing-badge">Support could not be checked</a>
             </p>
         </section>
 
-        <section th:replace="~{versioncheck/sharing :: check(title='Version check', summary=${o.versionCheck}, testId='sharing-version-request',
-                 off='Off: no release or advisory notices, and nothing is sent.')}"></section>
-        <section th:replace="~{versioncheck/sharing :: check(title='Installation check', summary=${o.installationCheck}, testId='sharing-installation-request',
-                 off='Off: the installation id is not shared, so nothing is sent and the support badge says that support cannot be verified.')}"></section>
+        <section th:replace="~{versioncheck/sharing :: check(title=#{ep.version-check.sharing.version-check}, summary=${o.versionCheck}, testId='sharing-version-request',
+                 off=#{ep.version-check.sharing.off-no-release})}"></section>
+        <section th:replace="~{versioncheck/sharing :: check(title=#{ep.version-check.sharing.installation-check}, summary=${o.installationCheck}, testId='sharing-installation-request',
+                 off=#{ep.version-check.sharing.off-installation-id})}"></section>
 
-        <section th:replace="~{versioncheck/sharing :: check(title='Product discovery', summary=${o.discovery}, testId='sharing-discovery-request',
-                 off='Not used: every check that is on has its own endpoint configured, so the discovery document is never fetched.')}"></section>
+        <section th:replace="~{versioncheck/sharing :: check(title=#{ep.version-check.sharing.product-discovery}, summary=${o.discovery}, testId='sharing-discovery-request',
+                 off=#{ep.version-check.sharing.not-used-check})}"></section>
 
         <form th:action="@{/platform/sharing/check}" method="post">
-            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="sharing-check-now">Run the checks now</button>
+            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="sharing-check-now" th:text="#{ep.version-check.sharing.run-checks-now}">Run the checks now</button>
         </form>
     </div>
     </th:block>
@@ -80,13 +81,13 @@
     <section th:fragment="check(title, summary, testId, off)" class="ep-panel form-section">
         <h2 th:text="${title}">Version check</h2>
         <th:block th:if="${summary.enabled}">
-            <p>Sends, at most once a day:</p>
+            <p th:text="#{ep.version-check.sharing.sends-most-once}">Sends, at most once a day:</p>
             <pre th:attr="data-testid=${testId}" th:text="${summary.request.toText()}">GET …</pre>
-            <p class="text-muted" th:if="${summary.lastRunAt == null}">Not run yet.</p>
+            <p class="text-muted" th:if="${summary.lastRunAt == null}" th:text="#{ep.version-check.sharing.not-run-yet}">Not run yet.</p>
             <p class="text-muted" th:if="${summary.lastRunAt != null}"
-               th:text="'Last run: ' + ${summary.lastRunAt} + ', result: ' + ${summary.lastResult}">Last run: …</p>
+               th:text="#{ep.version-check.sharing.last-run-result(${summary.lastRunAt},${summary.lastResult})}">Last run: …</p>
             <th:block th:if="${summary.lastRequest != null and summary.lastRequest != summary.request}">
-                <p class="text-muted">The last run sent:</p>
+                <p class="text-muted" th:text="#{ep.version-check.sharing.last-run-sent}">The last run sent:</p>
                 <pre th:text="${summary.lastRequest.toText()}">GET …</pre>
             </th:block>
         </th:block>

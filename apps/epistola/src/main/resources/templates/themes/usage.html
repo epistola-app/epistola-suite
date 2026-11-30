@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='theme-usage-dialog',
-            title='Theme usage',
+            title=#{ep.app.themes.theme-usage},
             dialogClass='ep-dialog-wide theme-usage-dialog',
             content=~{::dialog-content})}"></div>
     </th:block>
@@ -15,15 +15,15 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-primary"
-                    data-close-dialog="theme-usage-dialog">Close</button>
+                    data-close-dialog="theme-usage-dialog" th:text="#{ep.common.close}">Close</button>
         </div>
     </th:block>
 
     <th:block th:fragment="usage">
         <div class="theme-usage-summary">
             <div>
-                <strong th:text="${usageTotal} + ' variants'"></strong>
-                <span>use this theme through the effective theme cascade.</span>
+                <strong th:text="#{ep.app.themes.variants(${usageTotal})}"></strong>
+                <span th:text="#{ep.app.themes.use-theme-through}">use this theme through the effective theme cascade.</span>
             </div>
             <span class="badge badge-default" th:text="${theme.catalogKey}"></span>
         </div>
@@ -32,8 +32,8 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">This theme is not in use</div>
-            <div class="empty-state-description">
+            <div class="empty-state-title" th:text="#{ep.app.themes.theme-not-use}">This theme is not in use</div>
+            <div class="empty-state-description" th:text="#{ep.app.themes.assign-tenant-template}">
                 Assign it as a tenant, template, or variant theme to see usage here.
             </div>
         </div>
@@ -43,9 +43,9 @@
                 <table class="ep-table ep-table-compact theme-usage-table">
                     <thead>
                         <tr>
-                            <th>Template</th>
-                            <th>Variant</th>
-                            <th>Applied via</th>
+                            <th th:text="#{ep.common.template}">Template</th>
+                            <th th:text="#{ep.app.themes.variant}">Variant</th>
+                            <th th:text="#{ep.app.themes.applied-via}">Applied via</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -64,8 +64,7 @@
                             </td>
                             <td>
                                 <span class="badge badge-outline"
-                                      th:text="${item.source.name() == 'VARIANT_OVERRIDE'} ? 'Variant override' :
-                                               (${item.source.name() == 'TEMPLATE_DEFAULT'} ? 'Template default' : 'Catalog default')"></span>
+                                      th:text="${item.source.name() == 'VARIANT_OVERRIDE'} ? #{ep.app.themes.variant-override} : (${item.source.name() == 'TEMPLATE_DEFAULT'} ? #{ep.app.themes.template-default} : #{ep.app.themes.catalog-default})"></span>
                             </td>
                         </tr>
                     </tbody>
@@ -76,12 +75,12 @@
                 <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},themeId=${theme.id},page=${usagePage - 1})}"
                         hx-target="#theme-usage" hx-swap="innerHTML"
-                        th:disabled="${usagePage le 1}">Previous</button>
-                <span class="text-muted" th:text="'Page ' + ${usagePage} + ' of ' + ${usageTotalPages}"></span>
+                        th:disabled="${usagePage le 1}" th:text="#{ep.common.previous}">Previous</button>
+                <span class="text-muted" th:text="#{ep.app.themes.page(${usagePage},${usageTotalPages})}"></span>
                 <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                         th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},themeId=${theme.id},page=${usagePage + 1})}"
                         hx-target="#theme-usage" hx-swap="innerHTML"
-                        th:disabled="${usagePage >= usageTotalPages}">Next</button>
+                        th:disabled="${usagePage >= usageTotalPages}" th:text="#{ep.common.next}">Next</button>
             </div>
         </div>
     </th:block>

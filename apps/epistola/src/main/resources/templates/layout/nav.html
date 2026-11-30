@@ -49,7 +49,7 @@
                 </div>
                 <span class="ws-crumb-sep" aria-hidden="true">/</span>
             </th:block>
-            <span class="ws-crumb ws-crumb-here" th:text="${platformPage}" data-testid="ws-crumb-platform-page">Tenants</span>
+            <span class="ws-crumb ws-crumb-here" th:text="${#text.of(platformPage)}" data-testid="ws-crumb-platform-page">Tenants</span>
         </div>
 
         <div th:if="${ws != null}" class="ws-crumbs" role="navigation" th:aria-label="#{ep.app.shell.where-you-are}" aria-label="Where you are">
@@ -76,7 +76,7 @@
                         <th:block th:unless="${ws.readOnlyCatalogs.isEmpty()}">
                             <div class="ws-menu-label" th:text="#{ep.app.shell.read-only-here}">Read-only here</div>
                             <a th:each="c : ${ws.readOnlyCatalogs}" th:href="@{${c.href}}" class="app-nav-dropdown-item ws-menu-item"
-                               role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}" th:title="${c.readOnlyLabel}">
+                               role="menuitem" th:classappend="${c.current} ? 'active' : ''" th:attr="data-catalog=${c.key}" th:title="${c.readOnlyReason != null} ? ${#labels.of(c.readOnlyReason)}">
                                 <span th:text="${c.name}">Epistola Demo</span>
                                 <th:block th:if="${c.current}"><th:block th:replace="~{epistola-web/icon :: icon(name='check', class='ep-icon ep-icon-sm ws-menu-check')}" /></th:block>
                             </a>
@@ -92,15 +92,15 @@
                     <button type="button" class="app-nav-dropdown-trigger ws-crumb ws-crumb-version" data-testid="ws-crumb-version"
                             th:classappend="${scope.sideWork} ? 'ws-crumb-side' : ''"
                             aria-expanded="false" aria-haspopup="true">
-                        <span th:text="${scope.versionLabel}">Next release</span>
+                        <span th:text="${#text.of(scope.versionLabel)}">Next release</span>
                         <th:block th:replace="~{epistola-web/icon :: icon(name='chevron-down', class='ep-icon ep-icon-sm app-nav-chevron')}" />
                     </button>
                     <div class="app-nav-dropdown-menu ws-menu-panel ws-menu-wide" role="menu" data-testid="ws-version-menu">
                         <a th:each="v : ${scope.versions}" th:href="@{${v.href}}" data-version-switch class="app-nav-dropdown-item ws-menu-item" role="menuitem"
                            th:classappend="${v.current} ? 'active' : ''" data-testid="ws-version-link">
                             <span class="ws-menu-text">
-                                <span th:text="${v.label}">Next release</span>
-                                <span th:if="${v.detail != null}" class="ws-menu-detail" th:text="${v.detail}">Based on v1.3.0</span>
+                                <span th:text="${#text.of(v.label)}">Next release</span>
+                                <span th:if="${v.detail != null}" class="ws-menu-detail" th:text="${#text.of(v.detail)}">Based on v1.3.0</span>
                             </span>
                             <th:block th:if="${v.current}"><th:block th:replace="~{epistola-web/icon :: icon(name='check', class='ep-icon ep-icon-sm ws-menu-check')}" /></th:block>
                         </a>
@@ -124,7 +124,7 @@
                                     hx-target="#ws-dialog-mount" hx-swap="innerHTML">
                                 <span class="ws-menu-text">
                                     <span th:text="#{ep.app.shell.follow.start}">Try it on an environment…</span>
-                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText} ?: #{ep.app.shell.follow.detail}">Documents there use it as it is changed</span>
+                                    <span class="ws-menu-detail" th:text="${scope.bar.followedByText != null} ? ${#text.of(scope.bar.followedByText)} : #{ep.app.shell.follow.detail}">Documents there use it as it is changed</span>
                                 </span>
                             </button>
                         </th:block>
@@ -136,7 +136,7 @@
 
             <th:block th:if="${scope == null and ws.section != null}">
                 <span class="ws-crumb-sep" aria-hidden="true">/</span>
-                <span class="ws-crumb ws-crumb-here" th:text="${ws.section}" data-testid="ws-crumb-section">Environments</span>
+                <span class="ws-crumb ws-crumb-here" th:text="${#text.of(ws.section)}" data-testid="ws-crumb-section">Environments</span>
             </th:block>
         </div>
 
@@ -144,19 +144,19 @@
             <!--/* What is not published yet, and Publish: loaded after the page, since working it out
                    builds the catalog. */-->
             <span th:if="${scope?.readOnly}" class="ws-status-text" data-testid="catalog-version-bar-read-only"
-                  th:title="${scope.bar.readOnlyExplanation}" th:text="${scope.readOnlyLabel}">Supplied by Epistola</span>
+                  th:title="${#labels.explain(scope.bar.readOnlyReason)}" th:text="${#labels.of(scope.bar.readOnlyReason)}">Supplied by Epistola</span>
             <!--/* Refreshed in place after a navigation that keeps the bar (HX-Trigger), so it never empties. */-->
             <div th:if="${scope?.statusHref != null}" id="ws-status" class="ws-status" data-testid="ws-status"
                  th:hx-get="@{${scope.statusHref}}" hx-trigger="load, ws-status-refresh from:body" hx-swap="innerHTML"></div>
             <a th:if="${scope == null and ws?.back != null}" th:href="@{${ws.back.href}}" class="ep-btn ep-btn-outline ep-btn-sm ws-back"
-               th:aria-label="${ws.back.label}" data-testid="ws-back">
+               th:aria-label="${#text.of(ws.back.label)}" data-testid="ws-back">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='arrow-left', class='ep-icon ep-icon-sm')}" />
-                <span th:text="${ws.back.label}">Back to Letters</span>
+                <span th:text="${#text.of(ws.back.label)}">Back to Letters</span>
             </a>
 
             <!--/* Help: how Epistola works and where things are, from every page of a tenant. */-->
             <a th:if="${ws != null}" th:href="@{/tenants/{t}/help(t=${ws.tenantKey})}" class="ws-crumb ws-help" th:title="#{ep.app.shell.help}" th:aria-label="#{ep.app.shell.help}" title="Help" aria-label="Help"
-               th:attr="aria-current=${ws.section == 'Help'} ? 'page' : null" data-testid="ws-help">
+               th:attr="aria-current=${ws.section != null and ws.section.key == 'ep.app.shell.help'} ? 'page' : null" data-testid="ws-help">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='circle-help', class='ep-icon ep-icon-sm')}" />
                 <span th:text="#{ep.app.shell.help}">Help</span>
             </a>
@@ -192,7 +192,7 @@
             <div class="ws-nav-title">
                 <strong th:text="${scope.name}">Letters</strong>
                 <span th:if="${scope.readOnly}" class="badge badge-default" data-testid="ws-nav-read-only"
-                      th:title="${scope.bar.readOnlyExplanation}" th:text="${scope.readOnlyLabel}">Supplied by Epistola</span>
+                      th:title="${#labels.explain(scope.bar.readOnlyReason)}" th:text="${#labels.of(scope.bar.readOnlyReason)}">Supplied by Epistola</span>
             </div>
             <div th:each="section : ${scope.sections}" class="ws-nav-group">
                 <a th:each="item : ${section}" th:href="@{${item.href}}" class="ws-nav-item"
@@ -216,11 +216,11 @@
                 <!--/* The catalogs changed most recently come first in their group; All catalogs lists every one. */-->
                 <th:block th:if="${group.key == 'authoring'}">
                     <a th:each="c : ${ws.recentCatalogs}" th:href="@{${c.href}}" class="ws-nav-item" th:attr="data-catalog=${c.key},data-testid='ws-nav-catalog'"
-                       th:title="${c.readOnlyLabel}">
+                       th:title="${c.readOnlyReason != null} ? ${#labels.of(c.readOnlyReason)}">
                         <span class="ws-nav-item-label" th:text="${c.name}">Letters</span>
                         <span th:unless="${c.editable}" class="ws-nav-note"
-                              th:title="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-because(${c.readOnlyLabel})} : #{ep.app.shell.read-only}"
-                              th:aria-label="${c.readOnlyLabel != null} ? #{ep.app.shell.read-only-reason(${c.readOnlyLabel})} : #{ep.app.shell.read-only}" role="img">
+                              th:title="${c.readOnlyReason != null} ? #{ep.app.shell.read-only-because(${#labels.of(c.readOnlyReason)})} : #{ep.app.shell.read-only}"
+                              th:aria-label="${c.readOnlyReason != null} ? #{ep.app.shell.read-only-reason(${#labels.of(c.readOnlyReason)})} : #{ep.app.shell.read-only}" role="img">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil-off', class='ep-icon ep-icon-sm')}" />
                         </span>
                     </a>
@@ -232,8 +232,8 @@
                     <span th:if="${item.stage.badgeClass != null}" th:class="${'badge ' + item.stage.badgeClass}" th:text="${#labels.of(item.stage)}">Beta</span>
                     <!-- A count beside the label, so something waiting is visible from any page. -->
                     <span th:if="${item.indicator != null}" th:class="${'badge ws-nav-count ' + item.indicator.badgeClass}"
-                          th:title="${item.indicator.label}"
-                          th:attr="aria-label=${item.indicator.label},data-testid=${'nav-indicator-' + item.sectionKey}"
+                          th:title="${#text.of(item.indicator.label)}"
+                          th:attr="aria-label=${#text.of(item.indicator.label)},data-testid=${'nav-indicator-' + item.sectionKey}"
                           th:text="${item.indicator.count}">3</span>
                 </a>
             </div>
@@ -245,7 +245,7 @@
          data-testid="catalog-parallel-banner" th:attr="data-catalog=${bar.catalogKey},data-draft=${bar.chosen.versionId}">
         <span>
             <span th:text="#{ep.app.shell.side-strip(${bar.chosen.label})}">You are changing Redesign 2027.</span>
-            <strong th:if="${bar.followedByText != null}" data-testid="catalog-parallel-followed" th:text="${bar.followedByText} + '.'">Test follows it.</strong>
+            <strong th:if="${bar.followedByText != null}" data-testid="catalog-parallel-followed" th:text="${#text.of(bar.followedByText)} + '.'">Test follows it.</strong>
         </span>
         <span class="ep-row" style="gap: var(--ep-space-2);">
             <a class="ep-btn ep-btn-outline ep-btn-sm" th:href="@{${bar.workHref}}" data-testid="catalog-parallel-back" th:text="#{ep.app.shell.back-to-next}">Back to the next release</a>

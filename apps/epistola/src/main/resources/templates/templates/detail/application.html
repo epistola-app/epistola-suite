@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
     The template's API tab: how an application asks for it (ApplicationRequestView). The identifiers
@@ -9,20 +9,20 @@
     <th:block th:fragment="tab-content" th:with="app=${applicationRequest}">
         <section class="ep-panel detail-section" data-testid="template-application">
             <div class="detail-section-header">
-                <h2>Use from your application</h2>
+                <h2 th:text="#{ep.app.templates.use-from-your-application}">Use from your application</h2>
             </div>
             <div class="detail-section-body">
-                <p class="form-hint" style="margin-top: 0;">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.templates.application-sends-identifiers}">
                     Your application sends this template's identifiers and its data to the REST API, and gets the document back as a PDF.
                 </p>
                 <dl class="description-list">
-                    <dt>Registry</dt>
+                    <dt th:text="#{ep.app.templates.registry}">Registry</dt>
                     <dd><code th:text="${app.registry}">exchange.epistola.app</code></dd>
-                    <dt>Namespace</dt>
+                    <dt th:text="#{ep.app.templates.namespace}">Namespace</dt>
                     <dd><code th:text="${app.namespace}">acme</code></dd>
-                    <dt>Catalog key</dt>
+                    <dt th:text="#{ep.app.templates.catalog-key}">Catalog key</dt>
                     <dd><code th:text="${app.catalogKey}">letters</code></dd>
-                    <dt>Template key</dt>
+                    <dt th:text="#{ep.app.templates.template-key}">Template key</dt>
                     <dd><code th:text="${app.templateKey}">invoice</code></dd>
                 </dl>
 
@@ -30,27 +30,27 @@
                 <div th:if="${app.nothingToGet}" class="alert alert-warning" style="margin-top: var(--ep-space-4);"
                      data-testid="template-application-unpublished">
                     <div>
-                        Nothing in this catalog is published or deployed yet, so an application cannot get this template.
-                        <a th:href="@{/tenants/{t}/catalogs/{c}/draft(t=${tenantId},c=${catalogSegment})}">Publish a release</a>,
-                        or <a th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalogSegment})}">deploy the draft</a>
-                        to a test environment to try it before releasing.
+                        <th:block th:text="#{ep.app.templates.nothing-published}">Nothing in this catalog is published or deployed yet, so an application cannot get this template.</th:block>
+                        <a th:href="@{/tenants/{t}/catalogs/{c}/draft(t=${tenantId},c=${catalogSegment})}" th:text="#{ep.app.templates.publish-a-release}">Publish a release</a><th:block th:text="#{ep.app.templates.or}">, or</th:block>
+                        <a th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalogSegment})}" th:text="#{ep.app.templates.deploy-the-draft}">deploy the draft</a>
+                        <th:block th:text="#{ep.app.templates.to-test-environment}">to a test environment to try it before releasing.</th:block>
                     </div>
                 </div>
                 <th:block th:unless="${app.nothingToGet}">
                     <p th:if="${!app.environments.isEmpty()}" data-testid="template-application-live">
-                        Live in
+                        <th:block th:text="#{ep.app.templates.live-in}">Live in</th:block>
                         <th:block th:each="env, stat : ${app.environments}"><a th:href="@{/tenants/{t}/environments/{e}(t=${tenantId},e=${env.environmentKey})}"
                                 th:text="${env.environmentKey}">production</a> <span class="text-muted"
-                                th:text="${env.version != null} ? 'v' + ${env.version} : '(follows a draft)'">v1.0.0</span><th:block th:unless="${stat.last}">, </th:block></th:block>.
-                        The requests below ask through <code th:text="${app.environmentKey}">production</code>, so they get what is deployed there.
+                                th:text="${env.version != null} ? ('v' + ${env.version}) : #{ep.app.templates.follows-a-draft}">v1.0.0</span><th:block th:unless="${stat.last}">, </th:block></th:block>.
+                        <th:block th:text="#{ep.app.templates.requests-ask-through}">The requests below ask through</th:block> <code th:text="${app.environmentKey}">production</code><th:block th:text="#{ep.app.templates.so-they-get}">, so they get what is deployed there.</th:block>
                     </p>
                     <p th:if="${app.environments.isEmpty()}" data-testid="template-application-not-deployed">
-                        Not deployed to an environment yet. A request without <code>environmentKey</code> gets the catalog's highest release,
+                        <th:block th:text="#{ep.app.templates.not-deployed-yet}">Not deployed to an environment yet. A request without</th:block> <code th:text="#{ep.app.templates.environmentkey}">environmentKey</code> <th:block th:text="#{ep.app.templates.gets-highest}">gets the catalog's highest release,</th:block>
                         <span th:text="'v' + ${app.latestPublished}">v1.0.0</span>;
-                        <a th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalogSegment})}">deploy it</a> to choose a release per environment.
+                        <a th:href="@{/tenants/{t}/catalogs/{c}/deployments(t=${tenantId},c=${catalogSegment})}" th:text="#{ep.app.templates.deploy-it}">deploy it</a> <th:block th:text="#{ep.app.templates.to-choose-release}">to choose a release per environment.</th:block>
                     </p>
-                    <p th:unless="${app.followsDraft}" class="form-hint">A change reaches applications once it is in a published release.</p>
-                    <p th:if="${app.followsDraft}" class="form-hint" data-testid="template-application-follows-draft">
+                    <p th:unless="${app.followsDraft}" class="form-hint" th:text="#{ep.app.templates.change-reaches-applications}">A change reaches applications once it is in a published release.</p>
+                    <p th:if="${app.followsDraft}" class="form-hint" data-testid="template-application-follows-draft" th:text="#{ep.app.templates.through-environment-follows}">
                         Through an environment that follows a draft, a saved change reaches applications at once;
                         elsewhere, once it is in a published release.
                     </p>
@@ -60,16 +60,16 @@
 
         <section class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Request</h2>
+                <h2 th:text="#{ep.app.templates.request}">Request</h2>
             </div>
             <div class="detail-section-body">
                 <p style="margin-top: 0;">
-                    <code th:text="${app.endpoint}">POST /api/tenants/acme/documents/generate</code>, with the headers
+                    <code th:text="${app.endpoint}">POST /api/tenants/acme/documents/generate</code><th:block th:text="#{ep.app.templates.with-the-headers}">, with the headers</th:block>
                     <th:block th:each="header, stat : ${app.headers}"><code th:text="${header}">Authorization: ApiKey</code><th:block th:unless="${stat.last}">, </th:block></th:block>.
                 </p>
                 <p class="form-hint" th:if="${app.exampleName != null}"
-                   th:text="'The data is the template\'s first example, ' + ${app.exampleName} + '.'">The data is the template's first example.</p>
-                <p class="form-hint" th:if="${app.exampleName == null}">
+                   th:text="#{ep.app.templates.first-example(${app.exampleName})}">The data is the template's first example.</p>
+                <p class="form-hint" th:if="${app.exampleName == null}" th:text="#{ep.app.templates.template-no-data}">
                     The template has no data example, so the data is empty; add one under Data contract.
                 </p>
 
@@ -77,7 +77,7 @@
                      th:attr="data-variant=${variant.key}">
                     <label class="ep-label" th:for="'application-body-' + ${stat.index}">
                         <span th:text="${variant.title}">Default</span>
-                        <span th:if="${variant.isDefault and variant.title != 'Default'}" class="badge badge-default">Default</span>
+                        <span th:if="${variant.isDefault and variant.title != 'Default'}" class="badge badge-default" th:text="#{ep.app.templates.default}">Default</span>
                         <span th:each="attr : ${variant.attributes}" class="text-muted text-sm"
                               th:text="${attr.key} + ' = ' + ${attr.value}">system.locale = nl-NL</span>
                     </label>
@@ -89,21 +89,21 @@
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:attr="data-copy-source='application-body-' + ${stat.index},data-copy-status='application-copy-' + ${stat.index}">
                             <th:block th:replace="~{epistola-web/icon :: icon(name='copy', class='ep-icon ep-icon-sm')}" />
-                            Copy
+                            <th:block th:text="#{ep.common.copy}">Copy</th:block>
                         </button>
                         <span th:id="'application-copy-' + ${stat.index}" class="form-hint" aria-live="polite"></span>
                     </div>
                 </div>
 
                 <p class="form-hint">
-                    It answers with a job to poll, then the document to download; the
-                    <a th:href="@{/api-docs}" target="_blank" rel="noopener">API documentation</a> has each step, and how to choose a variant
-                    by its attributes instead of its key.
+                    <th:block th:text="#{ep.app.templates.answers-with-job}">It answers with a job to poll, then the document to download; the</th:block>
+                    <a th:href="@{/api-docs}" target="_blank" rel="noopener" th:text="#{ep.app.templates.api-documentation}">API documentation</a>
+                    <th:block th:text="#{ep.app.templates.has-each-step}">has each step, and how to choose a variant by its attributes instead of its key.</th:block>
                 </p>
                 <p class="form-hint" th:if="${mayCreateApiKey}">
-                    The key needs the Generator role: <a th:href="@{/tenants/{t}/applications(t=${tenantId})}">create one under Applications</a>.
+                    <th:block th:text="#{ep.app.templates.key-needs-generator}">The key needs the Generator role:</th:block> <a th:href="@{/tenants/{t}/applications(t=${tenantId})}" th:text="#{ep.app.templates.create-one-under-applications}">create one under Applications</a>.
                 </p>
-                <p class="form-hint" th:unless="${mayCreateApiKey}">
+                <p class="form-hint" th:unless="${mayCreateApiKey}" th:text="#{ep.app.templates.key-needs-generator-role}">
                     The key needs the Generator role; a tenant administrator creates it under API keys.
                 </p>
             </div>

@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.ui
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
@@ -112,8 +113,7 @@ class SupportPlatformHandler(
     private fun listModel(request: ServerRequest): Map<String, Any?> = mapOf(
         "serviceNames" to SupportScope.entries.map { it.value },
         "allConnections" to supportConnections.all(),
-        "pageTitle" to "Support connections - Epistola",
-        "platformPage" to "Support connections",
+        "platformPage" to UiText("ep.support.platform.title"),
         "connections" to ListSupportConnections().query(),
         "panels" to panelViews(),
     )
@@ -126,15 +126,14 @@ class SupportPlatformHandler(
         val id = runCatching { UUID.fromString(request.pathVariable("connectionId")) }.getOrNull() ?: return ServerResponse.notFound().build()
         val listing = ListSupportConnections().query().firstOrNull { it.id == id } ?: return ServerResponse.notFound().build()
         return ServerResponse.ok().page("support/connection") {
-            "pageTitle" to "${listing.name} - Epistola"
-            "platformPage" to "Support connections"
+            "platformPage" to UiText("ep.support.platform.title")
             "c" to listing
             "defaults" to sharing.installationViews(id)
             "allConnections" to supportConnections.all()
             "serviceNames" to SupportScope.entries.map { it.value }
             if (listing.registers) connectionModel(id, notice = null, offerLocalOnly = false).forEach { (k, v) -> k to v }
             "connectionId" to id
-            "connectionName" to listing.name
+            "connectionName" to UiText.verbatim(listing.name)
         }
     }
 
@@ -151,7 +150,7 @@ class SupportPlatformHandler(
             request,
             id,
             attempt(id) { CheckSupportConnection(id).execute() }.notice { status ->
-                status.lastError?.let { "${checkFailed(it)}. This installation keeps working, and tries again at the next check." } ?: "Checked just now."
+                status.lastError?.let { UiText("ep.support.platform.check-failed-keeps-working", checkFailed(it)) } ?: UiText("ep.support.platform.checked-now")
             },
         )
     }
@@ -165,10 +164,10 @@ class SupportPlatformHandler(
         val command = try {
             RegisterSupportConnection(company, email, id)
         } catch (e: ValidationException) {
-            return connectionPanel(request, id, "Not registered: ${e.message}")
+            return connectionPanel(request, id, UiText("ep.support.platform.not-registered", UiText.error(e)))
         }
         val notice = attempt(id) { command.execute() }.notice { status ->
-            if (status.state is SupportConnectionState.Pending) "Registered. ${nameOf(id)} will contact you to activate this installation." else status.lastError?.let { "Registering failed: $it" }
+            if (status.state is SupportConnectionState.Pending) UiText("ep.support.platform.registered", nameOf(id)) else status.lastError?.let { UiText("ep.support.platform.registering-failed", it) }
         }
         return connectionPanel(request, id, notice)
     }
@@ -177,7 +176,7 @@ class SupportPlatformHandler(
         val id = registeringId(request) ?: return ServerResponse.notFound().build()
         val confirmed = request.param("confirmed").map { it == "true" }.orElse(false)
         val notice = attempt(id) { RegisterSupportConnectionAgain(confirmed, id).execute() }.notice { status ->
-            if (status.state is SupportConnectionState.Pending) "Registered again. ${nameOf(id)} will contact you to activate this installation." else status.lastError?.let { "Registering failed: $it" }
+            if (status.state is SupportConnectionState.Pending) UiText("ep.support.platform.registered-again", nameOf(id)) else status.lastError?.let { UiText("ep.support.platform.registering-failed", it) }
         }
         return connectionPanel(request, id, notice)
     }
@@ -195,13 +194,13 @@ class SupportPlatformHandler(
         val notice = try {
             attempt(id) { DisconnectSupportConnection(localOnly, id).execute().also { outcome = it.outcome }.status }.notice {
                 when (outcome) {
-                    SupportDisconnectOutcome.CONFIRMED -> "Disconnected. $name ended this installation's registration."
-                    SupportDisconnectOutcome.ALREADY_GONE -> "Disconnected. $name no longer accepted this registration, so there was nothing to end there."
-                    else -> "Removed here only. Ask $name to remove the registration and what it holds of this installation."
+                    SupportDisconnectOutcome.CONFIRMED -> UiText("ep.support.platform.disconnected", name)
+                    SupportDisconnectOutcome.ALREADY_GONE -> UiText("ep.support.platform.disconnected-gone", name)
+                    else -> UiText("ep.support.platform.removed-local", name)
                 }
             }
         } catch (e: SupportUnavailableException) {
-            return connectionPanel(request, id, "Not disconnected: ${e.message}. Nothing changed. Try again, or remove the connection here only.", offerLocalOnly = true)
+            return connectionPanel(request, id, UiText("ep.support.platform.not-disconnected", e.message.orEmpty()), offerLocalOnly = true)
         }
         return connectionPanel(request, id, notice)
     }
@@ -209,7 +208,7 @@ class SupportPlatformHandler(
     private sealed interface Outcome {
         data class Done(val status: SupportConnectionStatus) : Outcome
 
-        data class Notice(val text: String?) : Outcome
+        data class Notice(val text: UiText?) : Outcome
     }
 
     private fun attempt(id: UUID, action: () -> SupportConnectionStatus): Outcome = try {
@@ -219,10 +218,10 @@ class SupportPlatformHandler(
             SupportWorkAttempt.StillRunning -> Outcome.Notice(STILL_RUNNING)
         }
     } catch (e: SupportRegistrationNotAllowedException) {
-        Outcome.Notice(e.message)
+        Outcome.Notice(e.message?.let { UiText.verbatim(it) })
     }
 
-    private fun Outcome.notice(done: (SupportConnectionStatus) -> String?): String? = when (this) {
+    private fun Outcome.notice(done: (SupportConnectionStatus) -> UiText?): UiText? = when (this) {
         is Outcome.Done -> done(status)
         is Outcome.Notice -> text
     }
@@ -254,11 +253,11 @@ class SupportPlatformHandler(
     /** Looks up the preset a domain publishes and fills the Add connection form with it, in place. */
     fun lookUpConnection(request: ServerRequest): ServerResponse {
         val domain = request.param("domain").orElse("").trim()
-        if (domain.isEmpty()) return addFailed(request, "Enter the domain of the party to connect to.", mapOf("domain" to domain))
+        if (domain.isEmpty()) return addFailed(request, UiText("ep.support.platform.enter-domain"), mapOf("domain" to domain))
         val preset = try {
             DiscoverSupportConnectionPreset(domain).query()
         } catch (e: SupportConnectionPresetUnavailableException) {
-            return addFailed(request, e.reason, mapOf("domain" to domain))
+            return addFailed(request, UiText.verbatim(e.reason), mapOf("domain" to domain))
         }
         return request.htmx {
             fragment("support/connection-new", "connection-form") {
@@ -277,7 +276,7 @@ class SupportPlatformHandler(
     }
 
     /** The dialog's error slot says [message] and the form keeps what was entered; a full page shows the dialog again. */
-    private fun addFailed(request: ServerRequest, message: String, form: Map<String, String>): ServerResponse = request.htmx {
+    private fun addFailed(request: ServerRequest, message: UiText, form: Map<String, String>): ServerResponse = request.htmx {
         dialogFormError("add-connection-error", message)
         onFullPage {
             page(422, "support/platform") {
@@ -308,9 +307,9 @@ class SupportPlatformHandler(
                 onFullPage { redirect("/platform/support/connections/$id") }
             }
         } catch (e: ValidationException) {
-            addFailed(request, e.message, form - "token")
+            addFailed(request, UiText.error(e), form - "token")
         } catch (e: SupportConnectionExistsException) {
-            addFailed(request, "A connection to ${e.endpoint} exists already.", form - "token")
+            addFailed(request, UiText("ep.support.platform.exists", e.endpoint), form - "token")
         }
     }
 
@@ -351,7 +350,7 @@ class SupportPlatformHandler(
         val id = registeringId(request) ?: return ServerResponse.notFound().build()
         val selected = request.params()["services"].orEmpty().toSet()
         val saved = SaveSupportServices(selected, id).execute()
-        val notice = if (saved.services.isEmpty()) "Saved. This installation uses no service over this connection." else "Saved. Selected: ${saved.services.joinToString(", ")}."
+        val notice = if (saved.services.isEmpty()) UiText("ep.support.platform.saved-none") else UiText("ep.support.platform.saved-selected", saved.services.joinToString(", "))
         return connectionPanel(request, id, notice)
     }
 
@@ -361,7 +360,7 @@ class SupportPlatformHandler(
         return id.takeIf { supportConnections.find(it)?.auth == SupportConnectionAuth.PRIVATE_KEY_JWT }
     }
 
-    private fun nameOf(id: UUID): String = supportConnections.find(id)?.name ?: "The support connection"
+    private fun nameOf(id: UUID): Any = supportConnections.find(id)?.name ?: UiText("ep.support.platform.the-connection")
 
     /**
      * The [SupportBackgroundWork] key of a check or registration of connection [id]: the scheduled
@@ -369,16 +368,16 @@ class SupportPlatformHandler(
      */
     private fun workKey(id: UUID): String = if (id == supportConnections.configuredId()) WORK_KEY else "$WORK_KEY:$id"
 
-    private fun connectionModel(id: UUID, notice: String?, offerLocalOnly: Boolean): Map<String, Any?> = mapOf(
+    private fun connectionModel(id: UUID, notice: UiText?, offerLocalOnly: Boolean): Map<String, Any?> = mapOf(
         "connectionId" to id,
-        "connectionName" to nameOf(id),
+        "connectionName" to nameOf(id).let { it as? UiText ?: UiText.verbatim(it.toString()) },
         "overview" to GetSupportConnectionOverview(id).query(),
         "notice" to notice,
         "checking" to work.isRunning(workKey(id)),
         "offerLocalOnly" to offerLocalOnly,
     )
 
-    private fun connectionPanel(request: ServerRequest, id: UUID, notice: String?, offerLocalOnly: Boolean = false): ServerResponse {
+    private fun connectionPanel(request: ServerRequest, id: UUID, notice: UiText?, offerLocalOnly: Boolean = false): ServerResponse {
         val model = connectionModel(id, notice, offerLocalOnly)
         return request.htmx {
             fragment("support/platform", "connection") { model.forEach { (k, v) -> k to v } }
@@ -392,12 +391,12 @@ private const val WORK_KEY = SupportConnectionCheckScheduler.WORK_KEY
 /** How long a page waits for the support service before it carries on in the background. */
 private val INTERACTIVE_WAIT: Duration = Duration.ofSeconds(3)
 
-private const val BUSY = "A check or registration with this support connection is already running. This panel shows its result shortly."
+private val BUSY = UiText("ep.support.platform.busy")
 
-private const val STILL_RUNNING = "The support connection is answering slowly; the check goes on in the background and this panel updates when it is done."
+private val STILL_RUNNING = UiText("ep.support.platform.still-running")
 
 /**
  * "The check failed …" for a check's [lastError], saying "failed" once: most errors already start
  * with it ("Failed reading the support service metadata: …").
  */
-internal fun checkFailed(lastError: String): String = if (lastError.startsWith("Failed ")) "The check failed ${lastError.removePrefix("Failed ")}" else "The check failed: $lastError"
+internal fun checkFailed(lastError: String): UiText = if (lastError.startsWith("Failed ")) UiText("ep.support.platform.check-failed-detail", lastError.removePrefix("Failed ")) else UiText("ep.support.platform.check-failed", lastError)

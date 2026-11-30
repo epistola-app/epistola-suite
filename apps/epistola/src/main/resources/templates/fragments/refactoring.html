@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/* Rename and Move to another catalog (ADR 0042), offered alike on every resource. `type` is its
        wire type, `segment` the catalog segment its page shows (`namespace/key`, with `@version` when
@@ -10,10 +10,10 @@
     <th:block th:if="${refactoring != null and refactoring.offered(segment)}">
         <button th:if="${type != 'image'}" type="button" class="ep-btn ep-btn-outline" data-testid="resource-rename"
                 th:hx-get="@{/tenants/{t}/catalogs/organise/move(t=${tenantId},resource=${refactoring.resource(type, segment, key)},draft=${refactoring.draft(segment)},mode='rename')}"
-                hx-target="#refactoring-mount" hx-swap="innerHTML">Rename…</button>
+                hx-target="#refactoring-mount" hx-swap="innerHTML" th:text="#{ep.app.refactoring.rename}">Rename…</button>
         <button type="button" class="ep-btn ep-btn-outline" data-testid="resource-move"
                 th:hx-get="@{/tenants/{t}/catalogs/organise/move(t=${tenantId},resource=${refactoring.resource(type, segment, key)},draft=${refactoring.draft(segment)},mode='move')}"
-                hx-target="#refactoring-mount" hx-swap="innerHTML">Move to another catalog…</button>
+                hx-target="#refactoring-mount" hx-swap="innerHTML" th:text="#{ep.app.refactoring.move}">Move to another catalog…</button>
     </th:block>
 </th:block>
 
@@ -22,10 +22,10 @@
 <th:block th:fragment="row-action(type, segment, key)">
     <button th:if="${refactoring != null and refactoring.offered(segment)}" type="button"
             class="ep-btn ep-btn-outline ep-btn-sm" data-testid="resource-row-refactor"
-            th:title="${type == 'image'} ? 'Move to another catalog' : 'Rename or move to another catalog'"
+            th:title="${type == 'image'} ? #{ep.app.refactoring.move-title} : #{ep.app.refactoring.rename-or-move-title}"
             th:hx-get="@{/tenants/{t}/catalogs/organise/move(t=${tenantId},resource=${refactoring.resource(type, segment, key)},draft=${refactoring.draft(segment)})}"
             hx-target="#refactoring-mount" hx-swap="innerHTML"
-            th:text="${type == 'image'} ? 'Move…' : 'Rename or move…'">Rename or move…</button>
+            th:text="${type == 'image'} ? #{ep.app.refactoring.move-short} : #{ep.app.refactoring.rename-or-move}">Rename or move…</button>
 </th:block>
 </body>
 </html>

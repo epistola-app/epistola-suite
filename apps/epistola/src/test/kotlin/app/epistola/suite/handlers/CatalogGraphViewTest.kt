@@ -54,9 +54,9 @@ class CatalogGraphViewTest {
         val view = view()
         val missing = view.nodes.single { it.missing }
         assertThat(missing.href).isNull()
-        assertThat(missing.detail).contains("Not in this tenant")
+        assertThat(missing.detail.english()).contains("Not in this tenant")
         assertThat(view.nodes.single { it.key == "n/letters" }.href).isEqualTo("/c/n/letters")
-        assertThat(view.edges.single { it.untied }.label).contains("not tied")
+        assertThat(view.edges.single { it.untied }.label.english()).contains("not tied")
         assertThat(view.edges).hasSize(4)
     }
 
@@ -81,7 +81,7 @@ class CatalogGraphViewTest {
                 app.epistola.suite.common.ids.CatalogId(node.namespace, CatalogKey.of(node.catalogKey), app.epistola.suite.common.ids.TenantId(app.epistola.suite.common.ids.TenantKey.of("graph"))) to CatalogEditability(CatalogReadOnlyReason.SUPPLIED_BY_EPISTOLA.takeIf { node.catalogKey == "base" })
             },
         )
-        val details = CatalogGraphView.of(received, readOnlyLabel = CatalogGraphView.readOnlyLabels(editability)) { "/c/$it" }.nodes.associate { it.key to it.detail }
+        val details = CatalogGraphView.of(received, readOnlyReason = CatalogGraphView.readOnlyReasons(editability)) { "/c/$it" }.nodes.associate { it.key to it.detail.english() }
         assertThat(details.getValue("n/base")).isEqualTo("Supplied by Epistola · n/base")
         assertThat(details.getValue("n/shared")).`as`("received, and can be changed here").isEqualTo("n/shared")
     }

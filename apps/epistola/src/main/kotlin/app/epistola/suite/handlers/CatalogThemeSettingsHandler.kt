@@ -14,6 +14,7 @@ import app.epistola.suite.catalog.releases.SetCatalogPresets
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogNamed
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
@@ -66,12 +67,12 @@ class CatalogThemeSettingsHandler {
             SetCatalogPresets(segment.catalogIn(tenantId.key), presets, catalogVersion = segment.ref(tenantId.key)).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         return section(request, saved = error == null, error = error)
     }
 
-    private fun section(request: ServerRequest, saved: Boolean, error: String?): ServerResponse {
+    private fun section(request: ServerRequest, saved: Boolean, error: UiText?): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
         val catalog = GetCatalog(segment.catalogIn(tenantId.key)).query() ?: return ServerResponse.notFound().build()

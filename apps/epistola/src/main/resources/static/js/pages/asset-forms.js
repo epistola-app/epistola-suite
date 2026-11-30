@@ -66,8 +66,16 @@
       idx +
       '" type="text" class="ep-input" placeholder="Label" aria-label="Entry label" maxlength="200" data-entry-label required></td>' +
       '<td><button type="button" class="btn btn-sm btn-ghost btn-ghost-destructive" data-remove-entry>Remove</button></td>';
-    tr.querySelector('[data-entry-code]').value = code;
-    tr.querySelector('[data-entry-label]').value = label;
+    // The markup above is the structure; the words come from the server in the viewer's language.
+    const codeInput = tr.querySelector('[data-entry-code]');
+    codeInput.placeholder = window.epistolaText('entry-code', 'code');
+    codeInput.setAttribute('aria-label', window.epistolaText('entry-code-label', 'Entry code'));
+    const labelInput = tr.querySelector('[data-entry-label]');
+    labelInput.placeholder = window.epistolaText('entry-label', 'Label');
+    labelInput.setAttribute('aria-label', window.epistolaText('entry-label-label', 'Entry label'));
+    tr.querySelector('[data-remove-entry]').textContent = window.epistolaText('remove', 'Remove');
+    codeInput.value = code;
+    labelInput.value = label;
     return tr;
   }
 

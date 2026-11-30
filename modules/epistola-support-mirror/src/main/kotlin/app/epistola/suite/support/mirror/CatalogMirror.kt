@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.mirror
 
+import app.epistola.suite.i18n.ShownOnScreen
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
@@ -44,10 +45,11 @@ class CatalogMirrorConfiguration
  * decides. Withholding ([NEVER]) is a catalog manager's call; sharing ([SHARE], or going back to
  * [INHERIT]) sends tenant data out, so it is an integrations manager's (ADR 0048).
  */
-enum class CatalogMirrorPolicy(val label: String) {
-    INHERIT("Tenant's choice"),
-    SHARE("Share"),
-    NEVER("Never share"),
+@ShownOnScreen
+enum class CatalogMirrorPolicy {
+    INHERIT,
+    SHARE,
+    NEVER,
     ;
 
     companion object {
@@ -58,18 +60,19 @@ enum class CatalogMirrorPolicy(val label: String) {
 }
 
 /** Whether one catalog's releases go to the mirror, and if not, why not. */
-enum class CatalogMirrorSharing(val label: String) {
+@ShownOnScreen
+enum class CatalogMirrorSharing {
     /** Its releases are shared. */
-    SHARED("Shared"),
+    SHARED,
 
     /** The tenant does not share catalogs (never opted in, or opted out). */
-    TENANT_NOT_SHARING("Not shared: this tenant does not share catalogs"),
+    TENANT_NOT_SHARING,
 
     /** The tenant shares only the catalogs it marks, and this one is not marked. */
-    NOT_MARKED("Not shared: not marked to share"),
+    NOT_MARKED,
 
     /** Marked never to be shared. */
-    WITHHELD("Never shared"),
+    WITHHELD,
 
     ;
 

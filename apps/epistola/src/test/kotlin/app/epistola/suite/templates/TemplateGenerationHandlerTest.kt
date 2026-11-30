@@ -138,7 +138,7 @@ class TemplateGenerationHandlerTest : BaseIntegrationTest() {
             "Generated document",
             "data-status=\"PENDING\"",
             "hx-trigger=\"every 2s\"",
-            "the catalog's latest",
+            "the catalog&#39;s latest", // th:text escapes the apostrophe; that is the correct rendering
             "&quot;name&quot; : &quot;Jane&quot;",
         )
         // Refreshing itself: the job part alone.

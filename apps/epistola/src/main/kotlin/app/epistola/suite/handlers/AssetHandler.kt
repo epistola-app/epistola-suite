@@ -30,12 +30,14 @@ import app.epistola.suite.handlers.TenantContentCaching
 import app.epistola.suite.handlers.offersDeclaring
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.queries.GetTenant
@@ -52,6 +54,7 @@ import javax.imageio.ImageIO
 @Component
 class AssetHandler(
     private val assetTypeCatalog: app.epistola.suite.assets.AssetTypeCatalog,
+    private val translator: Translator,
 ) {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -210,7 +213,6 @@ class AssetHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId, s) { "/tenants/${tenantId.value}/catalogs/${it.value}/images" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.assets.queries.ListVisibleImages(c, v).query() }, { it.catalogId }) { a, c, n -> FromOtherCatalog(a.name, "/tenants/${tenantId.value}/catalogs/${c.address}/images", n) }
-        "pageTitle" to "Images - Epistola"
         "tenantId" to tenantId.value
         "tenant" to tenant
         "catalogs" to catalogs
@@ -229,7 +231,7 @@ class AssetHandler(
         // Accumulate field → message (the OOB per-field error track). Two keys:
         // `catalog`, and `file` — every file-related failure (missing, no content
         // type, unsupported, too large) folds into the one `file` span.
-        val errors = LinkedHashMap<String, String>()
+        val errors = LinkedHashMap<String, UiText>()
 
         // The catalog the dialog was opened in, or one of its drafts (`letters@<draft>`), from the path.
         val catalogSegment = request.catalogSegment()
@@ -240,18 +242,18 @@ class AssetHandler(
         var originalFilename: String? = null
         var mediaType: AssetMediaType? = null
         if (filePart == null) {
-            errors["file"] = "No file provided"
+            errors["file"] = UiText("ep.app.asset.no-file-provided")
         } else {
             contentBytes = filePart.inputStream.use { it.readAllBytes() }
             originalFilename = filePart.submittedFileName ?: "unnamed"
             val contentType = filePart.contentType
             if (contentType == null) {
-                errors["file"] = "No content type on uploaded file"
+                errors["file"] = UiText("ep.app.asset.no-content-type")
             } else {
                 try {
                     mediaType = assetTypeCatalog.require(contentType)
                 } catch (e: UnsupportedAssetTypeException) {
-                    errors["file"] = e.message ?: "Unsupported asset media type"
+                    errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset.unsupported-media-type")
                 }
             }
         }
@@ -278,12 +280,12 @@ class AssetHandler(
                     catalogVersion = catalogSegment.ref(tenantId),
                 ).execute()
             } catch (e: AssetTooLargeException) {
-                errors["file"] = e.message ?: "That image is too large."
+                errors["file"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.asset.image-too-large")
             } catch (e: CatalogReadOnlyException) {
-                errors["catalog"] = e.message ?: "Catalog is read-only"
+                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.catalog-read-only")
             } catch (e: ValidationException) {
                 // Bad file name (markup/control chars #644, over-long #692) → file field, not a 500.
-                errors["file"] = e.message
+                errors["file"] = UiText.error(e)
             }
         }
 
@@ -305,7 +307,7 @@ class AssetHandler(
             // Editor / non-HTMX JSON contract (unchanged): first error message.
             return ServerResponse.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(mapOf("error" to errors.values.first()))
+                .body(mapOf("error" to errors.values.first().resolve(translator, translator.currentLocale())))
         }
 
         val created = asset!!

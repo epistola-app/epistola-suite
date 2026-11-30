@@ -5,10 +5,10 @@
 package app.epistola.suite.quality.ui
 
 import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.quality.CheckTrigger
@@ -27,15 +27,12 @@ import org.springframework.web.servlet.function.ServerResponse
  * text somewhere is switched on here by a tenant administrator; the built-in rules are always on.
  */
 @Component
-class QualitySettingsHandler(
-    private val translator: Translator,
-) {
+class QualitySettingsHandler {
     fun settings(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         requirePermission(tenantId.key, Permission.INTEGRATIONS_MANAGE)
         val list = ListQualityProviders(tenantId.key).query()
         return ServerResponse.ok().page("quality/settings") {
-            "pageTitle" to translator.t("ep.quality.settings.page-title")
             "tenantId" to tenantId.key
             "activeNavSection" to "quality-settings"
             "stage" to KnownFeatures.metadata[KnownFeatures.QUALITY]?.stage
@@ -60,12 +57,12 @@ class QualitySettingsHandler(
         val id: String,
         val field: String,
         val name: String,
-        val destination: String,
-        val runsOn: String,
+        val destination: UiText,
+        val runsOn: UiText,
         val canSwitch: Boolean,
         val enabled: Boolean,
         /** Why there is no switch, when there is none. */
-        val note: String?,
+        val note: UiText?,
     )
 
     private fun view(provider: QualityProviderView) = ProviderRow(
@@ -73,25 +70,25 @@ class QualitySettingsHandler(
         field = fieldName(provider),
         name = provider.name,
         destination = when (provider.egress) {
-            TextEgress.IN_PROCESS -> translator.t("ep.quality.settings.egress.in-process")
-            TextEgress.INSTALLATION -> translator.t("ep.quality.settings.egress.installation")
-            TextEgress.EXTERNAL -> translator.t("ep.quality.settings.egress.external")
+            TextEgress.IN_PROCESS -> UiText("ep.quality.settings.egress.in-process")
+            TextEgress.INSTALLATION -> UiText("ep.quality.settings.egress.installation")
+            TextEgress.EXTERNAL -> UiText("ep.quality.settings.egress.external")
         },
-        runsOn = translator.t(
+        runsOn = UiText(
             "ep.quality.settings.runs",
-            provider.triggers.sortedBy { it.ordinal }.joinToString(", ") { trigger ->
+            provider.triggers.sortedBy { it.ordinal }.map { trigger ->
                 when (trigger) {
-                    CheckTrigger.SAVE -> translator.t("ep.quality.settings.trigger.save")
-                    CheckTrigger.EXPLICIT -> translator.t("ep.quality.settings.trigger.explicit")
-                    CheckTrigger.READY -> translator.t("ep.quality.settings.trigger.ready")
+                    CheckTrigger.SAVE -> UiText("ep.quality.settings.trigger.save")
+                    CheckTrigger.EXPLICIT -> UiText("ep.quality.settings.trigger.explicit")
+                    CheckTrigger.READY -> UiText("ep.quality.settings.trigger.ready")
                 }
             },
         ),
         canSwitch = provider.canSwitch,
         enabled = provider.enabled,
         note = when {
-            !provider.switchable -> translator.t("ep.quality.settings.note.always-on")
-            !provider.configured -> translator.t("ep.quality.settings.note.not-configured")
+            !provider.switchable -> UiText("ep.quality.settings.note.always-on")
+            !provider.configured -> UiText("ep.quality.settings.note.not-configured")
             else -> null
         },
     )

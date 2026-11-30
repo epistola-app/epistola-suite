@@ -7,6 +7,7 @@ package app.epistola.suite.handlers
 import app.epistola.suite.environments.queries.GenerationReadiness
 import app.epistola.suite.environments.queries.GetGenerationReadiness
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.home.HomeNotice
 import app.epistola.suite.htmx.home.HomeNoticeContributor
 import app.epistola.suite.mediator.query
@@ -48,15 +49,12 @@ data class GenerationReadinessNoticeData(
      * The upgrade from 1.x cut no release: each catalog keeps what it last published as a draft,
      * "Published in 1.x", which publishing and deploying puts back live (ADR 0035).
      */
-    val upgrading: String? get() = readiness.publishedIn1x.takeIf { it.isNotEmpty() }?.let { names ->
-        val list = if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
-        "Upgrade to Epistola 2.0: publish $list and deploy ${if (names.size == 1) "it" else "them"} to restore what was live in 1.x. " +
-            "Where a catalog has a draft \"Published in 1.x\", publish that one: it holds what 1.x published."
+    val upgrading: UiText? get() = readiness.publishedIn1x.takeIf { it.isNotEmpty() }?.let { names ->
+        UiText("ep.app.home.notice.upgrading", UiText.names(names), names.size)
     }
 
-    val idle: String? get() = readiness.idleEnvironments.map { it.second }.takeIf { it.isNotEmpty() }?.let { names ->
-        val list = if (names.size == 1) names.single() else names.dropLast(1).joinToString(", ") + " and " + names.last()
-        (if (names.size == 1) "$list uses no catalog yet" else "$list use no catalog yet") + ", so documents requested there fail."
+    val idle: UiText? get() = readiness.idleEnvironments.map { it.second }.takeIf { it.isNotEmpty() }?.let { names ->
+        UiText("ep.app.home.notice.idle", UiText.names(names), names.size)
     }
 
     /** The one environment to open, when there is exactly one; else the list. */

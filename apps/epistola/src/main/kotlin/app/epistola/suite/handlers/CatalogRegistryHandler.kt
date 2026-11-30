@@ -21,6 +21,7 @@ import app.epistola.suite.catalog.sources.CatalogSourceUnavailableException
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.htmx
@@ -60,7 +61,6 @@ class CatalogRegistryHandler {
             fragment("catalogs/registry", "get-dialog") { putAll(model) }
             onFullPage {
                 page("catalogs/list") {
-                    "pageTitle" to "Catalogs - Epistola"
                     "activeNavSection" to "catalogs"
                     catalogListModel(tenantKey)
                     "resourceRelocationEnabled" to (ResolveFeatureToggles(tenantKey).query()[KnownFeatures.RESOURCE_RELOCATION] == true)
@@ -86,18 +86,18 @@ class CatalogRegistryHandler {
         val namespace = request.param("namespace").orElse("")
         val catalogKey = request.param("catalogKey").orElse("")
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return installError(request, "Choose the release to get.")
+        if (version.isEmpty()) return installError(request, UiText("ep.app.catalog-registry.choose-release-get"))
         return try {
             val result = InstallReleaseRegistryRelease(tenantKey, registry, namespace, catalogKey, version).execute()
             if (result.aborted) {
-                return installError(request, "$version was not installed: a resource in it could not be imported. Nothing was changed.")
+                return installError(request, UiText("ep.app.catalog-registry.not-installed-resource", version))
             }
             request.htmx {
                 dialogSuccess("catalogs/list", "catalog-list", "/tenants/${tenantKey.value}/catalogs") { catalogListModel(tenantKey) }
                 onFullPage { redirect("/tenants/${tenantKey.value}/catalogs?saved=true") }
             }
         } catch (e: Exception) {
-            installError(request, refusal(e, "The release could not be installed"))
+            installError(request, refusal(e, UiText("ep.app.catalog-registry.release-could-not")))
         }
     }
 
@@ -133,7 +133,7 @@ class CatalogRegistryHandler {
             }
         } catch (e: Exception) {
             request.htmx {
-                dialogFormError("registry-publish-error", refusal(e, "The release could not be published"))
+                dialogFormError("registry-publish-error", refusal(e, UiText("ep.app.catalog-registry.release-could-not-published")))
                 onFullPage { redirect("/tenants/${tenantKey.value}/catalogs/${catalog.address}/releases/$version") }
             }
         }
@@ -157,45 +157,44 @@ class CatalogRegistryHandler {
         val namespace = request.param("namespace").orElse("").trim()
         val catalogKey = request.param("catalogKey").orElse("").trim()
         val base = mapOf("tenantId" to tenantKey, "asked" to true)
-        if (namespace.isEmpty() || catalogKey.isEmpty()) return base + ("releasesError" to "Enter the catalog's namespace and key.")
+        if (namespace.isEmpty() || catalogKey.isEmpty()) return base + ("releasesError" to UiText("ep.app.catalog-registry.enter-catalogs-namespace"))
         return try {
             base + ("found" to ListReleaseRegistryReleases(tenantKey, registry, namespace, catalogKey).query())
         } catch (e: Exception) {
-            base + ("releasesError" to refusal(e, "The registry could not be asked"))
+            base + ("releasesError" to refusal(e, UiText("ep.app.catalog-registry.could-not-asked")))
         }
     }
 
     /** A refusal in words for the dialog; anything unexpected is logged and named as such. */
-    private fun refusal(e: Exception, unexpected: String): String = when (e) {
-        is ValidationException -> e.message
+    private fun refusal(e: Exception, unexpected: UiText): UiText = when (e) {
+        is ValidationException -> UiText.error(e)
 
-        is ReleaseRegistryException -> e.message ?: unexpected
+        is ReleaseRegistryException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
-        is CatalogSourceUnavailableException -> e.message ?: unexpected
+        is CatalogSourceUnavailableException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
-        is CatalogImportConflictException -> e.message ?: unexpected
+        is CatalogImportConflictException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
         is CatalogImportDependenciesMissingException ->
-            "This release needs releases of other catalogs that this tenant does not have: " +
-                e.missing.joinToString { "${it.catalogKey} ${it.releaseVersion}" } + ". Get those first."
+            UiText("ep.app.catalog-registry.release-needs-releases", e.missing.joinToString { "${it.catalogKey} ${it.releaseVersion}" })
 
-        is CatalogImportValidationException -> "The release's archive does not check out (" + e.message + "). Nothing was installed."
+        is CatalogImportValidationException -> UiText("ep.app.catalog-registry.releases-archive-not", e.message)
 
-        is CatalogSchemaException -> e.message ?: unexpected
+        is CatalogSchemaException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
-        is ReleaseRenderingDefaultsTooNewException -> e.message ?: unexpected
+        is ReleaseRenderingDefaultsTooNewException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
-        is CatalogReleaseNotFoundException -> e.message ?: unexpected
+        is CatalogReleaseNotFoundException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
-        is IllegalArgumentException -> e.message ?: unexpected
+        is IllegalArgumentException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
         else -> {
             log.warn("Catalog registry action failed action=\"{}\" reason=\"{}\"", unexpected, e.message, e)
-            "$unexpected. ${e.message.orEmpty()}".trim()
+            UiText("ep.app.catalog-registry.unexpected-detail", unexpected, e.message.orEmpty())
         }
     }
 
-    private fun installError(request: ServerRequest, message: String): ServerResponse = request.htmx {
+    private fun installError(request: ServerRequest, message: UiText): ServerResponse = request.htmx {
         dialogFormError("registry-install-error", message)
         onFullPage { redirect("/tenants/${request.tenantId().key.value}/catalogs") }
     }

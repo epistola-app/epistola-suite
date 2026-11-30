@@ -16,6 +16,7 @@ import app.epistola.suite.cluster.schedules.ListClusterScheduledTaskNodeStates
 import app.epistola.suite.cluster.schedules.ListClusterScheduledTasks
 import app.epistola.suite.cluster.timers.ClusterTimer
 import app.epistola.suite.cluster.timers.ListClusterTimers
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
@@ -48,8 +49,7 @@ class ClusterStatusHandler(
         val report = loadReport()
 
         return ServerResponse.ok().page("cluster/dashboard") {
-            "pageTitle" to "Cluster - Epistola"
-            "platformPage" to "Cluster"
+            "platformPage" to UiText("ep.app.shell.cluster")
             "report" to report
         }
     }
@@ -278,30 +278,29 @@ data class ClusterNodeStatus(
      * A stale node can be weeks old, and a minutes-only form rendered that as "33474m ago".
      * The exact timestamp is always on the cell's `title`, so this only has to be scannable.
      */
-    val ageLabel: String = when {
-        ageSeconds < 1 -> "just now"
-        ageSeconds < SECONDS_PER_MINUTE -> "${ageSeconds}s ago"
-        ageSeconds < SECONDS_PER_HOUR -> "${ageSeconds / SECONDS_PER_MINUTE}m ago"
-        ageSeconds < SECONDS_PER_DAY -> twoUnit(ageSeconds, SECONDS_PER_HOUR, "h", SECONDS_PER_MINUTE, "m")
-        else -> twoUnit(ageSeconds, SECONDS_PER_DAY, "d", SECONDS_PER_HOUR, "h")
+    val ageLabel: UiText = when {
+        ageSeconds < 1 -> UiText("ep.app.cluster.age-now")
+
+        ageSeconds < SECONDS_PER_MINUTE -> UiText("ep.app.cluster.age-seconds", ageSeconds)
+
+        ageSeconds < SECONDS_PER_HOUR -> UiText("ep.app.cluster.age-minutes", ageSeconds / SECONDS_PER_MINUTE)
+
+        ageSeconds < SECONDS_PER_DAY -> {
+            val hours = ageSeconds / SECONDS_PER_HOUR
+            val minutes = (ageSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
+            if (minutes == 0L) UiText("ep.app.cluster.age-hours", hours) else UiText("ep.app.cluster.age-hours-minutes", hours, minutes)
+        }
+
+        else -> {
+            val days = ageSeconds / SECONDS_PER_DAY
+            val hours = (ageSeconds % SECONDS_PER_DAY) / SECONDS_PER_HOUR
+            if (hours == 0L) UiText("ep.app.cluster.age-days", days) else UiText("ep.app.cluster.age-days-hours", days, hours)
+        }
     }
 
     private companion object {
         const val SECONDS_PER_MINUTE = 60L
         const val SECONDS_PER_HOUR = 3_600L
         const val SECONDS_PER_DAY = 86_400L
-
-        /** "2h 3m ago", collapsing to "2h ago" when the smaller unit is zero. */
-        fun twoUnit(
-            seconds: Long,
-            majorUnit: Long,
-            majorSuffix: String,
-            minorUnit: Long,
-            minorSuffix: String,
-        ): String {
-            val major = seconds / majorUnit
-            val minor = (seconds % majorUnit) / minorUnit
-            return if (minor == 0L) "$major$majorSuffix ago" else "$major$majorSuffix $minor$minorSuffix ago"
-        }
     }
 }

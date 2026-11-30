@@ -156,13 +156,13 @@ class CatalogDraftBarVersionsTest {
         val drafts = listOf(next("1.2.0"), work("Redesign", "1.2.0"))
         val served = bar(drafts, listOf(release("1.2.0")), draftFollowers = mapOf(nextId to listOf("Test", "Acceptance"), redesignId to listOf("Test")))
 
-        assertThat(served.discardMessage).isEqualTo(
+        assertThat(served.discardMessage?.english()).isEqualTo(
             "Every change in the next release is thrown away; it starts again from the latest published release. " +
                 "Published releases and parallel work are not affected. " +
                 "Test and Acceptance use it and will serve nothing of this catalog until a release is deployed there. This cannot be undone.",
         )
-        assertThat(served.versionRows.map { it.discardMessage }).containsExactly(
-            served.discardMessage,
+        assertThat(served.versionRows.map { it.discardMessage?.english() }).containsExactly(
+            served.discardMessage?.english(),
             "Redesign is discarded with every change made in it. Published releases and the next release are not affected. " +
                 "Test uses it and will serve nothing of this catalog until a release is deployed there. This cannot be undone.",
             null,
@@ -170,7 +170,7 @@ class CatalogDraftBarVersionsTest {
         assertThat(served.followedBy).`as`("the chosen draft's followers, as the bar shows them").containsExactly("Test", "Acceptance")
 
         val unserved = bar(drafts, listOf(release("1.2.0")))
-        assertThat(unserved.discardMessage).doesNotContain("serve").endsWith("Published releases and parallel work are not affected. This cannot be undone.")
+        assertThat(unserved.discardMessage?.english()).doesNotContain("serve").endsWith("Published releases and parallel work are not affected. This cannot be undone.")
         assertThat(unserved.followedBy).isEmpty()
     }
 }

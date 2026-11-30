@@ -21,6 +21,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.handlers.CatalogDraftBar
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
@@ -153,7 +154,6 @@ class StencilHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId.key, s) { "/tenants/${tenantId.key}/catalogs/${it.value}/stencils" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.stencils.queries.ListVisibleStencils(c, v).query() }, { it.catalogId }) { s, c, n -> FromOtherCatalog(s.name, "/tenants/${tenantId.key}/catalogs/${c.address}/stencils/${s.id.value}", n) }
-        "pageTitle" to "Stencils - Epistola"
         "tenantId" to tenantId.key
         "catalogs" to catalogs
         "selectedCatalog" to segment.value
@@ -221,7 +221,7 @@ class StencilHandler(
         requirePermission(tenantId.key, Permission.STENCIL_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.stencils.stencil-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -234,7 +234,7 @@ class StencilHandler(
                 asStencilId()
                 newResourceKey("Stencil")
             }
-            field("name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(255)
             }
@@ -361,7 +361,6 @@ class StencilHandler(
         val usagePage = GetStencilUsagePage(stencilId = stencilId, page = 1, catalogVersion = version).query()
 
         return ServerResponse.ok().page("stencils/detail") {
-            "pageTitle" to "${stencil.name} - Epistola"
             "tenantId" to tenantId.key
             "catalogId" to catalogId.value
             "catalogSegment" to segment.value
@@ -375,7 +374,7 @@ class StencilHandler(
     }
 
     /** The stencil, whether the viewer may change it here, and its readiness. */
-    private fun ModelBuilder.stencilModel(stencil: Stencil, error: String? = null, version: CatalogReleaseRef? = null) {
+    private fun ModelBuilder.stencilModel(stencil: Stencil, error: UiText? = null, version: CatalogReleaseRef? = null) {
         val catalogEditable = IsCatalogEditable(stencil.catalogId).query()
         val editable = catalogEditable && AuthContext.from(SecurityContext.current(), stencil.tenantKey).has(Permission.STENCIL_EDIT)
         "stencil" to stencil
@@ -470,10 +469,10 @@ class StencilHandler(
         }
         val stencil = GetStencil(id = stencilId, catalogVersion = request.catalogVersion()).query()
             ?: return ServerResponse.notFound().build()
-        return detailsFragment(request, stencil, error)
+        return detailsFragment(request, stencil, error?.let { UiText.verbatim(it) })
     }
 
-    private fun detailsFragment(request: ServerRequest, stencil: Stencil, error: String? = null): ServerResponse = request.htmx {
+    private fun detailsFragment(request: ServerRequest, stencil: Stencil, error: UiText? = null): ServerResponse = request.htmx {
         val segment = request.catalogSegment()
         fragment("stencils/detail", "details") {
             "tenantId" to stencil.tenantKey

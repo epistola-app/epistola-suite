@@ -22,6 +22,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
@@ -80,7 +81,7 @@ class CatalogImportHandler {
 
         val multipartData = request.multipartData()
         val filePart = multipartData["file"]?.firstOrNull()
-            ?: return importError(request, "No file provided")
+            ?: return importError(request, UiText("ep.app.catalog-import.no-file-provided"))
 
         val zipBytes = filePart.inputStream.use { it.readAllBytes() }
         // The file's name, recorded on the release it brings as where it came from.
@@ -109,7 +110,7 @@ class CatalogImportHandler {
 
             if (result.aborted) {
                 val failed = result.results.filter { it.status == InstallStatus.FAILED }.joinToString(", ") { "${it.type}/${it.slug}" }
-                return importError(request, "The release could not be installed, and nothing was changed: these resources failed: $failed")
+                return importError(request, UiText("ep.app.catalog-import.release-could-not", failed))
             }
 
             if (request.isHtmx) {
@@ -127,9 +128,9 @@ class CatalogImportHandler {
             // this instance or re-export from a current source.
             log.warn("Import blocked by catalog wire-format version reason=\"{}\"", e.message)
             val title = when (e) {
-                is CatalogSchemaTooNewException -> "Import blocked: catalog format is too new"
-                is CatalogSchemaTooOldException -> "Import blocked: catalog format is too old"
-                is CatalogSchemaUnknownException -> "Import blocked: unrecognised catalog format"
+                is CatalogSchemaTooNewException -> UiText("ep.app.catalog-import.blocked-format-too")
+                is CatalogSchemaTooOldException -> UiText("ep.app.catalog-import.blocked-format-too-old")
+                is CatalogSchemaUnknownException -> UiText("ep.app.catalog-import.blocked-unrecognised-format")
             }
             fragmentOrPage(
                 request,
@@ -137,7 +138,7 @@ class CatalogImportHandler {
                 "import-schema-error",
                 mapOf(
                     "schemaErrorTitle" to title,
-                    "schemaErrorDetail" to (e.message ?: "Incompatible catalog wire format."),
+                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.incompatible-wire-format")),
                 ),
             )
         } catch (e: ReleaseRenderingDefaultsTooNewException) {
@@ -149,8 +150,8 @@ class CatalogImportHandler {
                 "catalogs/import",
                 "import-schema-error",
                 mapOf(
-                    "schemaErrorTitle" to "Import blocked: this release needs a newer Epistola",
-                    "schemaErrorDetail" to (e.message ?: "The release renders with rendering defaults this Epistola does not have."),
+                    "schemaErrorTitle" to UiText("ep.app.catalog-import.blocked-release-needs"),
+                    "schemaErrorDetail" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.release-renders-rendering")),
                 ),
             )
         } catch (e: CatalogNameRequiredException) {
@@ -187,7 +188,7 @@ class CatalogImportHandler {
             )
         } catch (e: Exception) {
             log.warn("Failed to import catalog from ZIP reason=\"{}\"", e.message, e)
-            importError(request, e.message ?: "Failed to import catalog")
+            importError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-import.failed"))
         }
     }
 
@@ -200,7 +201,7 @@ class CatalogImportHandler {
      * swap is `none`, stale structured content in #import-error is OOB-reset
      * in the same response.
      */
-    private fun importError(request: ServerRequest, error: String): ServerResponse = request.htmx {
+    private fun importError(request: ServerRequest, error: UiText): ServerResponse = request.htmx {
         globalFormError("import-catalog-error", error)
         oob("catalogs/import", "import-error-reset")
         // Defensive only: unlike the subscribe/create forms, the import form is
@@ -220,7 +221,6 @@ class CatalogImportHandler {
 
     /** The catalog list page behind the dialog, as the other catalog dialogs render it. */
     private fun ModelBuilder.catalogPageModel(tenantKey: TenantKey) {
-        "pageTitle" to "Catalogs - Epistola"
         "activeNavSection" to "catalogs"
         catalogListModel(tenantKey)
         "resourceRelocationEnabled" to (ResolveFeatureToggles(tenantKey).query()[KnownFeatures.RESOURCE_RELOCATION] == true)

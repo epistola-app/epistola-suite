@@ -45,7 +45,6 @@ class LogsHandler {
         val filters = filters(request)
         val page = query(filters, LogPageDirection.OLDER, cursor = null)
         return ServerResponse.ok().page("logs/list") {
-            "pageTitle" to "Logs - Epistola"
             "tenantId" to filters.tenantKey
             "levels" to LEVELS
             "selectedLevel" to filters.level

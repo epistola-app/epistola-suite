@@ -106,14 +106,14 @@ class CatalogMirrorRulesTest {
         val sharing = CatalogMirrorConsent(true, CatalogMirror.CONSENT_VERSION, OffsetDateTime.parse("2026-11-06T10:00:00Z"), "Jane", null, null)
 
         assertThat(settings(CatalogMirrorAvailability.SUPPORT_OFF).canOptIn).isFalse()
-        assertThat(settings(CatalogMirrorAvailability.SUPPORT_OFF).optInWithheldReason).contains("support connection on")
-        assertThat(settings(CatalogMirrorAvailability.MIRROR_OFF).optInWithheldReason).contains("catalog mirror on")
+        assertThat(settings(CatalogMirrorAvailability.SUPPORT_OFF).optInWithheldReason?.english()).contains("support connection on")
+        assertThat(settings(CatalogMirrorAvailability.MIRROR_OFF).optInWithheldReason?.english()).contains("catalog mirror on")
         assertThat(settings(CatalogMirrorAvailability.PENDING).canOptIn).`as`("takes effect once granted").isTrue()
-        assertThat(settings(CatalogMirrorAvailability.AVAILABLE, canChange = false).optInWithheldReason).contains("Only a tenant administrator")
+        assertThat(settings(CatalogMirrorAvailability.AVAILABLE, canChange = false).optInWithheldReason?.english()).contains("Only a tenant administrator")
 
         assertThat(settings(CatalogMirrorAvailability.PENDING, sharing).canSyncNow).isFalse()
-        assertThat(settings(CatalogMirrorAvailability.PENDING, sharing).syncWithheldReason).contains("activated")
-        assertThat(settings(CatalogMirrorAvailability.NOT_GRANTED, sharing).syncWithheldReason).contains("granted")
+        assertThat(settings(CatalogMirrorAvailability.PENDING, sharing).syncWithheldReason?.english()).contains("activated")
+        assertThat(settings(CatalogMirrorAvailability.NOT_GRANTED, sharing).syncWithheldReason?.english()).contains("granted")
         assertThat(settings(CatalogMirrorAvailability.AVAILABLE, sharing).canSyncNow).isTrue()
         assertThat(settings(CatalogMirrorAvailability.AVAILABLE).canSyncNow).`as`("nothing to sync").isFalse()
         assertThat(settings(CatalogMirrorAvailability.AVAILABLE, sharing).canOptOut).isTrue()
@@ -153,7 +153,7 @@ class CatalogMirrorRulesTest {
         val settings = CatalogMirrorSettings(TenantKey.of("acme"), CatalogMirrorAvailability.AVAILABLE, null, null, listOf(system), 1, 0, 50, canChangeSharing = true, canWithhold = true, connectionId = java.util.UUID.fromString("01900000-0000-7000-8000-000000000001"))
 
         assertThat(settings.policyOptions(system)).containsExactly(CatalogMirrorPolicy.INHERIT, CatalogMirrorPolicy.SHARE)
-        assertThat(settings.withholdingRefusedReason(system)).contains("Epistola supplies this catalog")
+        assertThat(settings.withholdingRefusedReason(system)?.english()).contains("Epistola supplies this catalog")
         assertThat(settings.withholdingRefusedReason(system.copy(suppliedByEpistola = false))).isNull()
         assertThat(settings.copy(canWithhold = false).withholdingRefusedReason(system)).`as`("nothing withheld from a viewer who may not withhold").isNull()
     }

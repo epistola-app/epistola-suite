@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.loadtest.load-test-request}">Load test request log - Epistola</title>
     <th:block th:fragment="content">
 
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Request log',
+            pageTitle=#{ep.app.loadtest.request-log},
             backLinkHref=@{/tenants/{tenantId}/load-tests/{runId}(tenantId=${tenantId},runId=${run.id})},
             backLinkLabel=${'Test ' + run.id},
             actions=~{::load-test-request-actions}
@@ -14,8 +15,8 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No request data</div>
-            <div class="empty-state-description">No request log entries are available for this test run.</div>
+            <div class="empty-state-title" th:text="#{ep.app.loadtest.no-request-data}">No request data</div>
+            <div class="empty-state-description" th:text="#{ep.app.loadtest.no-request-log}">No request log entries are available for this test run.</div>
         </div>
 
         <div th:if="${!#lists.isEmpty(requests)}">
@@ -23,10 +24,10 @@
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Started</th>
-                        <th>Duration (ms)</th>
-                        <th>Status</th>
-                        <th>Error</th>
+                        <th th:text="#{ep.app.loadtest.started}">Started</th>
+                        <th th:text="#{ep.app.loadtest.duration-ms}">Duration (ms)</th>
+                        <th th:text="#{ep.common.status}">Status</th>
+                        <th th:text="#{ep.common.error}">Error</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -41,7 +42,7 @@
                         <td>
                             <span class="badge"
                                   th:classappend="${request.success} ? 'badge-success' : 'badge-destructive'"
-                                  th:text="${request.success} ? 'SUCCESS' : 'FAILED'">
+                                  th:text="${request.success} ? #{ep.app.loadtest.success} : #{ep.app.loadtest.failed}">
                             </span>
                         </td>
                         <td>
@@ -56,16 +57,16 @@
             <div style="display: flex; justify-content: center; align-items: center; gap: var(--ep-space-4); padding: var(--ep-space-4) 0;">
                 <a th:if="${offset > 0}"
                    th:href="@{/tenants/{tenantId}/load-tests/{runId}/requests(tenantId=${tenantId},runId=${run.id},offset=${offset - limit},limit=${limit})}"
-                   class="ep-btn ep-btn-outline ep-btn-sm">
+                   class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.common.previous}">
                     Previous
                 </a>
                 <span class="text-muted" style="font-size: var(--ep-text-sm);">
-                    Showing <strong th:text="${offset + 1}"></strong> -
+                    <th:block th:text="#{ep.app.loadtest.showing}">Showing</th:block> <strong th:text="${offset + 1}"></strong> -
                     <strong th:text="${offset + #lists.size(requests)}"></strong>
                 </span>
                 <a th:if="${#lists.size(requests) == limit}"
                    th:href="@{/tenants/{tenantId}/load-tests/{runId}/requests(tenantId=${tenantId},runId=${run.id},offset=${offset + limit},limit=${limit})}"
-                   class="ep-btn ep-btn-outline ep-btn-sm">
+                   class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.common.next}">
                     Next
                 </a>
             </div>
@@ -73,7 +74,7 @@
     </th:block>
     <th:block th:fragment="load-test-request-actions">
         <a th:href="@{/tenants/{tenantId}/load-tests/{runId}(tenantId=${tenantId},runId=${run.id})}"
-           class="ep-btn ep-btn-outline">Back to test details</a>
+           class="ep-btn ep-btn-outline" th:text="#{ep.app.loadtest.back-to-test-details}">Back to test details</a>
     </th:block>
 
 </body>

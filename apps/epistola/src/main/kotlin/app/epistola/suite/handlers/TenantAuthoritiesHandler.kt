@@ -13,6 +13,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.exchange.GetExchangeSettings
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
@@ -94,7 +95,7 @@ class TenantAuthoritiesHandler {
             RevokeTenantNamespace(tenantKey, request.param("authority").orElse("").trim(), request.param("namespace").orElse("").trim()).execute()
             null
         } catch (e: ValidationException) {
-            e.message
+            UiText.error(e)
         }
         if (!request.isHtmx) return redirect(pageUrl(tenantKey))
         val authorities = GetTenantAuthorities(tenantKey).query()
@@ -114,7 +115,6 @@ class TenantAuthoritiesHandler {
     ): ServerResponse {
         val authorities = GetTenantAuthorities(tenantKey).query()
         return ServerResponse.status(status).page("authorities") {
-            "pageTitle" to "Authorities & namespaces - Epistola"
             "activeNavSection" to "authorities"
             sectionModel(tenantKey, authorities)
             dialogModel(tenantKey, authorities)

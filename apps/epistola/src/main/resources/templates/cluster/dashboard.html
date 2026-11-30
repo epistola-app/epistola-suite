@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.operations.cluster-page-title}">Cluster - Epistola</title>
     <th:block th:fragment="content">
         <style>
             .cluster-summary {
@@ -128,12 +129,12 @@
         <!--/* Platform page: the installation's nodes, scheduled tasks and timers, across every tenant.
                Rendered as content of layout/shell (no workspace). */-->
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Cluster',
-            pageDescription='The nodes of this installation, and the scheduled tasks and timers they run for every tenant.'
+            pageTitle=#{ep.app.operations.cluster},
+            pageDescription=#{ep.app.operations.nodes-installation-scheduled}
         )}"></div>
 
         <p>
-            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="cluster-back">&larr; Back to tenants</a>
+            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="cluster-back" th:text="#{ep.app.operations.back-to-tenants}">&larr; Back to tenants</a>
         </p>
 
         <div th:fragment="results"
@@ -145,7 +146,7 @@
             <div class="cluster-summary">
                 <div class="ep-panel stat-card">
                     <div class="stat-card-value" th:text="${report.totalCount}">0</div>
-                    <div class="stat-card-label">Known nodes</div>
+                    <div class="stat-card-label" th:text="#{ep.app.operations.known-nodes}">Known nodes</div>
                 </div>
                 <div class="ep-panel stat-card">
                     <div class="stat-card-value">
@@ -153,33 +154,33 @@
                             class="text-muted"
                             th:text="' / ' + ${report.totalCount}"> / 0</span>
                     </div>
-                    <div class="stat-card-label">Active nodes</div>
+                    <div class="stat-card-label" th:text="#{ep.app.operations.active-nodes}">Active nodes</div>
                 </div>
                 <div class="ep-panel stat-card">
                     <div class="stat-card-value" th:text="${report.heartbeatIntervalSeconds + 's'}">2s</div>
-                    <div class="stat-card-label">Heartbeat</div>
+                    <div class="stat-card-label" th:text="#{ep.app.operations.heartbeat}">Heartbeat</div>
                 </div>
                 <div class="ep-panel stat-card">
                     <div class="stat-card-value" th:text="${report.idleTimeoutSeconds + 's'}">10s</div>
-                    <div class="stat-card-label">Stale after</div>
+                    <div class="stat-card-label" th:text="#{ep.app.operations.stale-after}">Stale after</div>
                 </div>
             </div>
 
-            <div th:if="${#lists.isEmpty(report.nodes)}" class="cluster-empty">
+            <div th:if="${#lists.isEmpty(report.nodes)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-nodes}">
                 No cluster nodes have registered yet.
             </div>
 
             <!--/* Each table scrolls inside its own region: the scheduled tasks ran past the page's edge. */-->
-            <div th:if="${!#lists.isEmpty(report.nodes)}" class="ep-table-scroll" role="region" aria-label="Cluster nodes" tabindex="0">
+            <div th:if="${!#lists.isEmpty(report.nodes)}" class="ep-table-scroll" role="region" aria-label="Cluster nodes" th:aria-label="#{ep.app.operations.cluster-nodes}" tabindex="0">
             <table class="ep-table" data-testid="cluster-nodes-table">
                 <thead>
                     <tr>
-                        <th>Node ID</th>
-                        <th>Status</th>
-                        <th>Capabilities</th>
-                        <th>Version</th>
-                        <th>Joined</th>
-                        <th>Last seen</th>
+                        <th th:text="#{ep.app.operations.node-id}">Node ID</th>
+                        <th th:text="#{ep.common.status}">Status</th>
+                        <th th:text="#{ep.app.operations.capabilities}">Capabilities</th>
+                        <th th:text="#{ep.common.version}">Version</th>
+                        <th th:text="#{ep.app.operations.joined}">Joined</th>
+                        <th th:text="#{ep.app.operations.last-seen}">Last seen</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -187,12 +188,12 @@
                     <tr th:each="entry : ${report.nodes}">
                         <td>
                             <code th:text="${entry.node.nodeId}">node-id</code>
-                            <span th:if="${entry.isCurrent}" class="cluster-current-pill">current</span>
+                            <span th:if="${entry.isCurrent}" class="cluster-current-pill" th:text="#{ep.app.operations.current}">current</span>
                         </td>
                         <td>
                             <span class="cluster-node-status"
                                   th:classappend="${entry.isActive} ? ' is-active' : ' is-stale'"
-                                  th:text="${entry.statusLabel}">active</span>
+                                  th:text="${entry.isActive} ? #{ep.app.operations.status.active} : #{ep.app.operations.status.stale}">active</span>
                         </td>
                         <td>
                             <div class="cluster-capabilities">
@@ -209,45 +210,45 @@
                         <td>
                             <span th:title="${#temporals.format(entry.node.lastSeenAt, 'yyyy-MM-dd HH:mm:ss')}"
                                   th:attr="data-local-datetime-title=${entry.node.lastSeenAt}"
-                                  th:text="${entry.ageLabel}">just now</span>
+                                  th:text="${#text.of(entry.ageLabel)}">just now</span>
                         </td>
                         <td class="cluster-node-actions">
                             <button th:if="${entry.isForgettable}"
                                     type="button"
                                     class="ep-btn ep-btn-sm"
                                     th:data-confirm-url="@{/platform/cluster/nodes/{nodeId}/forget(nodeId=${entry.node.nodeId})}"
-                                    data-confirm-title="Forget node"
-                                    th:data-confirm-message="'Remove ' + ${entry.node.nodeId} + ' from the cluster registry, along with the scheduled-task registrations it left behind? If the node is still running it reappears on its next heartbeat, but it will not vouch for its scheduled tasks again until it restarts.'"
+                                    data-confirm-title="Forget node" th:data-confirm-title="#{ep.app.operations.forget-node}"
+                                    th:data-confirm-message="#{ep.app.operations.forget-confirm(${entry.node.nodeId})}"
                                     data-confirm-target="#cluster-results"
                                     data-confirm-swap="outerHTML"
-                                    data-testid="forget-node">Forget</button>
+                                    data-testid="forget-node" th:text="#{ep.app.operations.forget}">Forget</button>
                         </td>
                     </tr>
                 </tbody>
             </table>
             </div>
-            <p th:if="${report.forgetWithheld}" class="text-muted" data-testid="cluster-forget-withheld">
+            <p th:if="${report.forgetWithheld}" class="text-muted" data-testid="cluster-forget-withheld" th:text="#{ep.app.operations.node-here-old}">
                 A node here is old enough to forget. Forgetting nodes is for an installation administrator.
             </p>
 
             <div class="cluster-work-section">
-                <h2>Scheduled tasks</h2>
-                <div th:if="${#lists.isEmpty(report.scheduledTasks)}" class="cluster-empty">
+                <h2 th:text="#{ep.app.operations.scheduled-tasks}">Scheduled tasks</h2>
+                <div th:if="${#lists.isEmpty(report.scheduledTasks)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-scheduled}">
                     No cluster scheduled tasks are registered.
                 </div>
-                <div th:if="${!#lists.isEmpty(report.scheduledTasks)}" class="ep-table-scroll" role="region" aria-label="Scheduled tasks" tabindex="0"
+                <div th:if="${!#lists.isEmpty(report.scheduledTasks)}" class="ep-table-scroll" role="region" aria-label="Scheduled tasks" th:aria-label="#{ep.app.operations.scheduled-tasks}" tabindex="0"
                      data-testid="cluster-scheduled-tasks-scroll">
                 <table class="ep-table">
                     <thead>
                         <tr>
-                            <th>Task</th>
-                            <th>Type</th>
-                            <th>Scope</th>
-                            <th>Status</th>
-                            <th>Capability</th>
-                            <th>Routing key</th>
-                            <th>Next due</th>
-                            <th>Lease owner</th>
+                            <th th:text="#{ep.app.operations.task}">Task</th>
+                            <th th:text="#{ep.common.type}">Type</th>
+                            <th th:text="#{ep.app.operations.scope}">Scope</th>
+                            <th th:text="#{ep.common.status}">Status</th>
+                            <th th:text="#{ep.app.operations.capability}">Capability</th>
+                            <th th:text="#{ep.app.operations.routing-key}">Routing key</th>
+                            <th th:text="#{ep.app.operations.next-due}">Next due</th>
+                            <th th:text="#{ep.app.operations.lease-owner}">Lease owner</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -257,7 +258,7 @@
                                 <td><code th:text="${task.taskType}">type</code></td>
                                 <td><code th:text="${task.executionScope.dbValue}">single_owner</code></td>
                                 <td>
-                                    <span th:text="${entry.statusLabel}">active</span>
+                                    <span th:text="${entry.task.enabled} ? #{ep.app.operations.status.active} : #{ep.app.operations.status.disabled}">active</span>
                                 </td>
                                 <td>
                                     <span class="cluster-capability" th:text="${task.requiredCapability}">suite</span>
@@ -275,19 +276,19 @@
                                     <table class="cluster-node-state-table">
                                         <thead>
                                             <tr>
-                                                <th>Node</th>
-                                                <th>Node status</th>
-                                                <th>Task status</th>
-                                                <th>Next due</th>
-                                                <th>Lease expires</th>
-                                                <th>Failures</th>
+                                                <th th:text="#{ep.app.operations.node}">Node</th>
+                                                <th th:text="#{ep.app.operations.node-status}">Node status</th>
+                                                <th th:text="#{ep.app.operations.task-status}">Task status</th>
+                                                <th th:text="#{ep.app.operations.next-due}">Next due</th>
+                                                <th th:text="#{ep.app.operations.lease-expires}">Lease expires</th>
+                                                <th th:text="#{ep.app.operations.failures}">Failures</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <tr th:each="state : ${entry.nodeStates}">
                                                 <td><code th:text="${state.nodeId}">node</code></td>
-                                                <td th:text="${state.nodeStatusLabel}">active</td>
-                                                <td th:text="${state.taskStatusLabel}">scheduled</td>
+                                                <td th:text="${state.nodeStatusLabel == 'active'} ? #{ep.app.operations.status.active} : #{ep.app.operations.status.stale}">active</td>
+                                                <td th:text="${state.taskStatusLabel == 'stale'} ? #{ep.app.operations.task.stale} : (${state.taskStatusLabel == 'leased'} ? #{ep.app.operations.task.leased} : (${state.taskStatusLabel == 'retrying'} ? #{ep.app.operations.task.retrying} : (${state.taskStatusLabel == 'pending'} ? #{ep.app.operations.task.pending} : #{ep.app.operations.task.scheduled})))">scheduled</td>
                                                 <td>
                                                     <span th:title="${#temporals.format(state.nextDueAt, 'yyyy-MM-dd HH:mm:ss')}"
                                                           th:text="${#temporals.format(state.nextDueAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${state.nextDueAt}">--</span>
@@ -311,20 +312,20 @@
             </div>
 
             <div class="cluster-work-section">
-                <h2>Timers</h2>
-                <div th:if="${#lists.isEmpty(report.timers)}" class="cluster-empty">
+                <h2 th:text="#{ep.app.operations.timers}">Timers</h2>
+                <div th:if="${#lists.isEmpty(report.timers)}" class="cluster-empty" th:text="#{ep.app.operations.no-cluster-timers}">
                     No cluster timers are scheduled.
                 </div>
-                <div th:if="${!#lists.isEmpty(report.timers)}" class="ep-table-scroll" role="region" aria-label="Timers" tabindex="0">
+                <div th:if="${!#lists.isEmpty(report.timers)}" class="ep-table-scroll" role="region" aria-label="Timers" th:aria-label="#{ep.app.operations.timers}" tabindex="0">
                 <table class="ep-table">
                     <thead>
                         <tr>
-                            <th>Timer</th>
-                            <th>Type</th>
-                            <th>Capability</th>
-                            <th>Routing key</th>
-                            <th>Due</th>
-                            <th>Status</th>
+                            <th th:text="#{ep.app.operations.timer}">Timer</th>
+                            <th th:text="#{ep.common.type}">Type</th>
+                            <th th:text="#{ep.app.operations.capability}">Capability</th>
+                            <th th:text="#{ep.app.operations.routing-key}">Routing key</th>
+                            <th th:text="#{ep.app.operations.due}">Due</th>
+                            <th th:text="#{ep.common.status}">Status</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -355,20 +356,20 @@
 
         <!-- Outside #cluster-results too, so the refresh does not replace what a collection said. -->
         <div class="cluster-work-section" data-testid="storage-collect">
-            <h2>Stored content</h2>
-            <p class="text-muted">Release content nothing points at any more is collected every night, for every tenant, after a grace period.
+            <h2 th:text="#{ep.app.operations.stored-content}">Stored content</h2>
+            <p class="text-muted" th:text="#{ep.app.operations.release-content-nothing}">Release content nothing points at any more is collected every night, for every tenant, after a grace period.
                 After removing many releases, collect it now.</p>
             <th:block th:if="${report.mayCollect}">
                 <button type="button" class="ep-btn ep-btn-sm"
                         th:hx-post="@{/platform/cluster/storage/collect}"
                         hx-target="#storage-collect-result" hx-swap="outerHTML"
-                        data-testid="storage-collect-now">Collect now</button>
+                        data-testid="storage-collect-now" th:text="#{ep.app.operations.collect-now}">Collect now</button>
             </th:block>
-            <p th:unless="${report.mayCollect}" class="text-muted" data-testid="storage-collect-withheld">
+            <p th:unless="${report.mayCollect}" class="text-muted" data-testid="storage-collect-withheld" th:text="#{ep.app.operations.collecting-hand-installation}">
                 Collecting it by hand is for an installation administrator.
             </p>
             <p th:fragment="storage-collect-result" id="storage-collect-result" class="text-muted"
-               th:text="${collection != null} ? 'Collected ' + ${collection.contents} + ' content(s) and ' + ${collection.blobs} + ' stored file(s).' : ''"></p>
+               th:text="${collection != null} ? #{ep.app.operations.collected(${collection.contents},${collection.blobs})} : ''"></p>
         </div>
     </th:block>
 </body>
