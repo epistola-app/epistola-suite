@@ -35,6 +35,9 @@ class TextExpressions(private val translator: Translator, private val locale: Lo
         else -> throw IllegalArgumentException("#text.of expects a UiText, got ${text::class.simpleName}")
     }
 
+    /** Where the time goes in a sentence a template resolves for `epistola-web/time :: in-sentence`: `#{key(${#text.timeMarker})}`. */
+    val timeMarker: String = TimedText.MARKER
+
     /** The sentence of [timed] in this request's language, the marker still in it: for `epistola-web/time :: timed` alone. */
     fun sentence(timed: TimedText?): String = timed?.text?.resolve(translator, locale).orEmpty()
 

@@ -42,6 +42,7 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
         arg is UiText -> arg.resolve(translator, locale)
         arg is UiList -> arg.items.joinToString(arg.separator) { it.resolve(translator, locale) }
         arg is UiDay -> ScreenTime.of(arg.day, TimeFormat.DAY_MONTH, locale)!!.text
+        arg === TimedText.AT -> TimedText.MARKER
         arg is List<*> && arg.all { it is UiText } -> arg.joinToString(", ") { (it as UiText).resolve(translator, locale) }
         else -> arg
     }

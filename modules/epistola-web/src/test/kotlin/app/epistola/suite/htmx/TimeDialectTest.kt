@@ -84,13 +84,24 @@ class TimeDialectTest {
     }
 
     @Test
+    fun `a template mistake fails the page with a message that names it`() {
+        // One format for two attributes cannot serve both.
+        assertThatThrownBy { render("""<span ep:time="${'$'}{at}" ep:time-title="${'$'}{at}">x</span>""", "at" to at) }
+            .hasStackTraceContaining("ep:time and ep:time-title")
+        // A day has no clock to write.
+        assertThatThrownBy { render("""<td ep:time="${'$'}{day}">x</td>""", "day" to LocalDate.of(2026, 11, 1)) }
+            .hasStackTraceContaining("LocalDate").hasStackTraceContaining("date, day-month, month, month-name")
+    }
+
+    @Test
     fun `a time is written only for an element that is shown`() {
         assertThat(render("""<div><span th:if="${'$'}{false}" ep:time="${'$'}{at}">x</span></div>""", "at" to "not evaluated")).isEqualTo("<div></div>")
     }
 
     @Test
     fun `a time inside a sentence is cut out as an element, in any word order`() {
-        fun sentence(text: String) = render("""<p th:insert="~{epistola-web/time :: in-sentence('$text', ${'$'}{at}, 'date')}"></p>""", "at" to at)
+        // The sentence as #{key(${#text.timeMarker})} resolves it; ⁂ stands for the marker here.
+        fun sentence(text: String) = render("""<p th:insert="~{epistola-web/time :: in-sentence(${'$'}{s}, ${'$'}{at}, 'date')}"></p>""", "s" to text.replace("⁂", TimedText.MARKER), "at" to at)
 
         assertThat(sentence("Set up on ⁂."))
             .isEqualTo("""<p>Set up on <span data-local-time="2026-11-30T12:05:07Z" data-local-time-format="date">2026-11-30 UTC</span>.</p>""")
@@ -105,8 +116,11 @@ class TimeDialectTest {
     fun `a sentence a handler built is written with its time, on the marker the Kotlin side names`() {
         fun timed(t: TimedText?) = render("""<p th:insert="~{epistola-web/time :: timed(${'$'}{t}, 'date')}"></p>""", "t" to t)
 
-        assertThat(timed(TimedText(UiText("ep.test.used", 3, TimedText.MARKER), at)))
+        assertThat(timed(TimedText(UiText("ep.test.used", 3, TimedText.AT), at)))
             .isEqualTo("""<p>3 documents, last on <span data-local-time="2026-11-30T12:05:07Z" data-local-time-format="date">2026-11-30 UTC</span></p>""")
         assertThat(timed(null)).isEqualTo("<p></p>")
+        // A name holding the character people can type stays whole; the time goes where the marker is.
+        assertThat(timed(TimedText(UiText("ep.test.used", "A⁂B", TimedText.AT), at)))
+            .startsWith("<p>A⁂B documents, last on <span data-local-time=")
     }
 }

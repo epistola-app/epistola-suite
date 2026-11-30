@@ -58,7 +58,7 @@
                         <div style="min-width: 0;">
                             <a th:href="@{${row.href}}"><strong th:text="'v' + ${row.version}">v1.0.1</strong></a>
                             <span data-testid="catalog-draft-behind-made-on" th:text="${#text.of(row.madeOn)}">made on v1.0.0</span><th:block th:if="${row.publishedAt != null}"> ·
-                            <span th:insert="~{epistola-web/time :: in-sentence(#{ep.app.catalog-pages.published-text('⁂')}, ${row.publishedAt}, 'date')}">published 2026-10-01</span></th:block>
+                            <span th:insert="~{epistola-web/time :: in-sentence(#{ep.app.catalog-pages.published-text(${#text.timeMarker})}, ${row.publishedAt}, 'date')}">published 2026-10-01</span></th:block>
                             <div th:if="${row.changed != null}" th:text="${#strings.capitalize(#text.of(row.changed))}">Changed Invoice</div>
                         </div>
                         <button th:if="${readiness.offerMerge}" type="button" class="ep-btn ep-btn-outline ep-btn-sm"

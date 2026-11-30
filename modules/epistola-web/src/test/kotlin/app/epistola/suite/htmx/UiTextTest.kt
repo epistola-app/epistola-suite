@@ -22,6 +22,7 @@ class UiTextTest {
         setUseCodeAsDefaultMessage(true)
         addMessage("ep.test.hello", en, "Hello {0}")
         addMessage("ep.test.hello", nl, "Hallo {0}")
+        addMessage("ep.common.verbatim", en, "{0}")
         addMessage("ep.label.Shown.IN_PROGRESS", nl, "Bezig")
     }
     private val translator = Translator(messages, UiLocaleProperties())
@@ -59,14 +60,16 @@ class UiTextTest {
 
     @Test
     fun `#text of refuses a text with a time in it, which shows only through the timed fragment`() {
-        val usage = UiText("ep.test.hello", TimedText.MARKER)
+        val usage = UiText("ep.test.hello", TimedText.AT)
         assertThatThrownBy { TextExpressions(translator, en).of(usage) }.hasMessageContaining("TimedText")
         assertThatThrownBy { TextExpressions(translator, en).of(UiText("ep.test.hello", usage)) }.hasMessageContaining("TimedText")
         assertThatThrownBy { TextExpressions(translator, en).of(TimedText(usage, null)) }.hasMessageContaining("timed")
         // The fragment resolves the sentence with the marker in it, to split there.
-        assertThat(TextExpressions(translator, en).sentence(TimedText(usage, null))).isEqualTo("Hello ⁂")
+        assertThat(TextExpressions(translator, en).sentence(TimedText(usage, null))).isEqualTo("Hello ${TimedText.MARKER}")
         // A person's own text that happens to hold the character is no marker.
         assertThat(TextExpressions(translator, en).of(UiText("ep.test.hello", "a ⁂ b"))).isEqualTo("Hello a ⁂ b")
+        assertThat(TextExpressions(translator, en).of(UiText("ep.test.hello", "⁂"))).isEqualTo("Hello ⁂")
+        assertThat(TextExpressions(translator, en).of(UiText.verbatim("⁂"))).isEqualTo("⁂")
     }
 
     @Test

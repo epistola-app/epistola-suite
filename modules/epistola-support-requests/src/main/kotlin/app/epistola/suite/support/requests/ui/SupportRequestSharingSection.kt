@@ -82,7 +82,7 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
             val until = settings.pause?.until
             val reason = settings.pause?.reason.orEmpty()
             // The pause ends at a moment the page writes in the reader's zone.
-            if (until != null) TimedText(UiText("ep.support-requests.sharing.paused-until", TimedText.MARKER, reason), until) else untimed(UiText("ep.support-requests.sharing.paused", reason))
+            if (until != null) TimedText(UiText("ep.support-requests.sharing.paused-until", TimedText.AT, reason), until) else untimed(UiText("ep.support-requests.sharing.paused", reason))
         }
     }
 

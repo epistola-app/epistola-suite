@@ -132,11 +132,13 @@ element.
   `month-name`. The ISO shapes read the same in both languages; the ones that spell a month follow the
   language.
 - **A day is not an instant.** A `LocalDate` (a statistics month, a support end date) is written as it
-  is, and the script leaves it alone.
+  is, in a date-only shape, and the script leaves it alone. In a sentence a handler builds, a day is
+  `UiText.day(date)`, spelled `d MMM yyyy` in the reader's language.
 - **A time inside a sentence** goes through `epistola-web/time :: in-sentence`, with the sentence
   resolved around a marker so its key stays a literal:
-  `~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}`.
-  A sentence a handler builds is a `TimedText`: the `UiText`, with `TimedText.MARKER` as the time's
+  `~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on(${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}`.
+  The marker is a private-use character, so no one's name or text can hold it.
+  A sentence a handler builds is a `TimedText`: the `UiText`, with `TimedText.AT` as the time's
   argument, and the time itself, together. The page writes it with
   `~{epistola-web/time :: timed(${row.usage}, 'datetime')}`; `#text.of` refuses a text that carries the
   marker, which would otherwise show it.

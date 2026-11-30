@@ -33,6 +33,9 @@ enum class TimeFormat(val code: String, val pattern: String) {
     MONTH_NAME("month-name", "MMMM yyyy"),
     ;
 
+    /** Whether this shape writes a day alone, with no clock: the only shapes a `LocalDate` can take. */
+    val dateOnly: Boolean get() = pattern.none { it in "Hms" }
+
     companion object {
         /** The format called [code] in a template, or an error naming the ones there are. */
         fun of(code: String): TimeFormat = entries.firstOrNull { it.code == code }
@@ -47,25 +50,31 @@ enum class TimeFormat(val code: String, val pattern: String) {
 data class ShownTime(val text: String, val instant: String?)
 
 /**
- * A sentence with a time in it (ADR 0058): [text] holds [MARKER] as the argument where the time goes,
+ * A sentence with a time in it (ADR 0058): [text] holds [AT] as the argument where the time goes,
  * and [at] is that time (null when the sentence names none). The two travel together because the
  * sentence alone would show the marker: a page writes it with `epistola-web/time :: timed(t, format)`,
  * which puts [at] there as `ep:time` does, and `#text.of` refuses a text that carries the marker.
  *
  * ```kotlin
- * TimedText(UiText("ep.app.usage.one", TimedText.MARKER), lastUsedAt)
+ * TimedText(UiText("ep.app.usage.one", TimedText.AT), lastUsedAt)
  * ```
  */
 data class TimedText(val text: UiText, val at: Instant?) {
+    /** The argument of [text] where the time goes: an object no one's text can equal, written as [MARKER]. */
+    object AT
+
     companion object {
-        /** Where the time goes in the sentence; `epistola-web/time` splits the resolved sentence on it. */
-        const val MARKER = "⁂"
+        /**
+         * What [AT] resolves to, and what `epistola-web/time` splits the sentence on; a template puts it
+         * in a sentence as `#text.timeMarker`. A private-use character, so text people type never holds it.
+         */
+        const val MARKER = "\uE000"
     }
 }
 
-/** Whether this text, or a text among its arguments, holds [TimedText.MARKER]: it only reads right through `epistola-web/time :: timed`. */
+/** Whether this text, or a text among its arguments, holds [TimedText.AT]: it only reads right through `epistola-web/time :: timed`. */
 internal fun UiText.carriesTimeMarker(): Boolean = args.any {
-    it == TimedText.MARKER || (it is UiText && it.carriesTimeMarker()) || (it is UiList && it.items.any { item -> item.carriesTimeMarker() })
+    it === TimedText.AT || (it is UiText && it.carriesTimeMarker()) || (it is UiList && it.items.any { item -> item.carriesTimeMarker() })
 }
 
 /**
@@ -93,7 +102,12 @@ object ScreenTime {
     fun of(value: Any?, format: TimeFormat, locale: Locale): ShownTime? {
         val formatter = DateTimeFormatter.ofPattern(format.pattern, locale)
         instantOf(value)?.let { return ShownTime("${formatter.format(it.atOffset(ZoneOffset.UTC))} $UTC_LABEL", isoOf(it)) }
-        wallClockOf(value)?.let { return ShownTime(formatter.format(it), null) }
+        wallClockOf(value)?.let {
+            require(it !is LocalDate || format.dateOnly) {
+                "ep:time got a LocalDate, which has no clock for '${format.code}'; give it one of ${TimeFormat.entries.filter { f -> f.dateOnly }.joinToString { f -> f.code }}"
+            }
+            return ShownTime(formatter.format(it), null)
+        }
         // A string that is no date at all is shown as it came.
         return (value as? String)?.let { ShownTime(it, null) }
     }

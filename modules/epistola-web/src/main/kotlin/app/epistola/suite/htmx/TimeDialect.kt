@@ -42,6 +42,10 @@ class TimeDialect : AbstractProcessorDialect("epistola-time", PREFIX, PRECEDENCE
     }
 }
 
+/** The attributes, after the prefix, that write a time as the text and as the tooltip. */
+private const val TEXT_NAME = "time"
+private const val TITLE_NAME = "time-title"
+
 /** The attribute, after the prefix, that names a [TimeFormat]. */
 private const val FORMAT_NAME = "time-format"
 
@@ -57,6 +61,10 @@ private const val TITLE_ATTRIBUTE = "data-local-time-title"
 private abstract class TimeProcessor(private val prefix: String, name: String) : AbstractAttributeTagProcessor(TemplateMode.HTML, prefix, null, false, name, true, TimeDialect.PRECEDENCE, true) {
 
     protected fun shown(context: ITemplateContext, tag: IProcessableElementTag, expression: String, structureHandler: IElementTagStructureHandler): Pair<ShownTime?, TimeFormat> {
+        // Both would read the one ep:time-format, and the script the one data-local-time-format.
+        require(!(tag.hasAttribute(prefix, TEXT_NAME) && tag.hasAttribute(prefix, TITLE_NAME))) {
+            "ep:time and ep:time-title on one element share one ep:time-format: put the tooltip on an element around the time"
+        }
         val format = tag.getAttributeValue(prefix, FORMAT_NAME)?.let { TimeFormat.of(formatCode(context, it)) } ?: TimeFormat.DATETIME
         // Whichever processor runs first takes the format away, so it never reaches the page.
         structureHandler.removeAttribute(prefix, FORMAT_NAME)
@@ -75,7 +83,7 @@ private abstract class TimeProcessor(private val prefix: String, name: String) :
 }
 
 /** `ep:time`: the element's text is the time. */
-private class TimeTextProcessor(prefix: String) : TimeProcessor(prefix, "time") {
+private class TimeTextProcessor(prefix: String) : TimeProcessor(prefix, TEXT_NAME) {
     override fun doProcess(context: ITemplateContext, tag: IProcessableElementTag, attributeName: AttributeName, attributeValue: String, structureHandler: IElementTagStructureHandler) {
         val (time, format) = shown(context, tag, attributeValue, structureHandler)
         if (time == null) {
@@ -91,7 +99,7 @@ private class TimeTextProcessor(prefix: String) : TimeProcessor(prefix, "time") 
 }
 
 /** `ep:time-title`: the element's tooltip is the time. */
-private class TimeTitleProcessor(prefix: String) : TimeProcessor(prefix, "time-title") {
+private class TimeTitleProcessor(prefix: String) : TimeProcessor(prefix, TITLE_NAME) {
     override fun doProcess(context: ITemplateContext, tag: IProcessableElementTag, attributeName: AttributeName, attributeValue: String, structureHandler: IElementTagStructureHandler) {
         val (time, format) = shown(context, tag, attributeValue, structureHandler)
         if (time == null) return

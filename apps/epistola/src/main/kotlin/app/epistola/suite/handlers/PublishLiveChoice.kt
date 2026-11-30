@@ -48,7 +48,7 @@ data class PublishLiveChoice(
 object DeploymentUsageText {
     fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): TimedText = when {
         lastUsedAt == null || documentsRequested == 0L -> TimedText(UiText("ep.app.usage.never"), null)
-        documentsRequested == 1L -> TimedText(UiText("ep.app.usage.one", TimedText.MARKER), lastUsedAt.toInstant())
-        else -> TimedText(UiText("ep.app.usage.many", documentsRequested, TimedText.MARKER), lastUsedAt.toInstant())
+        documentsRequested == 1L -> TimedText(UiText("ep.app.usage.one", TimedText.AT), lastUsedAt.toInstant())
+        else -> TimedText(UiText("ep.app.usage.many", documentsRequested, TimedText.AT), lastUsedAt.toInstant())
     }
 }

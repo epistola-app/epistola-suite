@@ -170,12 +170,12 @@
                 Set up by the installation's configuration, which agrees on behalf of every tenant that has not chosen itself.
             </p>
             <p th:if="${state == 'PRESET' and !o.presetFromConfiguration}" data-testid="support-sharing-by">
-                <th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-installation((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ⁂)' : ''))}, ${o.presetAt}, 'day-month')}">Set up by your installation administrator (J. Admin, 6 Nov 2026), who agreed on behalf of every tenant that has not chosen itself.</th:block>
+                <th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-installation((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ' + ${#text.timeMarker} + ')' : ''))}, ${o.presetAt}, 'day-month')}">Set up by your installation administrator (J. Admin, 6 Nov 2026), who agreed on behalf of every tenant that has not chosen itself.</th:block>
             </p>
             <p th:if="${state == 'OWN'}" data-testid="support-sharing-by">
-                <th:block th:if="${o.decidedBy != null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-by-on(${o.decidedBy},'⁂')}, ${o.decidedAt}, 'day-month')}">Set up for this tenant by M. Tenant on 6 Nov 2026.</th:block></th:block>
+                <th:block th:if="${o.decidedBy != null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-by-on(${o.decidedBy},${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}">Set up for this tenant by M. Tenant on 6 Nov 2026.</th:block></th:block>
                 <th:block th:if="${o.decidedBy != null and o.decidedAt == null}" th:text="#{ep.support.overview.set-up-by(${o.decidedBy})}">Set up for this tenant by M. Tenant.</th:block>
-                <th:block th:if="${o.decidedBy == null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}">Set up for this tenant on 6 Nov 2026.</th:block></th:block>
+                <th:block th:if="${o.decidedBy == null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on(${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}">Set up for this tenant on 6 Nov 2026.</th:block></th:block>
                 <th:block th:if="${o.decidedBy == null and o.decidedAt == null}" th:text="#{ep.support.overview.set-up}">Set up for this tenant.</th:block>
             </p>
             <table class="ep-table" th:unless="${state == 'NOT_SET_UP'}" data-testid="support-sharing-summary">
