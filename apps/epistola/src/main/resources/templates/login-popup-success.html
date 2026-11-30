@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Signed in - Epistola</title>
+    <title><th:block th:text="#{ep.app.errors.signed-in-epistola}">Signed in - Epistola</th:block></title>
     <th:block th:replace="~{fragments/styles :: styles}" />
 </head>
 <body>
@@ -12,8 +12,8 @@
             <div style="color: var(--ep-green-600); margin-bottom: var(--ep-space-4);">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='check-circle', class='ep-icon ep-icon-xl')}" />
             </div>
-            <p style="font-weight: 500; margin-bottom: var(--ep-space-2);">Login successful!</p>
-            <p class="close-notice" style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);">
+            <p style="font-weight: 500; margin-bottom: var(--ep-space-2);" th:text="#{ep.app.errors.login-successful}">Login successful!</p>
+            <p class="close-notice" style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);" th:attr="data-close-text=#{ep.app.js.popup-close}" th:text="#{ep.app.errors.window-close-automatically}">
                 This window will close automatically...
             </p>
         </div>

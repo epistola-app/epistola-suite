@@ -5,6 +5,7 @@
 package app.epistola.suite.support.connection
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.installation.InstallationService
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
@@ -41,7 +42,7 @@ import java.util.UUID
 data class SupportServiceGrant(
     val scope: SupportScope?,
     val name: String,
-    val title: String,
+    val title: UiText,
     val selected: Boolean,
     val granted: Boolean,
     val offered: Boolean? = null,
@@ -70,10 +71,10 @@ internal fun supportServices(connection: SupportConnection, selected: List<Strin
     val granted = active?.scopes.orEmpty()
     val pause = active?.pause?.takeIf { it.inForceAt(EpistolaClock.instant()) }
     val known = SupportScope.entries.map { scope ->
-        SupportServiceGrant(scope, scope.value, scope.title(), scope.value in selected, scope in granted, offered?.let { scope.value in it }, pause?.takeIf { scope in it.scopes })
+        SupportServiceGrant(scope, scope.value, UiText.label(scope), scope.value in selected, scope in granted, offered?.let { scope.value in it }, pause?.takeIf { scope in it.scopes })
     }
     val unknown = selected.filter { it !in SupportScope.NAMES }.map { name ->
-        SupportServiceGrant(null, name, name, selected = true, granted = false, offered = offered?.let { name in it })
+        SupportServiceGrant(null, name, UiText.verbatim(name), selected = true, granted = false, offered = offered?.let { name in it })
     }
     return known + unknown
 }
@@ -119,7 +120,7 @@ data class SupportConnectionOverview(
     val nodeWarning: String? get() = status.nodeWarning
 
     /** The paused services' names, for the page; empty when nothing is paused. */
-    val pausedServices: String get() = pause?.scopes?.sortedBy { it.ordinal }?.joinToString(", ") { it.title() }.orEmpty()
+    val pausedServices: List<UiText> get() = pause?.scopes?.sortedBy { it.ordinal }?.map { UiText.label(it) }.orEmpty()
 }
 
 /**
@@ -380,12 +381,4 @@ class SaveSupportServicesHandler(
         /** A scope name as the protocol allows it, within the service's 64 characters. */
         val SERVICE_NAME = Regex("[a-z0-9][a-z0-9._-]{0,63}")
     }
-}
-
-/** How a scope is named to people. */
-fun SupportScope.title(): String = when (this) {
-    SupportScope.TELEMETRY -> "Telemetry"
-    SupportScope.REQUESTS -> "Support requests"
-    SupportScope.MIRROR -> "Catalog mirror"
-    SupportScope.USAGE -> "Usage"
 }

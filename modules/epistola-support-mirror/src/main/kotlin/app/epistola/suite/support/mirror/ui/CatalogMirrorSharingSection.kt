@@ -5,6 +5,7 @@
 package app.epistola.suite.support.mirror.ui
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.connection.SupportConnectionRegistry
@@ -43,13 +44,13 @@ class CatalogMirrorSharingSection(
 ) : TenantSharingSection {
     override val key = "mirror"
     override val order = 20
-    override val title = "Catalogs"
-    override val summary = "Released catalog versions, with everything they depend on, go to the support connection to check them against new suite versions."
+    override val title = UiText("ep.support-mirror.sharing.title")
+    override val summary = UiText("ep.support-mirror.sharing.summary")
     override val statementFragment = "support/mirror/page :: statement"
     override val choices = listOf(
-        SharingChoice(CatalogMirrorDefaultChoice.ALL.name, "Share every catalog, unless marked never to be shared", shares = true),
-        SharingChoice(CatalogMirrorDefaultChoice.MARKED.name, "Share only the catalogs marked to share", shares = true),
-        SharingChoice(CatalogMirrorDefaultChoice.OFF.name, "Do not share catalogs", shares = false),
+        SharingChoice(CatalogMirrorDefaultChoice.ALL.name, UiText("ep.support-mirror.sharing.all"), shares = true),
+        SharingChoice(CatalogMirrorDefaultChoice.MARKED.name, UiText("ep.support-mirror.sharing.marked"), shares = true),
+        SharingChoice(CatalogMirrorDefaultChoice.OFF.name, UiText("ep.support-mirror.sharing.off"), shares = false),
     )
 
     /** Asked for every connection the installation selected the mirror for under Services (ADR 0053 step 3i). */
@@ -67,9 +68,9 @@ class CatalogMirrorSharingSection(
         val confidential = settings.availability == CatalogMirrorAvailability.CONFIDENTIAL
         val off = confidential || settings.availability == CatalogMirrorAvailability.SUPPORT_OFF || settings.availability == CatalogMirrorAvailability.MIRROR_OFF
         val reason = if (confidential) {
-            "Not available: this installation keeps its tenants confidential to ${name(connectionId)}, and a shared release would name the organisation."
+            UiText("ep.support-mirror.sharing.confidential", name(connectionId))
         } else {
-            "This installation does not keep a catalog mirror; an installation administrator can turn it on."
+            UiText("ep.support-mirror.sharing.mirror-off")
         }
         return TenantSharingView(
             section = this,
@@ -85,7 +86,7 @@ class CatalogMirrorSharingSection(
         val default = GetCatalogMirrorDefault(connectionId).query()
         // A preset that shares catalogs is refused while tenants are confidential (SetCatalogMirrorDefault), so it is not offered.
         val withheld = if (privacy.forConnection(connectionId).confidential) {
-            val reason = "Not available: this installation keeps its tenants confidential to ${name(connectionId)}, and a shared release would name the organisation."
+            val reason = UiText("ep.support-mirror.sharing.confidential", name(connectionId))
             choices.filter { it.shares }.associate { it.value to reason }
         } else {
             emptyMap()
@@ -109,18 +110,22 @@ class CatalogMirrorSharingSection(
         ForgetCatalogMirrorSharing(connectionId).execute()
     }
 
-    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): String? {
+    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): UiText? {
         val current = GetCatalogMirrorDefault(connectionId).query()
         if (form.field("mirror.default") == NO_PRESET) {
             if (!current.isSet) return null
             ClearCatalogMirrorDefault(connectionId).execute()
-            return "Catalogs: no preset; each tenant sets it up."
+            return UiText("ep.support-mirror.sharing.no-preset")
         }
         val choice = form.field("mirror.default")?.let { runCatching { CatalogMirrorDefaultChoice.valueOf(it) }.getOrNull() } ?: return null
         if (current.isSet && !current.fromConfiguration && current.choice == choice) return null
         SetCatalogMirrorDefault(choice, connectionId).execute()
-        return "Catalogs: ${choice.label.lowercase()}."
+        return when (choice) {
+            CatalogMirrorDefaultChoice.ALL -> UiText("ep.support-mirror.sharing.default-all")
+            CatalogMirrorDefaultChoice.MARKED -> UiText("ep.support-mirror.sharing.default-marked")
+            CatalogMirrorDefaultChoice.OFF -> UiText("ep.support-mirror.sharing.default-off")
+        }
     }
 
-    private fun name(connectionId: UUID): String = connections.find(connectionId)?.name ?: "this support connection"
+    private fun name(connectionId: UUID): Any = connections.find(connectionId)?.name ?: UiText("ep.support-mirror.sharing.this-connection")
 }

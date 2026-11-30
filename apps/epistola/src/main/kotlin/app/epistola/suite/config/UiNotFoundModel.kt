@@ -28,7 +28,6 @@ internal fun notFoundPageModel(requestPath: String): Map<String, Any?> {
 
     return buildMap {
         put("contentView", "error/404")
-        put("pageTitle", "Page Not Found - Epistola")
         if (tenant != null) {
             put("tenantId", tenant.id)
             put("tenantName", tenant.name)

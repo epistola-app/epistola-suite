@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.authorities.namespaces-epistola}">Authorities & namespaces - Epistola</title>
     <!--/*
     Settings, Authorities & namespaces (ADR 0034, amendment of 2026-11-03): the authorities this tenant
     is connected to and the namespaces each grants it, for its administrator (INTEGRATIONS_MANAGE).
@@ -10,30 +11,29 @@
     */-->
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Authorities & namespaces',
-            pageDescription='A catalog is named authority/namespace/key. The authority vouches that the namespace belongs to this tenant: Epistola Exchange, or a domain of your organisation.',
+            pageTitle=#{ep.app.exchange.authorities-namespaces},
+            pageDescription=#{ep.app.exchange.catalog-named-authority},
             actions=~{::authorities-actions}
         )}"></div>
 
         <section id="authorities-section" th:fragment="authorities-section"
                  th:attr="hx-swap-oob=${oob} ? 'outerHTML' : null" data-testid="authorities-section">
             <div th:if="${revokeError != null}" class="alert alert-error" role="alert" data-testid="namespace-revoke-error"
-                 th:text="${revokeError}">acme is not removed: the catalog letters is named in it.</div>
+                 th:text="${#text.of(revokeError)}">acme is not removed: the catalog letters is named in it.</div>
 
             <!--/* local: always there, never granted, never leaves the organisation. */-->
             <div class="ep-panel detail-section" data-testid="authority-local">
                 <div class="detail-section-header">
                     <h2>
                         <th:block th:replace="~{epistola-web/icon :: icon(name='house', class='ep-icon')}" />
-                        local
+                        <th:block th:text="#{ep.app.exchange.local}">local</th:block>
                     </h2>
-                    <span class="badge badge-default">Always</span>
+                    <span class="badge badge-default" th:text="#{ep.common.always}">Always</span>
                 </div>
                 <div class="detail-section-body">
                     <p style="margin: 0;">
-                        Every tenant names catalogs under <code>local</code> with any namespace, without a grant:
-                        <code>local/default/letters</code>. Such names stay in this organisation and are never
-                        published to Epistola Exchange.
+                        <th:block th:text="#{ep.app.exchange.every-tenant-names}">Every tenant names catalogs under</th:block> <code th:text="#{ep.app.exchange.local}">local</code> <th:block th:text="#{ep.app.exchange.with-any-namespace}">with any namespace, without a grant:</th:block>
+                        <code th:text="#{ep.app.exchange.local-default-letters}">local/default/letters</code>. <th:block th:text="#{ep.app.exchange.such-names-stay}">Such names stay in this organisation and are never published to Epistola Exchange.</th:block>
                     </p>
                 </div>
             </div>
@@ -43,31 +43,31 @@
                 <div class="detail-section-header">
                     <h2>
                         <th:block th:replace="~{epistola-web/icon :: icon(name='globe', class='ep-icon')}" />
-                        Epistola Exchange
+                        <th:block th:text="#{ep.app.exchange.epistola-exchange}">Epistola Exchange</th:block>
                         <span class="text-muted text-sm" th:text="${authorities.exchangeAuthority}">exchange.epistola.app</span>
                     </h2>
                     <span th:if="${exchange.deploymentEnabled}" th:class="${'badge ' + exchange.status.badgeClass}"
-                          th:text="${exchange.status.label}" data-testid="exchange-status">Connected</span>
+                          th:text="${#labels.of(exchange.status)}" data-testid="exchange-status">Connected</span>
                 </div>
                 <div class="detail-section-body">
                     <p style="margin: 0 0 var(--ep-space-3);" data-testid="exchange-guidance">
                         <span th:if="${exchange.featureEnabled}">
-                            Its namespaces come from the tenant's Exchange connection, managed under
-                            <a th:href="@{/tenants/{tenantId}/exchange(tenantId=${tenantId})}" data-testid="exchange-settings-link">Settings &rarr; Exchange</a>.
+                            <th:block th:text="#{ep.app.exchange.namespaces-managed-under}">Its namespaces come from the tenant's Exchange connection, managed under</th:block>
+                            <a th:href="@{/tenants/{tenantId}/exchange(tenantId=${tenantId})}" data-testid="exchange-settings-link" th:text="#{ep.app.exchange.settings-exchange}">Settings &rarr; Exchange</a>.
                         </span>
                         <span th:if="${exchange.deploymentEnabled and !exchange.featureEnabled}">
-                            Its namespaces come from the tenant's Exchange connection. To connect, turn on catalog publishing under
-                            <a th:href="@{/tenants/{tenantId}/features(tenantId=${tenantId})}">Settings &rarr; Features</a>.
+                            <th:block th:text="#{ep.app.exchange.namespaces-to-connect}">Its namespaces come from the tenant's Exchange connection. To connect, turn on catalog publishing under</th:block>
+                            <a th:href="@{/tenants/{tenantId}/features(tenantId=${tenantId})}" th:text="#{ep.app.exchange.settings-features}">Settings &rarr; Features</a>.
                         </span>
-                        <span th:unless="${exchange.deploymentEnabled}">
+                        <span th:unless="${exchange.deploymentEnabled}" th:text="#{ep.app.exchange.namespaces-come-tenants}">
                             Its namespaces come from the tenant's Exchange connection, and Epistola Exchange is not enabled
                             in this installation.
                         </span>
                     </p>
                     <p th:if="${#lists.isEmpty(authorities.exchangeNamespaces)}" class="text-muted" style="margin: 0;"
-                       data-testid="exchange-namespaces-empty">This tenant holds no namespace on Epistola Exchange.</p>
+                       data-testid="exchange-namespaces-empty" th:text="#{ep.app.exchange.tenant-holds-no}">This tenant holds no namespace on Epistola Exchange.</p>
                     <th:block th:unless="${#lists.isEmpty(authorities.exchangeNamespaces)}">
-                        <th:block th:replace="~{authorities :: namespace-table(grants=${authorities.exchangeNamespaces}, label='Epistola Exchange namespaces')}"></th:block>
+                        <th:block th:replace="~{authorities :: namespace-table(grants=${authorities.exchangeNamespaces}, label=#{ep.app.exchange.epistola-exchange-namespaces})}"></th:block>
                     </th:block>
                 </div>
             </div>
@@ -80,10 +80,10 @@
                         <th:block th:replace="~{epistola-web/icon :: icon(name='building-2', class='ep-icon')}" />
                         <span th:text="${domain.authority}">gemeente-x.nl</span>
                     </h2>
-                    <span class="badge badge-outline" title="The domain has not proven these namespaces yet">Unverified</span>
+                    <span class="badge badge-outline" title="The domain has not proven these namespaces yet" th:title="#{ep.app.exchange.domain-not-proven}" th:text="#{ep.app.exchange.unverified}">Unverified</span>
                 </div>
                 <div class="detail-section-body">
-                    <p class="text-muted text-sm" style="margin: 0 0 var(--ep-space-3);">
+                    <p class="text-muted text-sm" style="margin: 0 0 var(--ep-space-3);" th:text="#{ep.app.exchange.unverified-enough-name}">
                         Unverified: enough to name catalogs, release them and move them within your organisation.
                         Publishing to Epistola Exchange needs a namespace the Exchange grants.
                     </p>
@@ -95,8 +95,8 @@
                 <div class="empty-state-icon">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='building-2', class='ep-icon ep-icon-xl')}" />
                 </div>
-                <div class="empty-state-title">No domains yet</div>
-                <div class="empty-state-description">
+                <div class="empty-state-title" th:text="#{ep.app.exchange.no-domains-yet}">No domains yet</div>
+                <div class="empty-state-description" th:text="#{ep.app.exchange.name-catalogs-under}">
                     Name catalogs under your organisation's own domain, such as gemeente-x.nl, by adding a namespace under it.
                 </div>
                 <button type="button" class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
@@ -104,7 +104,7 @@
                         hx-target="#dialog-mount" hx-swap="innerHTML"
                         data-testid="namespace-grant-open-empty">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                    Add a namespace
+                    <th:block th:text="#{ep.app.exchange.add-a-namespace}">Add a namespace</th:block>
                 </button>
             </div>
         </section>
@@ -122,7 +122,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML"
                 data-testid="namespace-grant-open">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            Add a namespace
+            <th:block th:text="#{ep.app.exchange.add-a-namespace}">Add a namespace</th:block>
         </button>
     </th:block>
 
@@ -137,9 +137,9 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>Namespace</th>
-                    <th>Held through</th>
-                    <th>Since</th>
+                    <th th:text="#{ep.app.exchange.namespace}">Namespace</th>
+                    <th th:text="#{ep.app.exchange.held-through}">Held through</th>
+                    <th th:text="#{ep.app.exchange.since}">Since</th>
                     <th></th>
                 </tr>
             </thead>
@@ -147,7 +147,7 @@
                 <tr th:each="grant : ${grants}" data-testid="namespace-row"
                     th:attr="data-namespace=${grant.authority + '/' + grant.namespace}">
                     <td th:title="${grant.authority + '/' + grant.namespace}"><strong th:text="${grant.namespace}">acme</strong></td>
-                    <td th:text="${grant.grantedThrough.label}">Administrator</td>
+                    <td th:text="${#labels.of(grant.grantedThrough)}">Administrator</td>
                     <td>
                         <span th:text="${#temporals.format(grant.grantedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${grant.grantedAt}">2026-10-22 10:00</span>
                         <span th:if="${grant.grantedByName != null}" class="text-muted text-sm" th:text="'by ' + ${grant.grantedByName}">by Local Admin</span>
@@ -160,8 +160,8 @@
                             <input type="hidden" name="authority" th:value="${grant.authority}">
                             <input type="hidden" name="namespace" th:value="${grant.namespace}">
                             <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="namespace-revoke"
-                                    data-confirm-submit data-confirm-submit-title="Remove namespace" data-confirm-submit-label="Remove"
-                                    th:attr="data-confirm-submit-message='Remove ' + ${grant.namespace} + ' (' + ${grant.authority} + ')? This tenant can no longer name new catalogs in it or release them. A namespace its catalogs are named in is not removed.'">Remove</button>
+                                    data-confirm-submit data-confirm-submit-title="Remove namespace" th:data-confirm-submit-title="#{ep.app.exchange.remove-namespace}" data-confirm-submit-label="Remove" th:data-confirm-submit-label="#{ep.common.remove}"
+                                    th:attr="data-confirm-submit-message=#{ep.app.exchange.remove-tenant-no(${grant.namespace},${grant.authority})}" th:text="#{ep.common.remove}">Remove</button>
                         </form>
                     </td>
                 </tr>
@@ -173,7 +173,7 @@
     <th:block th:fragment="grant-dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='grant-namespace-dialog',
-            title='Add a namespace',
+            title=#{ep.app.exchange.add-a-namespace},
             closeUrl=@{/tenants/{tenantId}/authorities(tenantId=${tenantId})},
             content=~{authorities :: grant-form})}"></div>
     </th:block>
@@ -185,30 +185,30 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='grant-namespace-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('authority')} ? 'error' : ''">
-                <label class="ep-label" for="grantAuthority">Domain</label>
+                <label class="ep-label" for="grantAuthority" th:text="#{ep.app.exchange.domain}">Domain</label>
                 <input type="text" id="grantAuthority" name="authority" class="ep-input" required maxlength="253"
-                       placeholder="gemeente-x.nl" list="grant-authority-domains" autocomplete="off"
+                       placeholder="gemeente-x.nl" th:placeholder="#{ep.app.exchange.gemeente-x-nl}" list="grant-authority-domains" autocomplete="off"
                        data-testid="namespace-grant-authority"
                        th:value="${formData?.get('authority') ?: (#lists.size(domainNames) == 1 ? domainNames[0] : null)}">
                 <datalist id="grant-authority-domains">
                     <option th:each="domain : ${domainNames}" th:value="${domain}"></option>
                 </datalist>
-                <span class="form-hint">Your organisation's domain, which vouches that the namespace is yours. Namespaces on Epistola Exchange come from the Exchange connection instead.</span>
-                <span class="form-error" th:if="${errors?.containsKey('authority')}" th:text="${errors.authority}"></span>
+                <span class="form-hint" th:text="#{ep.app.exchange.organisations-domain-which}">Your organisation's domain, which vouches that the namespace is yours. Namespaces on Epistola Exchange come from the Exchange connection instead.</span>
+                <span class="form-error" th:if="${errors?.containsKey('authority')}" th:text="${#text.of(errors.authority)}"></span>
             </div>
             <div class="form-group" th:classappend="${errors?.containsKey('namespace')} ? 'error' : ''">
-                <label class="ep-label" for="grantNamespace">Namespace</label>
+                <label class="ep-label" for="grantNamespace" th:text="#{ep.app.exchange.namespace}">Namespace</label>
                 <input type="text" id="grantNamespace" name="namespace" class="ep-input" required
                        pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$" minlength="3" maxlength="63"
-                       placeholder="acme" data-testid="namespace-grant-namespace"
+                       placeholder="acme" th:placeholder="#{ep.app.exchange.acme}" data-testid="namespace-grant-namespace"
                        th:value="${formData?.get('namespace')}">
-                <span class="form-hint">The middle part of a catalog's name: <code>acme</code> in <code>gemeente-x.nl/acme/letters</code>. 3-63 characters, lowercase letters, numbers and single hyphens, starting with a letter.</span>
-                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${errors.namespace}"></span>
+                <span class="form-hint"><th:block th:text="#{ep.app.exchange.middle-part}">The middle part of a catalog's name:</th:block> <code th:text="#{ep.app.exchange.acme}">acme</code> <th:block th:text="#{ep.app.exchange.middle-in}">in</th:block> <code th:text="#{ep.app.exchange.gemeente-nl-acme}">gemeente-x.nl/acme/letters</code>. <th:block th:text="#{ep.app.exchange.middle-rules}">3-63 characters, lowercase letters, numbers and single hyphens, starting with a letter.</th:block></span>
+                <span class="form-error" th:if="${errors?.containsKey('namespace')}" th:text="${#text.of(errors.namespace)}"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="grant-namespace-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="namespace-grant-submit">Add</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="grant-namespace-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="namespace-grant-submit" th:text="#{ep.common.add}">Add</button>
         </div>
     </form>
 </body>

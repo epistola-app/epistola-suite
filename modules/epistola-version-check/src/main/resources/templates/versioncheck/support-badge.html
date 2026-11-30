@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!-- The support badge, inside the footer bar on every authenticated page (FooterStatusContributor).
          Always shown; no setting hides it. The link goes to epistola.app: the installation page, or an
@@ -22,7 +22,7 @@
                 <th:block th:unless="${badge.kind.name() == 'NOT_REGISTERED'}"><th:block th:replace="~{epistola-web/icon :: icon(name='shield-question', class='ep-icon ep-icon-sm')}" /></th:block>
             </th:block>
         </th:block>
-        <span th:text="${badge.text}">Support could not be checked</span>
+        <span th:text="${#text.of(badge.text)}">Support could not be checked</span>
     </a>
 </body>
 </html>

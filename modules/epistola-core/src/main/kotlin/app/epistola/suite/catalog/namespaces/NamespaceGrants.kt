@@ -8,6 +8,7 @@ import app.epistola.catalog.protocol.CatalogNamespaces
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.UserKey
+import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.time.EpistolaClock
 import org.jdbi.v3.core.Handle
 import org.springframework.stereotype.Component
@@ -61,6 +62,7 @@ object LocalAuthority {
 }
 
 /** How a tenant came to hold a namespace (`namespace_grant_sources`). */
+@ShownOnScreen
 enum class NamespaceGrantSource(val label: String) {
     /** The tenant's Epistola Exchange connection grants it. */
     EXCHANGE_CONNECTION("Exchange connection"),

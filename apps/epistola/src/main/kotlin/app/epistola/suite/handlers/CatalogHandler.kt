@@ -15,6 +15,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogPage
 import app.epistola.suite.handlers.CatalogViews.deployments
 import app.epistola.suite.handlers.CatalogViews.draftBar
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
@@ -43,7 +44,6 @@ class CatalogHandler {
         val tenantKey = request.tenantId().key
         requirePermission(tenantKey, Permission.CATALOG_VIEW)
         return ServerResponse.ok().page("catalogs/graph") {
-            "pageTitle" to "Catalog dependencies - Epistola"
             "activeNavSection" to "catalogs"
             "tenantId" to tenantKey
             "graph" to catalogGraph(tenantKey, focus = null)
@@ -148,7 +148,7 @@ class CatalogHandler {
      * names an open draft, such as discarding one that alone holds the tenant's default theme, else
      * the catalog page.
      */
-    fun browseWithError(request: ServerRequest, segment: CatalogSegment, message: String): ServerResponse {
+    fun browseWithError(request: ServerRequest, segment: CatalogSegment, message: UiText): ServerResponse {
         val tenantId = request.tenantId()
         val bar = draftBar(tenantId, segment)
         return if (bar.chosen != null) {
@@ -160,7 +160,7 @@ class CatalogHandler {
 
     private fun browse(
         request: ServerRequest,
-        error: String?,
+        error: UiText?,
         deployRefusal: DeployRefusalView? = null,
     ): ServerResponse {
         val tenantId = request.tenantId()
@@ -215,7 +215,7 @@ class CatalogHandler {
         val lastUsedAt: java.time.OffsetDateTime? = null,
     ) {
         /** How much it is used, as people read it. */
-        val usage: String get() = DeploymentUsageText.of(documentsRequested, lastUsedAt)
+        val usage: UiText get() = DeploymentUsageText.of(documentsRequested, lastUsedAt)
     }
 
     /** One release as the catalog page shows it: the release, and what may be done with it. */

@@ -33,7 +33,7 @@ function initFabs(root) {
   for (const marker of matchAll(root, '[data-support-request-fab]')) {
     if (marker.dataset.supportRequestFabWired) continue;
     marker.dataset.supportRequestFabWired = 'true';
-    initSupportRequestFab(marker.dataset.tenantId);
+    initSupportRequestFab(marker.dataset.tenantId, marker.dataset.label);
   }
 }
 

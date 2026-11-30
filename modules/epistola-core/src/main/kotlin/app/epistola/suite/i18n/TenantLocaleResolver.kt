@@ -41,7 +41,10 @@ import java.util.Locale
 class TenantLocaleResolver(
     private val properties: LocaleProperties,
 ) {
-    fun resolve(tenant: Tenant): String = tenant.defaultLocale ?: properties.defaultLocale
+    fun resolve(tenant: Tenant): String = resolve(tenant.defaultLocale)
+
+    /** The tenant's override [tenantDefault], else the installation default: for a caller that read only that column. */
+    fun resolve(tenantDefault: String?): String = tenantDefault ?: properties.defaultLocale
 
     fun resolve(tenantId: TenantKey): String = GetTenant(tenantId).query()?.defaultLocale ?: properties.defaultLocale
 

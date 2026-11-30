@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--/*
     Where an application's interactive generation forms may return to (ApplicationHandler):
@@ -12,7 +12,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='return-urls-dialog',
-            title='Form return addresses',
+            title=#{ep.app.applications.form-return-addresses},
             closeUrl=@{/tenants/{t}/applications/{a}(t=${tenantId},a=${app.id})},
             content=~{::return-urls-form})}"></div>
     </th:block>
@@ -24,24 +24,22 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='return-urls-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group" th:classappend="${errors?.containsKey('urls')} ? 'error' : ''">
-                <label class="ep-label" for="return-urls">Addresses, one per line</label>
+                <label class="ep-label" for="return-urls" th:text="#{ep.app.applications.addresses-one-per-line}">Addresses, one per line</label>
                 <textarea id="return-urls" name="urls" class="ep-textarea" rows="6" maxlength="10020"
                           spellcheck="false" style="font-family: var(--ep-font-mono);"
-                          placeholder="https://cases.example.org/zaken"
+                          placeholder="https://cases.example.org/zaken" th:placeholder="#{ep.app.applications.https-cases-example}"
                           data-testid="return-urls-input"
                           th:text="${formData != null ? formData.urls : #strings.listJoin(app.allowedReturnUrls, '&#10;')}"></textarea>
                 <span class="form-hint">
-                    A form may send the person to a URL that starts with one of these: the same scheme, host
-                    and port, and a path under the one given. <code>https://cases.example.org</code> allows
-                    every page there; <code>https://cases.example.org/zaken</code> only pages under
-                    <code>/zaken</code>. No query or fragment. At most 20.
+                    <th:block th:text="#{ep.app.applications.form-send-person}">A form may send the person to a URL that starts with one of these: the same scheme, host and port, and a path under the one given.</th:block> <code th:text="#{ep.app.applications.https-cases-example-org}">https://cases.example.org</code> <th:block th:text="#{ep.app.applications.allows-page-there}">allows every page there;</th:block> <code th:text="#{ep.app.applications.https-cases-example}">https://cases.example.org/zaken</code> <th:block th:text="#{ep.app.applications.only-pages-under}">only pages under</th:block>
+                    <code th:text="#{ep.app.applications.zaken}">/zaken</code><th:block th:text="#{ep.app.applications.no-query-fragment}">. No query or fragment. At most 20.</th:block>
                 </span>
-                <span class="form-error" th:if="${errors?.containsKey('urls')}" th:text="${errors.urls}" data-testid="return-urls-error-text"></span>
+                <span class="form-error" th:if="${errors?.containsKey('urls')}" th:text="${#text.of(errors.urls)}" data-testid="return-urls-error-text"></span>
             </div>
         </div>
         <div class="ep-dialog-footer">
-            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="return-urls-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="return-urls-save">Save</button>
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="return-urls-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="return-urls-save" th:text="#{ep.common.save}">Save</button>
         </div>
     </form>
 </body>

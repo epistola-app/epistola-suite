@@ -46,7 +46,7 @@ class SupportBadgeResolverTest {
     fun `a supported installation names its party and end date and links its page with the version`() {
         val badge = resolve()
         assertThat(badge.kind).isEqualTo(Kind.SUPPORTED)
-        assertThat(badge.text).isEqualTo("Supported by Acme Hosting until 31 Dec 2027")
+        assertThat(badge.text.english()).isEqualTo("Supported by Acme Hosting until 31 Dec 2027")
         assertThat(badge.href).isEqualTo("$page?version=1.4.0")
         assertThat(badge.tone).isEqualTo(SupportBadge.Tone.OK)
     }
@@ -62,17 +62,17 @@ class SupportBadgeResolverTest {
     fun `a version below the installation's policy is called out`() {
         val badge = resolve(result = supported.copy(minVersion = "1.5.0"))
         assertThat(badge.kind).isEqualTo(Kind.VERSION_UNSUPPORTED)
-        assertThat(badge.text).isEqualTo("Supported by Acme Hosting, but version 1.4.0 is out of support")
+        assertThat(badge.text.english()).isEqualTo("Supported by Acme Hosting, but version 1.4.0 is out of support")
         assertThat(badge.tone).isEqualTo(SupportBadge.Tone.WARNING)
     }
 
     @Test
     fun `ended, revoked and unregistered installations link their page`() {
         assertThat(resolve(result = supported.copy(status = "expired")).kind).isEqualTo(Kind.ENDED)
-        assertThat(resolve(result = supported.copy(status = "revoked")).text).isEqualTo("Not supported")
+        assertThat(resolve(result = supported.copy(status = "revoked")).text.english()).isEqualTo("Not supported")
         val unregistered = resolve(result = InstallationCheckResult(registered = false))
         assertThat(unregistered.kind).isEqualTo(Kind.NOT_REGISTERED)
-        assertThat(unregistered.text).isEqualTo("Not registered with Epistola")
+        assertThat(unregistered.text.english()).isEqualTo("Not registered with Epistola")
         assertThat(unregistered.href).startsWith(page)
     }
 
@@ -86,7 +86,7 @@ class SupportBadgeResolverTest {
     fun `not sharing the id says so, links an explanation and sends nothing`() {
         val badge = resolve(sharesId = false)
         assertThat(badge.kind).isEqualTo(Kind.NOT_VERIFIABLE)
-        assertThat(badge.text).isEqualTo("Support cannot be verified")
+        assertThat(badge.text.english()).isEqualTo("Support cannot be verified")
         assertThat(badge.href).isEqualTo("https://epistola.app/help/support-not-verifiable")
     }
 
@@ -98,7 +98,7 @@ class SupportBadgeResolverTest {
             resolve(result = supported.copy(status = null)),
         )) {
             assertThat(badge.kind).isEqualTo(Kind.CHECK_UNAVAILABLE)
-            assertThat(badge.text).isEqualTo("Support could not be checked")
+            assertThat(badge.text.english()).isEqualTo("Support could not be checked")
             assertThat(badge.href).isEqualTo("https://epistola.app/help/support-check-unavailable")
         }
         assertThat(resolve(lastSuccessAt = now.minus(Duration.ofDays(2))).kind).isEqualTo(Kind.SUPPORTED)

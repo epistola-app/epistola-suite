@@ -9,6 +9,7 @@ import app.epistola.suite.catalog.bindCatalog
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.mediator.query
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Component
  * Why a catalog cannot be changed here (ADR 0032, sections 2 and 3): [label] is the short form a badge
  * or a bar shows, [explanation] the sentence a refusal or a note gives.
  */
+@ShownOnScreen
 enum class CatalogReadOnlyReason(val label: String, val explanation: String) {
     /** The installation is run-only: `epistola.catalog.editing.enabled` is off. */
     EDITING_DISABLED("This installation only runs releases", "Catalogs are not changed in this installation: it only receives and runs releases."),

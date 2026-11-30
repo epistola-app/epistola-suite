@@ -141,8 +141,10 @@
     // The template's revision as last read or saved here. Every save names it, so a save over
     // someone else's is refused (412) instead of replacing their work; every answer moves it on.
     let revision = container.dataset.revision ? Number(container.dataset.revision) : null;
-    const STALE =
-      'Someone else saved this data contract after you opened it. Reload the page to see their version.';
+    const STALE = window.epistolaText(
+      'contract-stale',
+      'Someone else saved this data contract after you opened it. Reload the page to see their version.',
+    );
     const track = (result) => {
       if (result && typeof result.revision === 'number') revision = result.revision;
     };

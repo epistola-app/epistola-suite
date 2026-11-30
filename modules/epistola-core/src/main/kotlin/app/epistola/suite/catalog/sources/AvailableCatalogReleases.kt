@@ -25,6 +25,7 @@ import app.epistola.suite.common.PageRequest
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.mediator.Query
@@ -78,6 +79,7 @@ data class AvailableRelease(
     val dependencies: List<AvailableReleaseDependency>,
 )
 
+@ShownOnScreen
 enum class ResourceChangeKind { ADDED, MODIFIED, REMOVED }
 
 /** A resource an available release changed, by `type` and `key`, and its name there. */

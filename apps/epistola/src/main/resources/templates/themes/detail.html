@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.themes.epistola(${theme.name})}">… - Epistola</title>
     <th:block th:fragment="content">
         <link rel="stylesheet" th:href="@{/editor/theme-editor.css}">
 
@@ -12,16 +13,16 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${theme.name},
             backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/themes(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel='Themes',
+            backLinkLabel=#{ep.app.themes.themes-text},
             actions=~{::theme-detail-actions}
         )}"></div>
 
         <div class="ep-panel detail-section theme-settings-panel">
             <div class="detail-section-header">
                 <div>
-                    <h2>Theme configuration</h2>
+                    <h2 th:text="#{ep.app.themes.theme-configuration}">Theme configuration</h2>
                     <span class="theme-panel-subtitle">
-                        Last modified <span th:text="${#temporals.format(theme.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${theme.updatedAt}"></span>
+                        <th:block th:text="#{ep.app.themes.last-modified}">Last modified</th:block> <span th:text="${#temporals.format(theme.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${theme.updatedAt}"></span>
                     </span>
                 </div>
                 <!--/* No catalog badge: the bar above names it, links to it and says where it
@@ -53,7 +54,7 @@
         <button type="button" class="ep-btn ep-btn-outline"
                 data-testid="theme-usage-open-action"
                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},themeId=${theme.id})}"
-                hx-target="#dialog-mount" hx-swap="innerHTML">
+                hx-target="#dialog-mount" hx-swap="innerHTML" th:text="#{ep.app.themes.view-usage}">
             View usage
         </button>
         <th:block th:replace="~{fragments/refactoring :: actions('theme', ${catalogSegment}, ${theme.id})}" />
@@ -67,9 +68,9 @@
             <div th:replace="~{epistola-web/form-error :: form-error(id='delete-theme-error')}"></div>
             <button type="button" class="ep-btn ep-btn-destructive" data-testid="delete-action"
                     data-confirm-submit="delete-theme-form"
-                    data-confirm-submit-message="Are you sure you want to delete this theme? Templates using this theme will fall back to their own styles."
-                    data-confirm-submit-title="Delete theme"
-                    data-confirm-submit-label="Delete">Delete theme</button>
+                    data-confirm-submit-message="Are you sure you want to delete this theme? Templates using this theme will fall back to their own styles." th:data-confirm-submit-message="#{ep.app.themes.sure-want-delete}"
+                    data-confirm-submit-title="Delete theme" th:data-confirm-submit-title="#{ep.app.themes.delete-theme}"
+                    data-confirm-submit-label="Delete" th:data-confirm-submit-label="#{ep.common.delete}" th:text="#{ep.app.themes.delete-theme}">Delete theme</button>
         </form>
     </th:block>
 

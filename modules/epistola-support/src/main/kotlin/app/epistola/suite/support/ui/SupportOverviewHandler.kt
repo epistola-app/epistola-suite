@@ -24,14 +24,16 @@ import org.springframework.web.servlet.function.ServerResponse
  * state only; the page never calls the support service.
  */
 @Component
-class SupportOverviewHandler(private val references: TenantReferences, private val sharing: SupportSharingHandler) {
+class SupportOverviewHandler(
+    private val references: TenantReferences,
+    private val sharing: SupportSharingHandler,
+) {
     fun overview(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val summary = GetTenantSupportSummary(tenantId.key).query()
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
 
         return ServerResponse.ok().page("support/overview") {
-            "pageTitle" to "Support - Epistola"
             "tenant" to tenant
             "tenantId" to tenantId.key
             "summary" to summary

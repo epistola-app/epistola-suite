@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <th:block th:fragment="confirm-dialog">
         <dialog id="confirm-dialog" class="ep-dialog">
             <div class="ep-dialog-header">
-                <h3 id="confirm-dialog-title">Confirm</h3>
+                <h3 id="confirm-dialog-title" th:text="#{ep.common.confirm}">Confirm</h3>
             </div>
             <div class="ep-dialog-body">
                 <p id="confirm-dialog-message"></p>

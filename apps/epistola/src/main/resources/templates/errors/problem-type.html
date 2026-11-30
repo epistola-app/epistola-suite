@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -95,32 +95,32 @@
 <body>
 <main>
     <article class="card">
-        <div class="eyebrow">Epistola problem type</div>
+        <div class="eyebrow" th:text="#{ep.app.errors.epistola-problem-type}">Epistola problem type</div>
         <h1 th:text="${problemType.title}">Problem title</h1>
         <p th:text="${problemType.description}">Problem description.</p>
 
         <dl>
-            <dt>Type URI</dt>
+            <dt th:text="#{ep.app.errors.type-uri}">Type URI</dt>
             <dd><code th:text="${problemType.type}">https://epistola.app/errors/example</code></dd>
-            <dt>HTTP status</dt>
+            <dt th:text="#{ep.app.errors.http-status}">HTTP status</dt>
             <dd><code th:text="${problemType.status.value()}">400</code></dd>
-            <dt>Machine code</dt>
+            <dt th:text="#{ep.app.errors.machine-code}">Machine code</dt>
             <dd><code th:text="${problemType.code}">EXAMPLE</code></dd>
         </dl>
 
         <section th:if="${!problemType.extensionFields.isEmpty()}">
-            <h2>Extension members</h2>
+            <h2 th:text="#{ep.app.errors.extension-members}">Extension members</h2>
             <ul class="extensions">
                 <li th:each="field : ${problemType.extensionFields}"><code th:text="${field}">code</code></li>
             </ul>
         </section>
 
         <section>
-            <h2>Example</h2>
+            <h2 th:text="#{ep.app.errors.example}">Example</h2>
             <pre th:text="${exampleJson}">{}</pre>
         </section>
 
-        <p><a href="/api-docs">View the full API reference</a></p>
+        <p><a href="/api-docs" th:text="#{ep.app.errors.view-full-api}">View the full API reference</a></p>
     </article>
 </main>
 </body>

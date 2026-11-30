@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.operations.environments-page-title}">Environments - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Environments',
-            searchPlaceholder='Search environments...',
+            pageTitle=#{ep.app.operations.environments},
+            searchPlaceholder=#{ep.app.operations.search-environments},
             searchUrl=@{/tenants/{tenantId}/environments/search(tenantId=${tenantId})},
             searchTargetId='environment-rows',
             searchableTotal=${#lists.size(environments)},
@@ -25,15 +26,15 @@
                 <div class="empty-state-icon">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='globe', class='ep-icon ep-icon-xl')}" />
                 </div>
-                <div class="empty-state-title">No environments yet</div>
-                <div class="empty-state-description">Create environments to control which catalog release each one serves.</div>
+                <div class="empty-state-title" th:text="#{ep.app.operations.no-environments-yet}">No environments yet</div>
+                <div class="empty-state-description" th:text="#{ep.app.operations.create-environments-control}">Create environments to control which catalog release each one serves.</div>
                 <button th:if="${auth.has('TENANT_SETTINGS')}" type="button"
                         class="ep-btn ep-btn-primary" style="margin-top: var(--ep-space-4);"
                         th:hx-get="@{/tenants/{tenantId}/environments/new(tenantId=${tenantId})}"
                         hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                         data-testid="environment-create-open">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                    New environment
+                    <th:block th:text="#{ep.app.operations.new-environment}">New environment</th:block>
                 </button>
             </div>
 
@@ -43,7 +44,7 @@
                  fire htmx:targetError on an empty list (CR5). The thead is gated
                  so an empty list carries no visible header and no stray table row. -->
             <div th:style="${#lists.isEmpty(environments)} ? 'display:none' : null"
-                 class="ep-table-scroll" role="region" aria-label="Environments table" tabindex="0"
+                 class="ep-table-scroll" role="region" aria-label="Environments table" th:aria-label="#{ep.app.operations.environments-table}" tabindex="0"
                  data-testid="fixed-table-scroll">
             <table class="ep-table ep-table-fixed">
                 <colgroup>
@@ -56,9 +57,9 @@
                 </colgroup>
                 <thead th:if="${!#lists.isEmpty(environments)}">
                     <tr>
-                        <th>Name</th>
-                        <th>ID</th>
-                        <th>Created</th>
+                        <th th:text="#{ep.common.name}">Name</th>
+                        <th th:text="#{ep.app.operations.id}">ID</th>
+                        <th th:text="#{ep.common.created}">Created</th>
                         <th th:if="${auth.has('TENANT_SETTINGS')}"></th>
                     </tr>
                 </thead>
@@ -69,7 +70,7 @@
                                otherwise be left looking at an empty table that says nothing. */-->
                         <tr th:if="${#lists.isEmpty(environments) and !#strings.isEmpty(searchTerm)}">
                             <td colspan="4" class="text-muted" style="text-align: center; padding: var(--ep-space-6);"
-                                th:text="'No environments match your search.'"></td>
+                                th:text="#{ep.app.operations.no-environment-matches}"></td>
                         </tr>
                         <tr th:each="env : ${environments}">
                             <td style="font-weight: 500;" th:title="${env.name}">
@@ -81,9 +82,9 @@
                             <td class="actions" th:if="${auth.has('TENANT_SETTINGS')}">
                                 <button type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"
-                                        data-confirm-title="Delete environment"
-                                        th:attr="data-confirm-message='Delete environment &quot;' + ${env.name} + '&quot;? An environment that still serves a catalog release cannot be deleted; undeploy its catalogs first.',data-confirm-url=@{/tenants/{tenantId}/environments/{environmentId}/delete(tenantId=${tenantId},environmentId=${env.id})}"
-                                        data-confirm-target="#environment-list" data-confirm-swap="outerHTML">Delete</button>
+                                        data-confirm-title="Delete environment" th:data-confirm-title="#{ep.app.operations.delete-environment}"
+                                        th:attr="data-confirm-message=#{ep.app.operations.delete-environment-confirm(${env.name})},data-confirm-url=@{/tenants/{tenantId}/environments/{environmentId}/delete(tenantId=${tenantId},environmentId=${env.id})}"
+                                        data-confirm-target="#environment-list" data-confirm-swap="outerHTML" th:text="#{ep.common.delete}">Delete</button>
                             </td>
                         </tr>
                     </th:block>
@@ -115,7 +116,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="environment-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New environment
+            <th:block th:text="#{ep.app.operations.new-environment}">New environment</th:block>
         </button>
     </th:block>
 

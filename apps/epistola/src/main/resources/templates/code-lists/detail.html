@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.codelists.code-list(${codeList.displayName})}">… - Code list</title>
     <th:block th:fragment="content">
         <th:block th:fragment="page-content">
 
@@ -12,7 +13,7 @@
             <div th:replace="~{epistola-web/page-header :: page-header(
                 pageTitle=${codeList.displayName},
                 backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/code-lists(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-                backLinkLabel='Code lists',
+                backLinkLabel=#{ep.app.codelists.code-lists},
                 pageDescription=${codeList.description},
                 actions=~{::code-list-detail-actions}
             )}"></div>
@@ -25,30 +26,30 @@
             </div>
 
             <div th:if="${error != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);">
-                <span th:text="${error}"></span>
+                <span th:text="${#text.of(error)}"></span>
             </div>
 
             <div th:if="${codeList.lastRefreshedAt != null}" class="text-xs text-muted" style="margin-bottom: var(--ep-space-3);">
-                Last refreshed
+                <th:block th:text="#{ep.app.codelists.last-refreshed}">Last refreshed</th:block>
                 <span th:text="${#temporals.format(codeList.lastRefreshedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${codeList.lastRefreshedAt}"></span>
                 <th:block th:if="${codeList.lastRefreshError != null}">
-                    &mdash; last attempt failed: <span th:text="${codeList.lastRefreshError}"></span>
+                    <th:block th:text="#{ep.app.codelists.last-attempt-failed}">&mdash; last attempt failed:</th:block> <span th:text="${codeList.lastRefreshError}"></span>
                 </th:block>
             </div>
 
             <div style="margin: var(--ep-space-3) 0;">
                 <a th:href="@{/tenants/{tenantId}/catalogs/{c}/code-lists/{s}(tenantId=${tenantId},c=${catalogSegment ?: codeList.catalogKey},s=${codeList.slug},show=${includeHidden ? 'visible' : 'all'})}"
                    class="btn btn-sm btn-outline"
-                   th:text="${includeHidden ? 'Hide hidden entries' : 'Show hidden entries'}"></a>
+                   th:text="${includeHidden} ? #{ep.app.codelists.hide-hidden-entries} : #{ep.app.codelists.show-hidden-entries}"></a>
             </div>
 
             <table class="ep-table">
                 <thead>
                     <tr>
-                        <th>Code</th>
-                        <th>Label</th>
-                        <th>Sort order</th>
-                        <th>Hidden</th>
+                        <th th:text="#{ep.app.codelists.code}">Code</th>
+                        <th th:text="#{ep.common.label}">Label</th>
+                        <th th:text="#{ep.app.codelists.sort-order}">Sort order</th>
+                        <th th:text="#{ep.app.codelists.hidden}">Hidden</th>
                     </tr>
                 </thead>
                 <tbody id="entries-tbody">
@@ -66,9 +67,9 @@
                                       th:hx-target="'#entry-row-' + ${entry.code}"
                                       hx-swap="outerHTML">
                                     <button type="submit" class="btn btn-sm btn-ghost"
-                                            th:text="${entry.hidden ? 'Unhide' : 'Hide'}"></button>
+                                            th:text="${entry.hidden} ? #{ep.app.codelists.unhide} : #{ep.app.codelists.hide}"></button>
                                 </form>
-                                <span th:if="${!editable and entry.hidden}" class="badge badge-muted">hidden</span>
+                                <span th:if="${!editable and entry.hidden}" class="badge badge-muted" th:text="#{ep.app.codelists.hidden-text}">hidden</span>
                             </td>
                         </tr>
                     </th:block>
@@ -76,13 +77,13 @@
             </table>
 
             <div th:if="${#lists.isEmpty(entries)}" class="empty-state">
-                <div class="empty-state-title">No entries yet</div>
+                <div class="empty-state-title" th:text="#{ep.app.codelists.no-entries-yet}">No entries yet</div>
                 <div class="empty-state-description">
                     <th:block th:if="${codeList.sourceType.name() == 'URL'}">
-                        Click "Refresh from source" to fetch entries from
+                        <th:block th:text="#{ep.app.codelists.click-refresh}">Click "Refresh from source" to fetch entries from</th:block>
                         <code th:text="${codeList.sourceUrl}"></code>.
                     </th:block>
-                    <th:block th:if="${codeList.sourceType.name() != 'URL'}">
+                    <th:block th:if="${codeList.sourceType.name() != 'URL'}" th:text="#{ep.app.codelists.code-list-empty}">
                         This code list is empty.
                     </th:block>
                 </div>
@@ -98,14 +99,14 @@
               method="post" style="display: inline;">
             <button type="submit" class="ep-btn ep-btn-outline">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='refresh-cw', class='ep-icon ep-icon-sm')}" />
-                Refresh from source
+                <th:block th:text="#{ep.app.codelists.refresh-from-source}">Refresh from source</th:block>
             </button>
         </form>
         <button th:if="${editable}" type="button"
                 class="ep-btn ep-btn-outline ep-btn-destructive"
-                data-confirm-title="Delete code list"
+                data-confirm-title="Delete code list" th:data-confirm-title="#{ep.app.codelists.delete-code-list}"
                 data-confirm-target="#main-content"
-                th:attr="data-confirm-message='Delete code list &quot;' + ${codeList.displayName} + '&quot;? Bound attributes must be unbound first.',data-confirm-url=@{/tenants/{tenantId}/catalogs/{c}/code-lists/{s}/delete(tenantId=${tenantId},c=${catalogSegment ?: codeList.catalogKey},s=${codeList.slug})}">
+                th:attr="data-confirm-message=#{ep.app.codelists.delete-code-list-bound(${codeList.displayName})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{c}/code-lists/{s}/delete(tenantId=${tenantId},c=${catalogSegment ?: codeList.catalogKey},s=${codeList.slug})}" th:text="#{ep.common.delete}">
             Delete
         </button>
     </th:block>

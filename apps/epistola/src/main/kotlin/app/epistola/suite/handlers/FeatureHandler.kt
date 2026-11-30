@@ -7,6 +7,7 @@ package app.epistola.suite.handlers
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.features.queries.GetFeatureToggles
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
@@ -27,15 +28,14 @@ class FeatureHandler {
             val md = KnownFeatures.metadataFor(key)
             mapOf(
                 "key" to key.value,
-                "title" to (md?.title ?: key.value),
+                "title" to (md?.let { UiText.orDefault(it.titleKey, it.title) } ?: UiText.verbatim(key.value)),
                 "enabled" to enabled,
-                "description" to (md?.description ?: ""),
+                "description" to md?.let { UiText.orDefault(it.descriptionKey, it.description) },
                 "stage" to (md?.stage ?: KnownFeatures.FeatureStage.STABLE),
             )
         }
 
         return ServerResponse.ok().page("features") {
-            "pageTitle" to "Feature toggles - Epistola"
             "tenantId" to tenantId.key
             "activeNavSection" to "features"
             "features" to features

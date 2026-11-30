@@ -16,6 +16,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveAvailableFeatures
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.nav.NavModel
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -69,14 +70,14 @@ class WorkspaceBuilder {
         if (bar != null) {
             val quality = ResolveAvailableFeatures(tenantKey).query()[KnownFeatures.QUALITY] == true
             val scope = scope(bar, model["workspaceVersion"] as? String, path, { auth.has(it) }, quality)
-            remember(request, tenantKey, BackLink(path + (request.queryString?.let { "?$it" } ?: ""), backLabel(scope)))
+            remember(request, tenantKey, BackTarget(path + (request.queryString?.let { "?$it" } ?: ""), scope.name, bar.draftTitle.takeIf { scope.sideWork }))
             return Workspace(tenantKey, tenantName, catalogs, recent, scope, back = null, section = null)
         }
         // The active nav item names the page; a page no item leads to (Help) names itself.
-        val section = nav.groups.flatMap { it.items }.firstOrNull { it.active }?.label
-            ?: model["workspaceSection"] as? String
+        val section = nav.groups.flatMap { it.items }.firstOrNull { it.active }?.label?.let { UiText.verbatim(it) }
+            ?: model["workspaceSection"] as? UiText
         val atHome = path.trimEnd('/') == "/tenants/${tenantKey.value}"
-        return Workspace(tenantKey, tenantName, catalogs, recent, catalog = null, back = recall(request, tenantKey), section = section, atHome = atHome)
+        return Workspace(tenantKey, tenantName, catalogs, recent, catalog = null, back = recall(request, tenantKey)?.let { BackLink(it.href, backLabel(it.catalogName, it.versionLabel)) }, section = section, atHome = atHome)
     }
 
     companion object {
@@ -84,7 +85,7 @@ class WorkspaceBuilder {
         fun catalogLink(tenantKey: TenantKey, catalog: Catalog, editability: CatalogEditabilities, current: Boolean): CatalogLink {
             val reason = editability.of(catalog.catalogId)?.reason
             val segment = CatalogSegment(catalog.id, namespace = catalog.namespace)
-            return CatalogLink(catalog.id.value, catalog.name, editability.editable(catalog.catalogId), CatalogPages.browse(TenantId(tenantKey), segment), current, reason?.label)
+            return CatalogLink(catalog.id.value, catalog.name, editability.editable(catalog.catalogId), CatalogPages.browse(TenantId(tenantKey), segment), current, reason)
         }
 
         private const val LAST_CATALOG = "epistola.workspace.lastCatalog"
@@ -96,18 +97,18 @@ class WorkspaceBuilder {
          */
         fun scope(bar: CatalogDraftBar, publishedVersion: String?, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false): CatalogScope {
             val tenant = "/tenants/${bar.tenantKey.value}"
-            val label = when {
-                publishedVersion != null -> publishedVersion
-                !bar.editable -> bar.shown?.let { "v${it.version}" } ?: "No release yet"
-                else -> bar.draftTitle ?: CatalogDraft.NEXT_LABEL
+            val label: UiText = when {
+                publishedVersion != null -> UiText.verbatim(publishedVersion)
+                !bar.editable -> bar.shown?.let { UiText.verbatim("v${it.version}") } ?: UiText("ep.app.workspace.no-release")
+                else -> bar.draftTitle?.takeIf { !bar.isNext }?.let { UiText.verbatim(it) } ?: UiText("ep.app.workspace.next-release")
             }
             val versions = if (bar.editable) {
                 bar.draftLinks.map { link ->
                     VersionLink(
-                        label = link.label,
+                        label = if (link.next) UiText("ep.app.workspace.next-release") else UiText.verbatim(link.label),
                         detail = when {
-                            link.next -> link.base?.let { "Based on v$it" }
-                            else -> "Parallel work" + (link.base?.let { ", started from v$it" } ?: "")
+                            link.next -> link.base?.let { UiText("ep.app.workspace.based-on", it) }
+                            else -> link.base?.let { UiText("ep.app.workspace.parallel-from", it) } ?: UiText("ep.app.workspace.parallel")
                         },
                         // The same page in that version (VersionSwitch). The link is the same on every
                         // page, so the bar is not sent again while moving around in a version.
@@ -134,21 +135,32 @@ class WorkspaceBuilder {
          * when it was that. Saying "catalog" matters for a name like Default, which alone reads as a
          * setting; a name that already ends in it ("Epistola Demo Catalog") is not given a second one.
          */
-        fun backLabel(scope: CatalogScope): String {
-            val where = if (scope.name.trimEnd().endsWith("catalog", ignoreCase = true)) scope.name else "the ${scope.name} catalog"
-            return "Back to $where" + if (scope.sideWork) ", ${scope.versionLabel}" else ""
+        fun backLabel(scope: CatalogScope): UiText = backLabel(scope.name, if (scope.sideWork) scope.bar.draftTitle else null)
+
+        /** [versionLabel] is the parallel work someone was in, or null when it was the next version. */
+        fun backLabel(catalogName: String, versionLabel: String?): UiText {
+            val named = catalogName.trimEnd().endsWith("catalog", ignoreCase = true)
+            return when {
+                versionLabel == null && named -> UiText("ep.app.workspace.back-to-named", catalogName)
+                versionLabel == null -> UiText("ep.app.workspace.back-to", catalogName)
+                named -> UiText("ep.app.workspace.back-to-named-in", catalogName, versionLabel)
+                else -> UiText("ep.app.workspace.back-to-in", catalogName, versionLabel)
+            }
         }
 
-        private fun remember(request: HttpServletRequest, tenantKey: TenantKey, back: BackLink) {
-            val value = listOf(tenantKey.value, back.href, back.label).joinToString(SEPARATOR)
+        /** Where someone was, kept by its parts, so the way back is worded in the language of the page it is shown on. */
+        private data class BackTarget(val href: String, val catalogName: String, val versionLabel: String?)
+
+        private fun remember(request: HttpServletRequest, tenantKey: TenantKey, back: BackTarget) {
+            val value = listOf(tenantKey.value, back.href, back.catalogName, back.versionLabel.orEmpty()).joinToString(SEPARATOR)
             val session = request.getSession(false) ?: return
             if (session.getAttribute(LAST_CATALOG) != value) session.setAttribute(LAST_CATALOG, value)
         }
 
-        private fun recall(request: HttpServletRequest, tenantKey: TenantKey): BackLink? {
+        private fun recall(request: HttpServletRequest, tenantKey: TenantKey): BackTarget? {
             val value = request.getSession(false)?.getAttribute(LAST_CATALOG) as? String ?: return null
-            val (tenant, href, label) = value.split(SEPARATOR).takeIf { it.size == 3 } ?: return null
-            return BackLink(href, label).takeIf { tenant == tenantKey.value }
+            val (tenant, href, name, version) = value.split(SEPARATOR).takeIf { it.size == 4 } ?: return null
+            return BackTarget(href, name, version.ifEmpty { null }).takeIf { tenant == tenantKey.value }
         }
     }
 }

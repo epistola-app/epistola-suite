@@ -5,6 +5,7 @@
 package app.epistola.suite.support.usage
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.mediator.Query
@@ -195,12 +196,12 @@ data class ForgottenUsageSharing(val tenants: Int)
 class UsageSharingSection(private val registry: SupportConnectionRegistry) : TenantSharingSection {
     override val key = USAGE_SECTION
     override val order = 30
-    override val title = "Usage"
-    override val summary = "For each hour, how many documents were generated and previews rendered: numbers only, no content."
+    override val title = UiText("ep.support.usage.title")
+    override val summary = UiText("ep.support.usage.summary")
     override val statementFragment = "support/usage :: statement"
     override val choices = listOf(
-        SharingChoice(SHARE, "Share usage counts with Epistola", shares = true),
-        SharingChoice(NO, "Keep usage counts in this installation", shares = false),
+        SharingChoice(SHARE, UiText("ep.support.usage.share"), shares = true),
+        SharingChoice(NO, UiText("ep.support.usage.keep"), shares = false),
     )
     override val offersNoPreset = false
     override val offersRequired = true
@@ -234,7 +235,7 @@ class UsageSharingSection(private val registry: SupportConnectionRegistry) : Ten
         FollowUsageDefault(tenantKey, connectionId).execute()
     }
 
-    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): String? {
+    override fun saveInstallation(form: Map<String, List<String>>, connectionId: UUID): UiText? {
         val share = when (form.field(installationView(connectionId).field)) {
             SHARE -> true
             NO -> false
@@ -243,7 +244,7 @@ class UsageSharingSection(private val registry: SupportConnectionRegistry) : Ten
         val current = GetUsageDefault(connectionId).query()
         if (current.isSet && current.share == share) return null
         SetUsageDefault(share, connectionId).execute()
-        return if (share) "Usage: shared by default." else "Usage: not shared by default."
+        return if (share) UiText("ep.support.usage.default-shared") else UiText("ep.support.usage.default-not-shared")
     }
 
     override fun forgetAll(connectionId: UUID) {

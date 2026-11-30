@@ -144,7 +144,7 @@ main.main-content {
   document.head.appendChild(style);
 }
 
-export function initSupportRequestFab(tenantId) {
+export function initSupportRequestFab(tenantId, label = 'Support requests for this page') {
   if (!tenantId) return;
 
   // Clean up previous instance (boosted navigation re-init)
@@ -161,7 +161,7 @@ export function initSupportRequestFab(tenantId) {
   container.id = 'support-request-fab-container';
 
   container.innerHTML = `
-<button id="support-request-fab" class="support-request-fab" type="button" title="Support requests for this page" aria-label="Support requests for this page">
+<button id="support-request-fab" class="support-request-fab" type="button" title="${label}" aria-label="${label}">
     ${fabIcon}
     <span id="support-request-fab-badge" class="support-request-fab-badge support-request-fab-badge--hidden"></span>
 </button>

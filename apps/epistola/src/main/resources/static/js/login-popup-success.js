@@ -20,6 +20,6 @@
 
     // If window.close() didn't work (some browsers restrict it), tell the user.
     var notice = document.querySelector('.close-notice');
-    if (notice) notice.textContent = 'You can close this window and return to your work.';
+    if (notice) notice.textContent = notice.dataset.closeText || notice.textContent;
   }, 500);
 })();

@@ -224,7 +224,7 @@ class ApplicationHandlerTest : BaseIntegrationTest() {
         val key = withMediator { CreateApiKey(tenant, "k", applicationId = app.id).execute() }
 
         assertThat(get("/tenants/$tenant/applications/${app.id}").body)
-            .contains("Revoke this application's active keys before deleting it")
+            .contains("Revoke this application&#39;s active keys before deleting it")
             .doesNotContain("data-testid=\"application-delete-submit\"")
 
         post("/tenants/$tenant/applications/${app.id}/keys/${key.apiKey.id}/delete", htmx = true)

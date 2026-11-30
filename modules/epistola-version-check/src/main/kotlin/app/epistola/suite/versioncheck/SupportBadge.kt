@@ -4,6 +4,7 @@
 
 package app.epistola.suite.versioncheck
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.footer.FooterFragment
 import app.epistola.suite.htmx.footer.FooterStatusContributor
 import app.epistola.suite.installation.InstallationService
@@ -15,8 +16,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -26,7 +25,7 @@ import java.util.UUID
  */
 data class SupportBadge(
     val kind: Kind,
-    val text: String,
+    val text: UiText,
     /** An `https:` link to the installation page or an explanation on epistola.app. */
     val href: String,
     val tone: Tone,
@@ -41,8 +40,6 @@ object SupportBadgeResolver {
     fun helpNotVerifiable(site: String) = "$site/help/support-not-verifiable"
 
     fun helpCheckUnavailable(site: String) = "$site/help/support-check-unavailable"
-
-    private val DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
     /**
      * Decides the badge. A failure or a deliberate choice not to share never reads as "not
@@ -60,11 +57,11 @@ object SupportBadgeResolver {
         staleAfter: Duration,
     ): SupportBadge {
         if (!sharesInstallationId) {
-            return SupportBadge(SupportBadge.Kind.NOT_VERIFIABLE, "Support cannot be verified", helpNotVerifiable(site), SupportBadge.Tone.NEUTRAL)
+            return SupportBadge(SupportBadge.Kind.NOT_VERIFIABLE, UiText("ep.version-check.badge.not-verifiable"), helpNotVerifiable(site), SupportBadge.Tone.NEUTRAL)
         }
         val fresh = status?.lastSuccessAt?.let { Duration.between(it, now) <= staleAfter } == true
         val result = status?.result?.takeIf { fresh }
-            ?: return SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, "Support could not be checked", helpCheckUnavailable(site), SupportBadge.Tone.NEUTRAL)
+            ?: return SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, UiText("ep.version-check.badge.check-unavailable"), helpCheckUnavailable(site), SupportBadge.Tone.NEUTRAL)
 
         val running = SemVersion.parse(currentVersion)
         val page = buildString {
@@ -72,7 +69,7 @@ object SupportBadgeResolver {
             if (sharesVersion && running != null) append("?version=").append(currentVersion.substringBefore('+'))
         }
         if (!result.registered) {
-            return SupportBadge(SupportBadge.Kind.NOT_REGISTERED, "Not registered with Epistola", page, SupportBadge.Tone.NEUTRAL)
+            return SupportBadge(SupportBadge.Kind.NOT_REGISTERED, UiText("ep.version-check.badge.not-registered"), page, SupportBadge.Tone.NEUTRAL)
         }
 
         val today = now.atZone(ZoneOffset.UTC).toLocalDate()
@@ -86,21 +83,27 @@ object SupportBadgeResolver {
                 if (running != null && floor != null && running < floor) {
                     SupportBadge(
                         SupportBadge.Kind.VERSION_UNSUPPORTED,
-                        (party?.let { "Supported by $it, but" } ?: "Supported, but") + " version $currentVersion is out of support",
+                        if (party != null) UiText("ep.version-check.badge.by-out-of-support", party, currentVersion) else UiText("ep.version-check.badge.out-of-support", currentVersion),
                         page,
                         SupportBadge.Tone.WARNING,
                     )
                 } else {
-                    val text = (party?.let { "Supported by $it" } ?: "Supported") + (until?.let { " until ${DATE.format(it)}" } ?: "")
+                    val untilDate = until?.let { java.util.Date.from(it.atTime(12, 0).toInstant(ZoneOffset.UTC)) }
+                    val text = when {
+                        party != null && untilDate != null -> UiText("ep.version-check.badge.by-until", party, untilDate)
+                        party != null -> UiText("ep.version-check.badge.by", party)
+                        untilDate != null -> UiText("ep.version-check.badge.until", untilDate)
+                        else -> UiText("ep.version-check.badge.supported")
+                    }
                     SupportBadge(SupportBadge.Kind.SUPPORTED, text, page, SupportBadge.Tone.OK)
                 }
             }
 
-            "expired" -> SupportBadge(SupportBadge.Kind.ENDED, "Support ended", page, SupportBadge.Tone.WARNING)
+            "expired" -> SupportBadge(SupportBadge.Kind.ENDED, UiText("ep.version-check.badge.ended"), page, SupportBadge.Tone.WARNING)
 
-            "revoked" -> SupportBadge(SupportBadge.Kind.REVOKED, "Not supported", page, SupportBadge.Tone.WARNING)
+            "revoked" -> SupportBadge(SupportBadge.Kind.REVOKED, UiText("ep.version-check.badge.revoked"), page, SupportBadge.Tone.WARNING)
 
-            else -> SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, "Support could not be checked", helpCheckUnavailable(site), SupportBadge.Tone.NEUTRAL)
+            else -> SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, UiText("ep.version-check.badge.check-unavailable"), helpCheckUnavailable(site), SupportBadge.Tone.NEUTRAL)
         }
     }
 }
@@ -136,7 +139,7 @@ class SupportBadgeService(
             )
         }.getOrElse {
             // A broken badge must never break the page it renders on.
-            SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, "Support could not be checked", SupportBadgeResolver.helpCheckUnavailable(productDomain.siteUrl), SupportBadge.Tone.NEUTRAL)
+            SupportBadge(SupportBadge.Kind.CHECK_UNAVAILABLE, UiText("ep.version-check.badge.check-unavailable"), SupportBadgeResolver.helpCheckUnavailable(productDomain.siteUrl), SupportBadge.Tone.NEUTRAL)
         }
         cached = now to badge
         return badge

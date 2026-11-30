@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-draft(${draftBar.draftTitle},${catalog.name})}">… - … - Epistola</title>
     <!--/* A draft's own page (docs/catalog-workspace-navigation.md): the next release, or another
            draft such as an in-between version, whose overview it is. What is not published yet and
            Publish, and how much of each kind it holds; its parts, what it uses and its details are pages in the
@@ -19,17 +20,16 @@
         <!--/* After a merge: the catalogs the draft declares and no longer uses. Removing them is asked,
                not done: they may be wanted again, and publishing with them only pins them. */-->
         <div th:if="${unusedAfterMerge != null}" class="alert alert-info" data-testid="merge-unused-dependencies">
-            <p style="margin: 0 0 var(--ep-space-2);">After merging v<span th:text="${unusedAfterMerge.release}">1.0.1</span>,
-                this draft no longer uses <th:block th:each="unused, stat : ${unusedAfterMerge.catalogs}"><strong
+            <p style="margin: 0 0 var(--ep-space-2);"><th:block th:text="#{ep.app.catalog-releases.after-merging}">After merging v</th:block><span th:text="${unusedAfterMerge.release}">1.0.1</span><th:block th:text="#{ep.app.catalog-releases.no-longer-uses}">, this draft no longer uses</th:block> <th:block th:each="unused, stat : ${unusedAfterMerge.catalogs}"><strong
                     th:text="${unused.name}">Shared</strong><th:block th:unless="${stat.last}">, </th:block></th:block>.
-                Remove <th:block th:text="${unusedAfterMerge.catalogs.size() == 1} ? 'it' : 'them'">it</th:block>
-                from the catalogs it depends on?</p>
+                <th:block th:text="#{ep.common.remove}">Remove</th:block> <th:block th:text="${unusedAfterMerge.catalogs.size() == 1} ? #{ep.app.catalog-releases.it} : #{ep.app.catalog-releases.them}">it</th:block>
+                <th:block th:text="#{ep.app.catalog-releases.from-depends}">from the catalogs it depends on?</th:block></p>
             <form class="ep-row" style="gap: var(--ep-space-2);"
                   th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/dependencies/remove-unused(tenantId=${tenantId},catalogId=${catalogId})}">
                 <input th:each="unused : ${unusedAfterMerge.catalogs}" type="hidden" name="alias" th:value="${unused.alias}">
-                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="merge-unused-remove">Remove</button>
+                <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="merge-unused-remove" th:text="#{ep.common.remove}">Remove</button>
                 <a class="ep-btn ep-btn-outline ep-btn-sm" data-testid="merge-unused-keep"
-                   th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/draft(tenantId=${tenantId},catalogId=${catalogId})}">Keep</a>
+                   th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/draft(tenantId=${tenantId},catalogId=${catalogId})}" th:text="#{ep.app.catalog-releases.keep}">Keep</a>
             </form>
         </div>
 
@@ -45,7 +45,7 @@
         <dialog id="usage-detail-dialog" class="ep-dialog">
             <div id="usage-detail-body">
                 <div class="ep-dialog-body">
-                    <p class="text-muted">Loading...</p>
+                    <p class="text-muted" th:text="#{ep.common.loading}">Loading...</p>
                 </div>
             </div>
         </dialog>

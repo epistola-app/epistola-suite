@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     Reusable form field fragments to reduce boilerplate in form templates.
@@ -29,7 +29,7 @@
                th:value="${formData?.get(name)}"
                th:attr="required=${required},pattern=${pattern},minlength=${minlength},maxlength=${maxlength}">
         <span class="form-hint" th:if="${hint != null}" th:text="${hint}"></span>
-        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${errors.get(name)}"></span>
+        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${#text.of(errors.get(name))}"></span>
     </div>
 
     <!--
@@ -63,7 +63,7 @@
                   th:rows="${rows ?: 5}"
                   th:attr="required=${required},minlength=${minlength},maxlength=${maxlength}"
                   th:text="${formData?.get(name)}"></textarea>
-        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${errors.get(name)}"></span>
+        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${#text.of(errors.get(name))}"></span>
     </div>
 
     <!--
@@ -82,13 +82,13 @@
                 th:id="${name}"
                 th:name="${name}"
                 th:attr="required=${required}">
-            <option value="">Select an option</option>
+            <option value="" th:text="#{ep.common.select-option}">Select an option</option>
             <option th:each="option : ${options}"
                     th:value="${option.id}"
                     th:text="${option.name}"
                     th:selected="${option.id == selectedValue}"></option>
         </select>
-        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${errors.get(name)}"></span>
+        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${#text.of(errors.get(name))}"></span>
     </div>
 
     <!--
@@ -106,7 +106,7 @@
                    th:checked="${checked}">
             <span th:text="${label}"></span>
         </label>
-        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${errors.get(name)}"></span>
+        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${#text.of(errors.get(name))}"></span>
     </div>
 
     <!--
@@ -119,7 +119,7 @@
          class="form-group"
          th:classappend="${errors?.containsKey(name)} ? 'error' : ''">
         <th:block th:replace="${content}"></th:block>
-        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${errors.get(name)}"></span>
+        <span class="form-error" th:if="${errors?.containsKey(name)}" th:text="${#text.of(errors.get(name))}"></span>
     </div>
 
     <!--
@@ -129,7 +129,7 @@
     <span th:fragment="error(name)"
           class="form-error"
           th:if="${errors?.containsKey(name)}"
-          th:text="${errors.get(name)}"></span>
+          th:text="${#text.of(errors.get(name))}"></span>
 
     <!--
     Form actions bar (submit/cancel buttons).
@@ -138,8 +138,8 @@
     -->
     <div th:fragment="form-actions(submitText, cancelUrl)"
          class="form-actions">
-        <button type="submit" class="ep-btn ep-btn-primary" th:text="${submitText ?: 'Save'}"></button>
-        <a th:href="@{${cancelUrl}}" class="ep-btn ep-btn-outline">Cancel</a>
+        <button type="submit" class="ep-btn ep-btn-primary" th:text="${submitText} ?: #{ep.common.save}"></button>
+        <a th:href="@{${cancelUrl}}" class="ep-btn ep-btn-outline" th:text="#{ep.common.cancel}">Cancel</a>
     </div>
 </body>
 </html>

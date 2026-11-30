@@ -11,6 +11,7 @@ import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
@@ -48,7 +49,6 @@ class DefaultsHandler(
         val entries = listBcp47Entries(tenantId.key)
 
         return ServerResponse.ok().page("defaults") {
-            "pageTitle" to "Defaults - Epistola"
             "tenantId" to tenantId.key
             "activeNavSection" to "defaults"
             "tenant" to tenant
@@ -72,14 +72,13 @@ class DefaultsHandler(
                 ?: return ServerResponse.notFound().build()
             val entries = listBcp47Entries(tenantId.key)
             return ServerResponse.ok().page("defaults") {
-                "pageTitle" to "Defaults - Epistola"
                 "tenantId" to tenantId.key
                 "activeNavSection" to "defaults"
                 "tenant" to tenant
                 "entries" to entries
                 "effectiveLocale" to localeResolver.resolve(tenant)
                 "applicationDefault" to localeResolver.applicationDefault
-                "error" to "Unknown locale '${e.locale}'. Pick a value from the list."
+                "error" to UiText("ep.app.tenants.unknown-locale", e.locale)
             }
         }
 

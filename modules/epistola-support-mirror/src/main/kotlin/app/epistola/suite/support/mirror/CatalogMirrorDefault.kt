@@ -5,6 +5,7 @@
 package app.epistola.suite.support.mirror
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.mediator.EventHandler
@@ -32,15 +33,16 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /** What the installation's default does for a tenant without a choice of its own. */
-enum class CatalogMirrorDefaultChoice(val label: String) {
+@ShownOnScreen
+enum class CatalogMirrorDefaultChoice {
     /** Tenants do not share catalogs unless they opt in themselves. */
-    OFF("Do not share"),
+    OFF,
 
     /** Tenants share every catalog without a policy of its own, new ones included. */
-    ALL("Share every catalog"),
+    ALL,
 
     /** Tenants share only the catalogs they mark to share. */
-    MARKED("Share only the catalogs a tenant marks"),
+    MARKED,
 }
 
 /**

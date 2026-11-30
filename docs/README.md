@@ -51,7 +51,8 @@ under its title. That banner, not this table, is authoritative.
 | [Data contracts](data-contracts.md)                             | Current | The JSON Schema a template accepts, plus example data.                                                      |
 | [Data contract storage and compatibility](schema-versioning.md) | Current | How a template's data contract is stored, and the schema compatibility checks.                              |
 | [Fonts](fonts.md)                                               | Current | Fonts as catalog resources: modelling, resolution and deterministic rendering.                              |
-| [Locale](locale.md)                                             | Current | One BCP-47 locale per render, and the formatting tokens that follow from it.                                |
+| [Document locale](locale.md)                                    | Current | The language a document renders in: one BCP-47 locale per render, and the formatting tokens that follow.    |
+| [Interface language](ui-i18n.md)                                | Current | The language of the screens (English, Dutch): how it is chosen, where the text lives, and the guard.        |
 | [Interface glossary](i18n-glossary.md)                          | Current | Which terms stay English in the Dutch interface (six), the Dutch for every other concept, and the style.    |
 
 ## Generating documents

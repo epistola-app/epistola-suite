@@ -19,6 +19,7 @@ import app.epistola.suite.handlers.CatalogViews.catalogImages
 import app.epistola.suite.handlers.CatalogViews.chooseNamespaceIfOffered
 import app.epistola.suite.handlers.CatalogViews.publicationPolicy
 import app.epistola.suite.handlers.CatalogViews.section
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
@@ -114,7 +115,7 @@ class CatalogMetadataHandler {
             log.warn("Failed to update catalog metadata reason=\"{}\"", e.message)
             // Into the dialog's error slot; what was typed stays.
             request.htmx {
-                globalFormError("catalog-metadata-error", e.message ?: "Failed to save catalog metadata.")
+                globalFormError("catalog-metadata-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-metadata.failed-save"))
                 onFullPage { redirect(CatalogPages.browse(tenantId, request.catalogSegment())) }
             }
         }
@@ -183,7 +184,14 @@ class CatalogMetadataHandler {
             "tenantId" to tenantKey,
             "catalog" to catalog,
             "section" to section.value,
-            "sectionTitle" to section.title,
+            "sectionTitle" to when (section) {
+                CatalogMetadataSection.DETAILS -> UiText("ep.app.catalog-pages.section-details")
+                CatalogMetadataSection.ATTRIBUTES -> UiText("ep.app.catalog-pages.section-locale")
+                CatalogMetadataSection.KEYWORDS -> UiText("ep.app.catalog-pages.section-keywords")
+                CatalogMetadataSection.PRESENTATION -> UiText("ep.app.catalog-pages.section-presentation")
+                CatalogMetadataSection.LICENSE -> UiText("ep.app.catalog-pages.section-license")
+                CatalogMetadataSection.PUBLICATION -> UiText("ep.app.catalog-pages.section-publication")
+            },
             "attributeFields" to descriptors.map { CatalogMetadataAttributeField(it, currentAttributes[it.qualifiedKey]) },
             "keywords" to catalog.catalogMetadata.keywords.inDisplayOrder(),
             "maxKeywords" to FieldLimits.MAX_KEYWORDS,
@@ -205,13 +213,13 @@ class CatalogMetadataHandler {
         }
         ?: throw IllegalArgumentException("Catalog not found: ${catalogId.address}")
 
-    private enum class CatalogMetadataSection(val value: String, val title: String) {
-        DETAILS("details", "General details"),
-        ATTRIBUTES("attributes", "Locale"),
-        KEYWORDS("keywords", "Keywords"),
-        PRESENTATION("presentation", "Presentation"),
-        LICENSE("license", "License"),
-        PUBLICATION("publication", "Exchange publication"),
+    private enum class CatalogMetadataSection(val value: String) {
+        DETAILS("details"),
+        ATTRIBUTES("attributes"),
+        KEYWORDS("keywords"),
+        PRESENTATION("presentation"),
+        LICENSE("license"),
+        PUBLICATION("publication"),
         ;
 
         companion object {

@@ -32,7 +32,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid theme ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid theme ID format")
     }
 
     @Test
@@ -51,7 +51,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid attribute ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid attribute ID format")
     }
 
     @Test
@@ -70,7 +70,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid catalog ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid catalog ID format")
     }
 
     @Test
@@ -89,7 +89,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid code-list ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid code-list ID format")
     }
 
     @Test
@@ -108,7 +108,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid stencil ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid stencil ID format")
     }
 
     @Test
@@ -127,7 +127,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Invalid template ID format")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Invalid template ID format")
     }
 
     // ── Interaction with the pattern/length rules the handlers declare ──────────
@@ -152,7 +152,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Slug must be at least 3 characters")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Slug must be at least 3 characters")
     }
 
     @Test
@@ -168,7 +168,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Slug must not exceed 20 characters")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Slug must not exceed 20 characters")
     }
 
     @Test
@@ -181,7 +181,7 @@ class FormBinderTest {
         }
 
         assertThat(form.hasErrors()).isTrue()
-        assertThat(form.errors["slug"]).isEqualTo("Slug is required")
+        assertThat(form.errors["slug"]?.english()).isEqualTo("Slug is required")
     }
 
     @Test
@@ -203,7 +203,7 @@ class FormBinderTest {
             }
         }
 
-        assertThat(form.errors).containsExactlyInAnyOrderEntriesOf(
+        assertThat(form.errors.mapValues { it.value.english() }).containsExactlyInAnyOrderEntriesOf(
             mapOf("slug" to "Template ID 'new' is reserved and cannot be used", "short" to "Short must be at least 3 characters"),
         )
     }
@@ -221,7 +221,7 @@ class FormBinderTest {
             }
         }
 
-        assertThat(form.errors).containsExactlyEntriesOf(
+        assertThat(form.errors.mapValues { it.value.english() }).containsExactlyEntriesOf(
             mapOf("codeList" to "Code list ID must be 3 to 50 characters: lowercase letters and digits in hyphen-separated parts"),
         )
     }
@@ -239,5 +239,16 @@ class FormBinderTest {
         val mockRequest = MockHttpServletRequest()
         params.forEach { (name, value) -> mockRequest.addParameter(name, value) }
         return ServerRequest.create(mockRequest, emptyList())
+    }
+
+    @Test
+    fun `a field message names the field by the label the form shows, in each language`() {
+        val form = requestWith("description" to "").form {
+            field("description", label = "ep.common.form.description") { required() }
+        }
+
+        val error = form.errors["description"]!!
+        assertThat(error.english()).isEqualTo("Description is required")
+        assertThat(error.resolve(EnglishText.translator, java.util.Locale.forLanguageTag("nl"))).isEqualTo("Beschrijving is verplicht")
     }
 }

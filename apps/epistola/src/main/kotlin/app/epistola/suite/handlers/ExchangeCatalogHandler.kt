@@ -13,6 +13,7 @@ import app.epistola.suite.exchange.GetExchangeCatalogDetail
 import app.epistola.suite.exchange.InstallExchangeCatalog
 import app.epistola.suite.exchange.SearchExchangeCatalogs
 import app.epistola.suite.exchange.UpgradeExchangeCatalog
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
@@ -50,7 +51,6 @@ class ExchangeCatalogHandler {
         requirePermission(tenantKey, Permission.CATALOG_VIEW)
         val query = request.param("q").orElse(null)
         return ServerResponse.ok().page("catalogs/exchange-browse") {
-            "pageTitle" to "Browse Exchange - Epistola"
             "activeNavSection" to "catalogs"
             "tenantId" to tenantKey
             "q" to query
@@ -86,7 +86,7 @@ class ExchangeCatalogHandler {
         val detail = GetExchangeCatalogDetail(tenantKey, namespace, catalogKey).query()
             ?: return installError(
                 request,
-                "Epistola Exchange does not offer $namespace/$catalogKey, or this tenant may not see it.",
+                UiText("ep.app.exchange-catalog.epistola-not-offer", namespace, catalogKey),
             )
         return fragmentOrPage(
             request,
@@ -120,15 +120,14 @@ class ExchangeCatalogHandler {
                 val failed = result.imported.results.filter { it.status == InstallStatus.FAILED }
                 val names = failed.take(FAILED_RESOURCES_SHOWN).joinToString(", ") { "${it.type}/${it.slug}" }
                 val reason = failed.firstNotNullOfOrNull { it.errorMessage }
+                val detail = names + (reason?.let { " ($it)" } ?: "")
                 return installError(
                     request,
-                    "${result.release.version} was not installed: ${failed.size} resource(s) could not be " +
-                        "imported — $names" + (reason?.let { " ($it)" } ?: "") + ". " +
-                        if (result.rolledBack) {
-                            "Nothing was left behind."
-                        } else {
-                            "This catalog is unchanged and still on the release it was running."
-                        },
+                    if (result.rolledBack) {
+                        UiText("ep.app.exchange-catalog.not-installed-resource", result.release.version, failed.size, detail)
+                    } else {
+                        UiText("ep.app.exchange-catalog.not-installed-resource-could", result.release.version, failed.size, detail)
+                    },
                 )
             }
             request.htmx {
@@ -138,16 +137,16 @@ class ExchangeCatalogHandler {
                 onFullPage { redirect("/tenants/${tenantId.key}/catalogs?saved=true") }
             }
         } catch (e: ValidationException) {
-            installError(request, e.message)
+            installError(request, UiText.error(e))
         } catch (e: IllegalArgumentException) {
             // The import refuses this way for things the reader can act on — an unmet cross-catalog
             // dependency above all. Its own branch so a refusal is not logged as a failure: a stack
             // trace at WARN says something unexpected happened, and this is the import working.
             log.info("Install refused namespace={} catalog={} reason=\"{}\"", namespace, catalogKey, e.message)
-            installError(request, e.message ?: "Epistola Exchange refused this catalog.")
+            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog.epistola-refused"))
         } catch (e: Exception) {
             log.warn("Install failed namespace={} catalog={} reason=\"{}\"", namespace, catalogKey, e.message, e)
-            installError(request, "The catalog could not be installed from Epistola Exchange. ${e.message ?: ""}".trim())
+            installError(request, UiText("ep.app.exchange-catalog.could-not-installed", e.message ?: ""))
         }
     }
 
@@ -165,9 +164,9 @@ class ExchangeCatalogHandler {
         val catalogId = request.catalog(tenantKey)
         val catalog = GetCatalog(catalogId).query()
         val coordinates = ExchangeSourceUri.parse(catalog?.sourceUrl)
-            ?: return installError(request, "This catalog was not installed from Epistola Exchange.")
+            ?: return installError(request, UiText("ep.app.exchange-catalog.not-installed-epistola"))
         val detail = GetExchangeCatalogDetail(tenantKey, coordinates.namespace, coordinates.catalogKey).query()
-            ?: return installError(request, "Epistola Exchange no longer offers $coordinates.")
+            ?: return installError(request, UiText("ep.app.exchange-catalog.epistola-no-longer", coordinates))
 
         return fragmentOrPage(
             request,
@@ -200,9 +199,7 @@ class ExchangeCatalogHandler {
                 val reason = failed.firstNotNullOfOrNull { it.errorMessage }
                 return installError(
                     request,
-                    "${result.release.version} was not applied: ${failed.size} resource(s) could not be " +
-                        "imported — $names" + (reason?.let { " ($it)" } ?: "") + ". " +
-                        "This catalog stays on the release it was already running.",
+                    UiText("ep.app.exchange-catalog.not-applied-resource", result.release.version, failed.size, names + (reason?.let { " ($it)" } ?: "")),
                 )
             }
             request.htmx {
@@ -212,13 +209,13 @@ class ExchangeCatalogHandler {
                 onFullPage { redirect("/tenants/${tenantId.key}/catalogs?saved=true") }
             }
         } catch (e: ValidationException) {
-            installError(request, e.message)
+            installError(request, UiText.error(e))
         } catch (e: IllegalArgumentException) {
             log.info("Upgrade refused catalog={} reason=\"{}\"", catalogKey, e.message)
-            installError(request, e.message ?: "Epistola Exchange refused this release.")
+            installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog.epistola-refused-release"))
         } catch (e: Exception) {
             log.warn("Upgrade failed catalog={} reason=\"{}\"", catalogKey, e.message, e)
-            installError(request, "The catalog could not be upgraded. ${e.message ?: ""}".trim())
+            installError(request, UiText("ep.app.exchange-catalog.could-not-upgraded", e.message ?: ""))
         }
     }
 
@@ -229,7 +226,7 @@ class ExchangeCatalogHandler {
      * the version the reader had chosen with it — the same stay-on-dialog contract the subscribe
      * dialog already documents.
      */
-    private fun installError(request: ServerRequest, message: String): ServerResponse = request.htmx {
+    private fun installError(request: ServerRequest, message: UiText): ServerResponse = request.htmx {
         dialogFormError("exchange-install-error", message)
         onFullPage { redirect("/tenants/${request.tenantId().key}/catalogs") }
     }

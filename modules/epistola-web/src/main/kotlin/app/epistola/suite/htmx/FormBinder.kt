@@ -17,7 +17,6 @@ import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.common.ids.VersionKey
 import app.epistola.suite.validation.DuplicateIdException
 import app.epistola.suite.validation.ValidationException
-import app.epistola.suite.validation.formMessage
 import org.springframework.web.servlet.function.ServerRequest
 
 /**
@@ -36,8 +35,16 @@ typealias Validator = (value: String) -> Boolean
  * Specification for a single form field with validation rules.
  */
 @FormDsl
-class FieldSpec(val fieldName: String) {
-    private val validators = mutableListOf<Pair<Validator, String>>()
+class FieldSpec(val fieldName: String, val labelKey: String? = null) {
+    private val validators = mutableListOf<Pair<Validator, UiText>>()
+
+    /**
+     * What the field is called in a message: the key of the label the form shows for it (`field("slug", label = "ep.app.tenants.slug")`),
+     * so "Slug is required" reads "Slug is verplicht". A field with no label key is named by its capitalised field name, as typed.
+     */
+    internal fun labelText(): UiText = label
+
+    private val label: UiText get() = labelKey?.let { UiText(it) } ?: UiText.verbatim(fieldName.replaceFirstChar { it.uppercase() })
     var required: Boolean = false
     var asInt: Boolean = false
     var asAttributeId: Boolean = false
@@ -66,53 +73,34 @@ class FieldSpec(val fieldName: String) {
      */
     fun pattern(regex: String) {
         val pattern = Regex(regex)
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
-        validators.add(
-            Pair(
-                { value -> pattern.matches(value) },
-                "Invalid format for $capitalizedFieldName",
-            ),
-        )
+        validators.add(Pair({ value -> pattern.matches(value) }, UiText("ep.common.form.invalid-format", label)))
     }
 
     /**
      * Add a maximum length validation rule.
      */
     fun maxLength(max: Int) {
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
-        validators.add(
-            Pair(
-                { value -> value.length <= max },
-                "$capitalizedFieldName must not exceed $max characters",
-            ),
-        )
+        validators.add(Pair({ value -> value.length <= max }, UiText("ep.common.form.too-long", label, max)))
     }
 
     /**
      * Add a minimum length validation rule.
      */
     fun minLength(min: Int) {
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
-        validators.add(
-            Pair(
-                { value -> value.length >= min },
-                "$capitalizedFieldName must be at least $min characters",
-            ),
-        )
+        validators.add(Pair({ value -> value.length >= min }, UiText("ep.common.form.too-short", label, min)))
     }
 
     /**
      * Add a minimum value validation rule (for numeric strings).
      */
     fun min(minimum: Int) {
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
         validators.add(
             Pair(
                 { value ->
                     val num = value.toIntOrNull()
                     num != null && num >= minimum
                 },
-                "$capitalizedFieldName must be at least $minimum",
+                UiText("ep.common.form.too-small", label, minimum),
             ),
         )
     }
@@ -121,14 +109,13 @@ class FieldSpec(val fieldName: String) {
      * Add a maximum value validation rule (for numeric strings).
      */
     fun max(maximum: Int) {
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
         validators.add(
             Pair(
                 { value ->
                     val num = value.toIntOrNull()
                     num != null && num <= maximum
                 },
-                "$capitalizedFieldName must not exceed $maximum",
+                UiText("ep.common.form.too-large", label, maximum),
             ),
         )
     }
@@ -222,15 +209,12 @@ class FieldSpec(val fieldName: String) {
 
     /**
      * Run all validators on the given value.
-     * Returns error message if validation failed, null if all passed.
+     * Returns the error if validation failed, null if all passed.
      */
-    internal fun validate(value: String): String? {
-        // Capitalize field name for error messages
-        val capitalizedFieldName = fieldName.replaceFirstChar { it.uppercase() }
-
+    internal fun validate(value: String): UiText? {
         // Check required
         if (required && value.isBlank()) {
-            return "$capitalizedFieldName is required"
+            return UiText("ep.common.form.required", label)
         }
 
         // Skip further validation if not required and empty
@@ -255,7 +239,7 @@ class FieldSpec(val fieldName: String) {
  */
 class FormData(
     val formData: Map<String, String>,
-    val errors: Map<String, String>,
+    val errors: Map<String, UiText>,
 ) {
     /**
      * Check if there are any validation errors.
@@ -326,8 +310,8 @@ class FormBuilder {
     /**
      * Define a field to validate.
      */
-    fun field(fieldName: String, spec: FieldSpec.() -> Unit) {
-        val fieldSpec = FieldSpec(fieldName)
+    fun field(fieldName: String, label: String? = null, spec: FieldSpec.() -> Unit) {
+        val fieldSpec = FieldSpec(fieldName, label)
         fieldSpec.spec()
         specs[fieldName] = fieldSpec
     }
@@ -336,7 +320,7 @@ class FormBuilder {
      * Validate the request parameters against the defined field specs.
      */
     internal fun validate(params: Map<String, String>): FormData {
-        val errors = mutableMapOf<String, String>()
+        val errors = mutableMapOf<String, UiText>()
         // Start with all submitted params, then overlay validated fields
         val formData = params.toMutableMap()
 
@@ -365,68 +349,68 @@ class FormBuilder {
                 when {
                     spec.asAttributeId -> {
                         if (AttributeKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid attribute ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-attribute-id")
                         }
                     }
 
                     spec.asEnvironmentId -> {
                         if (EnvironmentKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid environment ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-environment-id")
                         }
                     }
 
                     // A catalog, or one of its drafts as `key@version` ([CatalogSegment]).
                     spec.asCatalogId -> {
                         if (CatalogSegment.parseOrNull(value) == null) {
-                            errors[fieldName] = "Invalid catalog ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-catalog-id")
                         }
                     }
 
                     spec.asCodeListId -> {
                         if (CodeListKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid code-list ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-code-list-id")
                         }
                     }
 
                     spec.asStencilId -> {
                         if (StencilKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid stencil ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-stencil-id")
                         }
                     }
 
                     spec.asTemplateId -> {
                         if (TemplateKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid template ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-template-id")
                         }
                     }
 
                     spec.asThemeId -> {
                         if (ThemeKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid theme ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-theme-id")
                         }
                     }
 
                     spec.asVariantId -> {
                         if (VariantKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid variant ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-variant-id")
                         }
                     }
 
                     spec.asVersionId -> {
                         if (value.toIntOrNull() == null) {
-                            errors[fieldName] = "Version must be a number"
+                            errors[fieldName] = UiText("ep.common.form.version-not-a-number")
                         }
                     }
 
                     spec.asTenantId -> {
                         if (TenantKey.validateOrNull(value) == null) {
-                            errors[fieldName] = "Invalid tenant ID format"
+                            errors[fieldName] = UiText("ep.common.form.invalid-tenant-id")
                         }
                     }
 
                     spec.asInt -> {
                         if (value.toIntOrNull() == null) {
-                            errors[fieldName] = "${fieldName.replaceFirstChar { it.uppercase() }} must be a number"
+                            errors[fieldName] = UiText("ep.common.form.not-a-number", FieldSpec(fieldName, spec.labelKey).labelText())
                         }
                     }
                 }
@@ -434,7 +418,7 @@ class FormBuilder {
 
             val newKeyKind = spec.newResourceKeyKind
             if (newKeyKind != null && value.isNotBlank() && errors[fieldName] == null) {
-                NewResourceKeys.refusal(newKeyKind, value)?.let { errors[fieldName] = it }
+                NewResourceKeys.refusal(newKeyKind, value)?.let { errors[fieldName] = UiText.verbatim(it) }
             }
         }
 
@@ -485,7 +469,7 @@ fun <T> FormData.executeOrFormError(block: () -> T): FormData = try {
 } catch (e: ValidationException) {
     FormData(
         this.formData,
-        this.errors.toMutableMap().apply { put(e.field, e.message) },
+        this.errors.toMutableMap().apply { put(e.field, UiText.error(e)) },
     )
 } catch (e: DuplicateIdException) {
     val field = when (e.entityType) {
@@ -501,6 +485,20 @@ fun <T> FormData.executeOrFormError(block: () -> T): FormData = try {
     }
     FormData(
         this.formData,
-        this.errors.toMutableMap().apply { put(field, e.formMessage) },
+        this.errors.toMutableMap().apply { put(field, e.formText()) },
     )
+}
+
+/** The "already exists" copy for a form's error slot, without the raw id (unlike the exception's own message). */
+fun DuplicateIdException.formText(): UiText = when (entityType) {
+    "environment" -> UiText("ep.common.form.duplicate-environment")
+    "stencil" -> UiText("ep.common.form.duplicate-stencil")
+    "template" -> UiText("ep.common.form.duplicate-template")
+    "tenant" -> UiText("ep.common.form.duplicate-tenant")
+    "theme" -> UiText("ep.common.form.duplicate-theme")
+    "attribute" -> UiText("ep.common.form.duplicate-attribute")
+    "catalog" -> UiText("ep.common.form.duplicate-catalog")
+    "code-list" -> UiText("ep.common.form.duplicate-code-list")
+    "variant" -> UiText("ep.common.form.duplicate-variant")
+    else -> UiText("ep.common.form.duplicate-other")
 }

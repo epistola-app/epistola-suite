@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.SupportRequestId
 import app.epistola.suite.common.ids.SupportRequestKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.htmx.HxSwap
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
@@ -76,7 +77,6 @@ class SupportRequestHandler(
         ).query()
 
         return ServerResponse.ok().page("support-requests/list") {
-            "pageTitle" to "Support requests - Epistola"
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequestItems" to supportRequestItems
@@ -140,7 +140,6 @@ class SupportRequestHandler(
         val assets = ListSupportRequestAssets(supportRequestId).query()
 
         return ServerResponse.ok().page("support-requests/detail") {
-            "pageTitle" to "${supportRequest.title} - Support requests - Epistola"
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequest" to supportRequest
@@ -284,7 +283,7 @@ class SupportRequestHandler(
             field("body") { required() }
         }
 
-        if (form.hasErrors()) return request.htmx { globalFormError("add-comment-error", "Write a comment first.") }
+        if (form.hasErrors()) return request.htmx { globalFormError("add-comment-error", UiText("ep.support-requests.page.write-comment")) }
 
         val supportRequest = GetSupportRequest(supportRequestId).query() ?: return ServerResponse.notFound().build()
 

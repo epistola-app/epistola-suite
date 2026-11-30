@@ -10,6 +10,7 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.mediator.query
@@ -167,7 +168,7 @@ data class CatalogMirrorSettings(
     /** The pause in force while [availability] is [CatalogMirrorAvailability.PAUSED]; null otherwise. */
     val pause: SupportPause? = null,
     val connectionId: UUID,
-    val connectionName: String = "",
+    val connectionName: String? = null,
     val connections: List<CatalogMirrorConnection> = emptyList(),
 ) {
     /** The tenant follows the installation default: it has no consent record, or one the default wrote. */
@@ -192,31 +193,31 @@ data class CatalogMirrorSettings(
         get() = canChangeSharing && availability == CatalogMirrorAvailability.AVAILABLE && (sharing || consent?.withdrawalPending == true)
 
     /** Why opting in is not offered to a tenant that does not share; null when it is offered, or the tenant shares. */
-    val optInWithheldReason: String?
+    val optInWithheldReason: UiText?
         get() = when {
             sharing || canOptIn -> null
-            !canChangeSharing -> "Only a tenant administrator who manages integrations can turn sharing on."
-            availability == CatalogMirrorAvailability.SUPPORT_OFF -> "Sharing can be turned on once an installation administrator turns the support connection on."
-            availability == CatalogMirrorAvailability.CONFIDENTIAL -> "This installation keeps its tenants confidential to Epistola, so catalogs are not shared; an installation administrator decides this."
-            availability == CatalogMirrorAvailability.NOT_ALLOWED -> "This installation does not allow sharing catalogs with Epistola; an installation administrator decides this."
-            else -> "Sharing can be turned on once an installation administrator turns the catalog mirror on."
+            !canChangeSharing -> UiText("ep.support-mirror.reason.only-admin-on")
+            availability == CatalogMirrorAvailability.SUPPORT_OFF -> UiText("ep.support-mirror.reason.support-off-on")
+            availability == CatalogMirrorAvailability.CONFIDENTIAL -> UiText("ep.support-mirror.reason.confidential-on")
+            availability == CatalogMirrorAvailability.NOT_ALLOWED -> UiText("ep.support-mirror.reason.not-allowed-on")
+            else -> UiText("ep.support-mirror.reason.mirror-off-on")
         }
 
     /** Why "Sync now" is not offered; null when it is. */
-    val syncWithheldReason: String?
+    val syncWithheldReason: UiText?
         get() = when {
             canSyncNow -> null
-            !canChangeSharing -> "Only a tenant administrator who manages integrations can sync."
-            availability == CatalogMirrorAvailability.SUPPORT_OFF -> "Nothing syncs while the support connection is off."
-            availability == CatalogMirrorAvailability.MIRROR_OFF -> "Nothing syncs while this installation does not keep a catalog mirror."
-            availability == CatalogMirrorAvailability.CONFIDENTIAL -> "Nothing syncs: this installation keeps its tenants confidential to Epistola."
-            availability == CatalogMirrorAvailability.NOT_ALLOWED -> "Nothing syncs: this installation does not allow sharing catalogs with Epistola."
-            availability == CatalogMirrorAvailability.NOT_CONNECTED -> "Syncing is possible once this installation is connected to Epistola support."
-            availability == CatalogMirrorAvailability.PENDING -> "Syncing is possible once Epistola has activated this installation."
-            availability == CatalogMirrorAvailability.NOT_SELECTED -> "Syncing is possible once an installation administrator selects the catalog mirror under Platform → Support connections."
-            availability == CatalogMirrorAvailability.NOT_GRANTED -> "Syncing is possible once Epistola has granted the catalog mirror to this installation."
-            availability == CatalogMirrorAvailability.PAUSED -> "Epistola paused the catalog mirror; syncing resumes once the pause ends."
-            else -> "Nothing to sync: this tenant does not share catalogs, and Epistola holds nothing of it."
+            !canChangeSharing -> UiText("ep.support-mirror.reason.only-admin-sync")
+            availability == CatalogMirrorAvailability.SUPPORT_OFF -> UiText("ep.support-mirror.reason.support-off-sync")
+            availability == CatalogMirrorAvailability.MIRROR_OFF -> UiText("ep.support-mirror.reason.mirror-off-sync")
+            availability == CatalogMirrorAvailability.CONFIDENTIAL -> UiText("ep.support-mirror.reason.confidential-sync")
+            availability == CatalogMirrorAvailability.NOT_ALLOWED -> UiText("ep.support-mirror.reason.not-allowed-sync")
+            availability == CatalogMirrorAvailability.NOT_CONNECTED -> UiText("ep.support-mirror.reason.not-connected-sync")
+            availability == CatalogMirrorAvailability.PENDING -> UiText("ep.support-mirror.reason.pending-sync")
+            availability == CatalogMirrorAvailability.NOT_SELECTED -> UiText("ep.support-mirror.reason.not-selected-sync")
+            availability == CatalogMirrorAvailability.NOT_GRANTED -> UiText("ep.support-mirror.reason.not-granted-sync")
+            availability == CatalogMirrorAvailability.PAUSED -> UiText("ep.support-mirror.reason.paused-sync")
+            else -> UiText("ep.support-mirror.reason.nothing-sync")
         }
 
     /** Policies the viewer may pick. */
@@ -232,7 +233,7 @@ data class CatalogMirrorSettings(
     }
 
     /** Why [entry] offers a viewer who may withhold no "Never share": Epistola supplies it. Null otherwise. */
-    fun withholdingRefusedReason(entry: CatalogMirrorEntry): String? = CatalogMirrorPolicy.SUPPLIED_NOT_WITHHELD_REASON.takeIf { canWithhold && entry.suppliedByEpistola && entry.policy != CatalogMirrorPolicy.NEVER }
+    fun withholdingRefusedReason(entry: CatalogMirrorEntry): UiText? = UiText("ep.support-mirror.reason.supplied-not-withheld").takeIf { canWithhold && entry.suppliedByEpistola && entry.policy != CatalogMirrorPolicy.NEVER }
 
     /** Whether the viewer can change [entry]'s policy to anything else. */
     fun canSetPolicy(entry: CatalogMirrorEntry): Boolean = policyOptions(entry).any { it != entry.policy }
@@ -321,7 +322,7 @@ class GetCatalogMirrorSettingsHandler(
         CatalogMirrorSettings(
             tenantKey = query.tenantKey,
             connectionId = connectionId,
-            connectionName = connections.find(connectionId)?.name ?: "this support connection",
+            connectionName = connections.find(connectionId)?.name,
             connections = registry.all().filter { it.isSelected(SupportScope.MIRROR) || it.id == connectionId }
                 .mapNotNull { c -> connections.find(c.id)?.let { CatalogMirrorConnection(c.id, it.name) } },
             availability = availability(connection),

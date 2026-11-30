@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support-mirror.page.title}">Catalog mirror - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Catalog mirror',
-            pageDescription='Which released catalogs this tenant shares with Epistola, so Epistola can check them against new suite versions before it releases one.'
+            pageTitle=#{ep.support-mirror.mirror.catalog-mirror},
+            pageDescription=#{ep.support-mirror.page.which-released-catalogs}
         )}"></div>
 
         <th:block th:replace="~{support/mirror/page :: mirror}"></th:block>
@@ -14,168 +15,155 @@
     <div th:fragment="mirror" id="catalog-mirror" data-testid="catalog-mirror"
          th:with="s=${settings}, a=${settings.availability.name()}, base=@{'/tenants/' + ${tenantId} + '/support/mirror'}">
 
-        <div class="alert alert-info" th:if="${notice != null}" role="status" data-testid="mirror-notice" th:text="${notice}">Saved.</div>
+        <div class="alert alert-info" th:if="${notice != null}" role="status" data-testid="mirror-notice" th:text="${#text.of(notice)}">Saved.</div>
 
         <section class="ep-panel form-section" data-testid="mirror-availability">
-            <h2>Connection</h2>
+            <h2 th:text="#{ep.support-mirror.mirror.connection}">Connection</h2>
             <!--/* Every connection the mirror is selected for has its own sharing and policies. */-->
-            <nav class="ep-row ep-row-wrap" th:if="${s.connections.size() > 1}" aria-label="Support connections" data-testid="mirror-connections">
+            <nav class="ep-row ep-row-wrap" th:if="${s.connections.size() > 1}" aria-label="Support connections" th:aria-label="#{ep.support-mirror.mirror.support-connections}" data-testid="mirror-connections">
                 <a th:each="c : ${s.connections}" class="ep-btn ep-btn-sm"
                    th:classappend="${c.id == s.connectionId} ? 'ep-btn-primary' : 'ep-btn-ghost'"
                    th:attr="aria-current=${c.id == s.connectionId} ? 'page' : null, data-connection=${c.id}"
                    th:href="${base + '?connection=' + c.id}" th:text="${c.name}" data-testid="mirror-connection">Epistola support</a>
             </nav>
             <p th:if="${a == 'AVAILABLE'}" data-testid="mirror-availability-state">
-                <span class="badge badge-success">Available</span>
-                This installation is connected to <th:block th:text="${s.connectionName}">Epistola support</th:block>, which keeps a catalog mirror for it.
+                <span class="badge badge-success" th:text="#{ep.support-mirror.mirror.available}">Available</span>
+                <th:block th:text="#{ep.support-mirror.mirror.connected-to}">This installation is connected to</th:block> <th:block th:text="${s.connectionName} ?: #{ep.support-mirror.mirror.this-connection}">Epistola support</th:block><th:block th:text="#{ep.support-mirror.mirror.keeps-mirror}">, which keeps a catalog mirror for it.</th:block>
             </p>
             <p th:if="${a == 'SUPPORT_OFF'}" data-testid="mirror-availability-state">
-                <span class="badge badge-muted">Support off</span>
-                This installation does not connect to Epistola support, so nothing is shared. An installation
-                administrator can turn the support connection on.
+                <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.support-off}">Support off</span>
+                <th:block th:text="#{ep.support-mirror.mirror.support-off-text}">This installation does not connect to Epistola support, so nothing is shared. An installation administrator can turn the support connection on.</th:block>
             </p>
             <p th:if="${a == 'MIRROR_OFF'}" data-testid="mirror-availability-state">
-                <span class="badge badge-muted">Mirror off</span>
-                This installation does not keep a catalog mirror (<code>epistola.support.mirror.enabled=false</code>),
-                so nothing is shared. An installation administrator can turn it on.
+                <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.mirror-off}">Mirror off</span>
+                <th:block th:text="#{ep.support-mirror.page.installation-not-keep}">This installation does not keep a catalog mirror (</th:block><code th:text="#{ep.support-mirror.page.epistola-support-mirror}">epistola.support.mirror.enabled=false</code><th:block th:text="#{ep.support-mirror.page.nothing-shared-installation}">), so nothing is shared. An installation administrator can turn it on.</th:block>
             </p>
             <p th:if="${a == 'CONFIDENTIAL'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Confidential</span>
-                This installation keeps its tenants confidential to Epistola. A shared release holds the templates
-                themselves, which would name the organisation, so catalogs are not shared. An installation
-                administrator decides this under Platform &rarr; Epistola support.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.confidential}">Confidential</span>
+                <th:block th:text="#{ep.support-mirror.mirror.confidential-text}">This installation keeps its tenants confidential to Epistola. A shared release holds the templates themselves, which would name the organisation, so catalogs are not shared. An installation administrator decides this under Platform &rarr; Epistola support.</th:block>
             </p>
             <p th:if="${a == 'NOT_ALLOWED'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Not allowed</span>
-                This installation does not allow sharing catalogs with Epistola, so nothing is shared. An installation
-                administrator decides this under Platform &rarr; Epistola support.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.not-allowed}">Not allowed</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-allowed-text}">This installation does not allow sharing catalogs with Epistola, so nothing is shared. An installation administrator decides this under Platform &rarr; Epistola support.</th:block>
             </p>
             <p th:if="${a == 'NOT_CONNECTED'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Not connected</span>
-                This installation is not connected to Epistola support yet, so nothing is shared now. An installation
-                administrator sees why under Platform &rarr; Epistola support.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.not-connected}">Not connected</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-connected-text}">This installation is not connected to Epistola support yet, so nothing is shared now. An installation administrator sees why under Platform &rarr; Epistola support.</th:block>
             </p>
             <p th:if="${a == 'PENDING'}" data-testid="mirror-availability-state">
-                <span class="badge badge-info">Pending</span>
-                This installation waits for Epistola to activate it. Nothing is shared until then; a choice made here takes
-                effect once Epistola grants the catalog mirror.
+                <span class="badge badge-info" th:text="#{ep.support-mirror.mirror.pending}">Pending</span>
+                <th:block th:text="#{ep.support-mirror.mirror.pending-text}">This installation waits for Epistola to activate it. Nothing is shared until then; a choice made here takes effect once Epistola grants the catalog mirror.</th:block>
             </p>
             <p th:if="${a == 'NOT_SELECTED'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Not selected</span>
-                This installation does not use the catalog mirror: an installation administrator has not selected it
-                under Platform &rarr; Epistola support, so nothing is shared now. A choice made here takes effect once
-                it is selected and Epistola grants it.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.not-selected}">Not selected</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-selected-text}">This installation does not use the catalog mirror: an installation administrator has not selected it under Platform &rarr; Epistola support, so nothing is shared now. A choice made here takes effect once it is selected and Epistola grants it.</th:block>
             </p>
             <p th:if="${a == 'PAUSED'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Paused by Epistola</span>
-                <th:block th:if="${s.pause.until != null}">until <span th:text="${#temporals.format(s.pause.until, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-20</span>:</th:block>
-                <th:block th:if="${s.pause.until == null}">until Epistola resumes it:</th:block>
-                “<span th:text="${s.pause.reason}">Planned maintenance</span>”. Nothing is shared meanwhile; the first sync
-                after the pause sends what changed.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.paused-by-epistola}">Paused by Epistola</span>
+                <th:block th:if="${s.pause.until != null}"><th:block th:text="#{ep.support-mirror.mirror.until}">until</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(s.pause.until, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-20</span>:</th:block>
+                <th:block th:if="${s.pause.until == null}" th:text="#{ep.support-mirror.mirror.until-epistola-resumes-it}">until Epistola resumes it:</th:block>
+                “<span th:text="${s.pause.reason}">Planned maintenance</span><th:block th:text="#{ep.support-mirror.mirror.paused-text}">”. Nothing is shared meanwhile; the first sync after the pause sends what changed.</th:block>
             </p>
             <p th:if="${a == 'NOT_GRANTED'}" data-testid="mirror-availability-state">
-                <span class="badge badge-warning">Not granted</span>
-                Epistola has not granted the catalog mirror to this installation, so nothing is shared now. A choice made
-                here takes effect once it does.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.not-granted}">Not granted</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-granted-text}">Epistola has not granted the catalog mirror to this installation, so nothing is shared now. A choice made here takes effect once it does.</th:block>
             </p>
         </section>
 
         <section class="ep-panel form-section" data-testid="mirror-consent" th:with="c=${s.consent}">
-            <h2>Sharing</h2>
+            <h2 th:text="#{ep.support-mirror.mirror.sharing}">Sharing</h2>
 
             <th:block th:if="${s.sharing}">
                 <p data-testid="mirror-consent-state">
-                    <span class="badge badge-success">Sharing</span>
-                    <span th:if="${c.shareByDefault}">This tenant shares every catalog, including new ones, unless a catalog is marked never to be shared.</span>
-                    <span th:unless="${c.shareByDefault}">This tenant shares only the catalogs marked to share.</span>
+                    <span class="badge badge-success" th:text="#{ep.support-mirror.mirror.sharing}">Sharing</span>
+                    <span th:if="${c.shareByDefault}" th:text="#{ep.support-mirror.page.tenant-shares-catalog}">This tenant shares every catalog, including new ones, unless a catalog is marked never to be shared.</span>
+                    <span th:unless="${c.shareByDefault}" th:text="#{ep.support-mirror.page.tenant-shares-only}">This tenant shares only the catalogs marked to share.</span>
                 </p>
                 <p class="text-muted" data-testid="mirror-consent-record">
-                    Agreed by <span th:text="${c.optedInBy != null} ? ${c.optedInBy} : 'an unknown user'">Jane</span>
-                    on <span th:text="${#temporals.format(c.optedInAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06 10:00 UTC</span>
-                    (statement of <span th:text="${c.consentVersion}">2026-11-06</span>).
+                    <th:block th:text="#{ep.support-mirror.mirror.agreed-by}">Agreed by</th:block> <span th:text="${c.optedInBy != null} ? ${c.optedInBy} : #{ep.support-mirror.mirror.an-unknown-user}">Jane</span>
+                    <th:block th:text="#{ep.common.on}">on</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.optedInAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 10:00 UTC</span>
+                    <th:block th:text="#{ep.support-mirror.mirror.statement-of}">(statement of</th:block> <span th:text="${c.consentVersion}">2026-11-06</span>).
                 </p>
             </th:block>
 
             <p th:if="${c != null and !c.sharing and c.withdrawalPending}" data-testid="mirror-consent-state">
-                <span class="badge badge-warning">Stopped</span>
-                This tenant stopped sharing on <span th:text="${#temporals.format(c.optedOutAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06</span>.
-                Epistola deletes what it holds of this tenant at the next sync.
+                <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.stopped}">Stopped</span>
+                <th:block th:text="#{ep.support-mirror.mirror.stopped-on}">This tenant stopped sharing on</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.optedOutAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06</span><th:block th:text="#{ep.support-mirror.mirror.stopped-deletes}">. Epistola deletes what it holds of this tenant at the next sync.</th:block>
             </p>
             <p th:if="${c != null and !c.sharing and !c.withdrawalPending and c.optedInAt == null}" data-testid="mirror-consent-state">
-                <span class="badge badge-muted">Not sharing</span>
-                This tenant does not share catalogs with Epistola.
+                <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.not-sharing}">Not sharing</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-sharing-text}">This tenant does not share catalogs with Epistola.</th:block>
             </p>
             <p th:if="${c != null and !c.sharing and !c.withdrawalPending and c.optedInAt != null}" data-testid="mirror-consent-state">
-                <span class="badge badge-muted">Not sharing</span>
-                This tenant stopped sharing. Epistola confirmed on
-                <span th:text="${#temporals.format(c.withdrawalConfirmedAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06</span>
-                that it holds nothing of it any more.
+                <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.not-sharing}">Not sharing</span>
+                <th:block th:text="#{ep.support-mirror.mirror.stopped-confirmed}">This tenant stopped sharing. Epistola confirmed on</th:block>
+                <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.withdrawalConfirmedAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06</span>
+                <th:block th:text="#{ep.support-mirror.mirror.holds-nothing}">that it holds nothing of it any more.</th:block>
             </p>
             <p th:if="${c == null}" data-testid="mirror-consent-state">
-                <span class="badge badge-muted">Not sharing</span>
-                This tenant does not share catalogs with Epistola.
+                <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.not-sharing}">Not sharing</span>
+                <th:block th:text="#{ep.support-mirror.mirror.not-sharing-text}">This tenant does not share catalogs with Epistola.</th:block>
             </p>
 
             <p data-testid="mirror-where">
-                Whether this tenant shares catalogs is set on the
-                <a th:href="@{'/tenants/' + ${tenantId} + '/support'}" data-testid="mirror-support-link">Support page</a>,
-                together with everything else it shares with Epistola<th:block th:if="${s.followsDefault}">; it now
-                follows the installation's setup</th:block>. Which catalogs are shared is set below.
+                <th:block th:text="#{ep.support-mirror.page.whether-tenant-shares}">Whether this tenant shares catalogs is set on the</th:block>
+                <a th:href="@{'/tenants/' + ${tenantId} + '/support'}" data-testid="mirror-support-link" th:text="#{ep.support-mirror.mirror.support-page}">Support page</a><th:block th:text="#{ep.support-mirror.page.together-everything-else}">, together with everything else it shares with Epistola</th:block><th:block th:if="${s.followsDefault}" th:text="#{ep.support-mirror.page.now-follows-installations}">; it now
+                follows the installation's setup</th:block><th:block th:text="#{ep.support-mirror.page.which-catalogs-shared}">. Which catalogs are shared is set below.</th:block>
             </p>
         </section>
 
         <section class="ep-panel form-section" data-testid="mirror-round" th:if="${s.consent != null}" th:with="r=${s.round}">
-            <h2>Last sync</h2>
+            <h2 th:text="#{ep.support-mirror.mirror.last-sync}">Last sync</h2>
             <table class="ep-table" th:if="${r != null and r.lastAttemptAt != null}">
                 <tbody>
                     <tr>
-                        <th scope="row">Last successful sync</th>
+                        <th scope="row" th:text="#{ep.support-mirror.mirror.last-successful-sync}">Last successful sync</th>
                         <td data-testid="mirror-last-success"
-                            th:text="${r.lastSuccessAt != null} ? ${#temporals.format(r.lastSuccessAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC' : 'Not yet'">2026-11-06 10:00 UTC</td>
+                            th:text="${r.lastSuccessAt != null} ? #{ep.support-mirror.page.utc(${#temporals.format(r.lastSuccessAt, 'yyyy-MM-dd HH:mm', 'UTC')})} : #{ep.support-mirror.mirror.not-yet}">2026-11-06 10:00 UTC</td>
                     </tr>
                     <tr>
-                        <th scope="row">Releases shared</th>
+                        <th scope="row" th:text="#{ep.support-mirror.mirror.releases-shared}">Releases shared</th>
                         <td data-testid="mirror-bindings-sent" th:text="${r.bindingsSent}">12</td>
                     </tr>
                     <tr>
-                        <th scope="row">Uploaded in the last sync</th>
+                        <th scope="row" th:text="#{ep.support-mirror.page.uploaded-last-sync}">Uploaded in the last sync</th>
                         <td data-testid="mirror-uploaded" th:text="${r.releasesUploaded}">2</td>
                     </tr>
                     <tr th:if="${r.lastError != null}">
-                        <th scope="row">Last problem</th>
+                        <th scope="row" th:text="#{ep.support-mirror.mirror.last-problem}">Last problem</th>
                         <td data-testid="mirror-last-error" th:text="${r.lastError}">The support service could not be reached</td>
                     </tr>
                     <tr th:if="${r.nextAttemptAt != null}">
-                        <th scope="row">Next attempt</th>
-                        <td th:text="${#temporals.format(r.nextAttemptAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC'">2026-11-06 11:00 UTC</td>
+                        <th scope="row" th:text="#{ep.support-mirror.mirror.next-attempt}">Next attempt</th>
+                        <td th:text="#{ep.support-mirror.page.utc(${#temporals.format(r.nextAttemptAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 11:00 UTC</td>
                     </tr>
                 </tbody>
             </table>
-            <p th:if="${r == null or r.lastAttemptAt == null}" class="text-muted" data-testid="mirror-never-synced">Not synced yet.</p>
-            <p th:if="${r != null and r.syncRequestedAt != null}" class="text-muted" data-testid="mirror-sync-requested">A sync was requested and runs in the background.</p>
+            <p th:if="${r == null or r.lastAttemptAt == null}" class="text-muted" data-testid="mirror-never-synced" th:text="#{ep.support-mirror.mirror.not-synced-yet}">Not synced yet.</p>
+            <p th:if="${r != null and r.syncRequestedAt != null}" class="text-muted" data-testid="mirror-sync-requested" th:text="#{ep.support-mirror.page.sync-requested-runs}">A sync was requested and runs in the background.</p>
 
             <form th:if="${s.canSyncNow}" th:attr="hx-post=${base + '/sync'}" hx-target="#catalog-mirror" hx-swap="outerHTML"
                   th:action="${base + '/sync'}" method="post">
                 <input type="hidden" name="connection" th:value="${s.connectionId}">
-                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="mirror-sync-now">Sync now</button>
+                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="mirror-sync-now" th:text="#{ep.support-mirror.mirror.sync-now}">Sync now</button>
             </form>
-            <p th:if="${s.syncWithheldReason != null}" class="text-muted" data-testid="mirror-sync-withheld" th:text="${s.syncWithheldReason}">
+            <p th:if="${s.syncWithheldReason != null}" class="text-muted" data-testid="mirror-sync-withheld" th:text="${#text.of(s.syncWithheldReason)}">
                 Syncing is possible once Epistola has granted the catalog mirror to this installation.
             </p>
         </section>
 
         <section class="ep-panel form-section" data-testid="mirror-catalogs">
-            <h2>Catalogs</h2>
-            <p class="text-muted" th:if="${s.catalogs.isEmpty()}" data-testid="mirror-no-catalogs">This tenant has no catalogs.</p>
-            <div class="ep-table-scroll" role="region" aria-label="Catalogs" tabindex="0" th:unless="${s.catalogs.isEmpty()}">
+            <h2 th:text="#{ep.support-mirror.mirror.catalogs}">Catalogs</h2>
+            <p class="text-muted" th:if="${s.catalogs.isEmpty()}" data-testid="mirror-no-catalogs" th:text="#{ep.support-mirror.page.tenant-no-catalogs}">This tenant has no catalogs.</p>
+            <div class="ep-table-scroll" role="region" aria-label="Catalogs" th:aria-label="#{ep.support-mirror.mirror.catalogs}" tabindex="0" th:unless="${s.catalogs.isEmpty()}">
             <table class="ep-table">
                 <thead>
                     <tr>
-                        <th scope="col">Catalog</th>
-                        <th scope="col">Shared</th>
-                        <th scope="col">Policy</th>
-                        <th scope="col">Releases</th>
-                        <th scope="col">Last synced</th>
+                        <th scope="col" th:text="#{ep.common.catalog}">Catalog</th>
+                        <th scope="col" th:text="#{ep.support-mirror.mirror.shared}">Shared</th>
+                        <th scope="col" th:text="#{ep.support-mirror.mirror.policy}">Policy</th>
+                        <th scope="col" th:text="#{ep.support-mirror.mirror.releases}">Releases</th>
+                        <th scope="col" th:text="#{ep.support-mirror.mirror.last-synced}">Last synced</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -187,12 +175,12 @@
                         <td>
                             <span class="badge" data-testid="mirror-catalog-sharing" th:attr="data-sharing=${e.sharing.name()}"
                                   th:classappend="${e.sharing.name() == 'SHARED'} ? 'badge-success' : 'badge-muted'"
-                                  th:text="${e.sharing.label}">Shared</span>
+                                  th:text="${#labels.of(e.sharing)}">Shared</span>
                             <div class="text-muted" th:if="${e.withheldReleases > 0}" data-testid="mirror-catalog-withheld"
-                                 th:text="${e.withheldReleases == 1 ? '1 release is' : e.withheldReleases + ' releases are'} + ' not sent: it depends on ' + ${#strings.listJoin(e.withheldBecause, ', ')} + ', never shared.'">
+                                 th:text="#{ep.support-mirror.page.releases-not-sent(${e.withheldReleases},${#strings.listJoin(e.withheldBecause, ', ')})}">
                                 1 release is not sent: it depends on default/secret, never shared.</div>
                             <div class="text-muted" th:if="${e.sentAsDependency > 0}" data-testid="mirror-catalog-as-dependency"
-                                 th:text="${e.sentAsDependency == 1 ? '1 release is' : e.sentAsDependency + ' releases are'} + ' sent because a shared release depends on it.'">
+                                 th:text="#{ep.support-mirror.page.releases-sent-because(${e.sentAsDependency})}">
                                 1 release is sent because a shared release depends on it.</div>
                         </td>
                         <td>
@@ -201,31 +189,31 @@
                                 <input type="hidden" name="connection" th:value="${s.connectionId}">
                                 <input type="hidden" name="namespace" th:value="${e.catalog.namespace}">
                                 <input type="hidden" name="key" th:value="${e.key}">
-                                <select name="policy" class="ep-select" th:attr="aria-label='Policy of ' + ${e.address}" data-testid="mirror-catalog-policy">
-                                    <option th:each="p : ${s.policyOptions(e)}" th:value="${p.name()}" th:text="${p.label}"
+                                <select name="policy" class="ep-select" th:attr="aria-label=#{ep.support-mirror.mirror.policy-of(${e.address})}" data-testid="mirror-catalog-policy">
+                                    <option th:each="p : ${s.policyOptions(e)}" th:value="${p.name()}" th:text="${#labels.of(p)}"
                                             th:selected="${p == e.policy}">Share</option>
                                 </select>
-                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" th:attr="aria-label='Save the policy of ' + ${e.address}">Save</button>
+                                <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" th:attr="aria-label=#{ep.support-mirror.mirror.save-policy-of(${e.address})}" th:text="#{ep.common.save}">Save</button>
                             </form>
-                            <span th:unless="${s.canSetPolicy(e)}" th:text="${e.policy.label}">Share</span>
+                            <span th:unless="${s.canSetPolicy(e)}" th:text="${#labels.of(e.policy)}">Share</span>
                             <div class="text-muted" th:if="${s.withholdingRefusedReason(e) != null}" data-testid="mirror-catalog-supplied"
-                                 th:text="${s.withholdingRefusedReason(e)}">Epistola supplies this catalog, so it cannot be marked never to be shared.</div>
+                                 th:text="${#text.of(s.withholdingRefusedReason(e))}">Epistola supplies this catalog, so it cannot be marked never to be shared.</div>
                         </td>
                         <td th:text="${e.releases}">3</td>
-                        <td th:text="${e.lastSyncedAt != null} ? ${#temporals.format(e.lastSyncedAt, 'yyyy-MM-dd HH:mm', 'UTC')} + ' UTC' : '—'">—</td>
+                        <td th:text="${e.lastSyncedAt != null} ? #{ep.support-mirror.page.utc(${#temporals.format(e.lastSyncedAt, 'yyyy-MM-dd HH:mm', 'UTC')})} : '—'">—</td>
                     </tr>
                 </tbody>
             </table>
             </div>
             <div class="ep-row" th:if="${s.hasPrevious or s.hasNext}">
-                <a th:if="${s.hasPrevious}" class="ep-btn ep-btn-ghost ep-btn-sm" th:href="${base + '?connection=' + s.connectionId + '&offset=' + s.previousOffset}">Previous</a>
-                <a th:if="${s.hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm" th:href="${base + '?connection=' + s.connectionId + '&offset=' + s.nextOffset}">Next</a>
+                <a th:if="${s.hasPrevious}" class="ep-btn ep-btn-ghost ep-btn-sm" th:href="${base + '?connection=' + s.connectionId + '&offset=' + s.previousOffset}" th:text="#{ep.common.previous}">Previous</a>
+                <a th:if="${s.hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm" th:href="${base + '?connection=' + s.connectionId + '&offset=' + s.nextOffset}" th:text="#{ep.common.next}">Next</a>
             </div>
         </section>
     </div>
     <!--/* What sharing sends: on the tenant's setup and with the installation preset. */-->
         <div th:fragment="statement" data-testid="mirror-statement">
-            <p>
+            <p th:text="#{ep.support-mirror.page.catalog-tenant-shares}">
                 For each catalog this tenant shares, this installation sends Epistola the catalog's released
                 versions: their full content, including images, fonts and other assets; the catalog's name and
                 its version numbers; and to which environments each release is deployed, and whether those are
@@ -233,13 +221,13 @@
                 other catalogs too, because Epistola cannot render a release without them. A release that
                 depends on a catalog marked "Never share" is not sent at all.
             </p>
-            <p>
+            <p th:text="#{ep.support-mirror.page.system-catalog-catalogs}">
                 The system catalog and catalogs Epistola supplies with the suite are shared like any other,
                 and cannot be marked "Never share": the releases that depend on them could not be sent.
                 Content Epistola already holds is not uploaded again. Drafts and draft deployments are never
                 sent, nor generated documents and the data they were made from.
             </p>
-            <p>
+            <p th:text="#{ep.support-mirror.page.epistola-uses-copy}">
                 Epistola uses the copy only to check these releases against new suite versions before it releases
                 one. When a catalog stops being shared, or this tenant stops sharing, Epistola deletes what it
                 holds of it at the next sync.

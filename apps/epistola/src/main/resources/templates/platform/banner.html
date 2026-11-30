@@ -1,19 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.tenants.banner-page-title}">Site banner - Epistola</title>
     <!--/* Platform page: the installation-wide notice. Rendered as content of layout/shell (no
            workspace), so the platform crumb and account menu come from the bar. */-->
     <div th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Site banner',
-            pageDescription='An installation-wide notice shown to everyone, across all tenants — use it for maintenance or incident messages.'
+            pageTitle=#{ep.app.tenants.site-banner},
+            pageDescription=#{ep.app.tenants.installation-wide-notice}
         )}"></div>
 
         <p>
-            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="banner-back">&larr; Back to tenants</a>
+            <a th:href="@{/}" class="ep-btn ep-btn-ghost ep-btn-sm" data-testid="banner-back" th:text="#{ep.app.tenants.back-to-tenants}">&larr; Back to tenants</a>
         </p>
 
-        <div class="alert alert-success" th:if="${param.saved}" data-testid="alert-success">
+        <div class="alert alert-success" th:if="${param.saved}" data-testid="alert-success" th:text="#{ep.app.tenants.site-banner-saved}">
             Site banner saved.
         </div>
 
@@ -22,19 +23,19 @@
                 <div th:replace="~{epistola-web/form-error :: form-error(id='site-banner-error')}"></div>
 
                 <div class="form-group">
-                    <label class="ep-label" for="message">Message</label>
+                    <label class="ep-label" for="message" th:text="#{ep.app.tenants.message}">Message</label>
                     <input type="text" id="message" name="message" class="ep-input"
                            maxlength="500" required
                            th:value="${banner != null ? banner.message : ''}"
-                           placeholder="e.g. Scheduled maintenance tonight 22:00–23:00 UTC.">
+                           placeholder="e.g. Scheduled maintenance tonight 22:00–23:00 UTC." th:placeholder="#{ep.app.tenants.scheduled-maintenance-tonight}">
                 </div>
 
                 <div class="form-group">
-                    <label class="ep-label" for="severity">Severity</label>
+                    <label class="ep-label" for="severity" th:text="#{ep.app.tenants.severity}">Severity</label>
                     <select id="severity" name="severity" class="ep-select">
                         <option th:each="sev : ${severities}"
                                 th:value="${sev}"
-                                th:text="${#strings.capitalize(sev.name().toLowerCase())}"
+                                th:text="${#labels.of(sev)}"
                                 th:selected="${banner != null ? banner.severity == sev : sev.name() == 'WARNING'}">Warning</option>
                     </select>
                 </div>
@@ -46,15 +47,15 @@
                                    th:checked="${banner != null ? banner.enabled : true}">
                             <span class="ep-toggle-slider" data-testid="site-banner-enabled"></span>
                         </span>
-                        <span>Show the banner</span>
+                        <span th:text="#{ep.app.tenants.show-the-banner}">Show the banner</span>
                     </label>
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" name="action" value="save" class="ep-btn ep-btn-primary">Save</button>
+                    <button type="submit" name="action" value="save" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
                     <button type="submit" name="action" value="clear" formnovalidate
                             th:if="${banner != null and banner.message != ''}"
-                            class="ep-btn ep-btn-outline">Clear banner</button>
+                            class="ep-btn ep-btn-outline" th:text="#{ep.app.tenants.clear-banner}">Clear banner</button>
                 </div>
             </form>
         </section>

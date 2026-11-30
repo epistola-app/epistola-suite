@@ -21,9 +21,12 @@ class TextExpressions(private val translator: Translator, private val locale: Lo
     /** [text] in this request's language; nothing for null. Anything but a [UiText] is a bug in the handler. */
     fun of(text: Any?): String = when (text) {
         null -> ""
-        is UiText -> translator.t(locale, text.key, *text.args.toTypedArray())
+        is UiText -> text.resolve(translator, locale)
         else -> throw IllegalArgumentException("#text.of expects a UiText, got ${text::class.simpleName}")
     }
+
+    /** [texts] one after the other in this request's language, between [separator]s. */
+    fun list(texts: Collection<Any?>, separator: String): String = texts.joinToString(separator) { of(it) }
 }
 
 /** One language the switch offers: [name] is the language in itself ("Nederlands"), [current] the one showing. */

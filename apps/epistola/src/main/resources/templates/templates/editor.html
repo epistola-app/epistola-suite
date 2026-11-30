@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title th:text="${templateName + ' - Edit - Epistola'}">Edit template - Epistola</title>
+    <title th:text="#{ep.app.templates.editor-title(${templateName})}">Edit template - Epistola</title>
     <th:block th:replace="~{fragments/styles :: styles}" />
     <th:block th:replace="~{fragments/embed-config :: island}" />
     <th:block th:replace="~{fragments/htmx :: htmx}" />
@@ -74,23 +74,23 @@
     <nav class="editor-nav" th:classappend="${editorScope.sideWork} ? 'ws-bar-side' : ''"
          th:with="scope=${editorScope}, bar=${editorScope.bar}">
         <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${templateId})}"
-           class="editor-nav-back" data-testid="editor-back" th:title="'Back to ' + ${templateName}">
+           class="editor-nav-back" data-testid="editor-back" th:title="#{ep.app.templates.back-to(${templateName})}">
             <th:block th:replace="~{epistola-web/icon :: icon(name='arrow-left', class='ep-icon ep-icon-sm')}" />
         </a>
-        <div class="ws-crumbs" role="navigation" aria-label="Where you are">
+        <div class="ws-crumbs" role="navigation" aria-label="Where you are" th:aria-label="#{ep.app.templates.where-you-are}">
             <a class="ws-crumb" th:href="@{${scope.sections[0][0].href}}" data-testid="editor-crumb-catalog" th:text="${scope.name}">Letters</a>
             <span class="ws-crumb-sep" aria-hidden="true">/</span>
             <span class="ws-crumb ws-crumb-version ws-crumb-here" th:classappend="${scope.sideWork} ? 'ws-crumb-side' : ''"
-                  data-testid="editor-crumb-version" th:text="${scope.versionLabel}">Next release</span>
+                  data-testid="editor-crumb-version" th:text="${#text.of(scope.versionLabel)}">Next release</span>
             <span class="ws-crumb-sep" aria-hidden="true">/</span>
             <a class="ws-crumb" th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${templateId})}"
                th:text="${templateName}">Template name</a>
-            <span class="editor-nav-variant" data-testid="editor-crumb-variant" th:text="${variantTitle}" th:title="'Variant ' + ${variantId}"></span>
+            <span class="editor-nav-variant" data-testid="editor-crumb-variant" th:text="${variantTitle}" th:title="#{ep.app.templates.variant-title(${variantId})}"></span>
         </div>
         <div class="ws-bar-right editor-nav-right">
             <!--/* An editor that saves nothing says so, and why, before anything is changed. */-->
             <span th:if="${readOnlyNote != null}" class="ws-status-text" data-testid="editor-read-only"
-                  th:title="${readOnlyNote}" th:text="${scope.readOnlyLabel != null} ? ${scope.readOnlyLabel} + ' · read-only' : 'Read-only'">Supplied by Epistola · read-only</span>
+                  th:title="${#text.of(readOnlyNote)}" th:text="${scope.bar.readOnlyReason != null} ? #{ep.app.templates.read-only-because(${#labels.of(scope.bar.readOnlyReason)})} : #{ep.app.shell.read-only}">Supplied by Epistola · read-only</span>
             <!--/* Refreshed after each save (editor-boot.js), so a first change shows up as unpublished. */-->
             <div th:if="${scope.statusHref != null and editorCanSave}" class="ws-status" data-testid="ws-status"
                  th:hx-get="@{${scope.statusHref}}" hx-trigger="load, ws-status-refresh from:body" hx-swap="innerHTML"></div>
@@ -99,7 +99,7 @@
     <!--/* A read-only editor says so plainly, full width under the bar, before anyone tries to change something. */-->
     <div th:if="${readOnlyNote != null}" class="alert alert-info" role="status" data-testid="editor-read-only-banner"
          style="margin: 0; border-radius: 0; border-left: 0; border-right: 0; flex-shrink: 0;">
-        <span><strong>Read-only.</strong> <span th:text="${readOnlyNote}">You can see how this template is built, but not change it here.</span></span>
+        <span><strong th:text="#{ep.app.templates.read-only}">Read-only.</strong> <span th:text="${#text.of(readOnlyNote)}">You can see how this template is built, but not change it here.</span></span>
     </div>
     <div id="release-dialog-container" data-open-dialog-on-swap="release-dialog"></div>
     <!-- data-leader-timing is a test-only seam (issue #418): present only when

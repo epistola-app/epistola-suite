@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.templates.detail-title(${template.name})}">… - Epistola</title>
     <th:block th:fragment="content">
         <link rel="stylesheet" th:href="@{/editor/data-contract-editor.css}">
 
@@ -12,7 +13,7 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${template.name},
             backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/templates(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel='Templates',
+            backLinkLabel=#{ep.app.templates.templates-text},
             actions=${mayGenerate} ? ~{::template-actions} : null
         )}"></div>
 
@@ -22,17 +23,17 @@
         <div class="tab-nav">
             <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                class="tab-nav-item" th:classappend="${activeTab == 'variants'} ? ' active'"
-               data-testid="template-tab" data-tab-name="variants">Variants</a>
+               data-testid="template-tab" data-tab-name="variants" th:text="#{ep.app.templates.variants}">Variants</a>
             <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/data-contract(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                class="tab-nav-item" th:classappend="${activeTab == 'data-contract'} ? ' active'"
-               data-testid="template-tab" data-tab-name="data-contract">Data contract</a>
+               data-testid="template-tab" data-tab-name="data-contract" th:text="#{ep.app.templates.data-contract}">Data contract</a>
             <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/settings(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                class="tab-nav-item" th:classappend="${activeTab == 'settings'} ? ' active'"
-               data-testid="template-tab" data-tab-name="settings">Settings</a>
+               data-testid="template-tab" data-tab-name="settings" th:text="#{ep.common.settings}">Settings</a>
             <!--/* How an application asks for this template: identifiers and a request body to copy. */-->
             <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/application(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},id=${template.id})}"
                class="tab-nav-item" th:classappend="${activeTab == 'application'} ? ' active'"
-               data-testid="template-tab" data-tab-name="application">API</a>
+               data-testid="template-tab" data-tab-name="application" th:text="#{ep.app.templates.api}">API</a>
         </div>
 
         <!-- Active tab content (each tab is a separate template file) -->
@@ -47,14 +48,14 @@
                 hx-target="#generate-dialog-mount" hx-swap="innerHTML"
                 data-testid="generate-document-open">
             <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon')}" />
-            Generate document
+            <th:block th:text="#{ep.app.templates.generate-document}">Generate document</th:block>
         </button>
     </th:block>
 
     <!-- Fragment: edit variant form (loaded into dialog via HTMX) -->
     <th:block th:fragment="edit-variant-form">
         <div class="ep-dialog-header">
-            <h3>Edit variant: <code th:text="${variant.id}"></code></h3>
+            <h3><th:block th:text="#{ep.app.templates.edit-variant}">Edit variant</th:block>: <code th:text="${variant.id}"></code></h3>
         </div>
         <form th:hx-patch="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{templateId}/variants/{variantId}(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},templateId=${templateId ?: template.id},variantId=${variant.id})}"
               hx-target="#variants-section"
@@ -64,9 +65,9 @@
             <input type="hidden" name="expectedRevision" th:value="${variant.revision}" />
             <div class="ep-dialog-body">
                 <div class="form-group">
-                    <label class="ep-label" for="edit-variant-title">Title</label>
+                    <label class="ep-label" for="edit-variant-title" th:text="#{ep.common.title}">Title</label>
                     <input type="text" id="edit-variant-title" name="title" class="ep-input" required maxlength="100"
-                           th:value="${variant.title}" placeholder="e.g. English Newsletter">
+                           th:value="${variant.title}" placeholder="e.g. English Newsletter" th:placeholder="#{ep.app.templates.e-g-english-newsletter}">
                 </div>
                 <!-- Show only the attributes this variant already has, plus
                      an add-attribute picker for the rest. The handler
@@ -85,7 +86,7 @@
                         </label>
                         <select th:id="'edit-attr_' + ${d.qualifiedKey}"
                                 th:name="'attr_' + ${d.qualifiedKey}" class="ep-select">
-                            <option value="">- Not set -</option>
+                            <option value="" th:text="#{ep.app.templates.not-set}">- Not set -</option>
                             <option th:each="opt : ${d.options}"
                                     th:value="${opt.code}"
                                     th:text="${opt.code == opt.label ? opt.code : (opt.code + ' — ' + opt.label)}"
@@ -94,17 +95,17 @@
                     </div>
                     <!-- Add-attribute picker. -->
                     <div class="form-group" data-add-attr-picker>
-                        <label class="ep-label" for="edit-add-attr">Add attribute</label>
+                        <label class="ep-label" for="edit-add-attr" th:text="#{ep.app.templates.add-attribute}">Add attribute</label>
                         <div class="ep-row">
                             <select id="edit-add-attr" class="ep-select" data-add-attr-select th:data-declare-url="${attributeDeclareUrl}">
-                                <option value="">— Choose an attribute to add —</option>
+                                <option value="" th:text="#{ep.app.templates.choose-attribute-add}">— Choose an attribute to add —</option>
                                 <option th:each="d : ${attributeDescriptors}"
                                         th:if="${(presentQualifiedKeys == null or !presentQualifiedKeys.contains(d.qualifiedKey)) and (presentRawKeys == null or !presentRawKeys.contains(d.bareSlug))}"
                                         th:value="${d.qualifiedKey}"
                                         th:text="${d.displayName + '  (' + d.qualifiedKey + ')'}"></option>
                                 <!-- Attributes of catalogs this one does not declare: adding one asks to add the dependency
                                      first (data-declares, catalog-dependencies.js). -->
-                                <optgroup th:if="${otherAttributeDescriptors != null and !otherAttributeDescriptors.isEmpty()}" label="Other catalogs (adds a dependency)">
+                                <optgroup th:if="${otherAttributeDescriptors != null and !otherAttributeDescriptors.isEmpty()}" label="Other catalogs (adds a dependency)" th:label="#{ep.app.templates.other-catalogs-adds}">
                                     <option th:each="d : ${otherAttributeDescriptors}"
                                             th:value="${d.qualifiedKey}"
                                             th:text="${d.displayName + '  (' + d.qualifiedKey + ')'}"
@@ -112,15 +113,15 @@
                                             th:data-declares-name="${d.declaresName}"></option>
                                 </optgroup>
                             </select>
-                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-add-attr-button>Add</button>
+                            <button type="button" class="ep-btn ep-btn-ghost ep-btn-sm" data-add-attr-button th:text="#{ep.common.add}">Add</button>
                         </div>
                     </div>
                 </div>
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost"
-                        data-close-dialog="edit-variant-dialog">Cancel</button>
-                <button type="submit" class="ep-btn ep-btn-primary">Save</button>
+                        data-close-dialog="edit-variant-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+                <button type="submit" class="ep-btn ep-btn-primary" th:text="#{ep.common.save}">Save</button>
             </div>
         </form>
     </th:block>

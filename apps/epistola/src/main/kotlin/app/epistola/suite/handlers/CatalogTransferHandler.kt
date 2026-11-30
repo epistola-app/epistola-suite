@@ -11,6 +11,7 @@ import app.epistola.suite.catalog.queries.FindResourceUsages
 import app.epistola.suite.catalog.queries.ListCatalogReleaseSummaries
 import app.epistola.suite.catalog.queries.PreviewInstall
 import app.epistola.suite.handlers.CatalogViews.browseFragment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.tenantId
@@ -71,7 +72,7 @@ class CatalogTransferHandler {
             )
         } catch (e: Exception) {
             log.warn("Failed to preview install reason=\"{}\"", e.message, e)
-            fragmentOrPage(request, "catalogs/browse", "install-preview-error", mapOf("error" to (e.message ?: "Failed to resolve dependencies.")))
+            fragmentOrPage(request, "catalogs/browse", "install-preview-error", mapOf("error" to (e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-transfer.failed-resolve-dependencies"))))
         }
     }
 
@@ -86,21 +87,22 @@ class CatalogTransferHandler {
 
             val failed = results.filter { it.status == InstallStatus.FAILED }
             val message = if (failed.isNotEmpty()) {
-                null to "Failed to install: ${failed.joinToString(", ") { it.slug }}"
+                null to UiText("ep.app.catalog-transfer.failed-install", failed.joinToString(", ") { it.slug })
             } else {
                 val installed = results.count { it.status == InstallStatus.INSTALLED }
                 val updated = results.count { it.status == InstallStatus.UPDATED }
-                val parts = listOfNotNull(
-                    if (installed > 0) "$installed installed" else null,
-                    if (updated > 0) "$updated updated" else null,
-                )
-                "Resources ${parts.joinToString(", ")}." to null
+                val text = when {
+                    installed > 0 && updated > 0 -> UiText("ep.app.catalog-transfer.resources-installed-updated", installed, updated)
+                    installed > 0 -> UiText("ep.app.catalog-transfer.resources-installed", installed)
+                    else -> UiText("ep.app.catalog-transfer.resources-updated", updated)
+                }
+                text to null
             }
 
             browseFragment(request, catalog, message.first, message.second)
         } catch (e: Exception) {
             log.warn("Failed to install from catalog reason=\"{}\"", e.message, e)
-            browseFragment(request, catalog, errorMessage = e.message ?: "Failed to install resources from catalog.")
+            browseFragment(request, catalog, errorMessage = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-transfer.failed-install-resources"))
         }
     }
 

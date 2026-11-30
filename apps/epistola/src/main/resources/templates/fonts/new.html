@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The upload-font dialog. Rendered off FontHandler:
@@ -22,7 +22,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='upload-font-dialog',
-            title='Upload font',
+            title=#{ep.app.fonts.upload-font},
             closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/fonts(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
             content=~{::font-upload-form})}"></div>
     </th:block>
@@ -36,56 +36,56 @@
         <span th:replace="~{epistola-web/form-error :: field-error(id='font-catalog-error', message=${errors?.get('catalog')}, oob=${false})}"></span>
         <div class="ep-dialog-body">
             <div class="form-group">
-                <label class="ep-label" for="slug">Slug</label>
+                <label class="ep-label" for="slug" th:text="#{ep.app.fonts.slug}">Slug</label>
                 <input type="text" id="slug" name="slug" class="ep-input"
-                       placeholder="acme-sans" pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                       placeholder="acme-sans" th:placeholder="#{ep.app.fonts.acme-sans}" pattern="[a-z0-9]+(-[a-z0-9]+)*"
                        minlength="3" maxlength="50" required />
-                <span class="form-hint">Lowercase letters, digits, hyphens. 2&ndash;64 chars.</span>
+                <span class="form-hint" th:text="#{ep.app.fonts.lowercase-letters-digits}">Lowercase letters, digits, hyphens. 2&ndash;64 chars.</span>
                 <span th:replace="~{epistola-web/form-error :: field-error(id='font-slug-error', message=${errors?.get('slug')}, oob=${false})}"></span>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="name">Display name</label>
+                <label class="ep-label" for="name" th:text="#{ep.app.fonts.display-name}">Display name</label>
                 <input type="text" id="name" name="name" class="ep-input"
-                       placeholder="Acme Sans" maxlength="100" required />
+                       placeholder="Acme Sans" th:placeholder="#{ep.app.fonts.acme-sans-text}" maxlength="100" required />
                 <span th:replace="~{epistola-web/form-error :: field-error(id='font-name-error', message=${errors?.get('name')}, oob=${false})}"></span>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="kind">Kind</label>
+                <label class="ep-label" for="kind" th:text="#{ep.app.fonts.kind}">Kind</label>
                 <select id="kind" name="kind" class="ep-select" required>
-                    <option value="sans">Sans</option>
-                    <option value="serif">Serif</option>
-                    <option value="mono">Mono</option>
-                    <option value="condensed">Condensed</option>
-                    <option value="display">Display</option>
+                    <option value="sans" th:text="#{ep.app.fonts.sans}">Sans</option>
+                    <option value="serif" th:text="#{ep.app.fonts.serif}">Serif</option>
+                    <option value="mono" th:text="#{ep.app.fonts.mono}">Mono</option>
+                    <option value="condensed" th:text="#{ep.app.fonts.condensed}">Condensed</option>
+                    <option value="display" th:text="#{ep.app.fonts.display}">Display</option>
                 </select>
                 <span th:replace="~{epistola-web/form-error :: field-error(id='font-kind-error', message=${errors?.get('kind')}, oob=${false})}"></span>
             </div>
 
             <div class="form-group">
-                <label class="ep-label">Faces <span class="text-muted text-sm">(TTF or OTF) &mdash; one row per weight/italic face</span></label>
+                <label class="ep-label"><th:block th:text="#{ep.app.fonts.faces}">Faces</th:block> <span class="text-muted text-sm" th:text="#{ep.app.fonts.ttf-otf-one}">(TTF or OTF) &mdash; one row per weight/italic face</span></label>
                 <div id="font-faces" data-font-face-rows>
                     <div class="font-face-row form-group" style="display:flex; gap: var(--ep-space-2); align-items:flex-end;">
                         <div style="flex:2;">
-                            <label class="ep-label">File</label>
+                            <label class="ep-label" th:text="#{ep.app.fonts.file}">File</label>
                             <input type="file" name="file"
                                    data-font-file
                                    accept="font/ttf,font/otf,.ttf,.otf" />
                         </div>
                         <div style="flex:1;">
-                            <label class="ep-label">Weight</label>
+                            <label class="ep-label" th:text="#{ep.app.fonts.weight}">Weight</label>
                             <input type="number" name="weight" class="ep-input"
                                    min="1" max="1000" step="1" value="400" />
                         </div>
                         <div style="flex:1;">
-                            <label class="ep-label">Italic</label>
+                            <label class="ep-label" th:text="#{ep.app.fonts.italic}">Italic</label>
                             <select name="italic" class="ep-select">
-                                <option value="false">No</option>
-                                <option value="true">Yes</option>
+                                <option value="false" th:text="#{ep.app.fonts.no}">No</option>
+                                <option value="true" th:text="#{ep.app.fonts.yes}">Yes</option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <button type="button" id="add-face-btn" class="ep-btn ep-btn-outline ep-btn-sm" data-add-font-face>+ Add face</button>
+                <button type="button" id="add-face-btn" class="ep-btn ep-btn-outline ep-btn-sm" data-add-font-face th:text="#{ep.app.fonts.add-face}">+ Add face</button>
                 <!-- Aggregate faces error (standalone so the .form-group:has()
                      outline rule does not red-border every file input). -->
                 <span th:replace="~{epistola-web/form-error :: field-error(id='font-faces-error', message=${errors?.get('faces')}, oob=${false})}"></span>
@@ -93,8 +93,8 @@
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="upload-font-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit">Upload</button>
+                    data-close-dialog="upload-font-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.common.upload}">Upload</button>
         </div>
     </form>
 

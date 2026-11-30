@@ -24,6 +24,7 @@ import app.epistola.suite.handlers.FromOtherCatalog
 import app.epistola.suite.handlers.FromOtherCatalogs
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
@@ -119,7 +120,6 @@ class ThemeHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
         val bar = CatalogDraftBar.of(tenantId.key, segment) { "/tenants/${tenantId.key}/catalogs/${it.value}/themes" }
-        "pageTitle" to "Themes - Epistola"
         "tenantId" to tenantId.key
         "tenant" to GetTenant(id = tenantId.key).query()
         "catalogs" to ListCatalogs(tenantId.key).query()
@@ -161,7 +161,7 @@ class ThemeHandler(
         requirePermission(tenantId.key, Permission.THEME_EDIT)
 
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.themes.theme-id") {
                 required()
                 pattern(CatalogKeys.PATTERN)
                 minLength(3)
@@ -173,7 +173,7 @@ class ThemeHandler(
                 asThemeId()
                 newResourceKey("Theme")
             }
-            field("name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -270,7 +270,6 @@ class ThemeHandler(
         val editable = draftBar.editable
 
         return ServerResponse.ok().page("themes/detail") {
-            "pageTitle" to "${theme.name} - Epistola"
             "tenantId" to tenantId.key
             "catalogId" to catalogId.value
             "catalogSegment" to segment.value
@@ -384,7 +383,7 @@ class ThemeHandler(
         } catch (e: ThemeInUseException) {
             if (fromDetail) {
                 return request.htmx {
-                    globalFormError("delete-theme-error", e.message ?: "The theme is in use.")
+                    globalFormError("delete-theme-error", e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.theme.use"))
                     onFullPage { redirect(request.path().removeSuffix("/delete")) }
                 }
             }

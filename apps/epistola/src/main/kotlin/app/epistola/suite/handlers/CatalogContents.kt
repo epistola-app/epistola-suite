@@ -8,6 +8,7 @@ import app.epistola.suite.catalog.queries.BrowseResource
 import app.epistola.suite.catalog.queries.CatalogResourceState
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.security.Permission
 
 /**
@@ -24,8 +25,10 @@ data class CatalogContents(val groups: List<Group>) {
     /** One kind of resource: what there is, and how to add one. */
     data class Group(
         val type: String,
-        val label: String,
-        val newLabel: String,
+        val label: UiText,
+        val newLabel: UiText,
+        /** The kind in lower case, for a sentence: "Adding code lists needs a role". */
+        val lowerLabel: UiText,
         /** The create dialog for this kind, on this catalog version. */
         val newHref: String,
         val mayCreate: Boolean,
@@ -33,13 +36,13 @@ data class CatalogContents(val groups: List<Group>) {
         /** The list of this kind, inside the catalog at this version. */
         val listHref: String = "",
         /** One of this kind, for a count of one: "1 Theme", not "1 Themes". */
-        val singularLabel: String = label,
+        val singularLabel: UiText = label,
     ) {
         /** How many of this kind there are. */
         val count: Int get() = items.size
 
         /** The label beside [count]: singular for exactly one, plural otherwise ("0 Themes"). */
-        val countLabel: String get() = if (count == 1) singularLabel else label
+        val countLabel: UiText get() = if (count == 1) singularLabel else label
 
         /** How many of them are new or changed since the last published version. */
         val changedCount: Int get() = items.count { it.change != null }
@@ -70,14 +73,15 @@ data class CatalogContents(val groups: List<Group>) {
     val addable: List<Group> get() = groups.filter { it.items.isEmpty() && it.mayCreate }
 
     /** The kinds the viewer may not add, lower case, for the one sentence that says so. */
-    val withheldLabels: List<String> get() = groups.filter { it.createWithheld }.map { it.label.lowercase() }
+    val withheldLabels: List<UiText> get() = groups.filter { it.createWithheld }.map { it.lowerLabel }
 
     companion object {
         private data class Kind(
             val type: String,
-            val label: String,
-            val singularLabel: String,
-            val newLabel: String,
+            val label: UiText,
+            val singularLabel: UiText,
+            val newLabel: UiText,
+            val lowerLabel: UiText,
             val area: String,
             val permission: Permission,
             /** Whether a resource of this kind has a page of its own, `/{area}/{segment}/{slug}`; else the list filtered to the catalog. */
@@ -86,13 +90,13 @@ data class CatalogContents(val groups: List<Group>) {
 
         /** In the order people reach for them: what makes a document first. */
         private val KINDS = listOf(
-            Kind("template", "Templates", "Template", "New template", "templates", Permission.TEMPLATE_EDIT, ownPage = true),
-            Kind("stencil", "Stencils", "Stencil", "New stencil", "stencils", Permission.STENCIL_EDIT, ownPage = true),
-            Kind("theme", "Themes", "Theme", "New theme", "themes", Permission.THEME_EDIT, ownPage = true),
-            Kind("image", "Images", "Image", "Upload image", "images", Permission.TEMPLATE_EDIT, ownPage = false),
-            Kind("font", "Fonts", "Font", "Add font", "fonts", Permission.REFERENCE_EDIT, ownPage = false),
-            Kind("attribute", "Attributes", "Attribute", "New attribute", "attributes", Permission.REFERENCE_EDIT, ownPage = false),
-            Kind("codeList", "Code lists", "Code list", "New code list", "code-lists", Permission.REFERENCE_EDIT, ownPage = true),
+            Kind("template", UiText("ep.app.contents.template-plural"), UiText("ep.common.template"), UiText("ep.app.contents.template-new"), UiText("ep.app.contents.template-lower"), "templates", Permission.TEMPLATE_EDIT, ownPage = true),
+            Kind("stencil", UiText("ep.app.contents.stencil-plural"), UiText("ep.app.contents.stencil-singular"), UiText("ep.app.contents.stencil-new"), UiText("ep.app.contents.stencil-lower"), "stencils", Permission.STENCIL_EDIT, ownPage = true),
+            Kind("theme", UiText("ep.app.contents.theme-plural"), UiText("ep.app.contents.theme-singular"), UiText("ep.app.contents.theme-new"), UiText("ep.app.contents.theme-lower"), "themes", Permission.THEME_EDIT, ownPage = true),
+            Kind("image", UiText("ep.app.contents.image-plural"), UiText("ep.app.contents.image-singular"), UiText("ep.app.contents.image-new"), UiText("ep.app.contents.image-lower"), "images", Permission.TEMPLATE_EDIT, ownPage = false),
+            Kind("font", UiText("ep.app.contents.font-plural"), UiText("ep.app.contents.font-singular"), UiText("ep.app.contents.font-new"), UiText("ep.app.contents.font-lower"), "fonts", Permission.REFERENCE_EDIT, ownPage = false),
+            Kind("attribute", UiText("ep.app.contents.attribute-plural"), UiText("ep.app.contents.attribute-singular"), UiText("ep.app.contents.attribute-new"), UiText("ep.app.contents.attribute-lower"), "attributes", Permission.REFERENCE_EDIT, ownPage = false),
+            Kind("codeList", UiText("ep.app.contents.code-list-plural"), UiText("ep.app.contents.code-list-singular"), UiText("ep.app.contents.code-list-new"), UiText("ep.app.contents.code-list-lower"), "code-lists", Permission.REFERENCE_EDIT, ownPage = true),
         )
 
         /**
@@ -116,6 +120,7 @@ data class CatalogContents(val groups: List<Group>) {
                         label = kind.label,
                         singularLabel = kind.singularLabel,
                         newLabel = kind.newLabel,
+                        lowerLabel = kind.lowerLabel,
                         newHref = "$base/catalogs/$catalog/${kind.area}/new",
                         listHref = "$base/catalogs/$catalog/${kind.area}",
                         mayCreate = may(kind.permission),

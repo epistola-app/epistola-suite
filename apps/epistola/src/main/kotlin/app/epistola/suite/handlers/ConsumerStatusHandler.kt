@@ -26,7 +26,6 @@ class ConsumerStatusHandler {
         val report = ListConsumerStatus(tenantId.key).query()
 
         return ServerResponse.ok().page("consumers/dashboard") {
-            "pageTitle" to "Consumers - Epistola"
             "tenantId" to tenantId.key
             "tenantName" to report.tenantName
             "activeNavSection" to "consumers"

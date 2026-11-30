@@ -15,6 +15,7 @@ import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.HxSwap
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.executeOrFormError
 import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.home.HomeNoticeResolver
@@ -63,8 +64,7 @@ class TenantHandler(
 
     /** The tenants page: the list, and what its create dialog needs. */
     private fun ModelBuilder.listModel() {
-        "pageTitle" to "Tenants - Epistola"
-        "platformPage" to "Tenants"
+        "platformPage" to UiText("ep.app.shell.tenants")
         "tenants" to ListTenants().query()
         "auth" to AuthContext.platformOnly(SecurityContext.current())
     }
@@ -110,7 +110,6 @@ class TenantHandler(
             "layout/shell",
             mapOf(
                 "contentView" to "tenants/home",
-                "pageTitle" to "${tenant.name} - Epistola",
                 "tenantId" to tenantId.key,
                 "tenant" to tenant,
                 "catalogs" to catalogs,
@@ -142,13 +141,13 @@ class TenantHandler(
     fun create(request: ServerRequest): ServerResponse {
         val auth = AuthContext.platformOnly(SecurityContext.current())
         val form = request.form {
-            field("slug") {
+            field("slug", label = "ep.app.tenants.tenant-id") {
                 required()
                 pattern("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")
                 minLength(3)
                 maxLength(63)
             }
-            field("name") {
+            field("name", label = "ep.common.name") {
                 required()
                 maxLength(100)
             }
@@ -170,7 +169,7 @@ class TenantHandler(
         if (form.hasErrors()) return refused(form)
 
         val tenantId = TenantKey.validateOrNull(form["slug"])
-        if (tenantId == null) return refused(FormData(form.formData, mapOf("slug" to "Invalid tenant ID format")))
+        if (tenantId == null) return refused(FormData(form.formData, mapOf("slug" to UiText("ep.app.tenants.invalid-id"))))
 
         val name = form["name"]
 

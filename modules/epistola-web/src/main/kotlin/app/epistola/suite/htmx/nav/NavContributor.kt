@@ -6,6 +6,7 @@ package app.epistola.suite.htmx.nav
 
 import app.epistola.suite.features.KnownFeatures.FeatureStage
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 
 /**
  * Module-contributed navigation.
@@ -70,11 +71,11 @@ data class NavItem(
  * Deliberately small. This is nav chrome rendered on every page for every signed-in user, so a
  * contributor must be able to produce it from one cheap query; anything that needs a remote call or
  * a scan belongs behind a page, not here. [label] is what a screen reader is told, because a bare
- * number beside a word is not a sentence.
+ * number beside a word is not a sentence; it stays a key until the template renders it.
  */
 data class NavIndicator(
     val count: Int,
-    val label: String,
+    val label: UiText,
     /** Design-system badge variant, e.g. `badge-info`. */
     val badgeClass: String = "badge-info",
 )

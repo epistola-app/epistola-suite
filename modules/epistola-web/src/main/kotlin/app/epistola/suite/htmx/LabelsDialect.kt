@@ -4,7 +4,6 @@
 
 package app.epistola.suite.htmx
 
-import app.epistola.suite.i18n.ShownOnScreen
 import app.epistola.suite.i18n.Translator
 import org.springframework.stereotype.Component
 import org.thymeleaf.context.IExpressionContext
@@ -38,19 +37,15 @@ object Labels {
  */
 class LocalizedLabels(private val translator: Translator, private val locale: Locale) {
     fun of(value: Any?): String {
-        if (value is Enum<*>) {
-            val type = if (value.javaClass.isEnum) value.javaClass else value.javaClass.superclass
-            if (type.isAnnotationPresent(ShownOnScreen::class.java)) {
-                translator.tOrNull(locale, labelKey(type.simpleName, value.name))?.let { return it }
-            }
-        }
+        if (value is Enum<*>) translator.label(locale, value)?.let { return it }
         return Labels.of(value)
     }
 
-    companion object {
-        /** The key of an enum constant's label: `ep.label.<EnumSimpleName>.<CONSTANT>`. */
-        fun labelKey(enumSimpleName: String, constant: String): String = "ep.label.$enumSimpleName.$constant"
-    }
+    /**
+     * The longer text beside a declared enum constant's label (`ep.label.<Enum>.<CONSTANT>.explanation`),
+     * for a tooltip or a hint; empty when the language has none.
+     */
+    fun explain(value: Any?): String = (value as? Enum<*>)?.let { translator.explain(locale, it) } ?: ""
 }
 
 /** Registers `#labels` in every template, bound to the rendering request's locale. */

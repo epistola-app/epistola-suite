@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.loadtest.load-test-details}">Load test details - Epistola</title>
     <th:block th:fragment="content">
 
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Load test',
+            pageTitle=#{ep.app.loadtest.load-test},
             backLinkHref=@{/tenants/{tenantId}/load-tests(tenantId=${tenantId})},
-            backLinkLabel='Load tests',
+            backLinkLabel=#{ep.app.loadtest.load-tests},
             actions=~{::load-test-detail-actions}
         )}"></div>
 
@@ -23,32 +24,32 @@
         <!-- Configuration -->
         <div class="ep-panel detail-section">
             <div class="detail-section-header">
-                <h2>Configuration</h2>
+                <h2 th:text="#{ep.app.loadtest.configuration}">Configuration</h2>
             </div>
             <div class="detail-section-body">
                 <dl class="description-list">
-                    <dt>Template</dt>
+                    <dt th:text="#{ep.common.template}">Template</dt>
                     <dd>
                         <span th:if="${template != null}" th:text="${template.name}"></span>
                         <code class="text-muted" th:text="${run.templateKey}" style="font-size: var(--ep-text-xs);"></code>
                     </dd>
-                    <dt>Variant</dt>
+                    <dt th:text="#{ep.app.loadtest.variant}">Variant</dt>
                     <dd th:text="${run.variantKey}"></dd>
-                    <dt>Renders</dt>
+                    <dt th:text="#{ep.app.loadtest.renders}">Renders</dt>
                     <dd>
                         <span th:if="${run.environmentKey != null}">
-                            The release deployed to <code th:text="${run.environmentKey}"></code>
+                            <th:block th:text="#{ep.app.loadtest.deployed-to}">The release deployed to</th:block> <code th:text="${run.environmentKey}"></code>
                         </span>
-                        <span th:if="${run.environmentKey == null and run.versionKey != null}" th:text="'Template version ' + ${run.versionKey}"></span>
-                        <span th:if="${run.environmentKey == null and run.versionKey == null}">The latest release</span>
+                        <span th:if="${run.environmentKey == null and run.versionKey != null}" th:text="#{ep.app.loadtest.template-version(${run.versionKey})}"></span>
+                        <span th:if="${run.environmentKey == null and run.versionKey == null}" th:text="#{ep.app.loadtest.the-latest-release}">The latest release</span>
                     </dd>
-                    <dt>Target count</dt>
+                    <dt th:text="#{ep.app.loadtest.target-count}">Target count</dt>
                     <dd th:text="${run.targetCount}"></dd>
-                    <dt>Created</dt>
+                    <dt th:text="#{ep.common.created}">Created</dt>
                     <dd th:text="${#temporals.format(run.createdAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.createdAt}"></dd>
-                    <dt th:if="${run.startedAt != null}">Started</dt>
+                    <dt th:if="${run.startedAt != null}" th:text="#{ep.app.loadtest.started}">Started</dt>
                     <dd th:if="${run.startedAt != null}" th:text="${#temporals.format(run.startedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.startedAt}"></dd>
-                    <dt th:if="${run.completedAt != null}">Completed</dt>
+                    <dt th:if="${run.completedAt != null}" th:text="#{ep.app.loadtest.completed}">Completed</dt>
                     <dd th:if="${run.completedAt != null}" th:text="${#temporals.format(run.completedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${run.completedAt}"></dd>
                 </dl>
             </div>
@@ -64,7 +65,7 @@
             <!-- Progress (shown when RUNNING) -->
             <div th:if="${run.status.name() == 'RUNNING'}" class="ep-panel detail-section">
                 <div class="detail-section-header">
-                    <h2>Progress</h2>
+                    <h2 th:text="#{ep.app.loadtest.progress}">Progress</h2>
                     <span class="text-muted" style="font-size: var(--ep-text-sm);">
                         <strong th:text="${run.completedCount + run.failedCount}"></strong> /
                         <strong th:text="${run.targetCount}"></strong>
@@ -83,13 +84,13 @@
             <!-- Results (shown when COMPLETED or FAILED) -->
             <div th:if="${run.status.name() == 'COMPLETED' or run.status.name() == 'FAILED'}" class="ep-panel detail-section">
                 <div class="detail-section-header">
-                    <h2>Results</h2>
+                    <h2 th:text="#{ep.app.loadtest.results}">Results</h2>
                 </div>
                 <div class="detail-section-body">
                     <div class="ep-auto-grid dashboard-stats">
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value" th:text="${(run.completedCount + run.failedCount) + ' / ' + run.targetCount}"></div>
-                            <div class="stat-card-label">Requests</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.requests}">Requests</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -97,7 +98,7 @@
                                       th:text="${#numbers.formatDecimal(run.successRatePercent, 1, 1)} + '%'"></span>
                                 <span th:unless="${run.successRatePercent != null}">-</span>
                             </div>
-                            <div class="stat-card-label">Success rate</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.success-rate}">Success rate</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -105,7 +106,7 @@
                                       th:text="${#numbers.formatDecimal(run.avgResponseTimeMs, 1, 0)} + ' ms'"></span>
                                 <span th:unless="${run.avgResponseTimeMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">Avg response time</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.avg-response-time}">Avg response time</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -113,7 +114,7 @@
                                       th:text="${#numbers.formatDecimal(run.requestsPerSecond, 1, 2)}"></span>
                                 <span th:unless="${run.requestsPerSecond != null}">-</span>
                             </div>
-                            <div class="stat-card-label">Requests/sec</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.requests-sec}">Requests/sec</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -121,7 +122,7 @@
                                       th:text="${run.p50ResponseTimeMs} + ' ms'"></span>
                                 <span th:unless="${run.p50ResponseTimeMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">p50 (Median)</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.p50-median}">p50 (Median)</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -129,7 +130,7 @@
                                       th:text="${run.p95ResponseTimeMs} + ' ms'"></span>
                                 <span th:unless="${run.p95ResponseTimeMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">p95</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.p95}">p95</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
@@ -137,23 +138,23 @@
                                       th:text="${run.p99ResponseTimeMs} + ' ms'"></span>
                                 <span th:unless="${run.p99ResponseTimeMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">p99</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.p99}">p99</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
                                 <span th:if="${run.minResponseTimeMs != null and run.maxResponseTimeMs != null}"
-                                      th:text="${run.minResponseTimeMs + ' / ' + run.maxResponseTimeMs + ' ms'}"></span>
+                                      th:text="#{ep.app.loadtest.min-max-ms(${run.minResponseTimeMs},${run.maxResponseTimeMs})}"></span>
                                 <span th:unless="${run.minResponseTimeMs != null and run.maxResponseTimeMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">Min / Max</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.min-max}">Min / Max</div>
                         </div>
                         <div class="ep-panel stat-card">
                             <div class="stat-card-value">
                                 <span th:if="${run.totalDurationMs != null}"
-                                      th:text="${#numbers.formatDecimal(run.totalDurationMs / 1000.0, 1, 2)} + ' sec'"></span>
+                                      th:text="#{ep.app.loadtest.sec(${#numbers.formatDecimal(run.totalDurationMs / 1000.0, 1, 2)})}"></span>
                                 <span th:unless="${run.totalDurationMs != null}">-</span>
                             </div>
-                            <div class="stat-card-label">Total duration</div>
+                            <div class="stat-card-label" th:text="#{ep.app.loadtest.total-duration}">Total duration</div>
                         </div>
                     </div>
                 </div>
@@ -162,14 +163,14 @@
             <!-- Error summary (if any failures) -->
             <div th:if="${run.failedCount > 0 and run.errorSummary != null}" class="ep-panel detail-section">
                 <div class="detail-section-header">
-                    <h2>Error summary</h2>
+                    <h2 th:text="#{ep.app.loadtest.error-summary}">Error summary</h2>
                 </div>
                 <div class="detail-section-body no-padding">
                     <table class="ep-table">
                         <thead>
                             <tr>
-                                <th>Error type</th>
-                                <th>Count</th>
+                                <th th:text="#{ep.app.loadtest.error-type}">Error type</th>
+                                <th th:text="#{ep.app.loadtest.count}">Count</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -186,14 +187,14 @@
     <th:block th:fragment="load-test-detail-actions">
         <a th:href="@{/tenants/{tenantId}/load-tests/{runId}/requests(tenantId=${tenantId},runId=${run.id})}"
            class="ep-btn ep-btn-outline"
-           th:if="${run.status.name() == 'COMPLETED' or run.status.name() == 'FAILED'}">
+           th:if="${run.status.name() == 'COMPLETED' or run.status.name() == 'FAILED'}" th:text="#{ep.app.loadtest.view-request-log}">
             View request log
         </a>
         <form th:if="${run.status.name() == 'RUNNING' and auth.has('DIAGNOSTICS_MANAGE')}"
               th:action="@{/tenants/{tenantId}/load-tests/{runId}/cancel(tenantId=${tenantId},runId=${run.id})}"
               method="post"
               style="display: inline;">
-            <button type="submit" class="ep-btn ep-btn-destructive">Cancel test</button>
+            <button type="submit" class="ep-btn ep-btn-destructive" th:text="#{ep.app.loadtest.cancel-test}">Cancel test</button>
         </form>
     </th:block>
 

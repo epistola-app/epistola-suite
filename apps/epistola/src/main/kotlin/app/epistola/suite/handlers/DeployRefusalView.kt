@@ -28,7 +28,7 @@ data class DeployRefusalView(
     val fields: Map<String, String>,
 ) {
     /** One missing release, and why, in words. */
-    data class MissingDependencyView(val label: String, val reason: String, val explanation: String)
+    data class MissingDependencyView(val label: String, val reason: String)
 
     companion object {
         fun of(failure: ReleaseDependenciesMissingException, deployUrl: String, fields: Map<String, String>) = DeployRefusalView(
@@ -36,16 +36,10 @@ data class DeployRefusalView(
             version = failure.version,
             environmentKey = failure.environmentKey.value,
             includedDependencies = failure.includedDependencies,
-            missing = failure.missing.map { MissingDependencyView(it.toString(), it.reason.name, explain(it.reason)) },
+            missing = failure.missing.map { MissingDependencyView(it.toString(), it.reason.name) },
             deployableAlong = failure.deployableAlong,
             deployUrl = deployUrl,
             fields = LinkedHashMap(fields),
         )
-
-        private fun explain(reason: MissingDependencyReason): String = when (reason) {
-            MissingDependencyReason.NOT_DEPLOYED -> "this tenant has it, but this environment does not serve it"
-            MissingDependencyReason.NOT_INSTALLED -> "this tenant does not have this release; install it first"
-            MissingDependencyReason.UNAVAILABLE -> "this tenant does not have this release, and it is not fetched from its registry here; install it first"
-        }
     }
 }

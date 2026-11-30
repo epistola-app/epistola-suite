@@ -38,7 +38,6 @@ class GenerationHistoryHandler {
         val days = GetGenerationStatistics(tenantId.key, today.minusDays(29), today, StatisticsPeriod.DAY).query()
 
         return ServerResponse.ok().page("generation-history/dashboard") {
-            "pageTitle" to "Generation - Epistola"
             "tenantId" to tenantId.key
             "stats" to stats
             "templateUsage" to templateUsage

@@ -4,6 +4,10 @@
 
 package app.epistola.suite.web
 
+import app.epistola.suite.htmx.TextDialect
+import app.epistola.suite.i18n.EpistolaMessageSource
+import app.epistola.suite.i18n.Translator
+import app.epistola.suite.i18n.UiLocaleProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.thymeleaf.context.Context
@@ -27,7 +31,11 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver
  */
 class DialogSkeletonFragmentTest {
 
+    private val properties = UiLocaleProperties()
+
     private val engine = SpringTemplateEngine().apply {
+        // The fragments resolve their texts with `#text`, as the application's engine does.
+        addDialect(TextDialect(Translator(EpistolaMessageSource(properties), properties), properties))
         addTemplateResolver(
             ClassLoaderTemplateResolver().apply {
                 prefix = "templates/"

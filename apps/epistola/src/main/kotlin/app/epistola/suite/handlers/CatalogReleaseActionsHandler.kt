@@ -39,6 +39,7 @@ import app.epistola.suite.handlers.CatalogViews.refusedDialog
 import app.epistola.suite.handlers.CatalogViews.releaseViews
 import app.epistola.suite.handlers.CatalogViews.section
 import app.epistola.suite.htmx.CatalogSegment
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
@@ -80,14 +81,13 @@ class CatalogReleaseActionsHandler {
         val version = request.pathVariable("version")
 
         val release = GetCatalogReleaseDetail(catalog, version).query()
-            ?: return listWithError(request, "Catalog '${catalogKey.value}' has no release $version.")
+            ?: return listWithError(request, UiText("ep.app.release-actions.catalog-no", catalogKey.value, version))
 
         // What may be done with it: the same decisions the catalog page used to make per row.
         val publication = GetCatalogPublicationState(catalog).query()
         val summary = ListCatalogReleaseSummaries(catalog).query().firstOrNull { it.version == version }
         val bar = draftBar(tenantId, CatalogSegment(catalogKey, null, catalog.namespace))
         return ServerResponse.ok().page("catalogs/release") {
-            "pageTitle" to "${release.catalog.name} v$version - Published release - Epistola"
             "tenantId" to tenantId.key
             "activeNavSection" to "catalogs"
             "catalogId" to catalog.address
@@ -135,7 +135,7 @@ class CatalogReleaseActionsHandler {
         tenantId: TenantId,
         segment: CatalogSegment,
         publication: CatalogPublicationState?,
-        error: String? = null,
+        error: UiText? = null,
         version: String? = null,
         acknowledged: Set<String> = emptySet(),
         liveChosen: Set<String>? = null,
@@ -204,7 +204,7 @@ class CatalogReleaseActionsHandler {
         val afterwards = request.param("afterwards").orElse("stay").takeIf { it in setOf("stay", "keep", "discard") } ?: "stay"
         val keepAs = request.param("keepAs").orElse("").trim().ifEmpty { null }
 
-        fun reRenderWithError(message: String): ServerResponse = refusedDialog(
+        fun reRenderWithError(message: UiText): ServerResponse = refusedDialog(
             request,
             "release-dialog",
             releaseDialogModel(
@@ -222,9 +222,9 @@ class CatalogReleaseActionsHandler {
         )
 
         if (form.hasErrors()) {
-            return reRenderWithError("The version number must be SemVer — MAJOR.MINOR.PATCH (e.g. 1.4.0).")
+            return reRenderWithError(UiText("ep.app.release-actions.version-number-semver"))
         }
-        if (afterwards == "keep" && keepAs == null) return reRenderWithError("Give the current next release a name to keep it under.")
+        if (afterwards == "keep" && keepAs == null) return reRenderWithError(UiText("ep.app.release-actions.give-current-next"))
 
         val notes = form.formData["notes"]?.ifBlank { null }
         val publicationChoice = when {
@@ -273,10 +273,10 @@ class CatalogReleaseActionsHandler {
                 try {
                     DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, result.version, replace = replaceLive).execute()
                 } catch (e: ValidationException) {
-                    return reRenderWithError("Published v${result.version}, but it could not be deployed to $environment: ${e.message} Deploy it under Deployments.")
+                    return reRenderWithError(UiText("ep.app.release-actions.published-could-not", result.version, environment, e.message))
                 } catch (e: RuntimeException) {
                     log.warn("Making a release live failed version={} catalog={} environment={} reason=\"{}\"", result.version, catalogKey.value, environment, e.message)
-                    return reRenderWithError("Published v${result.version}, but it could not be deployed to $environment: ${e.message ?: "it was refused."} Deploy it under Deployments.")
+                    return reRenderWithError(UiText("ep.app.release-actions.published-could-not", result.version, environment, e.message ?: "it was refused."))
                 }
             }
 
@@ -291,17 +291,16 @@ class CatalogReleaseActionsHandler {
                 }
             }
         } catch (e: CatalogReleaseVersionException) {
-            reRenderWithError(e.message ?: "Invalid version number.")
+            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions.invalid-version-number"))
         } catch (e: CatalogDraftUnchangedException) {
-            reRenderWithError("This draft has nothing to release: nothing changed since v${e.base}. Change something first; new notes alone are no new version.")
+            reRenderWithError(UiText("ep.app.release-actions.draft-nothing-changed", e.base))
         } catch (e: CatalogReleaseBehindException) {
             reRenderWithError(
-                "Confirm that this draft may be released without " +
-                    e.behind.joinToString { "v$it" } + ", which it is behind.",
+                UiText("ep.app.release-actions.confirm-draft-released", e.behind.joinToString { "v$it" }),
             )
         } catch (e: Exception) {
             log.warn("Failed to release catalog reason=\"{}\"", e.message, e)
-            reRenderWithError(e.message ?: "Failed to release catalog.")
+            reRenderWithError(e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.release-actions.failed-catalog"))
         }
     }
 
@@ -315,7 +314,7 @@ class CatalogReleaseActionsHandler {
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Cancelling a publication was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/settings", failure.message)
+            section(request, "catalogs/settings", UiText.verbatim(failure.message))
         }
     }
 
@@ -328,10 +327,10 @@ class CatalogReleaseActionsHandler {
             DeleteCatalogRelease(catalog, request.pathVariable("version")).execute()
             redirect(CatalogPages.releases(catalog))
         } catch (failure: ReleaseInUseException) {
-            section(request, "catalogs/releases", failure.message)
+            section(request, "catalogs/releases", failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ValidationException) {
             log.warn("Deleting a release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/releases", failure.message)
+            section(request, "catalogs/releases", UiText.verbatim(failure.message))
         }
     }
 
@@ -356,7 +355,7 @@ class CatalogReleaseActionsHandler {
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Publishing the current release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, "catalogs/settings", failure.message)
+            section(request, "catalogs/settings", UiText.verbatim(failure.message))
         }
     }
 }

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.quality.settings.page-title}">Quality settings - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.quality.settings.title},
@@ -19,10 +20,10 @@
                          data-testid="quality-provider" th:data-provider-id="${provider.id}">
                         <div class="feature-toggle-info">
                             <div class="feature-toggle-name" th:text="${provider.name}">LanguageTool</div>
-                            <div class="feature-toggle-description" th:text="${provider.destination}">Where text goes.</div>
-                            <div class="feature-toggle-description" th:text="${provider.runsOn}">Runs after a save.</div>
+                            <div class="feature-toggle-description" th:text="${#text.of(provider.destination)}">Where text goes.</div>
+                            <div class="feature-toggle-description" th:text="${#text.of(provider.runsOn)}">Runs after a save.</div>
                             <div class="feature-toggle-description" th:if="${provider.note != null}"
-                                 data-testid="quality-provider-note" th:text="${provider.note}">Always on.</div>
+                                 data-testid="quality-provider-note" th:text="${#text.of(provider.note)}">Always on.</div>
                         </div>
                         <label class="ep-toggle" th:if="${provider.canSwitch}">
                             <input type="checkbox" th:name="${provider.field}" th:checked="${provider.enabled}">

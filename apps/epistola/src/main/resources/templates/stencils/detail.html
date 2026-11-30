@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.stencils.epistola(${stencil.name})}">… - Epistola</title>
     <th:block th:fragment="content">
         <!--/* Catalog first, then the resource: the bar says which catalog you are in, the header
                below says what you are editing in it. Kept apart deliberately — see
@@ -10,7 +11,7 @@
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=${stencil.name},
             backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/stencils(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
-            backLinkLabel='Stencils',
+            backLinkLabel=#{ep.app.stencils.stencils-text},
             actions=~{::stencil-detail-actions}
         )}"></div>
 
@@ -21,24 +22,24 @@
                     <div class="detail-section-body">
                         <div th:if="${readinessError != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);"
                              data-testid="stencil-readiness-error">
-                            <span th:text="${readinessError}"></span>
+                            <span th:text="${#text.of(readinessError)}"></span>
                         </div>
                         <dl class="description-list">
-                            <dt>ID</dt>
+                            <dt th:text="#{ep.app.stencils.id}">ID</dt>
                             <dd><code th:text="${stencil.id}"></code></dd>
                             <!--/* No Catalog row: the bar above names it, links to it and says where it
                                    stands. Saying it twice invites the two to disagree. */-->
-                            <dt>Description</dt>
+                            <dt th:text="#{ep.common.form.description}">Description</dt>
                             <dd>
                                 <span th:if="${stencil.description != null}" th:text="${stencil.description}"></span>
-                                <span th:unless="${stencil.description != null}" class="text-muted">No description</span>
+                                <span th:unless="${stencil.description != null}" class="text-muted" th:text="#{ep.app.stencils.no-description}">No description</span>
                             </dd>
-                            <dt>Tags</dt>
+                            <dt th:text="#{ep.app.stencils.tags}">Tags</dt>
                             <dd>
                                 <span th:if="${!stencil.tags.isEmpty()}" th:each="tag : ${stencil.tags}" class="badge badge-outline" th:text="${tag}" style="margin-right: var(--ep-space-1);"></span>
-                                <span th:if="${stencil.tags.isEmpty()}" class="text-muted">No tags</span>
+                                <span th:if="${stencil.tags.isEmpty()}" class="text-muted" th:text="#{ep.app.stencils.no-tags}">No tags</span>
                             </dd>
-                            <dt>Template data</dt>
+                            <dt th:text="#{ep.app.stencils.template-data}">Template data</dt>
                             <dd>
                                 <form th:if="${stencilEditable}"
                                       th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/settings(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},stencilId=${stencil.id})}"
@@ -47,33 +48,33 @@
                                         <input type="checkbox" class="ep-checkbox" name="readsTemplateData" value="true"
                                                style="width: auto; height: auto;"
                                                th:checked="${stencil.readsTemplateData}" data-testid="stencil-reads-template-data">
-                                        Its content also reads the using template's data
+                                        <th:block th:text="#{ep.app.stencils.content-reads-using}">Its content also reads the using template's data</th:block>
                                     </label>
                                 </form>
                                 <th:block th:unless="${stencilEditable}">
-                                    <span th:if="${stencil.readsTemplateData}">Its content also reads the using template's data</span>
-                                    <span th:unless="${stencil.readsTemplateData}" class="text-muted">Its content reads only its parameters</span>
+                                    <span th:if="${stencil.readsTemplateData}" th:text="#{ep.app.stencils.content-reads-using}">Its content also reads the using template's data</span>
+                                    <span th:unless="${stencil.readsTemplateData}" class="text-muted" th:text="#{ep.app.stencils.content-reads-only}">Its content reads only its parameters</span>
                                 </th:block>
                             </dd>
                             <th:block th:if="${readiness.state != null}">
-                                <dt>Readiness</dt>
+                                <dt th:text="#{ep.app.stencils.readiness}">Readiness</dt>
                                 <dd>
-                                    <span th:if="${readiness.ready}" class="badge badge-success" data-testid="stencil-ready">Ready</span>
+                                    <span th:if="${readiness.ready}" class="badge badge-success" data-testid="stencil-ready" th:text="#{ep.app.stencils.ready}">Ready</span>
                                     <span th:unless="${readiness.ready}" class="badge badge-outline" data-testid="stencil-not-ready"
-                                          title="Publishing checks it and marks it ready. Marking it ready now checks it early.">Not checked yet</span>
-                                    <span th:if="${readiness.blocksRelease}" class="text-muted" style="margin-left: var(--ep-space-2);">
+                                          title="Publishing checks it and marks it ready. Marking it ready now checks it early." th:title="#{ep.app.templates.publishing-checks-marks}" th:text="#{ep.app.stencils.not-checked-yet}">Not checked yet</span>
+                                    <span th:if="${readiness.blocksRelease}" class="text-muted" style="margin-left: var(--ep-space-2);" th:text="#{ep.app.stencils.changed-since-last}">
                                         Changed since the last release. Publishing checks it and marks it ready.
                                     </span>
                                     <form th:if="${readiness.offerMarkReady}" style="display: inline; margin-left: var(--ep-space-2);"
                                           th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/ready(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},stencilId=${stencil.id})}"
                                           hx-target="#stencil-details" hx-swap="innerHTML">
-                                        <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="stencil-mark-ready">Mark ready</button>
+                                        <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="stencil-mark-ready" th:text="#{ep.app.stencils.mark-ready}">Mark ready</button>
                                     </form>
                                 </dd>
                             </th:block>
-                            <dt>Created</dt>
+                            <dt th:text="#{ep.common.created}">Created</dt>
                             <dd th:text="${#temporals.format(stencil.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${stencil.createdAt}"></dd>
-                            <dt>Last modified</dt>
+                            <dt th:text="#{ep.app.stencils.last-modified}">Last modified</dt>
                             <dd th:text="${#temporals.format(stencil.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${stencil.updatedAt}"></dd>
                         </dl>
                     </div>
@@ -85,12 +86,12 @@
              that uses the stencil; this page shows what an instance binds. -->
         <div class="ep-panel detail-section" style="margin-bottom: var(--ep-space-6);">
             <div class="detail-section-header">
-                <h3>Parameters</h3>
+                <h3 th:text="#{ep.app.stencils.parameters}">Parameters</h3>
             </div>
             <div class="detail-section-body">
                 <pre th:if="${parameterSchemaJson != null}" style="font-size: var(--ep-text-sm); overflow-x: auto; margin: 0;" data-testid="stencil-parameter-schema"
                      th:text="${parameterSchemaJson}"></pre>
-                <p th:unless="${parameterSchemaJson != null}" class="text-muted">
+                <p th:unless="${parameterSchemaJson != null}" class="text-muted" th:text="#{ep.app.stencils.stencil-takes-no}">
                     This stencil takes no parameters. Define them in the template editor, on an instance of the stencil.
                 </p>
             </div>
@@ -99,18 +100,18 @@
         <!-- Usage section: the variants that use the stencil, each with whether it still fits -->
         <div class="ep-panel detail-section" th:if="${usagePage != null and usagePage.total > 0}">
             <div class="detail-section-header">
-                <h3>Templates using this stencil</h3>
+                <h3 th:text="#{ep.app.stencils.templates-using-this-stencil}">Templates using this stencil</h3>
             </div>
             <div class="detail-section-body" id="usage-list">
                 <th:block th:fragment="usage">
                     <table class="ep-table ep-table-compact">
                         <thead>
                             <tr>
-                                <th>Template</th>
-                                <th>Catalog</th>
-                                <th>Variant</th>
-                                <th>Instances</th>
-                                <th>Fits</th>
+                                <th th:text="#{ep.common.template}">Template</th>
+                                <th th:text="#{ep.common.catalog}">Catalog</th>
+                                <th th:text="#{ep.app.stencils.variant}">Variant</th>
+                                <th th:text="#{ep.app.stencils.instances}">Instances</th>
+                                <th th:text="#{ep.app.stencils.fits}">Fits</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -123,9 +124,9 @@
                                 <td th:text="${u.variantId}"></td>
                                 <td th:text="${u.instanceCount}"></td>
                                 <td>
-                                    <span th:if="${u.fits}" class="badge badge-success">Fits</span>
+                                    <span th:if="${u.fits}" class="badge badge-success" th:text="#{ep.app.stencils.fits}">Fits</span>
                                     <th:block th:unless="${u.fits}">
-                                        <span class="badge badge-warning">Does not fit</span>
+                                        <span class="badge badge-warning" th:text="#{ep.app.stencils.does-not-fit}">Does not fit</span>
                                         <ul style="margin: var(--ep-space-1) 0 0; padding-left: var(--ep-space-4); font-size: var(--ep-text-sm);">
                                             <li th:each="problem : ${u.problems}" th:text="${problem}"></li>
                                         </ul>
@@ -139,13 +140,13 @@
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},stencilId=${stencil.id},page=${usagePage.page - 1})}"
                                 hx-target="#usage-list" hx-swap="innerHTML"
-                                th:disabled="${usagePage.page le 1}">Previous</button>
+                                th:disabled="${usagePage.page le 1}" th:text="#{ep.common.previous}">Previous</button>
                         <span class="text-muted" style="font-size: var(--ep-text-sm);"
-                              th:text="'Page ' + ${usagePage.page} + ' of ' + ${usagePage.totalPages}"></span>
+                              th:text="#{ep.app.stencils.page(${usagePage.page},${usagePage.totalPages})}"></span>
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-sm"
                                 th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogId}/stencils/{stencilId}/usage(tenantId=${tenantId},catalogId=${catalogSegment ?: catalogId},stencilId=${stencil.id},page=${usagePage.page + 1})}"
                                 hx-target="#usage-list" hx-swap="innerHTML"
-                                th:disabled="${usagePage.page >= usagePage.totalPages}">Next</button>
+                                th:disabled="${usagePage.page >= usagePage.totalPages}" th:text="#{ep.common.next}">Next</button>
                     </div>
                 </th:block>
             </div>

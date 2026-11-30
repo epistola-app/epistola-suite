@@ -2,6 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+// The words this page's scripts say, written by the server in the viewer's language (layout/shell.html).
+window.epistolaText = function (name, fallback) {
+  var el = document.getElementById('ep-ui-texts');
+  return (el && el.getAttribute('data-' + name)) || fallback;
+};
+
 // Global UI bootstrap: CSRF wiring, confirm dialogs, global HTMX error handling.
 // Loaded once from fragments/htmx.html. Executable inline scripts are banned in
 // templates (ADR 0010); behaviour belongs here or in behaviors.js.
@@ -37,8 +43,11 @@ window.openConfirmDialog = function (trigger) {
   var errorEl = document.getElementById('confirm-dialog-error');
   var footerEl = document.getElementById('confirm-dialog-footer');
 
-  titleEl.textContent = trigger.getAttribute('data-confirm-title') || 'Confirm';
-  messageEl.textContent = trigger.getAttribute('data-confirm-message') || 'Are you sure?';
+  titleEl.textContent =
+    trigger.getAttribute('data-confirm-title') || window.epistolaText('confirm', 'Confirm');
+  messageEl.textContent =
+    trigger.getAttribute('data-confirm-message') ||
+    window.epistolaText('confirm-default', 'Are you sure?');
   errorEl.style.display = 'none';
   errorEl.textContent = '';
 
@@ -51,7 +60,7 @@ window.openConfirmDialog = function (trigger) {
   var submitBtn = document.createElement('button');
   submitBtn.type = 'submit';
   submitBtn.className = 'ep-btn ep-btn-destructive';
-  submitBtn.textContent = 'Delete';
+  submitBtn.textContent = window.epistolaText('delete', 'Delete');
   submitBtn.setAttribute('data-testid', 'confirm-dialog-confirm');
   form.appendChild(submitBtn);
 
@@ -72,9 +81,10 @@ window.openConfirmDialog = function (trigger) {
   form.addEventListener('htmx:responseError', function (event) {
     try {
       var body = JSON.parse(event.detail.xhr.responseText);
-      errorEl.textContent = body.detail || body.error || 'An error occurred.';
+      errorEl.textContent =
+        body.detail || body.error || window.epistolaText('error-generic', 'An error occurred.');
     } catch (e) {
-      errorEl.textContent = 'An error occurred.';
+      errorEl.textContent = window.epistolaText('error-generic', 'An error occurred.');
     }
     errorEl.style.display = 'block';
 
@@ -156,7 +166,7 @@ window.epistolaConfirm = function (message, options) {
     var errorEl = document.getElementById('confirm-dialog-error');
     var footerEl = document.getElementById('confirm-dialog-footer');
 
-    titleEl.textContent = options.title || 'Confirm';
+    titleEl.textContent = options.title || window.epistolaText('confirm', 'Confirm');
     messageEl.textContent = message;
     errorEl.style.display = 'none';
     errorEl.textContent = '';
@@ -173,7 +183,7 @@ window.epistolaConfirm = function (message, options) {
     var confirmBtn = document.createElement('button');
     confirmBtn.type = 'button';
     confirmBtn.className = 'ep-btn ' + (options.confirmClass || 'ep-btn-destructive');
-    confirmBtn.textContent = options.confirmLabel || 'Delete';
+    confirmBtn.textContent = options.confirmLabel || window.epistolaText('delete', 'Delete');
     confirmBtn.setAttribute('data-testid', 'confirm-dialog-confirm');
     footerEl.appendChild(confirmBtn);
 
@@ -214,8 +224,8 @@ document.addEventListener('htmx:confirm', function (event) {
 
   window
     .epistolaConfirm(question, {
-      title: 'Confirm',
-      confirmLabel: 'Confirm',
+      title: window.epistolaText('confirm', 'Confirm'),
+      confirmLabel: window.epistolaText('confirm', 'Confirm'),
       confirmClass: 'ep-btn-primary',
     })
     .then(function (ok) {
@@ -286,11 +296,14 @@ document.addEventListener('htmx:responseError', function (event) {
 
   var message;
   if (xhr.status === 403) {
-    message = detail || "You don't have permission to perform this action.";
+    message =
+      detail ||
+      window.epistolaText('forbidden', "You don't have permission to perform this action.");
   } else if (xhr.status >= 500) {
-    message = 'An unexpected error occurred. Please try again.';
+    message = window.epistolaText('unexpected', 'An unexpected error occurred. Please try again.');
   } else {
-    message = detail || 'The request failed. Please try again.';
+    message =
+      detail || window.epistolaText('request-failed', 'The request failed. Please try again.');
   }
 
   // An explicitly targeted control error belongs closest to the action that

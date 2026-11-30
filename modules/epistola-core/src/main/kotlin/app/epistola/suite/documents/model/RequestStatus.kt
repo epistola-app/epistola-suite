@@ -4,9 +4,12 @@
 
 package app.epistola.suite.documents.model
 
+import app.epistola.suite.i18n.ShownOnScreen
+
 /**
  * Status of a document generation request.
  */
+@ShownOnScreen
 enum class RequestStatus {
     /**
      * Request created with `interactive`, waiting for a person to complete its data in the form

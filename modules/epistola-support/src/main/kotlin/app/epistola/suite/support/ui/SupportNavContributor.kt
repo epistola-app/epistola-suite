@@ -31,7 +31,7 @@ class SupportNavContributor(
 
     override fun items(context: UiRequestContext): List<NavItem> {
         if (!properties.enabled || !context.hasPermission(Permission.TENANT_SETTINGS)) return emptyList()
-        return listOf(NavItem(GROUP_KEY, OVERVIEW_SECTION, "ep.support.nav.overview", "support", order = 0))
+        return listOf(NavItem(GROUP_KEY, OVERVIEW_SECTION, "ep.common.overview", "support", order = 0))
     }
 
     companion object {

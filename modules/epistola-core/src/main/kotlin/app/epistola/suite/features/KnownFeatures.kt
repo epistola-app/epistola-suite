@@ -85,6 +85,9 @@ object KnownFeatures {
         val title: String,
         val description: String,
         val stage: FeatureStage = FeatureStage.STABLE,
+        /** Message keys of [title] and [description] in the `core` bundle, so a screen can show them translated. */
+        val titleKey: String? = null,
+        val descriptionKey: String? = null,
     )
 
     val metadata: Map<FeatureKey, FeatureMetadata> = mapOf(
@@ -93,6 +96,8 @@ object KnownFeatures {
             // True with and without the support connection: requests are always kept here, and only sent on with it.
             "Lets people send a support request from any page, under Support → Support requests. It is kept in this installation, " +
                 "and sent to Epistola when the installation is connected to Epistola support and the tenant shares it.",
+            titleKey = "ep.core.features.support-requests.title",
+            descriptionKey = "ep.core.features.support-requests.description",
         ),
         QUALITY to FeatureMetadata(
             "Quality",
@@ -101,18 +106,24 @@ object KnownFeatures {
                 "Checks read templates only: never generated documents, and never example values. Providers " +
                 "that send text elsewhere, such as LanguageTool, are switched on in the quality settings.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.quality.title",
+            descriptionKey = "ep.core.features.quality.description",
         ),
         AI_CHAT to FeatureMetadata(
             "AI Chat",
             "Enables the alpha AI chat panel in the template editor. The current panel is an " +
                 "experimental editor assistant surface and is hidden by default.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.ai-chat.title",
+            descriptionKey = "ep.core.features.ai-chat.description",
         ),
         EDITOR_WALKTHROUGH to FeatureMetadata(
             "Editor walkthrough",
             "Enables a guided, in-editor tour of the template editor for people opening it for the " +
                 "first time. Purely a client-side onboarding aid — no data is read or sent.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.editor-walkthrough.title",
+            descriptionKey = "ep.core.features.editor-walkthrough.description",
         ),
         RESOURCE_RELOCATION to FeatureMetadata(
             "Resource relocation",
@@ -120,17 +131,23 @@ object KnownFeatures {
                 "new shared catalog, with everything that uses it updated in the draft you work in. The " +
                 "preview says what each catalog's next release becomes. Releases keep the address they " +
                 "were cut with; an image can be moved but not renamed, because its key is a generated identifier.",
+            titleKey = "ep.core.features.resource-relocation.title",
+            descriptionKey = "ep.core.features.resource-relocation.description",
         ),
         CATALOG_PUBLISHING to FeatureMetadata(
             "Catalog publishing",
             "Enables publishing authored catalog releases from Suite to Epistola Exchange.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.catalog-publishing.title",
+            descriptionKey = "ep.core.features.catalog-publishing.description",
         ),
         CATALOG_INSTALLING to FeatureMetadata(
             "Catalog installing",
             "Enables browsing Epistola Exchange and installing catalogs published there. Installed " +
                 "catalogs are read-only mirrors and are checked for newer releases in the background.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.catalog-installing.title",
+            descriptionKey = "ep.core.features.catalog-installing.description",
         ),
         INTERACTIVE_GENERATION to FeatureMetadata(
             "Interactive generation",
@@ -138,6 +155,8 @@ object KnownFeatures {
                 "and lets authors try that form from the template page. The form is reachable by its link alone, " +
                 "without signing in, until it is submitted, cancelled or expires.",
             stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.interactive-generation.title",
+            descriptionKey = "ep.core.features.interactive-generation.description",
         ),
     )
 

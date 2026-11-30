@@ -37,12 +37,14 @@ import app.epistola.suite.handlers.TenantContentCaching
 import app.epistola.suite.handlers.offersDeclaring
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.catalogParam
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
+import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.queries.GetTenant
@@ -68,6 +70,7 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class FontHandler(
     private val assetTypeCatalog: app.epistola.suite.assets.AssetTypeCatalog,
+    private val translator: Translator,
 ) {
 
     /**
@@ -120,7 +123,6 @@ class FontHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantKey, s) { "/tenants/${tenantKey.value}/catalogs/${it.value}/fonts" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.fonts.queries.ListVisibleFonts(c, v).query().map { it.font } }, { it.catalogId }) { f, c, n -> FromOtherCatalog(f.name, "/tenants/${tenantKey.value}/catalogs/${c.address}/fonts", n) }
-        "pageTitle" to "Fonts - Epistola"
         "tenantId" to tenantKey.value
         "tenant" to tenant
         "catalogs" to catalogs
@@ -150,38 +152,38 @@ class FontHandler(
         // first-error-wins, so the dialog can surface every problem at once. The
         // repeating faces fold into ONE aggregate `faces` key (per-row errors are
         // out of scope), mirroring code-list's `errors.entries`.
-        val errors = LinkedHashMap<String, String>()
+        val errors = LinkedHashMap<String, UiText>()
 
         val slugStr = field("slug")
         val slug: FontKey? = when {
             slugStr == null -> {
-                errors["slug"] = "Slug is required"
+                errors["slug"] = UiText("ep.app.font.slug-required")
                 null
             }
 
             else -> try {
                 FontKey.of(slugStr).also {
                     // ImportFont also installs catalogs, so the rule for a new key is checked here.
-                    NewResourceKeys.refusal("Font", it.value)?.let { refusal -> errors["slug"] = refusal }
+                    NewResourceKeys.refusal("Font", it.value)?.let { refusal -> errors["slug"] = UiText.verbatim(refusal) }
                 }
             } catch (e: IllegalArgumentException) {
-                errors["slug"] = e.message ?: "Invalid slug"
+                errors["slug"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.invalid-slug")
                 null
             }
         }
         val name = field("name")
-        if (name == null) errors["name"] = "Display name is required"
+        if (name == null) errors["name"] = UiText("ep.app.font.display-name-required")
         val kindStr = field("kind")
         val kind: FontKind? = when {
             kindStr == null -> {
-                errors["kind"] = "Kind is required"
+                errors["kind"] = UiText("ep.app.font.kind-required")
                 null
             }
 
             else -> try {
                 FontKind.fromWire(kindStr)
             } catch (e: IllegalArgumentException) {
-                errors["kind"] = e.message ?: "Invalid kind"
+                errors["kind"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.invalid-kind")
                 null
             }
         }
@@ -209,16 +211,16 @@ class FontHandler(
             val bytes: ByteArray,
         )
         val rows = mutableListOf<FaceRow>()
-        var faceError: String? = null
+        var faceError: UiText? = null
         for ((idx, part) in fileParts.withIndex()) {
             if ((part.submittedFileName ?: "").isBlank() || part.size <= 0L) continue
             val weight = weights.getOrNull(idx)?.toIntOrNull()
             if (weight == null) {
-                faceError = "Each face needs a numeric weight (1–1000)"
+                faceError = UiText("ep.app.font.face-needs-numeric")
                 break
             }
             if (weight !in 1..1000) {
-                faceError = "Font weight must be between 1 and 1000"
+                faceError = UiText("ep.app.font.weight-between")
                 break
             }
             val italic = italics.getOrNull(idx)?.equals("true", ignoreCase = true) == true
@@ -227,7 +229,7 @@ class FontHandler(
                 ?: "${slug?.value ?: "font"}-$weight${if (italic) "i" else ""}"
             val mediaType = fontMediaType(filename)
             if (mediaType == null) {
-                faceError = "Unsupported font file: $filename. Use a .ttf or .otf file."
+                faceError = UiText("ep.app.font.unsupported-file-use", filename)
                 break
             }
             rows += FaceRow(
@@ -239,22 +241,22 @@ class FontHandler(
             )
         }
         if (faceError == null && rows.isEmpty()) {
-            faceError = "At least one face file is required"
+            faceError = UiText("ep.app.font.least-one-face")
         }
         if (faceError == null && rows.map { it.weight to it.italic }.toSet().size != rows.size) {
-            faceError = "Each (weight, italic) face must be unique"
+            faceError = UiText("ep.app.font.weight-italic-face")
         }
         if (faceError == null) {
             for (row in rows) {
                 try {
                     assetTypeCatalog.require(row.mediaType.mimeType)
                 } catch (_: UnsupportedAssetTypeException) {
-                    faceError = "Unsupported font format. Use a .ttf or .otf file."
+                    faceError = UiText("ep.app.font.unsupported-format-use")
                     break
                 }
                 val reason = app.epistola.generation.pdf.FontBytesValidator.rejectionReason(row.bytes)
                 if (reason != null) {
-                    faceError = "Face ${row.weight}${if (row.italic) " italic" else ""}: $reason"
+                    faceError = if (row.italic) UiText("ep.app.font.face-italic", row.weight, reason) else UiText("ep.app.font.face", row.weight, reason)
                     break
                 }
             }
@@ -276,7 +278,7 @@ class FontHandler(
                     catalogVersion = version,
                 ).execute()
             } catch (e: CatalogReadOnlyException) {
-                errors["catalog"] = e.message ?: "Catalog is read-only"
+                errors["catalog"] = e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.font.catalog-read-only")
             }
         }
 
@@ -301,7 +303,7 @@ class FontHandler(
             // Editor / non-HTMX JSON contract (unchanged): first error message.
             return ServerResponse.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(mapOf("error" to errors.values.first()))
+                .body(mapOf("error" to errors.values.first().resolve(translator, translator.currentLocale())))
         }
 
         // Success. Browser dialog: close + OOB-refresh the grid; boosted: redirect.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!--
     The subscribe-to-catalog dialog. Rendered two ways off CatalogHandler:
@@ -22,7 +22,7 @@
     <th:block th:fragment="dialog">
         <div th:replace="~{epistola-web/dialog :: dialog-shell(
             dialogId='subscribe-catalog-dialog',
-            title='Subscribe to catalog',
+            title=#{ep.app.catalogs.subscribe-to-catalog},
             closeUrl=@{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
             content=~{::subscribe-form})}"></div>
     </th:block>
@@ -34,36 +34,36 @@
         <div th:replace="~{epistola-web/form-error :: form-error(id='subscribe-catalog-error')}"></div>
         <div class="ep-dialog-body">
             <div class="form-group">
-                <label class="ep-label" for="sourceUrl">Catalog URL</label>
+                <label class="ep-label" for="sourceUrl" th:text="#{ep.app.catalogs.catalog-url}">Catalog URL</label>
                 <!-- No prefilled value: this used to default to the bundled demo catalog's
                      classpath URL, which only exists in the -demo image, so on a production install
                      the default was a URL that could not resolve. The placeholder and the hint below
                      already say what a valid value looks like. -->
                 <input maxlength="2000" type="text" id="sourceUrl" name="sourceUrl" class="ep-input"
-                       required placeholder="https://example.com/catalog.json">
+                       required placeholder="https://example.com/catalog.json" th:placeholder="#{ep.app.catalogs.https-example-com}">
                 <span class="form-hint">
-                    URL to the catalog manifest (<code>.json</code>). Supports <code>https://</code>, and <code>file:///</code> inside a directory the administrator has allowed.
+                    <th:block th:text="#{ep.app.catalogs.url-catalog-manifest}">URL to the catalog manifest (</th:block><code th:text="#{ep.app.catalogs.json}">.json</code><th:block th:text="#{ep.app.catalogs.supports}">). Supports</th:block> <code th:text="#{ep.app.catalogs.https}">https://</code><th:block th:text="#{ep.app.catalogs.url-manifest}">, and</th:block> <code th:text="#{ep.app.catalogs.file}">file:///</code> <th:block th:text="#{ep.app.catalogs.inside-directory-administrator}">inside a directory the administrator has allowed.</th:block>
                 </span>
             </div>
             <div class="form-group">
-                <label class="ep-label" for="authType">Authentication</label>
+                <label class="ep-label" for="authType" th:text="#{ep.app.catalogs.authentication}">Authentication</label>
                 <select id="authType" name="authType" class="ep-select"
                         data-auth-credential-toggle="credential-group">
-                    <option value="NONE">None (public catalog)</option>
-                    <option value="BEARER">Bearer token</option>
-                    <option value="API_KEY">API Key</option>
+                    <option value="NONE" th:text="#{ep.app.catalogs.none-public-catalog}">None (public catalog)</option>
+                    <option value="BEARER" th:text="#{ep.app.catalogs.bearer-token}">Bearer token</option>
+                    <option value="API_KEY" th:text="#{ep.app.catalogs.api-key}">API Key</option>
                 </select>
             </div>
             <div class="form-group" id="credential-group" style="display: none;">
-                <label class="ep-label" for="authCredential">Credential</label>
+                <label class="ep-label" for="authCredential" th:text="#{ep.app.catalogs.credential}">Credential</label>
                 <input type="password" id="authCredential" name="authCredential" class="ep-input"
-                       placeholder="Token or API key">
+                       placeholder="Token or API key" th:placeholder="#{ep.app.catalogs.token-or-api-key}">
             </div>
         </div>
         <div class="ep-dialog-footer">
             <button type="button" class="ep-btn ep-btn-ghost"
-                    data-close-dialog="subscribe-catalog-dialog">Cancel</button>
-            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-subscribe-submit">Subscribe</button>
+                    data-close-dialog="subscribe-catalog-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="catalog-subscribe-submit" th:text="#{ep.app.catalogs.subscribe-text}">Subscribe</button>
         </div>
     </form>
 </body>

@@ -9,6 +9,7 @@ import app.epistola.suite.catalog.UpstreamAvailability
 import app.epistola.suite.catalog.queries.GetCatalogUpstreamStates
 import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.htmx.UiRequestContext
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.home.HomeNotice
 import app.epistola.suite.htmx.home.HomeNoticeContributor
 import app.epistola.suite.mediator.query
@@ -74,17 +75,9 @@ data class CatalogUpdatesNoticeData(
     val withdrawn: List<CatalogUpdateNotice> get() = updates.filter { it.withdrawn }
     val available: List<CatalogUpdateNotice> get() = updates.filterNot { it.withdrawn }
 
-    val withdrawnHeadline: String get() = if (withdrawn.size == 1) {
-        "A catalog release you are using has been withdrawn"
-    } else {
-        "${withdrawn.size} catalog releases you are using have been withdrawn"
-    }
+    val withdrawnHeadline: UiText get() = UiText("ep.app.home.notice.withdrawn", withdrawn.size)
 
-    val availableHeadline: String get() = if (available.size == 1) {
-        "1 catalog has an update available"
-    } else {
-        "${available.size} catalogs have updates available"
-    }
+    val availableHeadline: UiText get() = UiText("ep.app.nav.catalogs-updates", available.size)
 
     val withdrawnSummary: String get() = withdrawn.joinToString(", ") { it.catalogName }
 

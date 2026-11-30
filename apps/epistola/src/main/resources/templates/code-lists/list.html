@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.codelists.code-lists-epistola}">Code lists - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Code lists',
+            pageTitle=#{ep.app.codelists.code-lists},
             actions=~{::code-list-list-actions}
         )}"></div>
 
@@ -14,8 +15,8 @@
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='list', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title">No code lists yet</div>
-            <div class="empty-state-description">
+            <div class="empty-state-title" th:text="#{ep.app.codelists.no-code-lists-yet}">No code lists yet</div>
+            <div class="empty-state-description" th:text="#{ep.app.codelists.code-lists-reusable}">
                 Code lists are reusable collections of code + label entries that attributes can bind to.
                 Use them to constrain variant attribute values to a curated set.
             </div>
@@ -25,12 +26,12 @@
                     data-testid="code-list-create-open"
                     style="margin-top: var(--ep-space-4);">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-                New code list
+                <th:block th:text="#{ep.app.codelists.new-code-list}">New code list</th:block>
             </button>
         </div>
 
         <div th:if="${!#lists.isEmpty(codeLists)}"
-             class="ep-table-scroll" role="region" aria-label="Code lists table" tabindex="0"
+             class="ep-table-scroll" role="region" aria-label="Code lists table" th:aria-label="#{ep.app.codelists.code-lists-table}" tabindex="0"
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
@@ -43,11 +44,11 @@
             </colgroup>
             <thead>
                 <tr>
-                    <th>Slug</th>
-                    <th>Catalog</th>
-                    <th>Display name</th>
-                    <th>Source</th>
-                    <th>Last refreshed</th>
+                    <th th:text="#{ep.app.codelists.slug}">Slug</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
+                    <th th:text="#{ep.app.codelists.display-name}">Display name</th>
+                    <th th:text="#{ep.common.source}">Source</th>
+                    <th th:text="#{ep.app.codelists.last-refreshed}">Last refreshed</th>
                     <th></th>
                 </tr>
             </thead>
@@ -72,14 +73,14 @@
                         <span th:if="${cl.lastRefreshError != null}"
                               class="badge badge-error"
                               th:title="${cl.lastRefreshError}"
-                              style="margin-right: var(--ep-space-2);">refresh failed</span>
+                              style="margin-right: var(--ep-space-2);" th:text="#{ep.app.codelists.refresh-failed}">refresh failed</span>
                         <span th:if="${cl.lastRefreshedAt != null}" th:text="${refreshedAt}"></span>
-                        <span th:if="${cl.lastRefreshedAt == null}" class="text-muted">never</span>
+                        <span th:if="${cl.lastRefreshedAt == null}" class="text-muted" th:text="#{ep.common.never}">never</span>
                     </td>
                     <td class="actions">
                         <th:block th:replace="~{fragments/refactoring :: row-action('codeList', ${draftSegment?.linkFor(cl.catalogId) ?: cl.catalogId.address}, ${cl.slug})}" />
                         <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/code-lists/{slug}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(cl.catalogId) ?: cl.catalogId.address},slug=${cl.slug})}"
-                           class="ep-btn ep-btn-sm ep-btn-outline">View</a>
+                           class="ep-btn ep-btn-sm ep-btn-outline" th:text="#{ep.app.codelists.view}">View</a>
                     </td>
                 </tr>
             </tbody>
@@ -95,7 +96,7 @@
              element — th:replace (precedence 100) runs before th:if (300), so
              the two on the SAME element would include the dialog unconditionally.
              See docs/dialog-forms.md. -->
-        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, 'code lists')}"></div>
+        <div th:replace="~{fragments/from-other-catalogs :: section(${fromOtherCatalogs}, #{ep.app.from-other-catalogs.kind.code-lists})}"></div>
 
         <div id="dialog-mount" data-dialog-mount>
             <th:block th:if="${openDialog}">
@@ -109,7 +110,7 @@
                 hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
                 data-testid="code-list-create-open-action">
             <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
-            New code list
+            <th:block th:text="#{ep.app.codelists.new-code-list}">New code list</th:block>
         </button>
     </th:block>
 

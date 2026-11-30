@@ -4,6 +4,8 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.htmx.UiText
+
 /**
  * Where publishing makes the new version live, chosen in the publish dialog
  * (docs/catalog-workspace-navigation.md): the common case — change a template, have the application
@@ -42,9 +44,9 @@ data class PublishLiveChoice(
 object DeploymentUsageText {
     private val WHEN = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
-    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): String = when {
-        lastUsedAt == null || documentsRequested == 0L -> "Not used since it was deployed"
-        documentsRequested == 1L -> "1 document, on ${WHEN.format(lastUsedAt)}"
-        else -> "%,d documents, last on %s".format(documentsRequested, WHEN.format(lastUsedAt))
+    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): UiText = when {
+        lastUsedAt == null || documentsRequested == 0L -> UiText("ep.app.usage.never")
+        documentsRequested == 1L -> UiText("ep.app.usage.one", WHEN.format(lastUsedAt))
+        else -> UiText("ep.app.usage.many", documentsRequested, WHEN.format(lastUsedAt))
     }
 }

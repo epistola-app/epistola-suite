@@ -33,6 +33,12 @@ class Translator(
         return if (text == MISSING || text == key) null else text
     }
 
+    /** The label of an enum constant declared [ShownOnScreen] (see [EnumLabels]) in [locale], or null. */
+    fun label(locale: Locale, value: Enum<*>): String? = if (EnumLabels.isShown(value)) tOrNull(locale, EnumLabels.key(value)) else null
+
+    /** The longer text beside that label (`….explanation`) in [locale], or null. */
+    fun explain(locale: Locale, value: Enum<*>): String? = if (EnumLabels.isShown(value)) tOrNull(locale, EnumLabels.explanationKey(value)) else null
+
     /** The language of the current request, or the installation default outside one. */
     fun currentLocale(): Locale = LocaleContextHolder.getLocaleContext()?.locale ?: properties.default
 

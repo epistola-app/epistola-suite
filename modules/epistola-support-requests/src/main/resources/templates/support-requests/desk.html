@@ -1,20 +1,21 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support-requests.desk.page-title}">Support requests - Epistola</title>
     <!--/* Platform page: the support desk's inbox across tenants (ADR 0053 §3–4). */-->
     <div th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle='Support requests',
-            pageDescription='Support requests from every tenant of this installation. Handle them here, or pass them on to a support connection.'
+            pageTitle=#{ep.support-requests.requests.support-requests},
+            pageDescription=#{ep.support-requests.desk.support-requests-tenant}
         )}"></div>
 
         <!-- Who handles new requests: set by an installation administrator on the Epistola support page. -->
         <section class="ep-panel form-section" style="margin-bottom: var(--ep-space-6);" data-testid="desk-handling">
             <p data-testid="desk-handling-current"
-               th:text="${handling.handledHere} ? 'New support requests are handled here, in this inbox.' : |New support requests are passed on to ${handling.connectionName}.|">
+               th:text="${handling.handledHere} ? #{ep.support-requests.desk.new-support-requests} : |New support requests are passed on to ${handling.connectionName}.|">
                 New support requests are handled here, in this inbox.
             </p>
-            <p class="text-muted text-sm">
+            <p class="text-muted text-sm" th:text="#{ep.support-requests.desk.requests-already-passed}">
                 Requests already passed on stay with the connection that handles them. An installation administrator
                 changes this on the Epistola support page.
             </p>
@@ -23,50 +24,50 @@
         <!-- Filters: shown while there is something to filter, or a filter is active, so it can be cleared. -->
         <form th:if="${inboxPage.total > 0 or filtered}" method="get" th:action="@{/platform/support-requests}"
               class="ep-filters ep-row ep-row-wrap ep-gap-3" style="margin-bottom: var(--ep-space-4);" data-testid="desk-filters">
-            <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status">
-                <option value="">All statuses</option>
+            <select name="status" class="ep-select ep-select-sm form-control-auto" aria-label="Status" th:aria-label="#{ep.common.status}">
+                <option value="" th:text="#{ep.support-requests.requests.all-statuses}">All statuses</option>
                 <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${#labels.of(s)}"
                         th:selected="${selectedStatus != null and selectedStatus.name() == s.name()}">Open</option>
             </select>
-            <select name="priority" class="ep-select ep-select-sm form-control-auto" aria-label="Priority">
-                <option value="">All priorities</option>
+            <select name="priority" class="ep-select ep-select-sm form-control-auto" aria-label="Priority" th:aria-label="#{ep.support-requests.requests.priority}">
+                <option value="" th:text="#{ep.support-requests.requests.all-priorities}">All priorities</option>
                 <option th:each="p : ${priorities}" th:value="${p.name()}" th:text="${#labels.of(p)}"
                         th:selected="${selectedPriority != null and selectedPriority.name() == p.name()}">Medium</option>
             </select>
-            <select name="tenant" class="ep-select ep-select-sm form-control-auto" aria-label="Tenant">
-                <option value="">All tenants</option>
+            <select name="tenant" class="ep-select ep-select-sm form-control-auto" aria-label="Tenant" th:aria-label="#{ep.common.tenant}">
+                <option value="" th:text="#{ep.support-requests.requests.all-tenants}">All tenants</option>
                 <option th:each="t : ${tenants}" th:value="${t.key}" th:text="${t.name}"
                         th:selected="${selectedTenant != null and selectedTenant == t.key}">Acme</option>
             </select>
-            <select name="handler" class="ep-select ep-select-sm form-control-auto" aria-label="Handled by">
-                <option value="ALL" th:selected="${selectedHandler.name() == 'ALL'}">Handled anywhere</option>
-                <option value="HERE" th:selected="${selectedHandler.name() == 'HERE'}">Handled here</option>
-                <option value="ELSEWHERE" th:selected="${selectedHandler.name() == 'ELSEWHERE'}">Passed on</option>
+            <select name="handler" class="ep-select ep-select-sm form-control-auto" aria-label="Handled by" th:aria-label="#{ep.support-requests.requests.handled-by}">
+                <option value="ALL" th:selected="${selectedHandler.name() == 'ALL'}" th:text="#{ep.support-requests.requests.handled-anywhere}">Handled anywhere</option>
+                <option value="HERE" th:selected="${selectedHandler.name() == 'HERE'}" th:text="#{ep.support-requests.requests.handled-here}">Handled here</option>
+                <option value="ELSEWHERE" th:selected="${selectedHandler.name() == 'ELSEWHERE'}" th:text="#{ep.support-requests.requests.passed-on}">Passed on</option>
             </select>
-            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-filter">Filter</button>
-            <a th:if="${filtered}" th:href="@{/platform/support-requests}" class="ep-btn ep-btn-ghost ep-btn-sm">Clear filters</a>
+            <button type="submit" class="ep-btn ep-btn-outline ep-btn-sm" data-testid="desk-filter" th:text="#{ep.support-requests.requests.filter}">Filter</button>
+            <a th:if="${filtered}" th:href="@{/platform/support-requests}" class="ep-btn ep-btn-ghost ep-btn-sm" th:text="#{ep.support-requests.requests.clear-filters}">Clear filters</a>
         </form>
 
         <div th:if="${inboxPage.total == 0}" class="empty-state" data-testid="desk-empty">
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='message-square', class='ep-icon ep-icon-xl')}" />
             </div>
-            <div class="empty-state-title" th:text="${filtered} ? 'No support requests match these filters' : 'No support requests yet'">No support requests yet</div>
-            <div class="empty-state-description" th:unless="${filtered}">Requests people send from any tenant appear here.</div>
+            <div class="empty-state-title" th:text="${filtered} ? #{ep.support-requests.desk.no-support-requests} : #{ep.support-requests.requests.no-support-requests-yet}">No support requests yet</div>
+            <div class="empty-state-description" th:unless="${filtered}" th:text="#{ep.support-requests.desk.requests-people-send}">Requests people send from any tenant appear here.</div>
         </div>
 
-        <div th:if="${inboxPage.total > 0}" class="ep-table-scroll" role="region" aria-label="Support requests" tabindex="0">
+        <div th:if="${inboxPage.total > 0}" class="ep-table-scroll" role="region" aria-label="Support requests" th:aria-label="#{ep.support-requests.requests.support-requests}" tabindex="0">
             <table class="ep-table" data-testid="desk-table">
                 <thead>
                     <tr>
-                        <th>Title</th>
-                        <th>Tenant</th>
-                        <th>Status</th>
-                        <th>Priority</th>
-                        <th>Handled by</th>
-                        <th>Submitted by</th>
-                        <th>Replies</th>
-                        <th>Created</th>
+                        <th th:text="#{ep.common.title}">Title</th>
+                        <th th:text="#{ep.common.tenant}">Tenant</th>
+                        <th th:text="#{ep.common.status}">Status</th>
+                        <th th:text="#{ep.support-requests.requests.priority}">Priority</th>
+                        <th th:text="#{ep.support-requests.requests.handled-by}">Handled by</th>
+                        <th th:text="#{ep.support-requests.requests.submitted-by}">Submitted by</th>
+                        <th th:text="#{ep.support-requests.requests.replies}">Replies</th>
+                        <th th:text="#{ep.common.created}">Created</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -78,7 +79,7 @@
                         <td th:text="${item.tenantName}">Acme</td>
                         <td><th:block th:insert="~{support-requests/fragments/badges :: status-badge(${item.status})}" /></td>
                         <td><th:block th:insert="~{support-requests/fragments/badges :: priority-badge(${item.priority})}" /></td>
-                        <td th:text="${item.handlerName != null} ? ${item.handlerName} : 'This inbox'">This inbox</td>
+                        <td th:text="${item.handlerName != null} ? ${item.handlerName} : #{ep.support-requests.requests.this-inbox}">This inbox</td>
                         <td th:text="${item.createdByName != null} ? ${item.createdByName} : '—'">User</td>
                         <td th:text="${item.replyCount}">0</td>
                         <td th:text="${#temporals.format(item.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${item.createdAt}">2026-01-01</td>
@@ -87,14 +88,14 @@
             </table>
         </div>
 
-        <nav th:if="${inboxPage.total > pageSize}" class="ep-pagination" aria-label="Support requests pagination" data-testid="desk-pagination">
+        <nav th:if="${inboxPage.total > pageSize}" class="ep-pagination" aria-label="Support requests pagination" th:aria-label="#{ep.support-requests.requests.support-requests-pagination}" data-testid="desk-pagination">
             <a th:if="${offset > 0}" class="ep-btn ep-btn-ghost ep-btn-sm"
-               th:href="@{/platform/support-requests(status=${selectedStatus},priority=${selectedPriority},tenant=${selectedTenant},handler=${selectedHandler},offset=${previousOffset})}">Previous</a>
-            <span th:unless="${offset > 0}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Previous</span>
-            <span class="ep-pagination-info" th:text="|${offset + 1}–${offset + #lists.size(inboxPage.items)} of ${inboxPage.total}|">1–50 of 120</span>
+               th:href="@{/platform/support-requests(status=${selectedStatus},priority=${selectedPriority},tenant=${selectedTenant},handler=${selectedHandler},offset=${previousOffset})}" th:text="#{ep.common.previous}">Previous</a>
+            <span th:unless="${offset > 0}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.previous}">Previous</span>
+            <span class="ep-pagination-info" th:text="#{ep.support-requests.requests.range(${offset + 1},${offset + #lists.size(inboxPage.items)},${inboxPage.total})}">1–50 of 120</span>
             <a th:if="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm"
-               th:href="@{/platform/support-requests(status=${selectedStatus},priority=${selectedPriority},tenant=${selectedTenant},handler=${selectedHandler},offset=${nextOffset})}">Next</a>
-            <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true">Next</span>
+               th:href="@{/platform/support-requests(status=${selectedStatus},priority=${selectedPriority},tenant=${selectedTenant},handler=${selectedHandler},offset=${nextOffset})}" th:text="#{ep.common.next}">Next</a>
+            <span th:unless="${hasNext}" class="ep-btn ep-btn-ghost ep-btn-sm is-disabled" aria-disabled="true" th:text="#{ep.common.next}">Next</span>
         </nav>
     </div>
 </body>

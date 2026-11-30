@@ -5,7 +5,7 @@
        highlighted follows the page; and the context bar out of band only when it changed
        (`barChanged`), so it does not blink. The title travels too: htmx sets it from here. */-->
 <head>
-    <title th:text="${pageTitle} ?: 'Epistola'">Epistola</title>
+    <title th:replace="~{layout/title :: title}">Epistola</title>
 </head>
 <body>
     <th:block th:replace="~{layout/shell :: page}" />

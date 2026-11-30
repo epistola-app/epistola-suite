@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
     <!-- Rendered by the host tenant-home page via the HomeNotice SPI. `notice.data` is the cached
          VersionCheckStatus. Banner precedence (mutually exclusive): unsupported → support ending →
@@ -13,9 +13,7 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong th:text="${#lists.size(notice.data.advisories) == 1}
-                                ? 'A security advisory applies to Epistola v' + ${notice.data.currentVersion}
-                                : ${#lists.size(notice.data.advisories)} + ' security advisories apply to Epistola v' + ${notice.data.currentVersion}">A security advisory applies to Epistola v1.0.1</strong>
+                        <strong th:text="${#lists.size(notice.data.advisories) == 1} ? #{ep.version-check.home-notice.security-advisory-applies(${notice.data.currentVersion})} : #{ep.version-check.home-notice.security-advisories-apply(${#lists.size(notice.data.advisories)},${notice.data.currentVersion})}">A security advisory applies to Epistola v1.0.1</strong>
                     </span>
                 </div>
             </div>
@@ -30,7 +28,7 @@
                     <span th:unless="${advisory.url != null}" th:text="${advisory.id}">EPIS-2026-001</span>
                     <span th:if="${advisory.summary != null}" th:text="'— ' + ${advisory.summary}">— Summary</span>
                     <span class="version-update-summary"
-                          th:text="${advisory.fixedIn != null} ? 'Fixed in v' + ${advisory.fixedIn} + '.' : 'No fixed release yet.'">Fixed in v1.0.2.</span>
+                          th:text="${advisory.fixedIn != null} ? #{ep.version-check.home-notice.fixed(${advisory.fixedIn})} : #{ep.version-check.home-notice.no-fixed-release}">Fixed in v1.0.2.</span>
                 </li>
             </ul>
         </div>
@@ -44,28 +42,28 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong>Epistola v<span th:text="${notice.data.currentVersion}">0.0.0</span> is no longer supported</strong>
+                        <strong th:text="#{ep.version-check.home-notice.epistola-no-longer(${notice.data.currentVersion})}">Epistola v0.0.0 is no longer supported</strong>
                     </span>
                     <span class="version-update-summary"
                           th:if="${notice.data.minSupportedVersion != null}"
-                          th:text="'Minimum supported version is v' + ${notice.data.minSupportedVersion} + '.'">Minimum supported version is v1.0.0.</span>
+                          th:text="#{ep.version-check.home-notice.minimum-supported-version(${notice.data.minSupportedVersion})}">Minimum supported version is v1.0.0.</span>
                     <span class="version-update-summary"
                           th:if="${notice.data.supportedUntil != null}"
-                          th:text="'Supported through ' + ${notice.data.supportedUntil} + '.'">Supported through 2027-01-31.</span>
+                          th:text="#{ep.version-check.home-notice.supported-through(${notice.data.supportedUntil})}">Supported through 2027-01-31.</span>
                 </div>
                 <div class="version-update-actions">
                     <a th:if="${notice.data.releaseUrl != null}"
                        th:href="${notice.data.releaseUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-outline ep-btn-sm">
+                       class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.version-check.home-notice.release}">
                         Release
                     </a>
                     <a th:if="${notice.data.changelogUrl != null}"
                        th:href="${notice.data.changelogUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-ghost ep-btn-sm">
+                       class="ep-btn ep-btn-ghost ep-btn-sm" th:text="#{ep.version-check.home-notice.changelog}">
                         Changelog
                     </a>
                 </div>
@@ -79,27 +77,27 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='alert-triangle', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong>Support ends on <span th:text="${notice.data.supportedUntil}">2027-01-31</span></strong>
+                        <strong th:text="#{ep.version-check.home-notice.support-ends(${notice.data.supportedUntil})}">Support ends on 2027-01-31</strong>
                     </span>
                     <span class="version-update-summary"
                           th:if="${notice.data.updateAvailable}"
-                          th:text="'Upgrade to v' + ${notice.data.latestVersion} + ' to stay supported.'">Upgrade to v1.2.0 to stay supported.</span>
+                          th:text="#{ep.version-check.home-notice.upgrade-stay-supported(${notice.data.latestVersion})}">Upgrade to v1.2.0 to stay supported.</span>
                     <span class="version-update-summary"
-                          th:unless="${notice.data.updateAvailable}">Upgrade before then to stay supported.</span>
+                          th:unless="${notice.data.updateAvailable}" th:text="#{ep.version-check.home-notice.upgrade-before-stay}">Upgrade before then to stay supported.</span>
                 </div>
                 <div class="version-update-actions">
                     <a th:if="${notice.data.releaseUrl != null}"
                        th:href="${notice.data.releaseUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-outline ep-btn-sm">
+                       class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.version-check.home-notice.release}">
                         Release
                     </a>
                     <a th:if="${notice.data.changelogUrl != null}"
                        th:href="${notice.data.changelogUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-ghost ep-btn-sm">
+                       class="ep-btn ep-btn-ghost ep-btn-sm" th:text="#{ep.version-check.home-notice.changelog}">
                         Changelog
                     </a>
                 </div>
@@ -113,14 +111,14 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='info', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong>You're running a pre-release (v<span th:text="${notice.data.currentVersion}">1.1.0-RC1</span>)</strong>
+                        <strong th:text="#{ep.version-check.home-notice.youre-running-pre(${notice.data.currentVersion})}">You're running a pre-release (v1.1.0-RC1)</strong>
                     </span>
                     <span class="version-update-summary"
                           th:if="${notice.data.updateAvailable}"
-                          th:text="'v' + ${notice.data.latestVersion} + ' is available.'">v1.1.0-RC2 is available.</span>
+                          th:text="#{ep.version-check.home-notice.available(${notice.data.latestVersion})}">v1.1.0-RC2 is available.</span>
                     <span class="version-update-summary"
                           th:if="${notice.data.latestStableVersion != null}">
-                        Latest stable is
+                        <th:block th:text="#{ep.version-check.home-notice.latest-stable}">Latest stable is</th:block>
                         <a th:if="${notice.data.stableReleaseUrl != null}"
                            th:href="${notice.data.stableReleaseUrl}"
                            target="_blank"
@@ -135,14 +133,14 @@
                        th:href="${notice.data.releaseUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-outline ep-btn-sm">
+                       class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.version-check.home-notice.release}">
                         Release
                     </a>
                     <a th:if="${notice.data.updateAvailable and notice.data.changelogUrl != null}"
                        th:href="${notice.data.changelogUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-ghost ep-btn-sm">
+                       class="ep-btn ep-btn-ghost ep-btn-sm" th:text="#{ep.version-check.home-notice.changelog}">
                         Changelog
                     </a>
                 </div>
@@ -156,24 +154,24 @@
                 <div class="version-update-info">
                     <th:block th:replace="~{epistola-web/icon :: icon(name='refresh-cw', class='ep-icon ep-icon-sm')}" />
                     <span>
-                        <strong>Epistola v<span th:text="${notice.data.latestVersion}">1.0.0</span> is available</strong>
+                        <strong th:text="#{ep.version-check.home-notice.epistola-available(${notice.data.latestVersion})}">Epistola v1.0.0 is available</strong>
                     </span>
                     <span class="version-update-summary"
-                          th:text="'This instance is running v' + ${notice.data.currentVersion} + '.'">This instance is running v0.0.0.</span>
+                          th:text="#{ep.version-check.home-notice.instance-running(${notice.data.currentVersion})}">This instance is running v0.0.0.</span>
                 </div>
                 <div class="version-update-actions">
                     <a th:if="${notice.data.releaseUrl != null}"
                        th:href="${notice.data.releaseUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-outline ep-btn-sm">
+                       class="ep-btn ep-btn-outline ep-btn-sm" th:text="#{ep.version-check.home-notice.release}">
                         Release
                     </a>
                     <a th:if="${notice.data.changelogUrl != null}"
                        th:href="${notice.data.changelogUrl}"
                        target="_blank"
                        rel="noopener"
-                       class="ep-btn ep-btn-ghost ep-btn-sm">
+                       class="ep-btn ep-btn-ghost ep-btn-sm" th:text="#{ep.version-check.home-notice.changelog}">
                         Changelog
                     </a>
                 </div>

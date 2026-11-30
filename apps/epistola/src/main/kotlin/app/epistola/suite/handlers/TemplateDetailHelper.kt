@@ -80,7 +80,6 @@ class TemplateDetailHelper {
         tabModel: Map<String, Any?> = emptyMap(),
     ): ServerResponse {
         val model = mutableMapOf<String, Any?>(
-            "pageTitle" to "${ctx.template.name} - Epistola",
             "tenantId" to ctx.tenantId,
             "catalogId" to ctx.catalogId,
             "catalogSegment" to ctx.catalogSegment,

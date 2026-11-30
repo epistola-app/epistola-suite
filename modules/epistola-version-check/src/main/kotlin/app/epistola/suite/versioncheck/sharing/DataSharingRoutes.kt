@@ -4,6 +4,7 @@
 
 package app.epistola.suite.versioncheck.sharing
 
+import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.mediator.execute
@@ -35,8 +36,7 @@ class DataSharingRoutes(private val handler: DataSharingHandler) {
 @Component
 class DataSharingHandler {
     fun show(request: ServerRequest): ServerResponse = ServerResponse.ok().page("versioncheck/sharing") {
-        "pageTitle" to "Shared with Epistola - Epistola"
-        "platformPage" to "Shared with Epistola"
+        "platformPage" to UiText("ep.version-check.sharing.title")
         "overview" to GetDataSharingOverview().query()
     }
 

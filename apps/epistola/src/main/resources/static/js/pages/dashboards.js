@@ -118,7 +118,8 @@
   //        browser timezone so the server interprets From/To wall-clock values.
   //        <td class="log-time" data-ts="…">                   → local time text
   //        (falls back to the server-rendered UTC text when JS is unavailable).
-  const logTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  // The interface language, not the browser's: a Dutch page shows Dutch times (ADR 0057).
+  const logTimeFormatter = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
