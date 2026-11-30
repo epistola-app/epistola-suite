@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.tenants.features-page-title}">Feature toggles - Epistola</title>
     <th:block th:fragment="content">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.tenants.feature-toggles},
@@ -19,12 +20,12 @@
                     <div class="feature-toggle-item" th:each="feature : ${features}" data-testid="feature-toggle" th:data-feature-key="${feature['key']}">
                         <div class="feature-toggle-info">
                             <div class="feature-toggle-name">
-                                <span th:text="${feature['title']}">Feature</span>
+                                <span th:text="${#text.of(feature['title'])}">Feature</span>
                                 <span th:if="${feature['stage'].badgeClass != null}"
                                       th:class="${'badge ' + feature['stage'].badgeClass}"
                                       th:text="${#labels.of(feature['stage'])}">Beta</span>
                             </div>
-                            <div class="feature-toggle-description" th:if="${feature['description'] != ''}" th:text="${feature['description']}"></div>
+                            <div class="feature-toggle-description" th:if="${feature['description'] != null}" th:text="${#text.of(feature['description'])}"></div>
                         </div>
                         <label class="ep-toggle">
                             <input type="checkbox"

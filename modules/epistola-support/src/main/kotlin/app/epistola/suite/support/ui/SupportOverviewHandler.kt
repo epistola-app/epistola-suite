@@ -6,7 +6,6 @@ package app.epistola.suite.support.ui
 
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.connection.GetTenantSupportSummary
 import app.epistola.suite.support.connection.TenantSupportConnection
@@ -28,7 +27,6 @@ import org.springframework.web.servlet.function.ServerResponse
 class SupportOverviewHandler(
     private val references: TenantReferences,
     private val sharing: SupportSharingHandler,
-    private val translator: Translator,
 ) {
     fun overview(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -36,7 +34,6 @@ class SupportOverviewHandler(
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
 
         return ServerResponse.ok().page("support/overview") {
-            "pageTitle" to translator.t("ep.support.overview.page-title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "summary" to summary

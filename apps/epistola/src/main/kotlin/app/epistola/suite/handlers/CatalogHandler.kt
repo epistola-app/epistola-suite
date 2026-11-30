@@ -24,7 +24,6 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.wantsFragmentResponse
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.requirePermission
@@ -36,9 +35,7 @@ import org.springframework.web.servlet.function.ServerResponse
 import java.net.URI
 
 @Component
-class CatalogHandler(
-    private val translator: Translator,
-) {
+class CatalogHandler {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -47,7 +44,6 @@ class CatalogHandler(
         val tenantKey = request.tenantId().key
         requirePermission(tenantKey, Permission.CATALOG_VIEW)
         return ServerResponse.ok().page("catalogs/graph") {
-            "pageTitle" to translator.t("ep.app.catalog-pages.catalog-dependencies-epistola")
             "activeNavSection" to "catalogs"
             "tenantId" to tenantKey
             "graph" to catalogGraph(tenantKey, focus = null)
@@ -78,7 +74,7 @@ class CatalogHandler(
         val segment = request.catalogSegment()
         val bar = draftBar(tenantId, segment)
         if (bar.chosen == null) return redirect(CatalogPages.browse(tenantId, segment))
-        return catalogPage(request, translator, "catalogs/draft", segment, bar, error = null, unusedAfterMerge = unusedAfterMerge(request, tenantId, segment, bar))
+        return catalogPage(request, "catalogs/draft", segment, bar, error = null, unusedAfterMerge = unusedAfterMerge(request, tenantId, segment, bar))
     }
 
     /**
@@ -124,7 +120,7 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().let { if (catalogWide) it.at(null) else it }
         val bar = draftBar(tenantId, segment)
-        return catalogPage(request, translator, template, segment, bar, error = null)
+        return catalogPage(request, template, segment, bar, error = null)
     }
 
     /**
@@ -156,9 +152,9 @@ class CatalogHandler(
         val tenantId = request.tenantId()
         val bar = draftBar(tenantId, segment)
         return if (bar.chosen != null) {
-            catalogPage(request, translator, "catalogs/draft", segment, bar, error = null, draftError = message)
+            catalogPage(request, "catalogs/draft", segment, bar, error = null, draftError = message)
         } else {
-            catalogPage(request, translator, "catalogs/browse", segment.at(null), draftBar(tenantId, segment.at(null)), error = null, draftError = message)
+            catalogPage(request, "catalogs/browse", segment.at(null), draftBar(tenantId, segment.at(null)), error = null, draftError = message)
         }
     }
 
@@ -169,7 +165,7 @@ class CatalogHandler(
     ): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().at(null)
-        return catalogPage(request, translator, "catalogs/browse", segment, draftBar(tenantId, segment), error, deployRefusal)
+        return catalogPage(request, "catalogs/browse", segment, draftBar(tenantId, segment), error, deployRefusal)
     }
 
     data class CatalogMetadataAttributeField(val descriptor: AttributeDescriptor, val value: String?)

@@ -48,7 +48,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -63,9 +62,7 @@ import java.util.UUID
 
 /** Releasing a catalog's draft, a release's own page, and deleting or publishing a release. */
 @Component
-class CatalogReleaseActionsHandler(
-    private val translator: Translator,
-) {
+class CatalogReleaseActionsHandler {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -84,14 +81,13 @@ class CatalogReleaseActionsHandler(
         val version = request.pathVariable("version")
 
         val release = GetCatalogReleaseDetail(catalog, version).query()
-            ?: return listWithError(request, translator, UiText("ep.app.release-actions.catalog-no", catalogKey.value, version))
+            ?: return listWithError(request, UiText("ep.app.release-actions.catalog-no", catalogKey.value, version))
 
         // What may be done with it: the same decisions the catalog page used to make per row.
         val publication = GetCatalogPublicationState(catalog).query()
         val summary = ListCatalogReleaseSummaries(catalog).query().firstOrNull { it.version == version }
         val bar = draftBar(tenantId, CatalogSegment(catalogKey, null, catalog.namespace))
         return ServerResponse.ok().page("catalogs/release") {
-            "pageTitle" to "${release.catalog.name} v$version - Published release - Epistola"
             "tenantId" to tenantId.key
             "activeNavSection" to "catalogs"
             "catalogId" to catalog.address
@@ -318,7 +314,7 @@ class CatalogReleaseActionsHandler(
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Cancelling a publication was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, translator, "catalogs/settings", UiText.verbatim(failure.message))
+            section(request, "catalogs/settings", UiText.verbatim(failure.message))
         }
     }
 
@@ -331,10 +327,10 @@ class CatalogReleaseActionsHandler(
             DeleteCatalogRelease(catalog, request.pathVariable("version")).execute()
             redirect(CatalogPages.releases(catalog))
         } catch (failure: ReleaseInUseException) {
-            section(request, translator, "catalogs/releases", failure.message?.let { UiText.verbatim(it) })
+            section(request, "catalogs/releases", failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ValidationException) {
             log.warn("Deleting a release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, translator, "catalogs/releases", UiText.verbatim(failure.message))
+            section(request, "catalogs/releases", UiText.verbatim(failure.message))
         }
     }
 
@@ -359,7 +355,7 @@ class CatalogReleaseActionsHandler(
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/settings")
         } catch (failure: ValidationException) {
             log.warn("Publishing the current release was rejected catalog={} reason=\"{}\"", catalogKey.value, failure.message)
-            section(request, translator, "catalogs/settings", UiText.verbatim(failure.message))
+            section(request, "catalogs/settings", UiText.verbatim(failure.message))
         }
     }
 }

@@ -153,7 +153,6 @@ class QualityHandler(
         val tenant = GetTenant(tenantId.key).query()
 
         return ServerResponse.ok().page("quality/detail") {
-            "pageTitle" to translator.t("ep.quality.detail.page-title", finding.ruleId)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "activeNavSection" to "quality"

@@ -41,7 +41,6 @@ import app.epistola.suite.htmx.form
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -52,9 +51,7 @@ import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
 
 @Component
-class AttributeHandler(
-    private val translator: Translator,
-) {
+class AttributeHandler {
 
     fun list(request: ServerRequest): ServerResponse = ServerResponse.ok().page("attributes/list") { attributePageModel(request) }
 
@@ -334,7 +331,6 @@ class AttributeHandler(
         val bar = segment.let { draftBarFor(tenantId, it) }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.attributes.queries.ListVisibleAttributeDefinitions(c, v).query() }, { it.catalogId }) { a, c, n -> FromOtherCatalog(a.displayName, "/tenants/${tenantId.key}/catalogs/${c.address}/attributes", n) }
-        "pageTitle" to translator.t("ep.app.attributes.attributes-epistola")
         "tenant" to tenant
         "tenantId" to tenantId.key
         "catalogs" to catalogs

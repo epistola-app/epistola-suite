@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.organise-page-title}">Create a shared catalog - Epistola</title>
 <th:block th:fragment="content">
     <div th:replace="~{epistola-web/page-header :: page-header(pageTitle=#{ep.app.catalog-releases.create-a-shared-catalog})}"></div>
     <p class="text-muted" style="margin-top: 0; margin-bottom: var(--ep-space-4);" th:text="#{ep.app.catalog-releases.choose-resources-gather}">

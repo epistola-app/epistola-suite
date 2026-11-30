@@ -11,7 +11,6 @@ import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.catalogSegment
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
@@ -42,9 +41,7 @@ data class TemplateDetailContext(
  * Each tab handler loads its own data and calls [renderDetailPage].
  */
 @Component
-class TemplateDetailHelper(
-    private val translator: Translator,
-) {
+class TemplateDetailHelper {
 
     /**
      * Loads the shared template context from the request path variables.
@@ -83,7 +80,6 @@ class TemplateDetailHelper(
         tabModel: Map<String, Any?> = emptyMap(),
     ): ServerResponse {
         val model = mutableMapOf<String, Any?>(
-            "pageTitle" to translator.t("ep.app.templates.detail-title", ctx.template.name),
             "tenantId" to ctx.tenantId,
             "catalogId" to ctx.catalogId,
             "catalogSegment" to ctx.catalogSegment,

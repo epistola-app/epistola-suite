@@ -16,7 +16,6 @@ import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -32,9 +31,7 @@ import java.net.URI
 import java.util.UUID
 
 @Component
-class ExchangeHandler(
-    private val translator: Translator,
-) {
+class ExchangeHandler {
     private val log = LoggerFactory.getLogger(javaClass)
 
     fun settings(request: ServerRequest): ServerResponse {
@@ -123,7 +120,6 @@ class ExchangeHandler(
     }
 
     private fun renderSettings(tenantKey: TenantKey, error: UiText? = null): ServerResponse = ServerResponse.ok().page("exchange") {
-        "pageTitle" to translator.t("ep.app.exchange.epistola")
         "tenantId" to tenantKey
         "activeNavSection" to "exchange"
         "settings" to GetExchangeSettings(tenantKey).query()

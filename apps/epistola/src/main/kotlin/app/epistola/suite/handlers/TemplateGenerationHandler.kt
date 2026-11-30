@@ -203,7 +203,6 @@ class TemplateGenerationHandler(
             fragment(JOB, "job") { model.forEach { (k, v) -> k to v } }
             onFullPage {
                 page(JOB) {
-                    "pageTitle" to "Generated document - Epistola"
                     model.forEach { (k, v) -> k to v }
                 }
             }

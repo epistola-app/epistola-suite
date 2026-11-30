@@ -15,7 +15,6 @@ import app.epistola.suite.htmx.nav.NavContributor
 import app.epistola.suite.htmx.nav.NavItem
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -81,13 +80,11 @@ class CatalogMirrorRoutes(private val handler: CatalogMirrorHandler) {
 @Component
 class CatalogMirrorHandler(
     private val registry: SupportConnectionRegistry,
-    private val translator: Translator,
 ) {
     fun show(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         return ServerResponse.ok().page("support/mirror/page") {
-            "pageTitle" to translator.t("ep.support-mirror.page.title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "settings" to settings(request)

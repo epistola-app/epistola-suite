@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support-requests.page.detail-title(${supportRequest.title})}">… - Support requests - Epistola</title>
     <th:block th:fragment="content">
 
         <div id="support-request-content">

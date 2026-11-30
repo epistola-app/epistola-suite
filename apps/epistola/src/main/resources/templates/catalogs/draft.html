@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-draft(${draftBar.draftTitle},${catalog.name})}">… - … - Epistola</title>
     <!--/* A draft's own page (docs/catalog-workspace-navigation.md): the next release, or another
            draft such as an in-between version, whose overview it is. What is not published yet and
            Publish, and how much of each kind it holds; its parts, what it uses and its details are pages in the

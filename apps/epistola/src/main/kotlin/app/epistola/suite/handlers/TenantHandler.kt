@@ -23,7 +23,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -48,7 +47,6 @@ class TenantHandler(
     private val changelogService: ChangelogService,
     private val homeNoticeResolver: HomeNoticeResolver,
     private val buildProperties: BuildProperties?,
-    private val translator: Translator,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     fun list(request: ServerRequest): ServerResponse {
@@ -66,8 +64,7 @@ class TenantHandler(
 
     /** The tenants page: the list, and what its create dialog needs. */
     private fun ModelBuilder.listModel() {
-        "pageTitle" to translator.t("ep.app.tenants.page-title")
-        "platformPage" to translator.t("ep.app.shell.tenants")
+        "platformPage" to UiText("ep.app.shell.tenants")
         "tenants" to ListTenants().query()
         "auth" to AuthContext.platformOnly(SecurityContext.current())
     }
@@ -113,7 +110,6 @@ class TenantHandler(
             "layout/shell",
             mapOf(
                 "contentView" to "tenants/home",
-                "pageTitle" to "${tenant.name} - Epistola",
                 "tenantId" to tenantId.key,
                 "tenant" to tenant,
                 "catalogs" to catalogs,

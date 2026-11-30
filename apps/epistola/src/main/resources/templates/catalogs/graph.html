@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.catalog-dependencies-epistola}">Catalog dependencies - Epistola</title>
 <!--/*
     The catalogs of a tenant and which uses which, drawn as SVG on the server (CatalogGraphView): what
     everything builds on stands at the left, an arrow runs from a catalog to the catalogs it uses,

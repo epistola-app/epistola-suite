@@ -11,7 +11,6 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.requests.SupportRequestPriority
@@ -69,7 +68,6 @@ class SupportDeskRoutes(private val handler: SupportDeskHandler) {
 @Component
 class SupportDeskHandler(
     private val serverLogView: ServerLogView,
-    private val translator: Translator,
 ) {
     fun inbox(request: ServerRequest): ServerResponse {
         val status = request.param("status").orElse(null)?.let { runCatching { SupportRequestStatus.valueOf(it) }.getOrNull() }
@@ -80,8 +78,7 @@ class SupportDeskHandler(
         val page = ListSupportInbox(status, tenant, priority, handler, PageRequest(ListSupportInbox.PAGE_SIZE, offset)).query()
         val filtered = status != null || priority != null || tenant != null || handler != SupportInboxHandler.ALL
         return ServerResponse.ok().page("support-requests/desk") {
-            "pageTitle" to translator.t("ep.support-requests.desk.page-title")
-            "platformPage" to translator.t("ep.support-requests.desk.title")
+            "platformPage" to UiText("ep.support-requests.desk.title")
             "inboxPage" to page
             "handling" to GetSupportDeskHandling().query()
             "tenants" to ListSupportInboxTenants().query()
@@ -193,8 +190,7 @@ class SupportDeskHandler(
         val view = GetSupportInboxRequest(tenant, key).query() ?: return ServerResponse.notFound().build()
         val status = if (error == null) 200 else 422
         return ServerResponse.status(status).page("support-requests/desk-detail") {
-            "pageTitle" to translator.t("ep.support-requests.desk.detail-title", view.request.title)
-            "platformPage" to translator.t("ep.support-requests.desk.title")
+            "platformPage" to UiText("ep.support-requests.desk.title")
             "view" to view
             "serverLogs" to serverLogView.of(view.request)
             "statuses" to SupportRequestStatus.entries

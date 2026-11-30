@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-dependencies(${catalog.name})}">Dependencies - … - Epistola</title>
     <!--/* The catalogs a catalog uses (docs/workspace-shell.md): while working its templates see their
            work; publishing ties it to exact published versions of them. Model: the catalog page's. */-->
     <th:block th:fragment="content">

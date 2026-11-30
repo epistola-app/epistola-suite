@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support.platform.page-title}">Support connections - Epistola</title>
     <th:block th:fragment="content">
     <div class="regular">
         <div th:replace="~{epistola-web/page-header :: page-header(
@@ -515,7 +516,7 @@
 
 
         <section class="ep-panel detail-section danger-zone" th:if="${o.canDisconnect}" data-testid="support-disconnect-panel">
-            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.disconnect-from(${connectionName})}">Disconnect from Epistola support</h2></div>
+            <div class="detail-section-header"><h2 th:text="#{ep.support.platform.disconnect-from(${#text.of(connectionName)})}">Disconnect from Epistola support</h2></div>
             <div class="detail-section-body ep-stack">
                 <p data-testid="support-disconnect-explained" th:text="#{ep.support.platform.ends-installations-connection}">
                     Ends this installation's connection with Epistola support: Epistola support ends the registration, and here
@@ -528,7 +529,7 @@
                           th:action="@{/platform/support/connections/{id}/disconnect(id=${connectionId})}" method="post">
                         <button type="button" class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm" data-testid="support-disconnect"
                                 data-confirm-submit
-                                th:attr="data-confirm-submit-title=|Disconnect from ${connectionName}|"
+                                th:attr="data-confirm-submit-title=#{ep.support.platform.disconnect-from(${#text.of(connectionName)})}"
                                 data-confirm-submit-message="Epistola support ends this installation's registration, and this installation forgets it. Every tenant's choice of what to share is cleared here. Connecting again needs a new activation by Epistola." th:data-confirm-submit-message="#{ep.support.platform.epistola-support-ends}"
                                 data-confirm-submit-label="Disconnect" th:data-confirm-submit-label="#{ep.support.platform.disconnect}" th:text="#{ep.support.platform.disconnect}">Disconnect</button>
                     </form>

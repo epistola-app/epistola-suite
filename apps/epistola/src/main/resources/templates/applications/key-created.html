@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.application.api-key-created}">API key created - Epistola</title>
     <!--
     The one-time key reveal. Rendered two ways off ApplicationHandler.createKey success:
       - `content` — non-HTMX full page (direct/boosted POST): page-header + card

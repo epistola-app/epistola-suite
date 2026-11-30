@@ -12,7 +12,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.statistics.GetGenerationStatistics
 import app.epistola.suite.statistics.StatisticsPeriod
@@ -22,9 +21,7 @@ import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
 
 @Component
-class GenerationHistoryHandler(
-    private val translator: Translator,
-) {
+class GenerationHistoryHandler {
 
     private companion object {
         const val RECENT_JOBS_LIMIT = 20
@@ -41,7 +38,6 @@ class GenerationHistoryHandler(
         val days = GetGenerationStatistics(tenantId.key, today.minusDays(29), today, StatisticsPeriod.DAY).query()
 
         return ServerResponse.ok().page("generation-history/dashboard") {
-            "pageTitle" to translator.t("ep.app.operations.generation-page-title")
             "tenantId" to tenantId.key
             "stats" to stats
             "templateUsage" to templateUsage

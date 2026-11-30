@@ -49,7 +49,7 @@
                 </div>
                 <span class="ws-crumb-sep" aria-hidden="true">/</span>
             </th:block>
-            <span class="ws-crumb ws-crumb-here" th:text="${platformPage}" data-testid="ws-crumb-platform-page">Tenants</span>
+            <span class="ws-crumb ws-crumb-here" th:text="${#text.of(platformPage)}" data-testid="ws-crumb-platform-page">Tenants</span>
         </div>
 
         <div th:if="${ws != null}" class="ws-crumbs" role="navigation" th:aria-label="#{ep.app.shell.where-you-are}" aria-label="Where you are">
@@ -232,8 +232,8 @@
                     <span th:if="${item.stage.badgeClass != null}" th:class="${'badge ' + item.stage.badgeClass}" th:text="${#labels.of(item.stage)}">Beta</span>
                     <!-- A count beside the label, so something waiting is visible from any page. -->
                     <span th:if="${item.indicator != null}" th:class="${'badge ws-nav-count ' + item.indicator.badgeClass}"
-                          th:title="${item.indicator.label}"
-                          th:attr="aria-label=${item.indicator.label},data-testid=${'nav-indicator-' + item.sectionKey}"
+                          th:title="${#text.of(item.indicator.label)}"
+                          th:attr="aria-label=${#text.of(item.indicator.label)},data-testid=${'nav-indicator-' + item.sectionKey}"
                           th:text="${item.indicator.count}">3</span>
                 </a>
             </div>

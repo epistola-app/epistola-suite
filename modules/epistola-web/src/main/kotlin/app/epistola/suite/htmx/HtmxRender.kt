@@ -96,11 +96,14 @@ fun ServerRequest.htmx(block: HtmxResponseBuilder.() -> Unit): ServerResponse = 
  * Renders a full page (wrapped in layout/shell with contentView).
  * Simplifies the common pattern of wrapping a content template inside the shell layout.
  *
+ * The browser tab's title is not set here: the page template carries it, as a `title` fragment
+ * next to its heading (docs/ui-i18n.md).
+ *
  * Example usage:
  * ```kotlin
  * return ServerResponse.ok().page("environments/new") {
  *     "tenantId" to tenantId.value
- *     "pageTitle" to "New Environment"
+ *     "environment" to environment
  * }
  * ```
  *
@@ -111,7 +114,7 @@ fun ServerRequest.htmx(block: HtmxResponseBuilder.() -> Unit): ServerResponse = 
  *     mapOf(
  *         "contentView" to "environments/new",
  *         "tenantId" to tenantId.value,
- *         "pageTitle" to "New Environment",
+ *         "environment" to environment,
  *     ),
  * )
  * ```

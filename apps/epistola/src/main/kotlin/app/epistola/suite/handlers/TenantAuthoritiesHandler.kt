@@ -21,7 +21,6 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -38,9 +37,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * connection, managed on its own page; a domain's are added and removed here.
  */
 @Component
-class TenantAuthoritiesHandler(
-    private val translator: Translator,
-) {
+class TenantAuthoritiesHandler {
 
     fun page(request: ServerRequest): ServerResponse {
         val tenantKey = gate(request)
@@ -118,7 +115,6 @@ class TenantAuthoritiesHandler(
     ): ServerResponse {
         val authorities = GetTenantAuthorities(tenantKey).query()
         return ServerResponse.status(status).page("authorities") {
-            "pageTitle" to translator.t("ep.app.authorities.namespaces-epistola")
             "activeNavSection" to "authorities"
             sectionModel(tenantKey, authorities)
             dialogModel(tenantKey, authorities)

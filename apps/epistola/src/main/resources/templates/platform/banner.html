@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.tenants.banner-page-title}">Site banner - Epistola</title>
     <!--/* Platform page: the installation-wide notice. Rendered as content of layout/shell (no
            workspace), so the platform crumb and account menu come from the bar. */-->
     <div th:fragment="content">

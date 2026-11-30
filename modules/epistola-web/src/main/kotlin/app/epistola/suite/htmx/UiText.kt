@@ -18,7 +18,7 @@ import java.util.Locale
  * `#text.of(…)`.
  *
  * ```kotlin
- * "pageTitle" to UiText("ep.quality.findings.title")
+ * "heading" to UiText("ep.quality.findings.title")
  * "error" to UiText("ep.quality.settings.saved", name)
  * ```
  *
@@ -63,6 +63,9 @@ class UiText private constructor(val key: String, val args: List<Any?>, private 
         } else {
             UiText(ErrorTexts.PREFIX + error.code.wire, error.args, error.message)
         }
+
+        /** The text under [key] where the language has one, else [default], the English kept where the text is declared; just [default] when there is no [key]. */
+        fun orDefault(key: String?, default: String, vararg args: Any?): UiText = if (key == null) verbatim(default) else UiText(key, args.toList(), default)
 
         /** The label of an enum constant declared [ShownOnScreen] (`ep.label.<Enum>.<CONSTANT>`). */
         fun label(value: Enum<*>): UiText = UiText(EnumLabels.key(value))

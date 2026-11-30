@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-deployments(${catalog.name})}">Deployments - … - Epistola</title>
     <!--/* A catalog's deployments (docs/workspace-shell.md): which published version each environment
            serves, and deploying another. Model: the catalog page's. */-->
     <th:block th:fragment="content">

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.templates.page-title}">Templates - Epistola</title>
     <th:block th:fragment="content">
         <!--/* searchUrl omits sort/dir on purpose: they change via HTMX without
                re-rendering this header, so the search box reads the live values

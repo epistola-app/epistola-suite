@@ -48,7 +48,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -125,16 +124,16 @@ internal object CatalogViews {
     }
 
     /** The Deployments page with [error] or a refused deploy shown, for a deploy that did not go through. */
-    internal fun deployments(request: ServerRequest, translator: Translator, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, translator, "catalogs/deployments", error, deployRefusal)
+    internal fun deployments(request: ServerRequest, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse = section(request, "catalogs/deployments", error, deployRefusal)
 
     /**
      * One of the catalog's own pages ([template]) with [error] shown: where an action taken there
      * that did not go through lands, with the reason.
      */
-    internal fun section(request: ServerRequest, translator: Translator, template: String, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse {
+    internal fun section(request: ServerRequest, template: String, error: UiText?, deployRefusal: DeployRefusalView? = null): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment().at(null)
-        return catalogPage(request, translator, template, segment, draftBar(tenantId, segment), error, deployRefusal)
+        return catalogPage(request, template, segment, draftBar(tenantId, segment), error, deployRefusal)
     }
 
     internal fun draftBar(tenantId: TenantId, segment: CatalogSegment): CatalogDraftBar = CatalogDraftBar.of(tenantId.key, segment) { CatalogPages.draft(tenantId, it) }
@@ -142,7 +141,6 @@ internal object CatalogViews {
     /** The catalog page or a draft's page ([template]): both show the catalog at [segment]. */
     internal fun catalogPage(
         request: ServerRequest,
-        translator: Translator,
         template: String,
         segment: CatalogSegment,
         drafts: CatalogDraftBar,
@@ -218,14 +216,6 @@ internal object CatalogViews {
             val dependents = if (template == "catalogs/dependencies") ListCatalogDependents(catalog).query() else emptyList()
             val editsDependencies = editable && drafts.chosen != null
             ServerResponse.ok().page(template) {
-                "pageTitle" to when (template) {
-                    "catalogs/draft" -> translator.t("ep.app.catalog-pages.title-draft", drafts.draftTitle, result.catalog.name)
-                    "catalogs/releases" -> translator.t("ep.app.catalog-pages.title-releases", result.catalog.name)
-                    "catalogs/deployments" -> translator.t("ep.app.catalog-pages.title-deployments", result.catalog.name)
-                    "catalogs/dependencies" -> translator.t("ep.app.catalog-pages.title-dependencies", result.catalog.name)
-                    "catalogs/settings" -> translator.t("ep.app.catalog-pages.title-settings", result.catalog.name)
-                    else -> translator.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
-                }
                 "tenantId" to tenantId.key
                 "activeNavSection" to "catalogs"
                 "catalog" to result.catalog
@@ -270,7 +260,7 @@ internal object CatalogViews {
             }
         } catch (e: Exception) {
             log.warn("Failed to browse catalog reason=\"{}\"", e.message, e)
-            listWithError(request, translator, UiText("ep.app.catalog-pages.failed-to-fetch-catalog"))
+            listWithError(request, UiText("ep.app.catalog-pages.failed-to-fetch-catalog"))
         }
     }
 
@@ -301,7 +291,6 @@ internal object CatalogViews {
 
     internal fun browseFragment(
         request: ServerRequest,
-        translator: Translator,
         catalog: app.epistola.suite.common.ids.CatalogId,
         successMessage: UiText? = null,
         errorMessage: UiText? = null,
@@ -336,7 +325,6 @@ internal object CatalogViews {
             trigger("installComplete")
             onFullPage {
                 page("catalogs/browse") {
-                    "pageTitle" to translator.t("ep.app.catalog-pages.title-catalog", result.catalog.name)
                     "tenantId" to tenantId.key
                     "activeNavSection" to "catalogs"
                     "catalog" to result.catalog
@@ -371,14 +359,12 @@ internal object CatalogViews {
      * branches so the list renders behind the embedded create dialog. Adds the
      * page chrome the host list page needs on top of [catalogListModel].
      */
-    internal fun ModelBuilder.catalogPageModel(request: ServerRequest, translator: Translator) {
-        "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
+    internal fun ModelBuilder.catalogPageModel(request: ServerRequest) {
         "activeNavSection" to "catalogs"
         catalogListModel(request)
     }
 
-    internal fun listWithError(request: ServerRequest, translator: Translator, error: UiText): ServerResponse = ServerResponse.ok().page("catalogs/list") {
-        "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
+    internal fun listWithError(request: ServerRequest, error: UiText): ServerResponse = ServerResponse.ok().page("catalogs/list") {
         "activeNavSection" to "catalogs"
         catalogListModel(request)
         "error" to error

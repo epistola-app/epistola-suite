@@ -44,7 +44,6 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.queryParam
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -61,14 +60,12 @@ import java.time.OffsetDateTime
 @Component
 class EnvironmentHandler(
     private val objectMapper: ObjectMapper,
-    private val translator: Translator,
 ) {
     fun list(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         val environments = ListEnvironments(tenantId = tenantId).query()
         return ServerResponse.ok().page("environments/list") {
-            "pageTitle" to translator.t("ep.app.operations.environments-page-title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "environments" to environments
@@ -265,7 +262,6 @@ class EnvironmentHandler(
         val drafts = ListDraftDeployments(tenantId.key, environmentKey = environmentId.key).query()
 
         return ServerResponse.ok().page("environments/detail") {
-            "pageTitle" to translator.t("ep.app.operations.environment-page-title", environment.name)
             "tenantId" to tenantId.key
             "environment" to environment
             "error" to error
@@ -504,7 +500,6 @@ class EnvironmentHandler(
 
     /** The full-page list model (shared by the newForm / create non-HTMX branches). */
     private fun ModelBuilder.listModel(tenantId: TenantId) {
-        "pageTitle" to translator.t("ep.app.operations.environments-page-title")
         "tenant" to GetTenant(tenantId.key).query()
         "tenantId" to tenantId.key
         "environments" to ListEnvironments(tenantId = tenantId).query()

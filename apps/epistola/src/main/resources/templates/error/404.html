@@ -8,6 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/shell.css}">
 </head>
 <body>
+    <title th:fragment="title" th:text="#{ep.app.errors.page-title}">Page Not Found - Epistola</title>
     <section th:fragment="content" class="not-found-page" aria-labelledby="not-found-title">
         <div class="not-found-code" aria-hidden="true">404</div>
         <div class="not-found-icon">

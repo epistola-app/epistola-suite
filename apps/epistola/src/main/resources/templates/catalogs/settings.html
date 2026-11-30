@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-pages.title-settings(${catalog.name})}">Settings - … - Epistola</title>
     <!--/* A catalog's details (docs/workspace-shell.md): its name, description and how it is shown to
            people who install it, which go out with each version; its key; and where it publishes on
            Epistola Exchange. Model: the catalog page's, at the version the page works in. */-->

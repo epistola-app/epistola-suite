@@ -49,7 +49,6 @@ class CatalogListHandler(
         val saved = request.param("saved").isPresent
 
         return ServerResponse.ok().page("catalogs/list") {
-            "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
             "activeNavSection" to "catalogs"
             catalogListModel(request)
             if (saved) "saved" to true
@@ -70,7 +69,7 @@ class CatalogListHandler(
             // dialog embedded in its mount (openDialog=true), opened on load by JS.
             onFullPage {
                 page("catalogs/list") {
-                    catalogPageModel(request, translator)
+                    catalogPageModel(request)
                     "namespaces" to namespaces
                     "openDialog" to true
                     "openDialogFragment" to "catalogs/new :: dialog"
@@ -135,7 +134,7 @@ class CatalogListHandler(
                 }
                 onFullPage {
                     page(422, "catalogs/list") {
-                        catalogPageModel(request, translator)
+                        catalogPageModel(request)
                         "namespaces" to namespaces
                         "openDialog" to true
                         "openDialogFragment" to "catalogs/new :: dialog"
@@ -169,7 +168,7 @@ class CatalogListHandler(
             // dialog embedded in its mount (openDialog=true), opened on load by JS.
             onFullPage {
                 page("catalogs/list") {
-                    catalogPageModel(request, translator)
+                    catalogPageModel(request)
                     "openDialog" to true
                     "openDialogFragment" to "catalogs/subscribe :: dialog"
                 }
@@ -241,7 +240,7 @@ class CatalogListHandler(
         // instead of only in the list banner behind the modal backdrop.
         onFullPage {
             page(422, "catalogs/list") {
-                catalogPageModel(request, translator)
+                catalogPageModel(request)
                 "openDialog" to true
                 "openDialogFragment" to "catalogs/subscribe :: dialog"
                 "error" to message
@@ -270,7 +269,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.catalog-use-other"))))
             } else {
-                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-use-other"))
+                listWithError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.catalog-use-other"))
             }
         } catch (e: Exception) {
             log.warn("Failed to unregister catalog reason=\"{}\"", e.message, e)
@@ -279,7 +278,7 @@ class CatalogListHandler(
                     .header("Content-Type", "application/json")
                     .body(mapOf("error" to (e.message ?: translator.t("ep.app.catalogs.failed-to-remove-catalog"))))
             } else {
-                listWithError(request, translator, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.failed-to-remove-catalog"))
+                listWithError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalogs.failed-to-remove-catalog"))
             }
         }
     }

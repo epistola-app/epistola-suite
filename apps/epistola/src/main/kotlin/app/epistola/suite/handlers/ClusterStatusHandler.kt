@@ -20,7 +20,6 @@ import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.page
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.PlatformRole
@@ -44,15 +43,13 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class ClusterStatusHandler(
     private val properties: ClusterProperties,
-    private val translator: Translator,
 ) {
 
     fun dashboard(request: ServerRequest): ServerResponse {
         val report = loadReport()
 
         return ServerResponse.ok().page("cluster/dashboard") {
-            "pageTitle" to translator.t("ep.app.operations.cluster-page-title")
-            "platformPage" to translator.t("ep.app.shell.cluster")
+            "platformPage" to UiText("ep.app.shell.cluster")
             "report" to report
         }
     }

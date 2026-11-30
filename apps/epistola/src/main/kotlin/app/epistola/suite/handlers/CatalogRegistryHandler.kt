@@ -26,7 +26,6 @@ import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.catalogId
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -49,9 +48,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * [Permission.CATALOG_PUBLISH].
  */
 @Component
-class CatalogRegistryHandler(
-    private val translator: Translator,
-) {
+class CatalogRegistryHandler {
 
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -64,7 +61,6 @@ class CatalogRegistryHandler(
             fragment("catalogs/registry", "get-dialog") { putAll(model) }
             onFullPage {
                 page("catalogs/list") {
-                    "pageTitle" to translator.t("ep.app.catalogs.catalogs-epistola")
                     "activeNavSection" to "catalogs"
                     catalogListModel(tenantKey)
                     "resourceRelocationEnabled" to (ResolveFeatureToggles(tenantKey).query()[KnownFeatures.RESOURCE_RELOCATION] == true)

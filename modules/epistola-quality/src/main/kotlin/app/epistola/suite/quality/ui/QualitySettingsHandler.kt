@@ -9,7 +9,6 @@ import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.quality.CheckTrigger
@@ -28,15 +27,12 @@ import org.springframework.web.servlet.function.ServerResponse
  * text somewhere is switched on here by a tenant administrator; the built-in rules are always on.
  */
 @Component
-class QualitySettingsHandler(
-    private val translator: Translator,
-) {
+class QualitySettingsHandler {
     fun settings(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         requirePermission(tenantId.key, Permission.INTEGRATIONS_MANAGE)
         val list = ListQualityProviders(tenantId.key).query()
         return ServerResponse.ok().page("quality/settings") {
-            "pageTitle" to translator.t("ep.quality.settings.page-title")
             "tenantId" to tenantId.key
             "activeNavSection" to "quality-settings"
             "stage" to KnownFeatures.metadata[KnownFeatures.QUALITY]?.stage

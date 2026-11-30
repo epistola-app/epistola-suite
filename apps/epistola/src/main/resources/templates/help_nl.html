@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.help.page-title}">Help - Epistola</title>
     <!--/* The Dutch twin of help.html (ADR 0057): long prose is one template per language. A place the help names: a link for whoever may open it, its name alone for whoever may not,
            so the page reads the same for everyone and leads nobody to a refusal (HelpHandler). */-->
     <th:block th:fragment="place(label, href, may)"><a th:if="${may}" th:href="${href}" class="help-place" th:text="${label}" data-testid="help-place-link">Environments</a><strong th:unless="${may}" class="help-place-off" th:text="${label}" title="Je rol omvat dit niet. Je beheerder kan je toegang geven." data-testid="help-place-off">API keys</strong></th:block>

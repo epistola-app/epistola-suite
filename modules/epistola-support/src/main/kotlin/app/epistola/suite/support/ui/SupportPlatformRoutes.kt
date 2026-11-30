@@ -8,7 +8,6 @@ import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.support.connection.AddSupportConnection
@@ -95,7 +94,6 @@ class SupportPlatformHandler(
     private val sharing: SupportSharingHandler,
     panels: List<SupportPlatformPanel>,
     private val supportConnections: SupportConnections,
-    private val translator: Translator,
 ) {
     private val panels = panels.sortedBy { it.order }
 
@@ -115,8 +113,7 @@ class SupportPlatformHandler(
     private fun listModel(request: ServerRequest): Map<String, Any?> = mapOf(
         "serviceNames" to SupportScope.entries.map { it.value },
         "allConnections" to supportConnections.all(),
-        "pageTitle" to translator.t("ep.support.platform.page-title"),
-        "platformPage" to translator.t("ep.support.platform.title"),
+        "platformPage" to UiText("ep.support.platform.title"),
         "connections" to ListSupportConnections().query(),
         "panels" to panelViews(),
     )
@@ -129,15 +126,14 @@ class SupportPlatformHandler(
         val id = runCatching { UUID.fromString(request.pathVariable("connectionId")) }.getOrNull() ?: return ServerResponse.notFound().build()
         val listing = ListSupportConnections().query().firstOrNull { it.id == id } ?: return ServerResponse.notFound().build()
         return ServerResponse.ok().page("support/connection") {
-            "pageTitle" to translator.t("ep.support.platform.connection-page-title", listing.name)
-            "platformPage" to translator.t("ep.support.platform.title")
+            "platformPage" to UiText("ep.support.platform.title")
             "c" to listing
             "defaults" to sharing.installationViews(id)
             "allConnections" to supportConnections.all()
             "serviceNames" to SupportScope.entries.map { it.value }
             if (listing.registers) connectionModel(id, notice = null, offerLocalOnly = false).forEach { (k, v) -> k to v }
             "connectionId" to id
-            "connectionName" to listing.name
+            "connectionName" to UiText.verbatim(listing.name)
         }
     }
 
@@ -374,7 +370,7 @@ class SupportPlatformHandler(
 
     private fun connectionModel(id: UUID, notice: UiText?, offerLocalOnly: Boolean): Map<String, Any?> = mapOf(
         "connectionId" to id,
-        "connectionName" to nameOf(id).let { if (it is UiText) translator.t("ep.support.platform.the-connection") else it },
+        "connectionName" to nameOf(id).let { it as? UiText ?: UiText.verbatim(it.toString()) },
         "overview" to GetSupportConnectionOverview(id).query(),
         "notice" to notice,
         "checking" to work.isRunning(workKey(id)),

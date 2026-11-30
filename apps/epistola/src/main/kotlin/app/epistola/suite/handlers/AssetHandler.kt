@@ -213,7 +213,6 @@ class AssetHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantId, s) { "/tenants/${tenantId.value}/catalogs/${it.value}/images" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.assets.queries.ListVisibleImages(c, v).query() }, { it.catalogId }) { a, c, n -> FromOtherCatalog(a.name, "/tenants/${tenantId.value}/catalogs/${c.address}/images", n) }
-        "pageTitle" to translator.t("ep.app.images.images-epistola")
         "tenantId" to tenantId.value
         "tenant" to tenant
         "catalogs" to catalogs

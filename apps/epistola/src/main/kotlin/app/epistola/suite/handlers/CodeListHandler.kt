@@ -73,7 +73,6 @@ class CodeListHandler(
         // The segment may name a draft (`letters@<draft>`); its rows are then the draft's.
         val segment = request.catalogSegment()
         val bar = CatalogDraftBar.of(tenantId.key, segment) { "/tenants/${tenantId.key}/catalogs/${it.value}/code-lists" }
-        "pageTitle" to translator.t("ep.app.codelists.code-lists-epistola")
         "tenant" to tenant
         "tenantId" to tenantId.key
         "catalogs" to ListCatalogs(tenantId.key).query()
@@ -224,7 +223,6 @@ class CodeListHandler(
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         val editable = draftBar.editable
         return ServerResponse.ok().page("code-lists/detail") {
-            "pageTitle" to translator.t("ep.app.codelists.code-list", codeList.displayName)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "catalogSegment" to segment.value
@@ -265,7 +263,6 @@ class CodeListHandler(
                 val tenant = GetTenant(tenantId.key).query()
                     ?: return ServerResponse.notFound().build()
                 ServerResponse.ok().page("code-lists/detail") {
-                    "pageTitle" to translator.t("ep.app.codelists.code-list", codeList.displayName)
                     "tenant" to tenant
                     "tenantId" to tenantId.key
                     "codeList" to codeList

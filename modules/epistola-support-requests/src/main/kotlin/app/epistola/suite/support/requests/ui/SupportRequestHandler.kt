@@ -18,7 +18,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.supportRequestId
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -59,7 +58,6 @@ class SupportRequestHandler(
     private val buildProperties: BuildProperties?,
     private val logSource: SupportRequestLogSource,
     private val serverLogView: ServerLogView,
-    private val translator: Translator,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -79,7 +77,6 @@ class SupportRequestHandler(
         ).query()
 
         return ServerResponse.ok().page("support-requests/list") {
-            "pageTitle" to translator.t("ep.support-requests.page.title")
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequestItems" to supportRequestItems
@@ -143,7 +140,6 @@ class SupportRequestHandler(
         val assets = ListSupportRequestAssets(supportRequestId).query()
 
         return ServerResponse.ok().page("support-requests/detail") {
-            "pageTitle" to translator.t("ep.support-requests.page.detail-title", supportRequest.title)
             "tenant" to tenant
             "tenantId" to tenantId.key
             "supportRequest" to supportRequest

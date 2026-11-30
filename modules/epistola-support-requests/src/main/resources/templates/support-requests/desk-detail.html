@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support-requests.desk.detail-title(${view.request.title})}">… - Support requests - Epistola</title>
     <!--/* Platform page: one support request as the support desk sees it (ADR 0053 §3–4). */-->
     <div th:fragment="content" th:with="req=${view.request},base=@{/platform/support-requests/{tenant}/{id}(tenant=${req.tenantKey},id=${req.id})}">
         <div th:replace="~{epistola-web/page-header :: page-header(

@@ -30,7 +30,6 @@ import app.epistola.suite.htmx.htmx
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -53,7 +52,6 @@ import java.time.format.DateTimeParseException
 @Component
 class ApplicationHandler(
     private val interactiveProperties: InteractiveGenerationProperties,
-    private val translator: Translator,
 ) {
 
     fun list(request: ServerRequest): ServerResponse {
@@ -399,7 +397,6 @@ class ApplicationHandler(
             }
             onFullPage {
                 page("applications/key-created") {
-                    "pageTitle" to translator.t("ep.app.application.api-key-created")
                     "tenantId" to tenantKey
                     "app" to application
                     "plaintextKey" to result.plaintextKey
@@ -432,7 +429,6 @@ class ApplicationHandler(
     private fun detailUrl(tenantKey: TenantKey, id: ApplicationKey) = "/tenants/$tenantKey/applications/$id"
 
     private fun ModelBuilder.listModel(tenantKey: TenantKey) {
-        "pageTitle" to translator.t("ep.app.application.applications-epistola")
         "tenantId" to tenantKey
         "applications" to ListApplications(tenantKey).query()
         "roleLabels" to roleLabels()
@@ -444,7 +440,6 @@ class ApplicationHandler(
     }
 
     private fun ModelBuilder.detailModel(tenantKey: TenantKey, application: Application) {
-        "pageTitle" to "${application.name} - Applications - Epistola"
         "app" to application
         "roleLabels" to roleLabels()
         // Who owns the tenant's unattributed documents, when another application does: making

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.templates.detail-title(${template.name})}">… - Epistola</title>
     <th:block th:fragment="content">
         <link rel="stylesheet" th:href="@{/editor/data-contract-editor.css}">
 

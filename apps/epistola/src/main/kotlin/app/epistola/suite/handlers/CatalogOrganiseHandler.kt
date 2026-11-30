@@ -62,7 +62,6 @@ class CatalogOrganiseHandler(
             "layout/shell",
             mapOf(
                 "contentView" to "catalogs/organise",
-                "pageTitle" to translator.t("ep.app.catalog-pages.organise-page-title"),
                 "tenantId" to tenantKey.value,
                 "tenant" to GetTenant(tenantKey).query(),
                 "activeNavSection" to "catalogs",
@@ -99,9 +98,9 @@ class CatalogOrganiseHandler(
         // Which of the two the reader chose (Rename… or Move to another catalog…); both when neither.
         val mode = request.param("mode").orElse("").takeIf { it == "rename" || it == "move" }.orEmpty()
         val title = when (mode) {
-            "rename" -> translator.t("ep.app.catalog-pages.organise-rename")
-            "move" -> translator.t("ep.app.refactoring.move-title")
-            else -> translator.t("ep.app.catalog-pages.organise-rename-or-move")
+            "rename" -> UiText("ep.app.catalog-pages.organise-rename")
+            "move" -> UiText("ep.app.refactoring.move-title")
+            else -> UiText("ep.app.catalog-pages.organise-rename-or-move")
         }
         return request.htmx {
             fragment("catalogs/organise-move", "dialog") {
@@ -114,7 +113,6 @@ class CatalogOrganiseHandler(
             }
             onFullPage {
                 page("catalogs/organise-move") {
-                    "pageTitle" to translator.t("ep.app.catalog-pages.organise-title-epistola", title)
                     "tenant" to GetTenant(tenantKey).query()
                     "activeNavSection" to "catalogs"
                     "tenantId" to tenantKey.value

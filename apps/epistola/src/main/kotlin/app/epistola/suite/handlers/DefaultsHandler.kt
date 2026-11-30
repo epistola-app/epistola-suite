@@ -16,7 +16,6 @@ import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.i18n.TenantLocaleResolver
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -41,7 +40,6 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class DefaultsHandler(
     private val localeResolver: TenantLocaleResolver,
-    private val translator: Translator,
 ) {
     fun defaults(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -51,7 +49,6 @@ class DefaultsHandler(
         val entries = listBcp47Entries(tenantId.key)
 
         return ServerResponse.ok().page("defaults") {
-            "pageTitle" to translator.t("ep.app.tenants.defaults-page-title")
             "tenantId" to tenantId.key
             "activeNavSection" to "defaults"
             "tenant" to tenant
@@ -75,7 +72,6 @@ class DefaultsHandler(
                 ?: return ServerResponse.notFound().build()
             val entries = listBcp47Entries(tenantId.key)
             return ServerResponse.ok().page("defaults") {
-                "pageTitle" to translator.t("ep.app.tenants.defaults-page-title")
                 "tenantId" to tenantId.key
                 "activeNavSection" to "defaults"
                 "tenant" to tenant

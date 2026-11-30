@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.authorities.namespaces-epistola}">Authorities & namespaces - Epistola</title>
     <!--/*
     Settings, Authorities & namespaces (ADR 0034, amendment of 2026-11-03): the authorities this tenant
     is connected to and the namespaces each grants it, for its administrator (INTEGRATIONS_MANAGE).

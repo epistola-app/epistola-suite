@@ -5,7 +5,6 @@
 package app.epistola.suite.handlers
 
 import app.epistola.suite.htmx.page
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.security.AuthProperties
 import app.epistola.suite.security.SecurityContext
 import org.springframework.security.core.context.SecurityContextHolder
@@ -31,7 +30,6 @@ import org.springframework.web.servlet.function.ServerResponse
 @Component
 class ProfileHandler(
     private val authProperties: AuthProperties,
-    private val translator: Translator,
 ) {
     fun profile(request: ServerRequest): ServerResponse {
         val principal = SecurityContext.current()
@@ -47,7 +45,6 @@ class ProfileHandler(
             ?: emptyList()
 
         return ServerResponse.ok().page("profile") {
-            "pageTitle" to translator.t("ep.app.tenants.profile-page-title")
             "activeNavSection" to "profile"
             // Resolve a tenant for the shell chrome (logo / nav). Null for users with no membership;
             // the shell interceptor degrades gracefully when tenantId is absent.

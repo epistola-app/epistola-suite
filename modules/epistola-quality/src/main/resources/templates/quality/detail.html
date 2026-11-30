@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.quality.detail.page-title(${finding.ruleId})}">… - Quality - Epistola</title>
     <!--/*
       Built from the house detail-page vocabulary (see stencils/detail.html): `ep-panel
       detail-section` for a card, `detail-section-header` + `detail-section-body` inside it,

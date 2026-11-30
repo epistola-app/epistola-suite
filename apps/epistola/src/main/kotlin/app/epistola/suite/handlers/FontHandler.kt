@@ -123,7 +123,6 @@ class FontHandler(
         val bar = segment.let { s -> CatalogDraftBar.of(tenantKey, s) { "/tenants/${tenantKey.value}/catalogs/${it.value}/fonts" } }
         // What the catalogs this one depends on hold of this kind, listed read-only below its own.
         val fromOtherCatalogs = FromOtherCatalogs.of(bar, { c, v -> app.epistola.suite.fonts.queries.ListVisibleFonts(c, v).query().map { it.font } }, { it.catalogId }) { f, c, n -> FromOtherCatalog(f.name, "/tenants/${tenantKey.value}/catalogs/${c.address}/fonts", n) }
-        "pageTitle" to translator.t("ep.app.fonts.fonts-epistola")
         "tenantId" to tenantKey.value
         "tenant" to tenant
         "catalogs" to catalogs

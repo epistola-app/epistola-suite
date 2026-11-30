@@ -31,7 +31,6 @@ import app.epistola.suite.htmx.isHtmx
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.htmx.variantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -59,9 +58,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * Extracted from DocumentTemplateHandler for better separation of concerns.
  */
 @Component
-class VariantRouteHandler(
-    private val translator: Translator,
-) {
+class VariantRouteHandler {
 
     fun createVariant(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()

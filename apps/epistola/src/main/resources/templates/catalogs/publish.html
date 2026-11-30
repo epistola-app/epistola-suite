@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.catalog-publish.page-title}">Epistola</title>
     <!--/*
     Publishing several catalogs at once (CatalogPublishSeveralHandler): every catalog that can be
     changed here with something to publish, ticked when nothing stops it. One Publish publishes the

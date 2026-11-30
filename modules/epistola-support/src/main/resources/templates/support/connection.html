@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.support.platform.connection-page-title(${#text.of(connectionName)})}">… - Epistola</title>
     <!--/* One connection that registers through OAuth (RFC 7591, private_key_jwt): its registration, services and disconnect. */-->
     <th:block th:fragment="content">
     <div class="regular">
         <div th:replace="~{epistola-web/page-header :: page-header(
-            pageTitle=${connectionName},
+            pageTitle=${#text.of(connectionName)},
             pageDescription=#{ep.support.connection.state-services-installation}
         )}"></div>
 

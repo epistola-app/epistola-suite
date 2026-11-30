@@ -107,7 +107,6 @@ class CatalogPublishSeveralHandler {
         val auth = AuthContext.from(SecurityContext.current(), tenantId.key)
         val views = outcomes?.map { OutcomeView(names[it.catalog.address] ?: it.catalog.key.value, it) }
         return ServerResponse.ok().page("catalogs/publish") {
-            "pageTitle" to "Publish several catalogs - Epistola"
             "activeNavSection" to "catalogs"
             "tenantId" to tenantId.key
             "rows" to rows

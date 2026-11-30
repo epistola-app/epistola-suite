@@ -20,7 +20,6 @@ import app.epistola.suite.htmx.catalog
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
@@ -32,9 +31,7 @@ import org.springframework.web.servlet.function.ServerResponse
 
 /** Deploying a catalog's releases to environments, and stopping them there. */
 @Component
-class CatalogDeploymentHandler(
-    private val translator: Translator,
-) {
+class CatalogDeploymentHandler {
     // Logs under CatalogHandler, the name these lines had before the handler was split.
     private val log = LoggerFactory.getLogger(CatalogHandler::class.java)
 
@@ -49,26 +46,25 @@ class CatalogDeploymentHandler(
         val catalog = request.catalog(tenantId)
         val environment = request.param("environmentId").orElse("").trim()
         val version = request.param("version").orElse("").trim()
-        if (environment.isEmpty() || version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-environment-release"))
+        if (environment.isEmpty() || version.isEmpty()) return deployments(request, error = UiText("ep.app.catalog-pages.choose-environment-release"))
         val includeDependencies = request.param("includeDependencies").orElse("") == "true"
         // Beside what the environment serves, unless the deployer chose to stop using the others.
         val replace = request.param("replace").orElse("") == "true"
         // A draft (`draft:<id>`) is deployed by its id and served live, beside the releases.
         val draft = version.removePrefix("draft:").takeIf { it != version }
-        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, translator, error = UiText("ep.app.catalog-pages.choose-draft-deploy"))
+        if (draft != null && !DraftRef.isKey(draft)) return deployments(request, error = UiText("ep.app.catalog-pages.choose-draft-deploy"))
         return try {
             DeployCatalogRelease(EnvironmentId(EnvironmentKey.of(environment), tenantId), catalog, draft ?: version, includeDependencies, replace = replace && draft == null).execute()
             redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
         } catch (failure: EnvironmentDeploymentRefusedException) {
-            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
+            deployments(request, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ReleaseNotDeployableException) {
-            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
+            deployments(request, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: EnvironmentNotFoundException) {
-            deployments(request, translator, error = failure.message?.let { UiText.verbatim(it) })
+            deployments(request, error = failure.message?.let { UiText.verbatim(it) })
         } catch (failure: ReleaseDependenciesMissingException) {
             deployments(
                 request,
-                translator,
                 error = null,
                 deployRefusal = DeployRefusalView.of(
                     failure,
@@ -84,7 +80,7 @@ class CatalogDeploymentHandler(
         val tenantId = request.tenantId()
         val catalog = request.catalog(tenantId)
         val version = request.param("version").orElse("").trim()
-        if (version.isEmpty()) return deployments(request, translator, error = UiText("ep.app.operations.choose-undeploy"))
+        if (version.isEmpty()) return deployments(request, error = UiText("ep.app.operations.choose-undeploy"))
         UndeployCatalogRelease(EnvironmentId(EnvironmentKey.of(request.pathVariable("environmentId")), tenantId), catalog, version).execute()
         return redirect("/tenants/${tenantId.key}/catalogs/${catalog.address}/deployments")
     }

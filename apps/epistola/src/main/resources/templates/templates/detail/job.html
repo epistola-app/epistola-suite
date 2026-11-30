@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.app.templates.generated-document-page-title}">Epistola</title>
     <!--/*
     A generation job started from the template page (TemplateGenerationHandler.job). The URL carries
     a token naming the job and the signed-in person; the route answers 404 to anyone else.

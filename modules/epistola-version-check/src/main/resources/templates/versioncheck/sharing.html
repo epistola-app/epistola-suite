@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <body>
+    <title th:fragment="title" th:text="#{ep.version-check.sharing.page-title}">Shared with Epistola - Epistola</title>
     <th:block th:fragment="content">
     <div class="regular" th:with="o=${overview}">
         <div th:replace="~{epistola-web/page-header :: page-header(

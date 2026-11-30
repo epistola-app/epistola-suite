@@ -7,7 +7,6 @@ package app.epistola.suite.handlers
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.htmx.page
 import app.epistola.suite.htmx.tenantId
-import app.epistola.suite.i18n.Translator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.requireTenantAccess
 import app.epistola.suite.tenants.queries.GetTenant
@@ -23,16 +22,13 @@ import org.springframework.web.servlet.support.RequestContextUtils
  * each on `auth`), so the page reads the same for everyone and leads nobody to a refusal.
  */
 @Component
-class HelpHandler(
-    private val translator: Translator,
-) {
+class HelpHandler {
 
     fun page(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         requireTenantAccess(tenantId.key)
         val tenant = GetTenant(tenantId.key).query() ?: return ServerResponse.notFound().build()
         return ServerResponse.ok().page(if (dutch(request)) "help_nl" else "help") {
-            "pageTitle" to translator.t("ep.app.help.page-title")
             "tenantId" to tenantId.key
             "tenant" to tenant
             // What the context bar calls this page, which no nav item names (WorkspaceBuilder).
