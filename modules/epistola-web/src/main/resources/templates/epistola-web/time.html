@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+  A time inside a sentence (ADR 0058). The sentence is resolved with a marker where the time goes,
+  so its key stays a literal the i18n guard can follow, and this writes the text before the marker,
+  the time as `ep:time` writes it, and the text after; each part escaped, in any word order.
+
+    <th:block th:replace="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on('⁂')}, ${o.decidedAt}, 'day-month')}"/>
+
+  The marker is ⁂. The format is a TimeFormat code (docs/ui-i18n.md).
+*/-->
+<th:block th:fragment="in-sentence(sentence, at, format)"><th:block th:text="${#strings.substringBefore(sentence, '⁂')}"></th:block><span ep:time="${at}" ep:time-format="${format}"></span><th:block th:text="${#strings.substringAfter(sentence, '⁂')}"></th:block></th:block>
+</html>
