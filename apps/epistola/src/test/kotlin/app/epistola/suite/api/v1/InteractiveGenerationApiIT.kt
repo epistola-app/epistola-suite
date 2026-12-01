@@ -127,10 +127,10 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
     }
 
     @Test
-    fun `without the feature an incomplete request is answered as a server that predates it would`() {
+    fun `without the feature an incomplete request with complete data is answered as a server that predates it would`() {
         val caller = caller(featureOn = false)
 
-        val body = generate(caller, "{}", """{"trigger": "incomplete"}""").body!!
+        val body = generate(caller, """{"name": "Jane", "motivation": "Because."}""", """{"trigger": "incomplete"}""").body!!
 
         assertThat(JsonPath.read<String>(body, "$.status")).isEqualTo("pending")
         assertThat(JsonPath.read<Any?>(body, "$.interactive")).isNull()
@@ -140,11 +140,14 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
     fun `without the feature a request that must have a form is refused, not rendered from the caller's data`() {
         val caller = caller(featureOn = false)
 
-        val response = generate(caller, "{}", """{"trigger": "always"}""")
+        // Always asks a person every time; incomplete asks one when data is missing, as here.
+        for ((trigger, data) in listOf("always" to "{}", "incomplete" to """{"name": "Jane"}""")) {
+            val response = generate(caller, data, """{"trigger": "$trigger"}""")
 
-        assertThat(response.statusCode).describedAs(response.body).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat(JsonPath.read<String>(response.body!!, "$.type")).isEqualTo("https://epistola.app/errors/validation-error")
-        assertThat(JsonPath.read<List<String>>(response.body!!, "$.errors[*].field")).containsExactly("interactive.trigger")
+            assertThat(response.statusCode).describedAs("%s: %s", trigger, response.body).isEqualTo(HttpStatus.BAD_REQUEST)
+            assertThat(JsonPath.read<String>(response.body!!, "$.type")).isEqualTo("https://epistola.app/errors/validation-error")
+            assertThat(JsonPath.read<List<String>>(response.body!!, "$.errors[*].field")).containsExactly("interactive.trigger")
+        }
     }
 
     @Test

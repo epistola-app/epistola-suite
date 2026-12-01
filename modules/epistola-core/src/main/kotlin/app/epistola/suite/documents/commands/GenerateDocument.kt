@@ -44,6 +44,7 @@ import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.templates.services.VariantResolver
 import app.epistola.suite.templates.services.VariantSelectionCriteria
 import app.epistola.suite.templates.validation.MissingDataField
+import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.time.EpistolaClock
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -75,10 +76,11 @@ import tools.jackson.databind.node.ObjectNode
  * @property correlationId Client-provided ID for tracking documents across systems
  * @property interactive Ask a person to complete the data in a form first (contract ADR 0011,
  *   alpha). While the tenant's `interactive-generation` toggle is off or the installation has no
- *   public base URL, no form can be served: `trigger: always` is refused, because the caller asked
- *   for a person to complete the data every time; `trigger: incomplete` is ignored, as a server
- *   that predates it would, and the result's [DocumentGenerationRequest.interactive] is null, which
- *   is how a caller tells. Either way it is logged as a warning.
+ *   public base URL, no form can be served. A request that would need one is refused: `trigger:
+ *   always`, and `trigger: incomplete` when the caller's data is incomplete, since a person would
+ *   have to complete it. `incomplete` with complete data is ignored, as a server that predates it
+ *   would, and the result's [DocumentGenerationRequest.interactive] is null, which is how a caller
+ *   tells. Either way it is logged as a warning.
  * @property requestId The new request's id. A fresh one by default; the web UI chooses it up front,
  *   because the return URL it hands the form carries a token signed over it.
  */
@@ -144,7 +146,7 @@ class GenerateDocumentHandler(
 
         log.info("Generating single document tenant={} template={} variant={} catalog={} version={}", command.tenantId, command.templateId, target.variantKey, command.catalogKey, target.releaseVersion ?: target.draft?.label)
 
-        val interactive = command.interactive?.let { requested -> honoured(command, requested) }
+        val interactive = command.interactive?.let { requested -> honoured(command, target, requested) }
         val form = interactive?.let { planForm(command, target, it) }
         val application = DocumentVisibility.submittingApplication()
 
@@ -209,17 +211,19 @@ class GenerateDocumentHandler(
 
     /**
      * [requested], when a form can be served: the installation has a public base URL and the tenant
-     * has the feature on. Otherwise `always` is refused, since the caller asked that a person complete
-     * the data every time, and `incomplete` is dropped, so the request renders from the caller's data.
+     * has the feature on. Otherwise a request that needs a person is refused (`always`, or
+     * `incomplete` with incomplete data), and one that does not is dropped, so it renders from the
+     * caller's data.
      */
-    private fun honoured(command: GenerateDocument, requested: InteractiveGeneration): InteractiveGeneration? {
+    private fun honoured(command: GenerateDocument, target: GenerationTarget, requested: InteractiveGeneration): InteractiveGeneration? {
         val unavailable = when {
             !interactiveProperties.configured -> "this installation has no public address for forms (epistola.generation.interactive.public-base-url)"
             mediator.query(ResolveFeatureToggles(command.tenantKey))[KnownFeatures.INTERACTIVE_GENERATION] != true -> "the interactive-generation feature is off for this tenant"
             else -> return requested
         }
-        if (requested.trigger == InteractiveTrigger.ALWAYS) {
-            log.warn("Interactive generation refused, a person must complete the data but no form can be served reason=\"{}\"", unavailable)
+        val needsPerson = requested.trigger == InteractiveTrigger.ALWAYS || !analyze(command, target).valid
+        if (needsPerson) {
+            log.warn("Interactive generation refused, a person must complete the data but no form can be served trigger={} reason=\"{}\"", requested.trigger, unavailable)
             throw ValidationException(
                 "interactive.trigger",
                 "A person must complete this document's data first, but no form can be served: $unavailable",
@@ -230,16 +234,22 @@ class GenerateDocumentHandler(
         return null
     }
 
+    /**
+     * The analysis validateTemplateData runs, against the binding just made and the data exactly as
+     * sent: never another version, never a data example in place of empty data.
+     */
+    private fun analyze(command: GenerateDocument, target: GenerationTarget): TemplateDataAnalysis = boundContract.analyze(
+        boundContract.of(command.catalog, command.templateId, target.variantKey, target.releaseVersion, target.draft?.draftId, command.environmentId),
+        command.data,
+    )
+
     /** What the form will be: whether it asks, what for, and until when. Refuses an expiry above the maximum. */
     private fun planForm(command: GenerateDocument, target: GenerationTarget, interactive: InteractiveGeneration): PlannedForm {
         val maxMinutes = interactiveProperties.maxExpiry.toMinutes()
         val minutes = interactive.expiresInMinutes?.toLong() ?: interactiveProperties.defaultExpiry.toMinutes()
         validate("interactive.expiresInMinutes", minutes <= maxMinutes, ValidationCode.MAXIMUM) { "at most $maxMinutes minutes" }
 
-        // The analysis validateTemplateData runs, against the binding just made and the data exactly
-        // as sent: never another version, never a data example in place of empty data.
-        val contract = boundContract.of(command.catalog, command.templateId, target.variantKey, target.releaseVersion, target.draft?.draftId, command.environmentId)
-        val analysis = boundContract.analyze(contract, command.data)
+        val analysis = analyze(command, target)
         val callerDataIncomplete = !analysis.valid
         // As the column `asked` computes it from the same two facts.
         val asks = interactive.trigger == InteractiveTrigger.ALWAYS || callerDataIncomplete

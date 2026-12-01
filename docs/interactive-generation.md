@@ -95,12 +95,12 @@ cannot be honoured (see below).
 Without a `public-base-url`, or with the tenant's `interactive-generation` toggle off, Suite cannot
 serve a form. A request that asks for one is then:
 
-- **refused** with `trigger: always` (`400`, a validation error on `interactive.trigger`): the
-  caller asked that a person complete the data every time, so rendering what it sent would do the
-  opposite;
-- **rendered from the caller's data** with `trigger: incomplete`, as a server that predates
-  interactive generation would: the response carries no `interactive`, which is how the caller
-  tells.
+- **refused** when a person would have to complete the data (`400`, a validation error on
+  `interactive.trigger`): always with `trigger: always`, and with `trigger: incomplete` when the
+  caller's data is incomplete. Rendering what the caller sent would skip the person it asked for;
+- **rendered from the caller's data** with `trigger: incomplete` and complete data, as a server
+  that predates interactive generation would: the response carries no `interactive`, which is how
+  the caller tells.
 
 Both are logged as a warning naming the reason.
 
