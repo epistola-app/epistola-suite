@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-02
+
+Chart 2.1.0 deploys Epistola 2.2.0 and adds settings for its render budget, for interactive
+generation and for the installation defaults of the feature toggles. Back up the database before
+upgrading: Epistola 2.2.0's migration cannot be rolled back, so going back to chart 2.0.0 means
+restoring that backup, not `helm rollback`.
+
 ### Added
 
 - **`generation.renderLimits.*` sets the budget of one render** (Epistola 2.2.0):
@@ -20,6 +27,9 @@
   without `generation.interactive.publicBaseUrl`, since no form can be served without it.
 
 ### Changed
+
+- **The chart deploys Epistola 2.2.0** (`appVersion`, was 2.0.0). An installation that pins
+  `image.tag` keeps its tag.
 
 - **`jvm.options` disables the JVM's Base64 intrinsic by default** (`-XX:-UseBASE64Intrinsics`),
   mitigating CVE-2026-114938 (Java4Shell) also for an `image.tag` from before Epistola 2.0.1, which
