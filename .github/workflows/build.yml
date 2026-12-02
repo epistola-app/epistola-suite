@@ -313,9 +313,23 @@ jobs:
   # Unit + integration via the Kover-instrumented catch-all `test` task
   # (excludes ui/perf). Runs on its own runner, in parallel with test-ui.
   test-unit-integration:
-    name: Unit & Integration Tests
+    # EXPERIMENT (#1490), not for merging: the same commit at several parallelism settings,
+    # each on its own runner. slots = test JVMs at once, junit = class threads inside each.
+    name: Unit & Integration Tests (${{ matrix.id }})
     runs-on: ubuntu-latest
     needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: s4-j4, slots: 4, junit: 4 } # today
+          - { id: s3-j4, slots: 3, junit: 4 }
+          - { id: s2-j4, slots: 2, junit: 4 }
+          - { id: s1-j4, slots: 1, junit: 4 }
+          - { id: s4-j2, slots: 4, junit: 2 }
+          - { id: s2-j2, slots: 2, junit: 2 }
+          - { id: s4-j4-b, slots: 4, junit: 4 } # today again: how far two runners differ
+          - { id: s2-j4-b, slots: 2, junit: 4 }
     permissions:
       contents: read
     steps:
@@ -366,13 +380,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COVERAGE_TASK: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'koverXmlReport' || '' }}
-        run: gradle test $COVERAGE_TASK
+        run: |
+          nproc; free -m
+          # r = runnable threads, si/so = swap, us/sy/id/wa/st = CPU split; one line per 5 s.
+          vmstat -t 5 > vmstat.log &
+          gradle test $COVERAGE_TASK -PtestJvmSlots=${{ matrix.slots }} -PtestParallelism=${{ matrix.junit }}
+
+      - name: Upload vmstat
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vmstat-${{ matrix.id }}
+          path: vmstat.log
+          retention-days: 30
 
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: unit-integration-reports
+          name: unit-integration-reports-${{ matrix.id }}
           path: "**/build/reports/tests/"
           retention-days: 7
           if-no-files-found: ignore
@@ -383,7 +409,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-heap-dumps
+          name: test-heap-dumps-${{ matrix.id }}
           path: "**/build/heapdumps/*.hprof"
           retention-days: 3
           if-no-files-found: ignore
@@ -406,7 +432,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-run-metrics
+          name: test-run-metrics-${{ matrix.id }}
           path: "**/build/test-metrics/*.json"
           retention-days: 30
           if-no-files-found: ignore
