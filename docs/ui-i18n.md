@@ -70,8 +70,9 @@ Each module owns `src/main/resources/i18n/<bundle>.properties` (English, complet
   word several modules share (save, cancel, name) lives in `ep.common.*`. Enum labels are
   `ep.label.<Enum>.<CONSTANT>`, error translations `ep.error.<code>`. Keys are internal and may be renamed.
 - **Messages** are `java.text.MessageFormat`: a literal apostrophe is written `''`, a plural is
-  `{0,choice,1#1 finding|1<{0} findings}`, a number `{0,number,#,##0}` and a date `{0,date,d MMM yyyy}`,
-  formatted in the language of the page.
+  `{0,choice,1#1 finding|1<{0} findings}`, and a number `{0,number,#,##0}`,
+  formatted in the language of the page. A day goes in as a plain `{0}` with `UiText.day(date)`; a time
+  with a clock never goes into a message (see "Numbers, dates and times on screen" below).
 - **Dutch** follows the [interface glossary](i18n-glossary.md): template, stencil, catalog, release, variant
   and tenant stay English; every other concept is translated, informally ("je"). Every English key still has
   a Dutch entry, also where the words are the same.
