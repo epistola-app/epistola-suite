@@ -119,7 +119,8 @@ class ReleasesAndDeploymentsApiIT : IntegrationTestBase() {
         val env = "/api/tenants/${tenant.value}/environments/production"
         val deployments = deployments(tenant)
 
-        assertThat(exchange(HttpMethod.PUT, "$deployments/1.0.0", key).statusCode).isEqualTo(HttpStatus.OK)
+        val first = exchange(HttpMethod.PUT, "$deployments/1.0.0", key)
+        assertThat(first.statusCode).isEqualTo(HttpStatus.OK)
         val added = exchange(HttpMethod.PUT, "$deployments/1.0.1", key)
         assertThat(added.statusCode).describedAs(added.body).isEqualTo(HttpStatus.OK)
         assertThat(JsonPath.read<String>(added.body!!, "$.version")).isEqualTo("1.0.1")
@@ -137,6 +138,8 @@ class ReleasesAndDeploymentsApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<List<String>>(history.body!!, "$.items[*].action")).containsExactly("undeployed", "deployed", "deployed")
         assertThat(JsonPath.read<List<String>>(history.body!!, "$.items[*].version")).containsExactly("1.0.1", "1.0.1", "1.0.0")
         assertThat(JsonPath.read<Int>(history.body!!, "$.page.total")).isEqualTo(3)
+        val releaseIds = listOf(added, added, first).map { JsonPath.read<String>(it.body!!, "$.releaseId") }
+        assertThat(JsonPath.read<List<String>>(history.body!!, "$.items[*].releaseId")).`as`("each event names its release").containsExactlyElementsOf(releaseIds)
 
         val notDeployable = exchange(HttpMethod.PUT, "$deployments/9.9.9", key)
         assertThat(notDeployable.statusCode).isEqualTo(HttpStatus.CONFLICT)

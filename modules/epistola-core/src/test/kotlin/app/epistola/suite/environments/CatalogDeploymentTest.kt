@@ -199,6 +199,10 @@ class CatalogDeploymentTest : IntegrationTestBase() {
         )
         assertThat(history).allSatisfy { assertThat(it.catalogKey).isEqualTo(letters.key) }
         assertThat(history.first().changedByName).`as`("names who made the change").isNotBlank()
+        // Each entry names the release by its public id too (contract `releaseId`), not only its number.
+        val idOf = withMediator { ListDeployments(production.tenantKey, environmentKey = production.key).query() }.associate { it.version to it.versionId }
+        assertThat(idOf.keys).containsExactlyInAnyOrder("1.0.0", "1.0.1")
+        assertThat(history).allSatisfy { assertThat(it.versionKey).isNotNull().isEqualTo(idOf[it.version]) }
     }
 
     @Test
