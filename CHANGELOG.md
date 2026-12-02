@@ -2,6 +2,20 @@
 
 > **Note:** Helm chart changes are tracked separately in [`charts/epistola/CHANGELOG.md`](charts/epistola/CHANGELOG.md).
 
+## [1.5.3] - 2026-12-02
+
+This release fixes five security vulnerabilities (EPIS-2026-007 to EPIS-2026-010 and EPIS-2026-012), among them a denial of service through regular expressions in data contracts and two ways to exhaust a render node: upgrade promptly. It has no database migrations, so it can be rolled back to 1.5.2 by redeploying that image ([rollback](docs/upgrades.md#rollback)).
+
+- **[user]** fix(security,templates): **Regular expressions in data contracts are evaluated with a time limit.** A data contract's `pattern` and `patternProperties` could hold a regular expression that kept a server thread busy indefinitely when checked against a crafted value, which made the server unresponsive for every tenant. Pattern checks now stop after a fixed amount of work and report the value as invalid instead. Checking a draft schema against examples now requires permission to edit templates. See EPIS-2026-007.
+
+- **[user]** fix(security,code-lists): **A code list's stored credential is only sent to the host it was given for.** Updating a code list through the REST API without a credential kept the stored one, even when the update pointed the list at a different host, so the next refresh sent the secret there. The stored credential now follows the source only on the same origin; moving the source elsewhere requires the credential to be given again. See EPIS-2026-010.
+
+- **[user]** fix(security,logs,audit): **A tenant's Logs and Audit pages no longer show other tenants' activity.** Both pages also listed every row that carried no tenant. Such rows are written by work for the whole installation — every sign-in with the user's email address, workers that serve all tenants, creating or deleting a tenant — so a tenant administrator could see other tenants and their users. A tenant's pages now list that tenant's rows only; the rows without a tenant remain visible to the tenant manager and the platform observer. See EPIS-2026-012.
+
+- **[user]** fix(security,generation): **Images that would exhaust the PDF renderer's memory are refused before they are decoded.** A small image file declaring a huge size (a PNG, or an SVG embedding one as a data URI) took the render node down when a document used it. The renderer now reads an image's size from its header before decoding it, and refuses one over 40 million pixels or whose size cannot be read: a strict render fails, a preview shows a placeholder. See EPIS-2026-008.
+
+- **[user]** fix(security,generation): **A document render now has a budget: at most 20,000 elements, and a time limit.** Rendering had no limit as a whole, and layout time grows quadratically with the number of elements, so a template looping over a large data array — or nested loops — could hold a shared render node for minutes or hours, through a preview anyone who may view the template can request. A render now stops after 20,000 rendered elements and loop iterations, or after 15 seconds (5 for a preview); the preview also refuses requests over 8 MB. Operators can change the limits with `epistola.generation.render-limits.*`. See EPIS-2026-009.
+
 ## [1.5.2] - 2026-11-18
 
 This release mitigates Java4Shell (CVE-2026-114938), a critical vulnerability in the bundled Java runtime that can be reached before login on recent x86-64 servers: upgrade promptly, or until you can, add `-XX:-UseBASE64Intrinsics` to `JAVA_TOOL_OPTIONS`. It has no database migrations, so it can be rolled back to 1.5.1 by redeploying that image ([rollback](docs/upgrades.md#rollback)).
