@@ -99,7 +99,7 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String?>(body, "$.interactive.urlExpiresAt")).isNotNull()
         assertThat(JsonPath.read<String?>(body, "$.interactive.expiresAt")).isNotNull()
         assertThat(JsonPath.read<List<String>>(body, "$.interactive.missingFields[*].path")).contains("/motivation")
-        assertThat(JsonPath.read<Any?>(body, "$.cancelReason")).isNull()
+        assertThat(readOptional<Any?>(body, "$.cancelReason")).isNull()
 
         val requestId = JsonPath.read<String>(body, "$.requestId")
         val status = exchange(HttpMethod.GET, "/api/tenants/${caller.tenant.value}/documents/jobs/$requestId", caller.key).body!!
@@ -107,12 +107,13 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         // A fresh, short-lived link on every call (epistola-contract#134); the listing hands out none.
         assertThat(JsonPath.read<String>(status, "$.interactive.url")).startsWith("https://suite.test/forms/$requestId?authCode=").isNotEqualTo(url)
         val listed = exchange(HttpMethod.GET, "/api/tenants/${caller.tenant.value}/documents/jobs", caller.key).body!!
-        assertThat(JsonPath.read<List<Any?>>(listed, "$.items[?(@.requestId == '$requestId')].interactive.url")).containsExactly(null)
+        val listedJob = JsonPath.read<List<Map<String, Any?>>>(listed, "$.items[?(@.requestId == '$requestId')]").single()
+        assertThat(@Suppress("UNCHECKED_CAST") (listedJob["interactive"] as Map<String, Any?>)).`as`("the listing hands out no link").doesNotContainKey("url")
 
         val items = exchange(HttpMethod.GET, "/api/tenants/${caller.tenant.value}/documents/jobs/$requestId/items", caller.key).body!!
         assertThat(JsonPath.read<String>(items, "$.items[0].status")).isEqualTo("awaiting-input")
-        assertThat(JsonPath.read<Any?>(items, "$.items[0].data")).`as`("no input before the person confirms it").isNull()
-        assertThat(JsonPath.read<Any?>(items, "$.items[0].editedFields")).isNull()
+        assertThat(readOptional<Any?>(items, "$.items[0].data")).`as`("no input before the person confirms it").isNull()
+        assertThat(readOptional<Any?>(items, "$.items[0].editedFields")).isNull()
     }
 
     @Test
@@ -122,7 +123,7 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         val body = generate(caller, """{"name": "Jane", "motivation": "Because."}""", """{"trigger": "incomplete"}""").body!!
 
         assertThat(JsonPath.read<String>(body, "$.status")).isEqualTo("pending")
-        assertThat(JsonPath.read<Any?>(body, "$.interactive.url")).isNull()
+        assertThat(readOptional<Any?>(body, "$.interactive.url")).isNull()
         assertThat(JsonPath.read<List<Any>>(body, "$.interactive.missingFields")).isEmpty()
     }
 
@@ -133,7 +134,7 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         val body = generate(caller, "{}", """{"trigger": "always"}""").body!!
 
         assertThat(JsonPath.read<String>(body, "$.status")).isEqualTo("pending")
-        assertThat(JsonPath.read<Any?>(body, "$.interactive")).isNull()
+        assertThat(readOptional<Any?>(body, "$.interactive")).isNull()
     }
 
     @Test
@@ -178,7 +179,7 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         val status = exchange(HttpMethod.GET, "/api/tenants/${caller.tenant.value}/documents/jobs/$requestId", caller.key).body!!
         assertThat(JsonPath.read<String>(status, "$.status")).isEqualTo("cancelled")
         assertThat(JsonPath.read<String>(status, "$.cancelReason")).isEqualTo("caller")
-        assertThat(JsonPath.read<Any?>(status, "$.interactive.url")).isNull()
+        assertThat(readOptional<Any?>(status, "$.interactive.url")).isNull()
 
         val line = collect(caller).single { JsonPath.read<String>(it, "$.requestId") == requestId }
         assertThat(JsonPath.read<String>(line, "$.status")).isEqualTo("cancelled")

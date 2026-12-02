@@ -87,7 +87,7 @@ class CollectEndpointSmokeIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(body, "$.status")).isEqualTo("up")
         assertThat(JsonPath.read<String>(body, "$.timestamp")).isNotBlank
         // Anonymous ping omits the details block entirely.
-        assertThat(JsonPath.read<Any?>(body, "$.details")).isNull()
+        assertThat(readOptional<Any?>(body, "$.details")).isNull()
     }
 
     @Test

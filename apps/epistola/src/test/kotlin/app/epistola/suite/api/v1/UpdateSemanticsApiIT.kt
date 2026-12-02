@@ -92,7 +92,7 @@ class UpdateSemanticsApiIT : IntegrationTestBase() {
 
         val cleared = call(HttpMethod.PATCH, draft, key, """{"clearDefaultTheme": true}""")
         assertThat(cleared.statusCode).`as`(cleared.body).isEqualTo(HttpStatus.OK)
-        assertThat(JsonPath.read<Any?>(cleared.body!!, "$.defaultTheme")).isNull()
+        assertThat(readOptional<Any?>(cleared.body!!, "$.defaultTheme")).isNull()
     }
 
     @Test
@@ -112,7 +112,7 @@ class UpdateSemanticsApiIT : IntegrationTestBase() {
 
             val removed = call(HttpMethod.PATCH, "$draft/$resource", key, """{"description": "  "}""")
             assertThat(removed.statusCode).`as`(removed.body).isEqualTo(HttpStatus.OK)
-            assertThat(JsonPath.read<Any?>(removed.body!!, "$.description")).`as`("$resource: blank removes it").isNull()
+            assertThat(readOptional<Any?>(removed.body!!, "$.description")).`as`("$resource: blank removes it").isNull()
         }
     }
 
@@ -136,7 +136,7 @@ class UpdateSemanticsApiIT : IntegrationTestBase() {
 
         val inline = call(HttpMethod.PATCH, attribute, key, """{"clearCodeListBinding": true, "allowedValues": ["red", "blue"]}""")
         assertThat(inline.statusCode).`as`(inline.body).isEqualTo(HttpStatus.OK)
-        assertThat(JsonPath.read<Any?>(inline.body!!, "$.codeListBinding")).isNull()
+        assertThat(readOptional<Any?>(inline.body!!, "$.codeListBinding")).isNull()
         assertThat(JsonPath.read<List<String>>(inline.body!!, "$.allowedValues")).containsExactly("red", "blue")
     }
 
