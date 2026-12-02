@@ -17,12 +17,15 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantRole
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.UpdateDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
@@ -31,9 +34,13 @@ import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
+import app.epistola.suite.testing.declares
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.themes.commands.CreateTheme
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -258,6 +265,36 @@ class EpistolaTemplateApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(json, "$.key")).isEqualTo(slug)
         assertThat(JsonPath.read<String>(json, "$.name")).isEqualTo("Get Test")
         assertThat(JsonPath.read<String>(json, "$.tenantKey")).isEqualTo(tenantKey.value)
+    }
+
+    @Test
+    fun `get template names its own default theme, another catalog's by alias, and none when it has none`() {
+        val (tenantKey, key) = seedTenantAndKey()
+        val shared = CatalogKey.of("shared-${randomSuffix()}")
+        val own = CatalogId.default(TenantId(tenantKey))
+        withMediator {
+            CreateCatalog(tenantKey = tenantKey, id = shared, name = "Shared").execute()
+            val sharedId = testCatalog(tenantKey, shared)
+            CreateTheme(ThemeId(ThemeKey.of("brand"), sharedId), "Brand", catalogVersion = null).execute()
+            CreateTheme(ThemeId(ThemeKey.of("house"), own), "House", catalogVersion = null).execute()
+            declares(own, sharedId)
+            for (template in listOf("letter", "offer", "plain")) {
+                CreateDocumentTemplate(TemplateId(TemplateKey.of(template), own), template.replaceFirstChar(Char::uppercase), catalogVersion = null).execute()
+            }
+            UpdateDocumentTemplate(TemplateId(TemplateKey.of("letter"), own), themeId = ThemeKey.of("house"), themeCatalog = own, catalogVersion = null).execute()
+            UpdateDocumentTemplate(TemplateId(TemplateKey.of("offer"), own), themeId = ThemeKey.of("brand"), themeCatalog = sharedId, catalogVersion = null).execute()
+        }
+
+        fun get(template: String): String {
+            val response = restTemplate.exchange("${draft(tenantKey)}/templates/$template", HttpMethod.GET, HttpEntity<String>(null, baseHeaders(key)), String::class.java)
+            assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+            return response.body!!
+        }
+
+        // A theme of the template's own catalog is named without an alias; optional members without a value are left out.
+        assertThat(JsonPath.read<Map<String, Any?>>(get("letter"), "$.theme")).containsExactly(entry("key", "house"))
+        assertThat(JsonPath.read<Map<String, Any?>>(get("offer"), "$.theme")).containsOnly(entry("key", "brand"), entry("catalogKey", shared.value))
+        assertThat(JsonPath.read<Map<String, Any?>>(get("plain"), "$")).doesNotContainKey("theme")
     }
 
     @Test

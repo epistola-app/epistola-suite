@@ -6,6 +6,7 @@ package app.epistola.suite.api.v1.shared
 
 import app.epistola.api.model.AttributeDto
 import app.epistola.api.model.CatalogReleaseRefDto
+import app.epistola.api.model.CatalogThemeReference
 import app.epistola.api.model.CodeListBindingRef
 import app.epistola.api.model.DataExampleDto
 import app.epistola.api.model.EnvironmentDto
@@ -91,7 +92,17 @@ internal fun DocumentTemplate.toDto(
     variants = variantSummaries.map { it.toDto(statuses.of("template", id.value, it.ready)) },
     createdAt = createdAt,
     lastModified = updatedAt,
+    theme = themeReference(),
 )
+
+/**
+ * The template's own default theme as the contract names it (`TemplateDto.theme`): the theme's key
+ * and, for a theme of another catalog, that catalog's alias, its key (ADR 0034), as the catalog
+ * archive writes it. Null when the template names none.
+ */
+internal fun DocumentTemplate.themeReference(): CatalogThemeReference? = themeKey?.let { key ->
+    CatalogThemeReference(key = key.value, catalogKey = themeCatalogId?.takeUnless { it == catalogId }?.key?.value)
+}
 
 internal fun VariantSummary.toDto(status: ResourceStatus) = VariantSummaryDto(
     key = id.value,
