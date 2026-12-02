@@ -55,13 +55,17 @@ import org.springframework.test.context.TestPropertySource
 // subclass's own @SpringBootTest replaces wholesale) — selects the deterministic
 // scheduling substrate for every integration test (see DeterministicClusterScheduling), and
 // render deadlines a busy CI runner cannot reach. A deadline measures elapsed time, and on an
-// oversubscribed runner a document's first render takes seconds; the element cap stays, so a
-// huge loop is still stopped. Temporary, until the test job stops oversubscribing its runner (#1490).
+// oversubscribed runner a document's first render takes seconds. The deadlines are temporary,
+// until the test job stops oversubscribing its runner (#1490).
+// The element cap is lower instead, so a huge loop stops after a few thousand elements on any
+// machine: at the default 20,000, laying a loop out took over a minute on that runner. Test
+// documents stay far below it.
 @TestPropertySource(
     properties = [
         "epistola.cluster.scheduling-substrate=test",
         "epistola.generation.render-limits.preview-timeout=60s",
         "epistola.generation.render-limits.generation-timeout=60s",
+        "epistola.generation.render-limits.max-elements=5000",
     ],
 )
 @ActiveProfiles("test")
