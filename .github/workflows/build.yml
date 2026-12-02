@@ -310,12 +310,27 @@ jobs:
             frontend-vulnerability-report.txt
           retention-days: 7
 
-  # Unit + integration via the Kover-instrumented catch-all `test` task
-  # (excludes ui/perf). Runs on its own runner, in parallel with test-ui.
+  # Unit + integration via the catch-all `test` task (excludes ui/perf), split over three
+  # runners, in parallel with test-ui. On one 4-vCPU runner the suite ran three to four test
+  # JVMs at once, each with four class threads and its own Postgres: 12 runnable threads on
+  # average, context boots of 6-9 s that take 2-3 s on a runner of their own, and a job that
+  # ended when `:apps:epistola:test` did. Measured on one commit (#1490, #1491): the whole
+  # suite took 516-756 s; alone, `apps` took 385 s, `core` 199 s and the rest 209 s.
+  # `other` is everything except the two named tasks, so a new module lands there by itself.
   test-unit-integration:
-    name: Unit & Integration Tests
+    name: Unit & Integration Tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
     needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: apps
+            tasks: ":apps:epistola:test"
+          - shard: core
+            tasks: ":modules:epistola-core:test"
+          - shard: other
+            tasks: "test -x :apps:epistola:test -x :modules:epistola-core:test"
     permissions:
       contents: read
     steps:
@@ -360,19 +375,20 @@ jobs:
           echo "Restored Gradle build cache from the compile job"
 
       # Coverage only where something reads it: the `coverage` badge job, on `main` pushes.
-      # Asking for a Kover task is what turns the instrumentation on (epistola-kover-conventions),
-      # and the agent slows every test JVM, so pull requests and other branches run plain `test`.
-      - name: Unit + integration tests (+ aggregated coverage on main)
+      # `-Pcoverage` turns the instrumentation on (epistola-kover-conventions), and the agent
+      # slows every test JVM, so pull requests and other branches run without it. Each shard
+      # leaves binary reports; the `coverage` job merges them into the one report.
+      - name: Unit + integration tests (+ coverage data on main)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COVERAGE_TASK: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'koverXmlReport' || '' }}
-        run: gradle test $COVERAGE_TASK
+          COVERAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '-Pcoverage' || '' }}
+        run: gradle ${{ matrix.tasks }} $COVERAGE
 
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: unit-integration-reports
+          name: unit-integration-reports-${{ matrix.shard }}
           path: "**/build/reports/tests/"
           retention-days: 7
           if-no-files-found: ignore
@@ -383,19 +399,21 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-heap-dumps
+          name: test-heap-dumps-${{ matrix.shard }}
           path: "**/build/heapdumps/*.hprof"
           retention-days: 3
           if-no-files-found: ignore
 
-      - name: Upload aggregated coverage report
+      # The path below the first wildcard is kept, so the coverage job can unpack every
+      # shard's artifact over a checkout and find each report where Kover left it.
+      - name: Upload coverage binary reports
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: coverage-report
-          path: build/reports/kover/report.xml
+          name: coverage-binary-${{ matrix.shard }}
+          path: "**/build/kover/bin-reports/*.ic"
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
 
       # Permanent test-performance evidence (per-module JSON: wall time, context
       # boots, tenant bootstraps, slowest classes, per-command dispatch profile).
@@ -406,7 +424,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: test-run-metrics
+          name: test-run-metrics-${{ matrix.shard }}
           path: "**/build/test-metrics/*.json"
           retention-days: 30
           if-no-files-found: ignore
@@ -502,8 +520,10 @@ jobs:
           if-no-files-found: ignore
 
   # Badge only when BOTH test buckets are green (needs both) and only on a
-  # push to main (unchanged behavior). The Kover .ic comes solely from the
-  # instrumented `test` task, so coverage just consumes the report artifact.
+  # push to main (unchanged behavior). The test shards each leave Kover binary
+  # reports; this job puts them in place and runs `:koverXmlReport -x test`,
+  # which merges them into the one report without running a test again. The
+  # report needs the compiled classes, which come from the compile job's cache.
   coverage:
     name: Coverage Badge
     runs-on: ubuntu-latest
@@ -515,11 +535,59 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Download aggregated coverage report
+      - name: Setup tools with mise
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        run: pnpm build
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-read-only: true
+
+      - name: Download Gradle build cache
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          name: gradle-build-cache
+
+      - name: Restore Gradle build cache (compile-once reuse)
+        run: |
+          mkdir -p "$HOME/.gradle/caches"
+          tar -C "$HOME" -xzf gradle-build-cache.tgz
+
+      - name: Download coverage binary reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: coverage-binary-*
+          merge-multiple: true
+
+      - name: Merge coverage into one report
+        run: |
+          find . -path '*/build/kover/bin-reports/*.ic' -not -path './node_modules/*' | sort
+          gradle :koverXmlReport -x test
+
+      - name: Upload aggregated coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
           name: coverage-report
-          path: build/reports/kover
+          path: build/reports/kover/report.xml
+          retention-days: 7
 
       - name: Generate coverage badge
         id: coverage
