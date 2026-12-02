@@ -381,7 +381,7 @@ jobs:
       - name: Unit + integration tests (+ coverage data on main)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COVERAGE: -Pcoverage # TEMPORARY
+          COVERAGE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '-Pcoverage' || '' }}
         run: gradle ${{ matrix.tasks }} $COVERAGE
 
       - name: Upload test reports on failure
@@ -407,6 +407,7 @@ jobs:
       # The path below the first wildcard is kept, so the coverage job can unpack every
       # shard's artifact over a checkout and find each report where Kover left it.
       - name: Upload coverage binary reports
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage-binary-${{ matrix.shard }}
@@ -527,6 +528,7 @@ jobs:
     name: Coverage Badge
     runs-on: ubuntu-latest
     needs: [test-unit-integration, test-ui]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     steps:
@@ -612,7 +614,6 @@ jobs:
           fi
 
           echo "percentage=$PERCENTAGE" >> $GITHUB_OUTPUT
-          echo "TEMPORARY coverage percentage: $PERCENTAGE"
 
           # Determine badge color based on coverage
           if [ "$PERCENTAGE" -ge 80 ]; then
@@ -636,7 +637,6 @@ jobs:
           echo "color=$COLOR" >> $GITHUB_OUTPUT
 
       - name: Commit coverage badge
-        if: false # TEMPORARY
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
