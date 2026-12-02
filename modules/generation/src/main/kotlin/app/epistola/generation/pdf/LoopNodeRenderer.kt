@@ -45,6 +45,8 @@ class LoopNodeRenderer : NodeRenderer {
 
         // Render slot children for each item
         for ((index, item) in iterable.withIndex()) {
+            // An iteration costs even when its slot is empty: a loop over a huge array is stopped too.
+            context.budget.charge()
             // Create new loop context with current item
             val itemContext = context.loopContext.toMutableMap()
             itemContext[itemAlias] = item

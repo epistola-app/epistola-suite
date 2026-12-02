@@ -60,6 +60,8 @@ class DirectPdfRenderer(
      * Production binds one sized from configuration; see [FontProgramCache].
      */
     private val fontPrograms: FontProgramCache = FontProgramCache(),
+    /** The budget of a render that names none ([render]'s `limits`). */
+    private val limits: RenderLimits = RenderLimits.DEFAULT,
 ) {
 
     /**
@@ -106,6 +108,29 @@ class DirectPdfRenderer(
         culture: RenderCulture = RenderCulture.DEFAULT,
         clock: Clock = Clock.systemUTC(),
         watermarkText: String? = null,
+        limits: RenderLimits = this.limits,
+    ) {
+        // The deadline is this render's; every pass's budget reads it (EPIS-2026-009).
+        val deadline = RenderDeadline(limits, System.nanoTime() + limits.timeout.toNanos())
+        ScopedValue.where(currentDeadline, deadline).call<Unit, RuntimeException> {
+            renderWithinDeadline(document, data, outputStream, resolvedTheme, metadata, pdfaCompliant, assetResolver, fontFamilyResolver, renderingDefaults, renderMode, culture, clock, watermarkText)
+        }
+    }
+
+    private fun renderWithinDeadline(
+        document: TemplateDocument,
+        data: Map<String, Any?>,
+        outputStream: OutputStream,
+        resolvedTheme: ResolvedTheme,
+        metadata: PdfMetadata,
+        pdfaCompliant: Boolean,
+        assetResolver: AssetResolver?,
+        fontFamilyResolver: FontFamilyResolver?,
+        renderingDefaults: RenderingDefaults,
+        renderMode: RenderMode,
+        culture: RenderCulture,
+        clock: Clock,
+        watermarkText: String?,
     ) {
         TwoPassAnalyzer.validate(document)
 
@@ -205,6 +230,7 @@ class DirectPdfRenderer(
             systemParams = SystemParameterRegistry.buildGlobalParams(clock),
             resolvedPageSettings = resolvedTheme.pageSettings,
             parameterSchemaProvider = parameterSchemaProvider,
+            budget = if (currentDeadline.isBound) currentDeadline.get().let { RenderBudget.of(it.limits, it.nanos) } else RenderBudget.unlimited(),
         )
     }
 
@@ -523,6 +549,8 @@ class DirectPdfRenderer(
             )
         }
         for (element in elements) {
+            // Laying out is where the time goes; stop between elements once the deadline passes.
+            context.budget.checkDeadline()
             when (element) {
                 is com.itextpdf.layout.element.IBlockElement -> iTextDocument.add(element)
                 is com.itextpdf.layout.element.AreaBreak -> iTextDocument.add(element)
@@ -716,3 +744,8 @@ class DirectPdfRenderer(
         return document.copy(slots = mutableSlots)
     }
 }
+
+/** The deadline of the render running on this thread, read when each pass builds its budget. */
+private class RenderDeadline(val limits: RenderLimits, val nanos: Long)
+
+private val currentDeadline: ScopedValue<RenderDeadline> = ScopedValue.newInstance()

@@ -1789,6 +1789,36 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
         }
 
         @Test
+        fun `POST preview refuses a request body larger than a preview needs`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            var variantId: VariantKey? = null
+
+            given {
+                testTenant = tenant("Test Tenant")
+                template = template(testTenant, "Test Template")
+                variantId = variant(testTenant, template, "Default").id
+            }
+
+            whenever {
+                val headers = HttpHeaders()
+                headers.contentType = MediaType.APPLICATION_JSON
+                // Past the 8 MB a preview's data and live model need (EPIS-2026-009).
+                val body = """{"data": {"blob": "${"x".repeat(9 * 1024 * 1024)}"}}"""
+                restTemplate.postForEntity(
+                    "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/variants/$variantId/preview",
+                    HttpEntity(body, headers),
+                    String::class.java,
+                )
+            }
+
+            then {
+                val response = result<org.springframework.http.ResponseEntity<String>>()
+                assertThat(response.statusCode).isEqualTo(HttpStatus.CONTENT_TOO_LARGE)
+            }
+        }
+
+        @Test
         fun `POST preview tells the author which expression is refused for what it would cost`() = fixture {
             lateinit var testTenant: Tenant
             lateinit var template: DocumentTemplate

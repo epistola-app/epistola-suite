@@ -108,6 +108,7 @@ class DocumentPreviewRenderer(
             fontFamilyResolver = fontResolver,
             culture = culture,
             watermarkText = PREVIEW_WATERMARK,
+            purpose = RenderPurpose.PREVIEW,
         )
 
         return outputStream.toByteArray()

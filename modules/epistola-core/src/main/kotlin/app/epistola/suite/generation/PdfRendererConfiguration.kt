@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration
  * scopes.
  */
 @Configuration
-@EnableConfigurationProperties(FontCacheProperties::class)
+@EnableConfigurationProperties(FontCacheProperties::class, RenderLimitsProperties::class)
 class PdfRendererConfiguration {
 
     /** Parsed fonts every render on this node shares; [FontCacheMetrics] publishes it. */
@@ -36,8 +36,10 @@ class PdfRendererConfiguration {
     fun directPdfRenderer(
         schemaProviderRegistry: NodeParameterSchemaProviderRegistry,
         fontProgramCache: FontProgramCache,
+        renderLimits: RenderLimitsProperties,
     ): DirectPdfRenderer = DirectPdfRenderer(
         parameterSchemaProvider = { node, document -> schemaProviderRegistry.resolve(node, document) },
         fontPrograms = fontProgramCache,
+        limits = renderLimits.forPurpose(RenderPurpose.GENERATION),
     )
 }
