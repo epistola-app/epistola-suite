@@ -85,7 +85,7 @@
                             </div>
                             <span th:if="${attr.codeListSlug == null and attr.allowedValues.isEmpty()}" class="text-muted" th:text="#{ep.app.attributes.any-value}">Any value</span>
                         </td>
-                        <td th:text="${#temporals.format(attr.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${attr.createdAt}" th:title="${#temporals.format(attr.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                        <td ep:time="${attr.createdAt}"></td>
                         <td class="actions" th:if="${auth.has('REFERENCE_EDIT')}">
                             <th:block th:replace="~{fragments/refactoring :: row-action('attribute', ${draftSegment?.linkFor(attr.catalogId) ?: attr.catalogId.address}, ${attr.id})}" />
                             <th:block th:if="${catalogEditing.editable(attr.catalogKey)}">

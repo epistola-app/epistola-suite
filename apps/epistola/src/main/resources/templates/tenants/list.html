@@ -48,7 +48,7 @@
                             <td th:title="${tenant.name}">
                                 <a th:href="@{/tenants/{id}(id=${tenant.id})}" th:text="${tenant.name}"></a>
                             </td>
-                            <td th:text="${#temporals.format(tenant.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${tenant.createdAt}" th:title="${#temporals.format(tenant.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td ep:time="${tenant.createdAt}"></td>
                             <!--/* Labelled actions: an icon alone (trash) said nothing at a glance and
                                    nothing at all on touch. The name already opens the tenant. */-->
                             <td class="actions">

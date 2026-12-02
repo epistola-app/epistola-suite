@@ -88,7 +88,7 @@ object SupportBadgeResolver {
                         SupportBadge.Tone.WARNING,
                     )
                 } else {
-                    val untilDate = until?.let { java.util.Date.from(it.atTime(12, 0).toInstant(ZoneOffset.UTC)) }
+                    val untilDate = until?.let { UiText.day(it) }
                     val text = when {
                         party != null && untilDate != null -> UiText("ep.version-check.badge.by-until", party, untilDate)
                         party != null -> UiText("ep.version-check.badge.by", party)

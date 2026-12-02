@@ -60,7 +60,7 @@
             </p>
             <p th:if="${a == 'PAUSED'}" data-testid="mirror-availability-state">
                 <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.paused-by-epistola}">Paused by Epistola</span>
-                <th:block th:if="${s.pause.until != null}"><th:block th:text="#{ep.support-mirror.mirror.until}">until</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(s.pause.until, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-20</span>:</th:block>
+                <th:block th:if="${s.pause.until != null}"><th:block th:text="#{ep.support-mirror.mirror.until}">until</th:block> <span ep:time="${s.pause.until}">2026-11-20</span>:</th:block>
                 <th:block th:if="${s.pause.until == null}" th:text="#{ep.support-mirror.mirror.until-epistola-resumes-it}">until Epistola resumes it:</th:block>
                 “<span th:text="${s.pause.reason}">Planned maintenance</span><th:block th:text="#{ep.support-mirror.mirror.paused-text}">”. Nothing is shared meanwhile; the first sync after the pause sends what changed.</th:block>
             </p>
@@ -81,14 +81,14 @@
                 </p>
                 <p class="text-muted" data-testid="mirror-consent-record">
                     <th:block th:text="#{ep.support-mirror.mirror.agreed-by}">Agreed by</th:block> <span th:text="${c.optedInBy != null} ? ${c.optedInBy} : #{ep.support-mirror.mirror.an-unknown-user}">Jane</span>
-                    <th:block th:text="#{ep.common.on}">on</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.optedInAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 10:00 UTC</span>
+                    <th:block th:text="#{ep.common.on}">on</th:block> <span ep:time="${c.optedInAt}"></span>
                     <th:block th:text="#{ep.support-mirror.mirror.statement-of}">(statement of</th:block> <span th:text="${c.consentVersion}">2026-11-06</span>).
                 </p>
             </th:block>
 
             <p th:if="${c != null and !c.sharing and c.withdrawalPending}" data-testid="mirror-consent-state">
                 <span class="badge badge-warning" th:text="#{ep.support-mirror.mirror.stopped}">Stopped</span>
-                <th:block th:text="#{ep.support-mirror.mirror.stopped-on}">This tenant stopped sharing on</th:block> <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.optedOutAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06</span><th:block th:text="#{ep.support-mirror.mirror.stopped-deletes}">. Epistola deletes what it holds of this tenant at the next sync.</th:block>
+                <th:block th:text="#{ep.support-mirror.mirror.stopped-on}">This tenant stopped sharing on</th:block> <span ep:time="${c.optedOutAt}">2026-11-06</span><th:block th:text="#{ep.support-mirror.mirror.stopped-deletes}">. Epistola deletes what it holds of this tenant at the next sync.</th:block>
             </p>
             <p th:if="${c != null and !c.sharing and !c.withdrawalPending and c.optedInAt == null}" data-testid="mirror-consent-state">
                 <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.not-sharing}">Not sharing</span>
@@ -97,7 +97,7 @@
             <p th:if="${c != null and !c.sharing and !c.withdrawalPending and c.optedInAt != null}" data-testid="mirror-consent-state">
                 <span class="badge badge-muted" th:text="#{ep.support-mirror.mirror.not-sharing}">Not sharing</span>
                 <th:block th:text="#{ep.support-mirror.mirror.stopped-confirmed}">This tenant stopped sharing. Epistola confirmed on</th:block>
-                <span th:text="#{ep.support-mirror.page.utc(${#temporals.format(c.withdrawalConfirmedAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06</span>
+                <span ep:time="${c.withdrawalConfirmedAt}">2026-11-06</span>
                 <th:block th:text="#{ep.support-mirror.mirror.holds-nothing}">that it holds nothing of it any more.</th:block>
             </p>
             <p th:if="${c == null}" data-testid="mirror-consent-state">
@@ -118,8 +118,7 @@
                 <tbody>
                     <tr>
                         <th scope="row" th:text="#{ep.support-mirror.mirror.last-successful-sync}">Last successful sync</th>
-                        <td data-testid="mirror-last-success"
-                            th:text="${r.lastSuccessAt != null} ? #{ep.support-mirror.page.utc(${#temporals.format(r.lastSuccessAt, 'yyyy-MM-dd HH:mm', 'UTC')})} : #{ep.support-mirror.mirror.not-yet}">2026-11-06 10:00 UTC</td>
+                        <td data-testid="mirror-last-success"><th:block th:if="${r.lastSuccessAt != null}"><span ep:time="${r.lastSuccessAt}"></span></th:block><th:block th:unless="${r.lastSuccessAt != null}" th:text="#{ep.support-mirror.mirror.not-yet}"></th:block></td>
                     </tr>
                     <tr>
                         <th scope="row" th:text="#{ep.support-mirror.mirror.releases-shared}">Releases shared</th>
@@ -135,7 +134,7 @@
                     </tr>
                     <tr th:if="${r.nextAttemptAt != null}">
                         <th scope="row" th:text="#{ep.support-mirror.mirror.next-attempt}">Next attempt</th>
-                        <td th:text="#{ep.support-mirror.page.utc(${#temporals.format(r.nextAttemptAt, 'yyyy-MM-dd HH:mm', 'UTC')})}">2026-11-06 11:00 UTC</td>
+                        <td ep:time="${r.nextAttemptAt}"></td>
                     </tr>
                 </tbody>
             </table>
@@ -200,7 +199,7 @@
                                  th:text="${#text.of(s.withholdingRefusedReason(e))}">Epistola supplies this catalog, so it cannot be marked never to be shared.</div>
                         </td>
                         <td th:text="${e.releases}">3</td>
-                        <td th:text="${e.lastSyncedAt != null} ? #{ep.support-mirror.page.utc(${#temporals.format(e.lastSyncedAt, 'yyyy-MM-dd HH:mm', 'UTC')})} : '—'">—</td>
+                        <td><th:block th:if="${e.lastSyncedAt != null}"><span ep:time="${e.lastSyncedAt}"></span></th:block><th:block th:unless="${e.lastSyncedAt != null}" th:text="'—'"></th:block></td>
                     </tr>
                 </tbody>
             </table>

@@ -117,9 +117,8 @@
             </div>
         </div>
 
-        <!-- Log times are rendered in the browser's timezone by /js/pages/dashboards.js
-             via the .log-time[data-ts] hook (re-applied on every HTMX swap); the
-             server-rendered UTC text remains as the no-JavaScript fallback. -->
+        <!-- Log times are written through ep:time: UTC for a page without script, the browser's zone
+             through local-time.js (re-applied on every HTMX swap). -->
     </th:block>
 
     <!-- Response for "Load older": rows appended below, then a refreshed older sentinel. -->
@@ -137,8 +136,7 @@
     <!-- Reusable row markup (newest-first). -->
     <tbody th:fragment="log-rows(logs)" th:remove="tag">
         <tr th:each="log : ${logs}">
-            <td class="log-time" th:data-ts="${log.occurredAt}"
-                th:text="${#temporals.format(log.occurredAt, 'yyyy-MM-dd HH:mm:ss')} + ' UTC'">2026-01-01 00:00:00 UTC</td>
+            <td class="log-time" ep:time="${log.occurredAt}" ep:time-format="datetime-seconds"></td>
             <td><span class="log-level" th:classappend="'log-level-' + ${log.level}" th:text="${log.level}">INFO</span></td>
             <td class="log-logger" th:title="${log.logger}" th:text="${log.shortLogger}">Logger</td>
             <td>

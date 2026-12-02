@@ -5,6 +5,7 @@
 package app.epistola.suite.support.requests.ui
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
@@ -63,26 +64,30 @@ class SupportRequestSharingSection(private val registry: SupportConnectionRegist
     }
 
     /** Why support requests the tenant shares are not sent now, or null while they are. They wait here; nothing is lost. */
-    private fun waiting(settings: SupportRequestSharingSettings): UiText? = when (settings.connection) {
+    private fun waiting(settings: SupportRequestSharingSettings): TimedText? = when (settings.connection) {
         SupportRequestSharingConnection.READY ->
-            if (settings.unreachable) UiText("ep.support-requests.sharing.unreachable") else null
+            if (settings.unreachable) untimed(UiText("ep.support-requests.sharing.unreachable")) else null
 
-        SupportRequestSharingConnection.OFF -> UiText("ep.support-requests.sharing.off")
+        SupportRequestSharingConnection.OFF -> untimed(UiText("ep.support-requests.sharing.off"))
 
-        SupportRequestSharingConnection.NOT_CONNECTED -> UiText("ep.support-requests.sharing.not-connected")
+        SupportRequestSharingConnection.NOT_CONNECTED -> untimed(UiText("ep.support-requests.sharing.not-connected"))
 
-        SupportRequestSharingConnection.PENDING -> UiText("ep.support-requests.sharing.pending")
+        SupportRequestSharingConnection.PENDING -> untimed(UiText("ep.support-requests.sharing.pending"))
 
-        SupportRequestSharingConnection.NOT_SELECTED -> UiText("ep.support-requests.sharing.not-selected")
+        SupportRequestSharingConnection.NOT_SELECTED -> untimed(UiText("ep.support-requests.sharing.not-selected"))
 
-        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> UiText("ep.support-requests.sharing.no-service")
+        SupportRequestSharingConnection.NO_SUPPORT_REQUEST_SERVICE -> untimed(UiText("ep.support-requests.sharing.no-service"))
 
         SupportRequestSharingConnection.PAUSED -> {
-            val until = settings.pause?.until?.let { java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(java.time.ZoneOffset.UTC).format(it) }
+            val until = settings.pause?.until
             val reason = settings.pause?.reason.orEmpty()
-            if (until != null) UiText("ep.support-requests.sharing.paused-until", until, reason) else UiText("ep.support-requests.sharing.paused", reason)
+            // The pause ends at a moment the page writes in the reader's zone.
+            if (until != null) TimedText(UiText("ep.support-requests.sharing.paused-until", TimedText.AT, reason), until) else untimed(UiText("ep.support-requests.sharing.paused", reason))
         }
     }
+
+    /** A reason to wait that names no time. */
+    private fun untimed(text: UiText) = TimedText(text, null)
 
     override fun installationView(connectionId: UUID): InstallationSharingView {
         val default = GetSupportRequestSharingDefault(connectionId).query()

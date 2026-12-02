@@ -84,7 +84,7 @@
                             </span>
                         </th:block>
                     </td>
-                    <td th:text="${#temporals.format(catalog.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${catalog.updatedAt}" th:title="${#temporals.format(catalog.updatedAt, 'yyyy-MM-dd HH:mm')}"></td>
+                    <td ep:time="${catalog.updatedAt}"></td>
                     <!--/* Labelled actions: five bare icons (eye, download, save, refresh, trash) said nothing at a
                            glance and nothing on touch, and "save" read as save, not publish. The name opens
                            the catalog, so there is no separate "browse". */-->

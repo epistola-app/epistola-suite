@@ -78,7 +78,7 @@
                                    th:text="${env.name}">Production</a>
                             </td>
                             <td th:title="${env.id}"><code th:text="${env.id}" style="font-size: var(--ep-text-xs); color: var(--ep-muted-foreground);"></code></td>
-                            <td th:text="${#temporals.format(env.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${env.createdAt}" th:title="${#temporals.format(env.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td ep:time="${env.createdAt}"></td>
                             <td class="actions" th:if="${auth.has('TENANT_SETTINGS')}">
                                 <button type="button"
                                         class="ep-btn ep-btn-outline ep-btn-destructive ep-btn-sm"

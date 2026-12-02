@@ -31,7 +31,7 @@
                     <dt th:text="#{ep.support.connection.services-granted}">Services granted</dt>
                     <dd th:text="${#lists.isEmpty(c.granted)} ? #{ep.common.none} : ${#strings.listJoin(c.granted, ', ')}">requests</dd>
                     <dt th:text="#{ep.support.connection.last-check}">Last check</dt>
-                    <dd th:text="${c.checkedAt} ? #{ep.support.connection.utc(${#temporals.format(c.checkedAt, 'yyyy-MM-dd HH:mm:ss', 'UTC')})} : #{ep.support.connection.not-checked-yet}">2026-11-10 09:00:00 UTC</dd>
+                    <dd><th:block th:if="${c.checkedAt}"><span ep:time="${c.checkedAt}" ep:time-format="datetime-seconds"></span></th:block><th:block th:unless="${c.checkedAt}" th:text="#{ep.support.connection.not-checked-yet}"></th:block></dd>
                     <dt th:if="${c.reason != null or c.lastError != null}" th:text="#{ep.support.connection.last-error}">Last error</dt>
                     <dd th:if="${c.reason != null or c.lastError != null}" th:text="${c.lastError ?: c.reason}">the token was refused</dd>
                 </dl>

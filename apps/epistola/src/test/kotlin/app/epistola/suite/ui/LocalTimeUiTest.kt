@@ -18,8 +18,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Times are written by the server in UTC and shown in the reader's time zone by `behaviors.js`
- * (`data-local-time`), with the UTC time kept in the title. Tokyo has no daylight saving, so the
+ * Times are written by the server in UTC and shown in the reader's time zone by `local-time.js`
+ * (ADR 0058), with the UTC time kept in the title. Tokyo has no daylight saving, so the
  * expected text does not depend on the date.
  */
 class LocalTimeUiTest : BasePlaywrightTest() {

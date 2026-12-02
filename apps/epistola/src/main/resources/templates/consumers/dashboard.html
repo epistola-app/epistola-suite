@@ -236,10 +236,7 @@
                     <div class="stat-card-label" th:text="#{ep.app.operations.active-nodes}">Active nodes</div>
                 </div>
                 <div class="ep-panel stat-card">
-                    <div class="stat-card-value" style="font-size: var(--ep-text-xl);"
-                         th:text="${report.totals.mostRecentNodeActivity != null
-                                   ? #temporals.format(report.totals.mostRecentNodeActivity, 'HH:mm:ss')
-                                   : '—'}">—</div>
+                    <div class="stat-card-value" style="font-size: var(--ep-text-xl);"><th:block th:if="${report.totals.mostRecentNodeActivity != null}"><span ep:time-title="${report.totals.mostRecentNodeActivity}" ep:time-format="datetime-seconds"><span ep:time="${report.totals.mostRecentNodeActivity}" ep:time-format="time"></span></span></th:block><th:block th:unless="${report.totals.mostRecentNodeActivity != null}">—</th:block></div>
                     <div class="stat-card-label" th:text="#{ep.app.operations.most-recent-activity}">Most recent activity</div>
                 </div>
             </div>
@@ -315,8 +312,7 @@
                             <div class="consumer-stat-label" th:text="#{ep.app.operations.last-advanced}">Last advanced</div>
                             <div class="consumer-stat-value"
                                  th:if="${consumer.cursorSummary.lastAdvancedAt != null}"
-                                 th:title="${#temporals.format(consumer.cursorSummary.lastAdvancedAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                 th:text="${#temporals.format(consumer.cursorSummary.lastAdvancedAt, 'HH:mm:ss')}">—</div>
+                                 ep:time-title="${consumer.cursorSummary.lastAdvancedAt}" ep:time-format="datetime-seconds"><span ep:time="${consumer.cursorSummary.lastAdvancedAt}" ep:time-format="time">—</span></div>
                             <div class="consumer-stat-value is-empty"
                                  th:if="${consumer.cursorSummary.lastAdvancedAt == null}" th:text="#{ep.common.never}">never</div>
                         </div>
@@ -340,8 +336,7 @@
                             <tr th:each="node : ${consumer.nodes}">
                                 <td><code th:text="${node.nodeId}">node-id</code></td>
                                 <td>
-                                    <span th:title="${#temporals.format(node.lastSeenAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                          th:text="${#temporals.format(node.lastSeenAt, 'HH:mm:ss')}">--</span>
+                                    <span ep:time-title="${node.lastSeenAt}" ep:time-format="datetime-seconds"><span ep:time="${node.lastSeenAt}" ep:time-format="time">--</span></span>
                                 </td>
                                 <td>
                                     <span class="node-row-status"

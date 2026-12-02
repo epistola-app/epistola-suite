@@ -204,12 +204,10 @@
                         </td>
                         <td><code th:text="${entry.versionLabel}">-</code></td>
                         <td>
-                            <span th:title="${#temporals.format(entry.node.joinedAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                  th:text="${#temporals.format(entry.node.joinedAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${entry.node.joinedAt}">--</span>
+                            <span ep:time="${entry.node.joinedAt}" ep:time-format="datetime-seconds">--</span>
                         </td>
                         <td>
-                            <span th:title="${#temporals.format(entry.node.lastSeenAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                  th:attr="data-local-datetime-title=${entry.node.lastSeenAt}"
+                            <span ep:time-title="${entry.node.lastSeenAt}" ep:time-format="datetime-seconds"
                                   th:text="${#text.of(entry.ageLabel)}">just now</span>
                         </td>
                         <td class="cluster-node-actions">
@@ -265,8 +263,7 @@
                                 </td>
                                 <td><code th:text="${task.routingKey}">routing</code></td>
                                 <td>
-                                    <span th:title="${#temporals.format(entry.effectiveNextDueAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                          th:text="${#temporals.format(entry.effectiveNextDueAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${entry.effectiveNextDueAt}">--</span>
+                                    <span ep:time="${entry.effectiveNextDueAt}" ep:time-format="datetime-seconds">--</span>
                                 </td>
                                 <td><code th:text="${task.leaseOwnerNodeId ?: '-'}">-</code></td>
                             </tr>
@@ -290,13 +287,11 @@
                                                 <td th:text="${state.nodeStatusLabel == 'active'} ? #{ep.app.operations.status.active} : #{ep.app.operations.status.stale}">active</td>
                                                 <td th:text="${state.taskStatusLabel == 'stale'} ? #{ep.app.operations.task.stale} : (${state.taskStatusLabel == 'leased'} ? #{ep.app.operations.task.leased} : (${state.taskStatusLabel == 'retrying'} ? #{ep.app.operations.task.retrying} : (${state.taskStatusLabel == 'pending'} ? #{ep.app.operations.task.pending} : #{ep.app.operations.task.scheduled})))">scheduled</td>
                                                 <td>
-                                                    <span th:title="${#temporals.format(state.nextDueAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                                          th:text="${#temporals.format(state.nextDueAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${state.nextDueAt}">--</span>
+                                                    <span ep:time="${state.nextDueAt}" ep:time-format="datetime-seconds">--</span>
                                                 </td>
                                                 <td>
                                                     <span th:if="${state.leaseExpiresAt != null}"
-                                                          th:title="${#temporals.format(state.leaseExpiresAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                                          th:text="${#temporals.format(state.leaseExpiresAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${state.leaseExpiresAt}">--</span>
+                                                         ep:time="${state.leaseExpiresAt}" ep:time-format="datetime-seconds">--</span>
                                                     <code th:if="${state.leaseExpiresAt == null}">-</code>
                                                 </td>
                                                 <td><code th:text="${state.consecutiveFailures}">0</code></td>
@@ -337,8 +332,7 @@
                             </td>
                             <td><code th:text="${timer.routingKey}">routing</code></td>
                             <td>
-                                <span th:title="${#temporals.format(timer.dueAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                      th:text="${#temporals.format(timer.dueAt, 'yyyy-MM-dd HH:mm:ss')}" th:data-local-time="${timer.dueAt}">--</span>
+                                <span ep:time="${timer.dueAt}" ep:time-format="datetime-seconds">--</span>
                             </td>
                             <td th:text="${timer.status.dbValue}">scheduled</td>
                         </tr>
@@ -347,9 +341,8 @@
                 </div>
             </div>
         </div>
-        <!-- Timestamps read in the browser's time zone in the app-wide shape (data-local-time,
-             behaviors.js); a last-seen age keeps its exact time in the title through
-             data-local-datetime-title (/js/pages/dashboards.js). -->
+        <!-- Timestamps are written through ep:time and read in the browser's time zone by
+             local-time.js; a last-seen age keeps its exact time in the title (ep:time-title). -->
 
         <!-- Sits outside #cluster-results so the 2s refresh cannot tear the dialog down
              while an operator is confirming. -->

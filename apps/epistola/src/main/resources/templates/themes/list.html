@@ -94,7 +94,7 @@
                                  style="overflow: hidden; text-overflow: ellipsis;"></div>
                         </td>
                         <td th:title="${theme.catalogKey}"><span class="badge badge-default" th:text="${theme.catalogKey}"></span></td>
-                        <td th:text="${#temporals.format(theme.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${theme.updatedAt}" th:title="${#temporals.format(theme.updatedAt, 'yyyy-MM-dd HH:mm')}"></td>
+                        <td ep:time="${theme.updatedAt}"></td>
                         <td class="actions">
                             <th:block th:replace="~{fragments/refactoring :: row-action('theme', ${draftSegment?.linkFor(theme.catalogId) ?: theme.catalogId.address}, ${theme.id})}" />
                             <form th:if="${auth.has('TEMPLATE_EDIT') and draftSegment != null and !isCatalogDefault and catalogEditing.editable(theme.catalogKey) and workspace?.catalog?.readOnly != true}"

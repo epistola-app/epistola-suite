@@ -4,6 +4,7 @@
 
 package app.epistola.suite.handlers
 
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 
 /**
@@ -40,13 +41,14 @@ data class PublishLiveChoice(
     val anyLive: Boolean get() = environments.any { it.liveNow.isNotEmpty() }
 }
 
-/** How much a deployed version is used, as people read it on the environment and catalog pages. */
+/**
+ * How much a deployed version is used, as people read it on the environment and catalog pages: a
+ * sentence with the last use in it, which the page writes in the reader's zone (`epistola-web/time :: timed`).
+ */
 object DeploymentUsageText {
-    private val WHEN = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
-
-    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): UiText = when {
-        lastUsedAt == null || documentsRequested == 0L -> UiText("ep.app.usage.never")
-        documentsRequested == 1L -> UiText("ep.app.usage.one", WHEN.format(lastUsedAt))
-        else -> UiText("ep.app.usage.many", documentsRequested, WHEN.format(lastUsedAt))
+    fun of(documentsRequested: Long, lastUsedAt: java.time.OffsetDateTime?): TimedText = when {
+        lastUsedAt == null || documentsRequested == 0L -> TimedText(UiText("ep.app.usage.never"), null)
+        documentsRequested == 1L -> TimedText(UiText("ep.app.usage.one", TimedText.AT), lastUsedAt.toInstant())
+        else -> TimedText(UiText("ep.app.usage.many", documentsRequested, TimedText.AT), lastUsedAt.toInstant())
     }
 }

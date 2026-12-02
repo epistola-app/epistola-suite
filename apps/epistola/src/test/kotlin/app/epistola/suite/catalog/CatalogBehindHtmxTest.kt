@@ -143,7 +143,7 @@ class CatalogBehindHtmxTest : BaseIntegrationTest() {
                 .contains(">Changed Brand 2<").contains(">Changed Letterhead 2<")
                 .contains("/tenants/${tenant.id}/catalogs/${tenant.id}/letters/merge?release=1.0.1")
                 .contains("/tenants/${tenant.id}/catalogs/${tenant.id}/letters/merge?release=1.1.1")
-            assertThat(Regex("""published \d{4}-\d{2}-\d{2}""").findAll(page).count()).isEqualTo(2)
+            assertThat(Regex("""published <span data-local-time="[^"]+" data-local-time-format="date">\d{4}-\d{2}-\d{2} UTC</span>""").findAll(page).count()).isEqualTo(2)
             assertThat(page.count("data-testid=\"catalog-merge-open\"")).isEqualTo(2)
             assertThat(page).doesNotContain("data-testid=\"catalog-merge-withheld\"")
         }

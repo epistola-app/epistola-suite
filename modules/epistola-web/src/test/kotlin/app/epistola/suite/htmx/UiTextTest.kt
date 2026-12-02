@@ -22,6 +22,7 @@ class UiTextTest {
         setUseCodeAsDefaultMessage(true)
         addMessage("ep.test.hello", en, "Hello {0}")
         addMessage("ep.test.hello", nl, "Hallo {0}")
+        addMessage("ep.common.verbatim", en, "{0}")
         addMessage("ep.label.Shown.IN_PROGRESS", nl, "Bezig")
     }
     private val translator = Translator(messages, UiLocaleProperties())
@@ -55,6 +56,27 @@ class UiTextTest {
     @Test
     fun `#text of refuses anything that is not a UiText`() {
         assertThatThrownBy { TextExpressions(translator, nl).of("plain string") }.isInstanceOf(IllegalArgumentException::class.java)
+    }
+
+    @Test
+    fun `#text of refuses a text with a time in it, which shows only through the timed fragment`() {
+        val usage = UiText("ep.test.hello", TimedText.AT)
+        assertThatThrownBy { TextExpressions(translator, en).of(usage) }.hasMessageContaining("TimedText")
+        assertThatThrownBy { TextExpressions(translator, en).of(UiText("ep.test.hello", usage)) }.hasMessageContaining("TimedText")
+        assertThatThrownBy { TextExpressions(translator, en).of(TimedText(usage, null)) }.hasMessageContaining("timed")
+        // The fragment resolves the sentence with the marker in it, to split there.
+        assertThat(TextExpressions(translator, en).sentence(TimedText(usage, null))).isEqualTo("Hello ${TimedText.MARKER}")
+        // A person's own text that happens to hold the character is no marker.
+        assertThat(TextExpressions(translator, en).of(UiText("ep.test.hello", "a ⁂ b"))).isEqualTo("Hello a ⁂ b")
+        assertThat(TextExpressions(translator, en).of(UiText("ep.test.hello", "⁂"))).isEqualTo("Hello ⁂")
+        assertThat(TextExpressions(translator, en).of(UiText.verbatim("⁂"))).isEqualTo("⁂")
+    }
+
+    @Test
+    fun `a day in a sentence is spelled in the reader's language, the same in every zone`() {
+        val until = UiText("ep.test.hello", UiText.day(java.time.LocalDate.of(2027, 3, 1)))
+        assertThat(TextExpressions(translator, en).of(until)).isEqualTo("Hello 1 Mar 2027")
+        assertThat(TextExpressions(translator, nl).of(until)).isEqualTo("Hallo 1 mrt 2027")
     }
 
     @Test

@@ -70,8 +70,9 @@ Each module owns `src/main/resources/i18n/<bundle>.properties` (English, complet
   word several modules share (save, cancel, name) lives in `ep.common.*`. Enum labels are
   `ep.label.<Enum>.<CONSTANT>`, error translations `ep.error.<code>`. Keys are internal and may be renamed.
 - **Messages** are `java.text.MessageFormat`: a literal apostrophe is written `''`, a plural is
-  `{0,choice,1#1 finding|1<{0} findings}`, a number `{0,number,#,##0}` and a date `{0,date,d MMM yyyy}`,
-  formatted in the language of the page.
+  `{0,choice,1#1 finding|1<{0} findings}`, and a number `{0,number,#,##0}`,
+  formatted in the language of the page. A day goes in as a plain `{0}` with `UiText.day(date)`; a time
+  with a clock never goes into a message (see "Numbers, dates and times on screen" below).
 - **Dutch** follows the [interface glossary](i18n-glossary.md): template, stencil, catalog, release, variant
   and tenant stay English; every other concept is translated, informally ("je"). Every English key still has
   a Dutch entry, also where the words are the same.
@@ -113,11 +114,43 @@ element.
 
 - Numbers follow the page's language: `#numbers.formatDecimal` writes `1,5 KB` on a Dutch page, and
   `{0,number}` in a message groups as `12.345`.
-- Timestamps keep their ISO form (`yyyy-MM-dd HH:mm`), which reads the same in both languages; where a
-  pattern spells a month (`d MMM yyyy`), the month name follows the language.
-- The time zone a time is shown in is not a language matter. Today it is UTC on most pages and the
-  browser's on the logs and audit pages; [ADR 0058](adr/0058-times-on-screen-in-the-browsers-time-zone.md)
-  (proposed) chooses the browser's everywhere.
+- **Every time is shown in the reader's time zone**
+  ([ADR 0058](adr/0058-times-on-screen-in-the-browsers-time-zone.md)). A template never formats a time
+  itself; it writes the value with `ep:time`, and the server puts it on the page in UTC with its label:
+
+  ```html
+  <span ep:time="${release.publishedAt}">2026-11-30 12:05</span>
+  <span ep:time="${node.joinedAt}" ep:time-format="datetime-seconds">…</span>
+  <span ep:time-title="${node.lastSeenAt}" th:text="${node.name}">node-1</span>
+  ```
+
+  `local-time.js`, loaded by the shell and the public form, rewrites each one in the browser's zone and
+  the page's language, on load and after every HTMX swap, and keeps the UTC time in the tooltip.
+  `ep:time-title` does the same for a tooltip.
+
+- **The shapes** are `TimeFormat`'s: `datetime` (`yyyy-MM-dd HH:mm`, the default),
+  `datetime-seconds`, `date`, `time`, `time-millis`, `day-month` (`30 Nov 2026`), `long`, `month` and
+  `month-name`. The ISO shapes read the same in both languages; the ones that spell a month follow the
+  language.
+- **A day is not an instant.** A `LocalDate` (a statistics month, a support end date) is written as it
+  is, in a date-only shape, and the script leaves it alone. In a sentence a handler builds, a day is
+  `UiText.day(date)`, spelled `d MMM yyyy` in the reader's language.
+- **A time inside a sentence** goes through `epistola-web/time :: in-sentence`, with the sentence
+  resolved around a marker so its key stays a literal:
+  `~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on(${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}`.
+  The marker is a private-use character, so no one's name or text can hold it.
+  A sentence a handler builds is a `TimedText`: the `UiText`, with `TimedText.AT` as the time's
+  argument, and the time itself, together. The page writes it with
+  `~{epistola-web/time :: timed(${row.usage}, 'datetime')}`; `#text.of` refuses a text that carries the
+  marker, which would otherwise show it.
+- **A typed-in time** is read in the browser's zone: a form carries
+  `<input type="hidden" name="tz" data-browser-tz>`, which the script fills, and the handler reads it
+  with `BrowserZone.of` (UTC when it names none).
+- `ScreenTimeUsageTest` refuses `#temporals`, `#dates` and `#calendars` in a template and a
+  `DateTimeFormatter` pattern in UI code. A moment passed to a message as an argument
+  (`#{key(${run.at})}`) would print unconverted, and no template guard can see its type; in tests the
+  message source refuses one (`ScreenTimeMessageArguments` in `modules/testing`), so the page fails
+  where it renders. `LocalTimeFormatsUiTest` holds every shape the script writes to the server's.
 
 ## Checking it
 

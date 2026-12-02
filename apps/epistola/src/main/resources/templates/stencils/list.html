@@ -74,7 +74,7 @@
                         <td class="cell-wrap" th:title="${#strings.listJoin(stencil.tags, ', ')}">
                             <span th:each="tag : ${stencil.tags}" class="badge" th:text="${tag}" style="margin-right: var(--ep-space-1);"></span>
                         </td>
-                        <td th:text="${#temporals.format(stencil.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${stencil.updatedAt}" th:title="${#temporals.format(stencil.updatedAt, 'yyyy-MM-dd HH:mm')}"></td>
+                        <td ep:time="${stencil.updatedAt}"></td>
                         <td class="actions">
                             <th:block th:replace="~{fragments/refactoring :: row-action('stencil', ${draftSegment?.linkFor(stencil.catalogId) ?: stencil.catalogId.address}, ${stencil.id})}" />
                             <th:block th:if="${catalogEditing.editable(stencil.catalogKey)}">

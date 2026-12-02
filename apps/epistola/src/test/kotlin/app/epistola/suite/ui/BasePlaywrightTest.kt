@@ -68,12 +68,16 @@ abstract class BasePlaywrightTest : BaseIntegrationTest() {
         playwright.close()
     }
 
-    /** The browser context a test runs in; override to set, for instance, a time zone. */
+    /**
+     * The browser context a test runs in; override to set, for instance, a viewport or a time zone.
+     * A test that names no time zone gets UTC, since the page writes times in the browser's zone
+     * (ADR 0058) and the assertions read them in UTC.
+     */
     protected open fun contextOptions(): Browser.NewContextOptions = Browser.NewContextOptions()
 
     @BeforeEach
     fun createPage() {
-        context = browser.newContext(contextOptions())
+        context = browser.newContext(contextOptions().also { if (it.timezoneId == null) it.setTimezoneId("UTC") })
         context.tracing().start(
             Tracing.StartOptions()
                 .setScreenshots(true)

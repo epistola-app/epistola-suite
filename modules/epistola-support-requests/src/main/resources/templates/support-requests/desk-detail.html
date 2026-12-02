@@ -22,7 +22,7 @@
             <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
                   th:text="${view.tenantName} + ' · ' + (${view.createdByName} ?: #{ep.support-requests.requests.unknown-user})">Acme · Alice</span>
             <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"><th:block th:text="#{ep.support-requests.requests.submitted}">Submitted</th:block>
-                <span th:text="${#temporals.format(req.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${req.createdAt}">2026-01-01</span></span>
+                <span ep:time="${req.createdAt}">2026-01-01</span></span>
         </div>
 
         <!-- Who handles it, and what the desk may do about that -->
@@ -133,7 +133,7 @@
                         <span th:if="${m.fromConnectionName != null}" class="badge badge-outline" style="margin-left: var(--ep-space-2);" th:text="${m.fromConnectionName}">Epistola support</span>
                     </span>
                     <span style="color: var(--ep-muted-foreground); font-size: var(--ep-text-sm);"
-                          th:text="${#temporals.format(m.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${m.createdAt}">2026-01-01</span>
+                         ep:time="${m.createdAt}">2026-01-01</span>
                 </div>
                 <div style="white-space: pre-wrap;" th:text="${m.body}">Message</div>
             </div>

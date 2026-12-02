@@ -47,9 +47,9 @@
                         </span>
                     </dd>
                     <dt th:text="#{ep.common.created}">Created</dt>
-                    <dd th:text="${#temporals.format(template.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${template.createdAt}"></dd>
+                    <dd ep:time="${template.createdAt}"></dd>
                     <dt th:text="#{ep.app.templates.modified}">Modified</dt>
-                    <dd th:text="${#temporals.format(template.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${template.updatedAt}"></dd>
+                    <dd ep:time="${template.updatedAt}"></dd>
                 </dl>
             </div>
         </div>

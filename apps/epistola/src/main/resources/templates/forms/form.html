@@ -13,6 +13,7 @@
     <title th:text="${title != null} ? ${title} : #{ep.app.exchange.complete-the-document}">Complete the document</title>
     <th:block th:replace="~{fragments/styles :: styles}" />
     <link rel="stylesheet" th:href="@{/css/interactive-form.css}">
+    <script th:src="@{/js/local-time.js}" defer></script>
     <script type="module" th:src="@{/js/pages/interactive-form.js}"></script>
 </head>
 <body class="iform-body">
@@ -63,7 +64,7 @@
     </footer>
     <p class="iform-expiry">
         <th:block th:text="#{ep.app.exchange.form-open-until}">This form is open until</th:block>
-        <time th:datetime="${expiresAt}" data-form-expiry th:text="#{ep.app.exchange.utc(${#temporals.format(expiresAt, 'd MMMM yyyy, HH:mm')})}">21 November 2026, 09:13 UTC</time>.
+        <time th:datetime="${expiresAt}" data-form-expiry ep:time="${expiresAt}" ep:time-format="long"></time>.
     </p>
 
     <script type="application/json" id="form-definition" th:utext="${definition}"></script>

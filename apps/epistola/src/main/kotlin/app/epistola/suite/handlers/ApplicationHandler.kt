@@ -22,6 +22,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
+import app.epistola.suite.htmx.BrowserZone
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.UiText
@@ -41,7 +42,6 @@ import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
 /**
@@ -341,8 +341,10 @@ class ApplicationHandler(
                 maxLength(100)
             }
             field("expiresAt") {}
+            // The browser's zone (local-time.js fills it), so the day typed in is that day where the person is.
+            field("tz") {}
         }
-        val expiry = parseExpiresAt(form["expiresAt"])
+        val expiry = parseExpiresAt(form["expiresAt"], form["tz"])
         val errors = form.errors.toMutableMap()
         expiry.errorOrNull()?.let { errors["expiresAt"] = it }
         if ((application.roles - grantableRoles(tenantKey)).isNotEmpty()) {
@@ -490,10 +492,10 @@ class ApplicationHandler(
         fun errorOrNull(): UiText? = (this as? Err)?.message
     }
 
-    private fun parseExpiresAt(raw: String): ParsedExpiry {
+    private fun parseExpiresAt(raw: String, timeZone: String): ParsedExpiry {
         if (raw.isBlank()) return ParsedExpiry.Ok(null)
         return try {
-            ParsedExpiry.Ok(LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant())
+            ParsedExpiry.Ok(BrowserZone.startOfDay(LocalDate.parse(raw), timeZone))
         } catch (_: DateTimeParseException) {
             ParsedExpiry.Err(UiText("ep.app.application.expires-valid-date"))
         }

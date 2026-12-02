@@ -83,6 +83,7 @@ class DataSharingPageTest : BaseIntegrationTest() {
         assertThat(body).contains("Last run:")
         // The version check reports its own last run too (it failed on the discard port).
         assertThat(body.substringAfter("<h2>Version check</h2>").substringBefore("</section>")).contains("Last run:")
+            .`as`("the time written for the reader's zone").contains("Last run: <span data-local-time=\"")
     }
 
     @Test

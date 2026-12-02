@@ -224,9 +224,8 @@
                                     </form>
                                 </div>
                                 <div class="catalog-deployment-caption"><th:block th:text="#{ep.app.catalog-pages.since}">since</th:block>
-                                    <span th:text="${#temporals.format(served.deployedAt, 'yyyy-MM-dd HH:mm')}"
-                                          th:data-local-time="${served.deployedAt}"></span>
-                                    · <span th:text="${#text.of(served.usage)}"></span></div>
+                                    <span ep:time="${served.deployedAt}"></span>
+                                    · <span th:insert="~{epistola-web/time :: timed(${served.usage}, 'datetime')}"></span></div>
                             </div>
 
                             <!--/* Following a draft (or pinned to a version): what the environment really uses. */-->
@@ -478,7 +477,7 @@
                                 </a>
                             </td>
                             <td th:text="${entry.attempts}">0</td>
-                            <td th:text="${#temporals.format(entry.updatedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${entry.updatedAt}">2026-08-24 09:00</td>
+                            <td ep:time="${entry.updatedAt}">2026-08-24 09:00</td>
                             <td class="actions">
                                 <!--
                                   Straight to this submission on Exchange. Exchange is the only side that

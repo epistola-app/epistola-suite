@@ -4,6 +4,7 @@
 
 package app.epistola.suite.support.requests
 
+import app.epistola.suite.htmx.ScreenTime
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.support.AutoRegisteringSupportTestBase
 import app.epistola.suite.support.connection.DefaultSupportConnection
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
+import java.time.Instant
 
 /**
  * The tenant's Support page is the one place for what it shares, support requests included: a tenant
@@ -59,6 +61,22 @@ class SupportRequestSharingNoticeHtmxTest : AutoRegisteringSupportTestBase() {
         support.activate(scopes = setOf("requests"))
         connection.checkNow()
         assertThat(notice(supportPage(tenant.id.value))).`as`("sent: nothing to explain").isNull()
+    }
+
+    @Test
+    fun `a pause with an end says when it ends, written for the reader's zone`() {
+        val tenant = createTenant("Sharing Paused")
+        connection.checkNow()
+        withMediator { GrantSupportRequestSyncConsent(tenant.id, connectionId = withMediator { EnsureConfiguredSupportConnection().execute() }).execute() }
+        support.activate(scopes = setOf("requests"))
+        // Far ahead of both the test clock and the stand-in service's own.
+        val until = Instant.parse("2099-01-01T09:30:00Z")
+        support.pause(setOf("requests"), "maintenance", until)
+        connection.checkNow()
+
+        val notice = supportPage(tenant.id.value).substringAfter("data-testid=\"support-sharing-notice-requests\">").substringBefore("</p>")
+
+        assertThat(notice).contains("<span data-local-time=\"${ScreenTime.isoOf(until)}\">").contains("maintenance").doesNotContain("⁂")
     }
 
     @Test

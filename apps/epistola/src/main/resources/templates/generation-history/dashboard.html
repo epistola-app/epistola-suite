@@ -48,8 +48,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="m : ${statisticsMonths.periods}" th:attr="data-month=${#temporals.format(m.start, 'yyyy-MM')}">
-                        <td th:text="${#temporals.format(m.start, 'MMMM yyyy')}">November 2026</td>
+                    <tr th:each="m : ${statisticsMonths.periods}" th:attr="data-month=${#strings.substring(m.start.toString(), 0, 7)}">
+                        <td ep:time="${m.start}" ep:time-format="month-name"></td>
                         <td th:text="${m.completed}">0</td>
                         <td th:text="${m.failed}">0</td>
                         <td th:text="${m.previews}">0</td>
@@ -69,7 +69,7 @@
                     </thead>
                     <tbody>
                         <tr th:each="d : ${statisticsDays.periods}">
-                            <td th:text="${#temporals.format(d.start, 'yyyy-MM-dd')}">2026-11-07</td>
+                            <td ep:time="${d.start}" ep:time-format="date">2026-11-07</td>
                             <td th:text="${d.completed}">0</td>
                             <td th:text="${d.failed}">0</td>
                             <td th:text="${d.previews}">0</td>
@@ -170,8 +170,8 @@
                                       th:text="${job.errorMessage}">Error</span>
                                 <span th:if="${job.errorMessage == null}" class="text-muted">—</span>
                             </td>
-                            <td th:text="${#temporals.format(job.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${job.createdAt}">2026-01-01</td>
-                            <td th:text="${job.completedAt != null ? #temporals.format(job.completedAt, 'yyyy-MM-dd HH:mm') : '—'}" th:data-local-time="${job.completedAt}">—</td>
+                            <td ep:time="${job.createdAt}">2026-01-01</td>
+                            <td><th:block th:if="${job.completedAt != null}"><span ep:time="${job.completedAt}"></span></th:block><th:block th:unless="${job.completedAt != null}">—</th:block></td>
                         </tr>
                     </th:block>
                 </tbody>

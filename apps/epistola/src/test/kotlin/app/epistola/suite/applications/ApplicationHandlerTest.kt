@@ -103,6 +103,40 @@ class ApplicationHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the new key form carries the browser's time zone for the expiry day`() {
+        val tenant = createTenant("Apps key tz").id
+        val app = withMediator { CreateApplication(tenant, "Case system", roles = setOf(TenantRole.DOCUMENT_GENERATOR)).execute() }
+
+        val dialog = get("/tenants/$tenant/applications/${app.id}/keys/new", htmx = true).body!!
+
+        assertThat(dialog).contains("<input type=\"hidden\" name=\"tz\" data-browser-tz>")
+    }
+
+    @Test
+    fun `a key's expiry day starts at midnight in the browser's zone`() {
+        val tenant = createTenant("Apps key expiry zone").id
+        val app = withMediator { CreateApplication(tenant, "Case system", roles = setOf(TenantRole.DOCUMENT_GENERATOR)).execute() }
+
+        post("/tenants/$tenant/applications/${app.id}/keys", htmx = true, "name" to "amsterdam", "expiresAt" to "2026-12-01", "tz" to "Europe/Amsterdam")
+
+        val key = withMediator { ListApiKeys(tenant, applicationId = app.id).query() }.single { it.name == "amsterdam" }
+        assertThat(key.expiresAt).isEqualTo(java.time.Instant.parse("2026-11-30T23:00:00Z"))
+    }
+
+    @Test
+    fun `a key's expiry day starts at midnight UTC without a zone or with one that does not exist`() {
+        val tenant = createTenant("Apps key expiry utc").id
+        val app = withMediator { CreateApplication(tenant, "Case system", roles = setOf(TenantRole.DOCUMENT_GENERATOR)).execute() }
+
+        post("/tenants/$tenant/applications/${app.id}/keys", htmx = true, "name" to "none", "expiresAt" to "2026-12-01")
+        post("/tenants/$tenant/applications/${app.id}/keys", htmx = true, "name" to "bogus", "expiresAt" to "2026-12-01", "tz" to "Mars/Olympus")
+
+        val keys = withMediator { ListApiKeys(tenant, applicationId = app.id).query() }
+        assertThat(keys.single { it.name == "none" }.expiresAt).isEqualTo(java.time.Instant.parse("2026-12-01T00:00:00Z"))
+        assertThat(keys.single { it.name == "bogus" }.expiresAt).isEqualTo(java.time.Instant.parse("2026-12-01T00:00:00Z"))
+    }
+
+    @Test
     fun `a key cannot be created for an application with roles the creator does not hold`() {
         val tenant = createTenant("Apps key ceiling").id
         val app = withMediator { CreateApplication(tenant, "Publisher", roles = setOf(TenantRole.CONTENT_PUBLISHER)).execute() }

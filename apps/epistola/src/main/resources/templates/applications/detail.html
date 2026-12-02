@@ -160,14 +160,14 @@
                                 <span th:if="${apiKey.createdByDisplayName != null}" th:text="${apiKey.createdByDisplayName}"></span>
                                 <span th:if="${apiKey.createdByDisplayName == null}" class="text-muted">—</span>
                             </td>
-                            <td th:text="${#temporals.format(apiKey.createdAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${apiKey.createdAt}"></td>
+                            <td ep:time="${apiKey.createdAt}"></td>
                             <td>
                                 <span th:if="${apiKey.lastUsedAt != null}"
-                                      th:text="${#temporals.format(apiKey.lastUsedAt, 'yyyy-MM-dd HH:mm')}" th:data-local-time="${apiKey.lastUsedAt}"></span>
+                                     ep:time="${apiKey.lastUsedAt}"></span>
                                 <span th:if="${apiKey.lastUsedAt == null}" class="text-muted" th:text="#{ep.app.applications.never}">Never</span>
                             </td>
                             <td>
-                                <span th:if="${apiKey.expiresAt != null}" th:text="${#temporals.format(apiKey.expiresAt, 'yyyy-MM-dd')}"></span>
+                                <span th:if="${apiKey.expiresAt != null}" ep:time="${apiKey.expiresAt}" ep:time-format="date"></span>
                                 <span th:if="${apiKey.expiresAt == null}" class="text-muted" th:text="#{ep.app.applications.never}">Never</span>
                             </td>
                             <td class="actions">

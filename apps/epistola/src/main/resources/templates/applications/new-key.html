@@ -41,6 +41,8 @@
                 <label class="ep-label" for="expiresAt" th:text="#{ep.app.applications.expires-optional}">Expires (optional)</label>
                 <input type="date" id="expiresAt" name="expiresAt" class="ep-input"
                        th:value="${formData?.expiresAt}">
+                <!--/* The browser's time zone (local-time.js), so the day typed in starts at midnight where the person is. */-->
+                <input type="hidden" name="tz" data-browser-tz>
                 <span class="form-hint" th:text="#{ep.app.applications.leave-blank-key}">Leave blank for a key that never expires.</span>
                 <span class="form-error" th:if="${errors?.containsKey('expiresAt')}" th:text="${#text.of(errors.expiresAt)}"></span>
             </div>

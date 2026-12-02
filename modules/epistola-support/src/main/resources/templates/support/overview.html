@@ -169,14 +169,13 @@
             <p th:if="${state == 'PRESET' and o.presetFromConfiguration}" data-testid="support-sharing-by" th:text="#{ep.support.overview.set-up-installations}">
                 Set up by the installation's configuration, which agrees on behalf of every tenant that has not chosen itself.
             </p>
-            <p th:if="${state == 'PRESET' and !o.presetFromConfiguration}" data-testid="support-sharing-by"
-               th:text="#{ep.support.overview.set-up-installation((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ' + ${#temporals.format(o.presetAt, 'd MMM yyyy')} + ')' : ''))}">
-                Set up by your installation administrator (J. Admin, 6 Nov 2026), who agreed on behalf of every tenant that has not chosen itself.
+            <p th:if="${state == 'PRESET' and !o.presetFromConfiguration}" data-testid="support-sharing-by">
+                <th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-installation((${o.presetBy} != null ? ' (' + ${o.presetBy} + ', ' + ${#text.timeMarker} + ')' : ''))}, ${o.presetAt}, 'day-month')}">Set up by your installation administrator (J. Admin, 6 Nov 2026), who agreed on behalf of every tenant that has not chosen itself.</th:block>
             </p>
             <p th:if="${state == 'OWN'}" data-testid="support-sharing-by">
-                <th:block th:if="${o.decidedBy != null and o.decidedAt != null}" th:text="#{ep.support.overview.set-up-by-on(${o.decidedBy},${#temporals.format(o.decidedAt, 'd MMM yyyy')})}">Set up for this tenant by M. Tenant on 6 Nov 2026.</th:block>
+                <th:block th:if="${o.decidedBy != null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-by-on(${o.decidedBy},${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}">Set up for this tenant by M. Tenant on 6 Nov 2026.</th:block></th:block>
                 <th:block th:if="${o.decidedBy != null and o.decidedAt == null}" th:text="#{ep.support.overview.set-up-by(${o.decidedBy})}">Set up for this tenant by M. Tenant.</th:block>
-                <th:block th:if="${o.decidedBy == null and o.decidedAt != null}" th:text="#{ep.support.overview.set-up-on(${#temporals.format(o.decidedAt, 'd MMM yyyy')})}">Set up for this tenant on 6 Nov 2026.</th:block>
+                <th:block th:if="${o.decidedBy == null and o.decidedAt != null}"><th:block th:insert="~{epistola-web/time :: in-sentence(#{ep.support.overview.set-up-on(${#text.timeMarker})}, ${o.decidedAt}, 'day-month')}">Set up for this tenant on 6 Nov 2026.</th:block></th:block>
                 <th:block th:if="${o.decidedBy == null and o.decidedAt == null}" th:text="#{ep.support.overview.set-up}">Set up for this tenant.</th:block>
             </p>
             <table class="ep-table" th:unless="${state == 'NOT_SET_UP'}" data-testid="support-sharing-summary">
@@ -185,8 +184,8 @@
                         <th scope="row" style="text-align:left;width:10rem" th:text="${#text.of(v.section.title)}">Support requests</th>
                         <td>
                             <span th:text="${#text.of(v.label)}">Share support requests with Epistola support</span>
-                            <p class="form-hint" style="margin: 0;" th:if="${v.notice != null}" th:text="${#text.of(v.notice)}"
-                               th:attr="data-testid='support-sharing-notice-' + ${v.section.key}">Not sent yet.</p>
+                            <p class="form-hint" style="margin: 0;" th:if="${v.notice != null}"
+                               th:attr="data-testid='support-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: timed(${v.notice}, 'datetime')}">Not sent yet.</th:block></p>
                             <div th:if="${v.section.key == 'mirror' and v.value != 'OFF'}">
                                 <a th:href="@{'/tenants/' + ${tenantId} + '/support/mirror'}" data-testid="support-sharing-catalogs" th:text="#{ep.support.overview.manage-catalogs}">Manage catalogs</a>
                             </div>
@@ -222,8 +221,8 @@
                         <th:block th:if="${!v.followsPreset and v.decidedBy != null}" th:text="#{ep.support.overview.chosen-by(${v.decidedBy})}">Chosen for this tenant by M. Tenant.</th:block>
                         <th:block th:if="${!v.followsPreset and v.decidedBy == null}" th:text="#{ep.support.overview.chosen}">Chosen for this tenant.</th:block>
                     </p>
-                    <p class="form-hint" th:if="${v.notice != null}" th:text="${#text.of(v.notice)}"
-                       th:attr="data-testid='support-connection-sharing-notice-' + ${v.section.key}">Not sent yet.</p>
+                    <p class="form-hint" th:if="${v.notice != null}"
+                       th:attr="data-testid='support-connection-sharing-notice-' + ${v.section.key}"><th:block th:insert="~{epistola-web/time :: timed(${v.notice}, 'datetime')}">Not sent yet.</th:block></p>
                     <label class="ep-row ep-gap-3" th:each="c : ${v.section.choices}">
                         <input type="radio" th:name="${v.section.key} + '.choice'" th:value="${c.value}" th:checked="${v.value == c.value}"
                                th:disabled="${v.withheld.containsKey(c.value)}">

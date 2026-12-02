@@ -5,6 +5,7 @@
 package app.epistola.suite.support.sharing
 
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.htmx.TimedText
 import app.epistola.suite.htmx.UiText
 import app.epistola.suite.support.connection.SupportConnections
 import java.time.OffsetDateTime
@@ -97,8 +98,8 @@ data class TenantSharingView(
     val decidedBy: String?,
     val decidedAt: OffsetDateTime?,
     val withheld: Map<String, UiText> = emptyMap(),
-    /** How the choice stands now, when it is not simply in effect: shared, but nothing can be sent yet, and why. */
-    val notice: UiText? = null,
+    /** How the choice stands now, when it is not simply in effect: shared, but nothing can be sent yet, and why; with the time it names, if any. */
+    val notice: TimedText? = null,
 ) {
     /** The label of [value]. */
     val label: UiText get() = section.choices.firstOrNull { it.value == value }?.label ?: UiText.verbatim(value)

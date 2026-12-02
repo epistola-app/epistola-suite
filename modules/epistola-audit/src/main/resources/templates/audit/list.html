@@ -75,8 +75,8 @@
                            hx-get th:hx-get="@{/tenants/{tenantId}/audit/search(tenantId=${tenantId})}"
                            hx-target="#audit-results" hx-swap="innerHTML" hx-include="#audit-filters" hx-trigger="change" />
                 </div>
-                <!-- Browser timezone, sent so the server interprets the From/To wall-clock values in it. -->
-                <input type="hidden" name="tz" id="audit-tz" />
+                <!-- The browser's time zone (local-time.js fills it), so the server reads the From/To wall-clock values in it. -->
+                <input type="hidden" name="tz" data-browser-tz />
             </form>
 
             <div id="audit-results">
@@ -117,10 +117,6 @@
             </div>
         </div>
 
-        <!-- Fills #audit-tz and renders times in the browser's timezone; re-runs on
-             htmx:load so newly swapped-in rows are formatted too; falls back to the
-             server-rendered UTC text when JavaScript is unavailable. -->
-        <script th:src="@{/audit/audit.js}"></script>
     </th:block>
 
     <!-- Response for "Load older": rows appended below, then a refreshed older sentinel. -->
@@ -138,8 +134,7 @@
     <!-- Reusable row markup (newest-first). -->
     <tbody th:fragment="audit-rows(entries)" th:remove="tag">
         <tr th:each="entry : ${entries}">
-            <td class="audit-time" th:data-ts="${entry.occurredAt}"
-                th:text="#{ep.audit.list.utc(${#temporals.format(entry.occurredAt, 'yyyy-MM-dd HH:mm:ss')})}">2026-01-01 00:00:00 UTC</td>
+            <td class="audit-time" ep:time="${entry.occurredAt}" ep:time-format="datetime-seconds"></td>
             <td>
                 <span class="audit-action" th:text="${entry.action}">CreateTheme</span>
                 <span th:if="${entry.isRead}" class="audit-read-tag" title="Data access (read)" th:title="#{ep.audit.list.data-access-read}">read</span>

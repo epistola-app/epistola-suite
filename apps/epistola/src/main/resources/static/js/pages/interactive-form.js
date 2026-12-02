@@ -111,16 +111,4 @@ if (page) {
       form.revealProblems();
     }
   });
-
-  // The expiry in the reader's own time and language.
-  const expiry = page.querySelector('[data-form-expiry]');
-  if (expiry) {
-    const at = new Date(expiry.getAttribute('datetime'));
-    if (!Number.isNaN(at.getTime())) {
-      expiry.textContent = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
-        dateStyle: 'long',
-        timeStyle: 'short',
-      }).format(at);
-    }
-  }
 }
