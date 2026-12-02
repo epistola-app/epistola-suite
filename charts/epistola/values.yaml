@@ -531,6 +531,58 @@ generation:
     maxSize: ""
     # Number of faces kept. 0 turns the cache off, so every render parses its fonts. Default 64.
     maxFaces: ""
+  # The budget of one render as a whole (epistola.generation.render-limits, docs/generation.md): a
+  # render stops when it passes either limit. Layout time grows with the number of elements, so the
+  # budget keeps one template or data set from holding a pod. Empty: the app default.
+  renderLimits:
+    # Nodes rendered plus loop iterations, per rendering pass. Default 20000.
+    maxElements: ""
+    # How long rendering a generated document may take, as a duration such as "15s". Default 15s.
+    generationTimeout: ""
+    # How long rendering a preview may take; someone waits for it. Default 5s.
+    previewTimeout: ""
+  # Interactive generation, alpha (epistola.generation.interactive, docs/interactive-generation.md):
+  # a generation request may wait for a person to complete its data in a form first. Served only with
+  # publicBaseUrl set, and per tenant behind the interactive-generation feature toggle. Empty: the
+  # app default.
+  interactive:
+    # The address people reach this installation at, such as "https://suite.example.org"; the form's
+    # links are built on it. Empty: no form is served, whatever the toggle says.
+    publicBaseUrl: ""
+    # How long a request waits for the person when the caller names no expiry. Default 24h.
+    defaultExpiry: ""
+    # The longest wait a caller may ask for, at most 30 days. Default 7d.
+    maxExpiry: ""
+    # How long a link to the form can be opened, 1 minute to 1 hour. Default 15m.
+    linkLifetime: ""
+    # How long the person's session on the form lasts idle, 5 minutes to 24 hours. Default 60m.
+    sessionIdleTimeout: ""
+    # Form previews a pod renders at once, over all forms; beyond it a preview answers 429. Default 4.
+    previewConcurrency: ""
+    # Origins (scheme://host[:port]) a caller without an application may name as return address.
+    # Callers with an application use that application's list. Default none.
+    allowedOrigins: []
+
+# Installation defaults of the per-tenant feature toggles (epistola.features.*, docs/feature-toggles.md):
+# what every tenant gets until it sets the toggle itself under Settings → Features. true or false;
+# empty keeps the app default named on each line.
+features:
+  # Support requests from the app (the support tier sends them). Default on.
+  supportRequests: ""
+  # Quality checks (alpha). Default off.
+  quality: ""
+  # AI chat in the template editor (alpha). Default off.
+  aiChat: ""
+  # The editor walkthrough. Default on.
+  editorWalkthrough: ""
+  # Renaming and moving resources between catalogs. Default on.
+  resourceRelocation: ""
+  # Publishing catalog releases to Epistola Exchange (alpha). Default off.
+  catalogPublishing: ""
+  # Browsing Epistola Exchange and installing catalogs from it (alpha). Default off.
+  catalogInstalling: ""
+  # Interactive generation (alpha). true requires generation.interactive.publicBaseUrl: without it no form can be served, so the chart refuses to render. Default off.
+  interactiveGeneration: ""
 
 # Application configuration
 exchange:

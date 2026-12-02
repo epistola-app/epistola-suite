@@ -306,6 +306,91 @@ spec:
               value: {{ .Values.generation.fontCache.maxFaces | quote }}
             {{- end }}
 
+            {{- /* The budget of one render; empty keeps the application defaults */}}
+            {{- with .Values.generation.renderLimits }}
+            {{- if ne (toString .maxElements) "" }}
+            - name: EPISTOLA_GENERATION_RENDERLIMITS_MAXELEMENTS
+              value: {{ .maxElements | quote }}
+            {{- end }}
+            {{- with .generationTimeout }}
+            - name: EPISTOLA_GENERATION_RENDERLIMITS_GENERATIONTIMEOUT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .previewTimeout }}
+            - name: EPISTOLA_GENERATION_RENDERLIMITS_PREVIEWTIMEOUT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+
+            {{- /* Interactive generation (alpha); empty keeps the application defaults */}}
+            {{- with .Values.generation.interactive }}
+            {{- with .publicBaseUrl }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_PUBLICBASEURL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .defaultExpiry }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_DEFAULTEXPIRY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .maxExpiry }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_MAXEXPIRY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .linkLifetime }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_LINKLIFETIME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .sessionIdleTimeout }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_SESSIONIDLETIMEOUT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if ne (toString .previewConcurrency) "" }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_PREVIEWCONCURRENCY
+              value: {{ .previewConcurrency | quote }}
+            {{- end }}
+            {{- with .allowedOrigins }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_ALLOWEDORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- end }}
+
+            {{- /* Installation defaults of the per-tenant feature toggles; empty keeps the application defaults */}}
+            {{- if and (eq (toString .Values.features.interactiveGeneration) "true") (not .Values.generation.interactive.publicBaseUrl) }}
+            {{- fail "features.interactiveGeneration=true needs generation.interactive.publicBaseUrl: without the address people reach this installation at, no form can be served (docs/interactive-generation.md)" }}
+            {{- end }}
+            {{- if ne (toString .Values.features.supportRequests) "" }}
+            - name: EPISTOLA_FEATURES_SUPPORTREQUESTS
+              value: {{ .Values.features.supportRequests | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.quality) "" }}
+            - name: EPISTOLA_FEATURES_QUALITY
+              value: {{ .Values.features.quality | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.aiChat) "" }}
+            - name: EPISTOLA_FEATURES_AICHAT
+              value: {{ .Values.features.aiChat | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.editorWalkthrough) "" }}
+            - name: EPISTOLA_FEATURES_EDITORWALKTHROUGH
+              value: {{ .Values.features.editorWalkthrough | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.resourceRelocation) "" }}
+            - name: EPISTOLA_FEATURES_RESOURCERELOCATION
+              value: {{ .Values.features.resourceRelocation | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.catalogPublishing) "" }}
+            - name: EPISTOLA_FEATURES_CATALOGPUBLISHING
+              value: {{ .Values.features.catalogPublishing | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.catalogInstalling) "" }}
+            - name: EPISTOLA_FEATURES_CATALOGINSTALLING
+              value: {{ .Values.features.catalogInstalling | quote }}
+            {{- end }}
+            {{- if ne (toString .Values.features.interactiveGeneration) "" }}
+            - name: EPISTOLA_FEATURES_INTERACTIVEGENERATION
+              value: {{ .Values.features.interactiveGeneration | quote }}
+            {{- end }}
+
             {{- /* Whether catalogs are changed here, or only received and run (ADR 0032) */}}
             - name: EPISTOLA_CATALOG_EDITING_ENABLED
               value: {{ .Values.catalog.editing.enabled | quote }}

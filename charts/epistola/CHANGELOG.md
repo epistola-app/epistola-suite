@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`generation.renderLimits.*` sets the budget of one render** (Epistola 2.2.0):
+  `maxElements` (default 20000), `generationTimeout` (15s) and `previewTimeout` (5s). Empty keeps
+  the application default. Raise them only for documents that need it; see `docs/generation.md`.
+
+- **`generation.interactive.*` configures interactive generation** (alpha, Epistola 2.2.0):
+  `publicBaseUrl`, without which no form is served, plus `defaultExpiry`, `maxExpiry`,
+  `linkLifetime`, `sessionIdleTimeout`, `previewConcurrency` and `allowedOrigins`. Empty keeps the
+  application default; see `docs/interactive-generation.md`.
+
+- **`features.*` sets the installation default of each per-tenant feature toggle**: `supportRequests`,
+  `quality`, `aiChat`, `editorWalkthrough`, `resourceRelocation`, `catalogPublishing`,
+  `catalogInstalling` and `interactiveGeneration`. Empty keeps the application default; a tenant
+  still overrides it under Settings → Features. `features.interactiveGeneration: true` is refused
+  without `generation.interactive.publicBaseUrl`, since no form can be served without it.
+
 ### Changed
 
 - **`jvm.options` disables the JVM's Base64 intrinsic by default** (`-XX:-UseBASE64Intrinsics`),

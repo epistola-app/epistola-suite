@@ -57,6 +57,89 @@
               ]
             }
           }
+        },
+        "renderLimits": {
+          "type": "object",
+          "description": "The budget of one render as a whole; empty keeps the application default.",
+          "additionalProperties": false,
+          "properties": {
+            "maxElements": {
+              "description": "Nodes rendered plus loop iterations per rendering pass.",
+              "anyOf": [
+                { "type": "integer", "minimum": 1 },
+                { "type": "string", "pattern": "^$|^[1-9][0-9]*$" }
+              ]
+            },
+            "generationTimeout": { "description": "How long a generated document may render, e.g. 15s.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" },
+            "previewTimeout": { "description": "How long a preview may render, e.g. 5s.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" }
+          }
+        },
+        "interactive": {
+          "type": "object",
+          "description": "Interactive generation (alpha); empty keeps the application default.",
+          "additionalProperties": false,
+          "properties": {
+            "publicBaseUrl": {
+              "type": "string",
+              "description": "The address people reach this installation at; no form is served without it.",
+              "pattern": "^$|^https?://[^\\s/]+(/.*)?$"
+            },
+            "defaultExpiry": { "description": "How long a request waits when the caller names no expiry, e.g. 24h.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" },
+            "maxExpiry": { "description": "The longest wait a caller may ask for, at most 30 days, e.g. 7d.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" },
+            "linkLifetime": { "description": "How long a link to the form can be opened, e.g. 15m.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" },
+            "sessionIdleTimeout": { "description": "How long the person's form session lasts idle, e.g. 60m.", "type": "string", "pattern": "^$|^[0-9]+(ms|s|m|h|d)$" },
+            "previewConcurrency": {
+              "description": "Form previews a pod renders at once.",
+              "anyOf": [
+                { "type": "integer", "minimum": 1, "maximum": 256 },
+                { "type": "string", "pattern": "^$|^[1-9][0-9]*$" }
+              ]
+            },
+            "allowedOrigins": {
+              "type": "array",
+              "description": "Origins a caller without an application may name as return address.",
+              "items": { "type": "string", "pattern": "^https?://[^/\\s]+$" }
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "Installation defaults of the per-tenant feature toggles; empty keeps the application default.",
+      "additionalProperties": false,
+      "properties": {
+        "supportRequests": {
+          "description": "Support requests from the app (the support tier sends them). Default on.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "quality": {
+          "description": "Quality checks (alpha). Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "aiChat": {
+          "description": "AI chat in the template editor (alpha). Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "editorWalkthrough": {
+          "description": "The editor walkthrough. Default on.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "resourceRelocation": {
+          "description": "Renaming and moving resources between catalogs. Default on.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "catalogPublishing": {
+          "description": "Publishing catalog releases to Epistola Exchange (alpha). Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "catalogInstalling": {
+          "description": "Browsing Epistola Exchange and installing catalogs from it (alpha). Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "interactiveGeneration": {
+          "description": "Interactive generation (alpha). Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
         }
       }
     },

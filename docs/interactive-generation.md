@@ -106,7 +106,9 @@ Both are logged as a warning naming the reason.
 
 ## Settings
 
-Under `epistola.generation.interactive`:
+Under `epistola.generation.interactive`, which the Helm chart sets through `generation.interactive.*`.
+The chart's `features.interactiveGeneration: true` switches the toggle on for every tenant, and is
+refused without `generation.interactive.publicBaseUrl`:
 
 | Setting                | Default | What it does                                                                                                                                  |
 | ---------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |

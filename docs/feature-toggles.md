@@ -8,7 +8,8 @@ Epistola supports per-tenant feature toggles, allowing tenant managers to enable
 
 Feature toggles use a **two-tier resolution** model:
 
-1. **Global defaults** — configured in `application.yaml` under `epistola.features.*`
+1. **Global defaults** — configured in `application.yaml` under `epistola.features.*`; the Helm chart
+   sets them through `features.*`
 2. **Tenant overrides** — stored in the `feature_toggles` database table
 
 When checking whether a feature is enabled, the system first looks for a tenant-specific override. If none exists, it falls back to the global default. If neither is configured, the feature defaults to disabled.

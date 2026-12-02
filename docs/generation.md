@@ -195,6 +195,8 @@ the reason, and refuses a request body over 8 MB with `413`; a generation job fa
 | `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render      |
 | `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render                 |
 
+The Helm chart sets them through `generation.renderLimits.*`.
+
 ### Expression Evaluation
 
 Epistola evaluates two expression languages, with the language stored per expression in the
