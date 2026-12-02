@@ -48,6 +48,7 @@ class GenerationService(
     private val themeStyleResolver: ThemeStyleResolver,
     private val pdfRenderer: DirectPdfRenderer,
     private val templateDocumentValidator: TemplateDocumentValidator,
+    private val renderLimits: RenderLimitsProperties,
 ) {
     /**
      * Renders a PDF from a template document and data context.
@@ -84,6 +85,7 @@ class GenerationService(
         tenantDefaultThemeCatalogKey: CatalogKey? = null,
         culture: RenderCulture = RenderCulture.DEFAULT,
         watermarkText: String? = null,
+        purpose: RenderPurpose = RenderPurpose.GENERATION,
         resolvedThemeOverride: ResolvedTheme? = null,
     ) {
         templateDocumentValidator.validateTemplateGraphForRendering(templateModel)
@@ -120,6 +122,7 @@ class GenerationService(
             culture = culture,
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
+            limits = renderLimits.forPurpose(purpose),
         )
     }
 
@@ -145,6 +148,7 @@ class GenerationService(
         fontFamilyResolver: FontFamilyResolver? = null,
         culture: RenderCulture = RenderCulture.DEFAULT,
         watermarkText: String? = null,
+        purpose: RenderPurpose = RenderPurpose.GENERATION,
     ) {
         templateDocumentValidator.validateTemplateGraphForRendering(templateModel)
 
@@ -166,6 +170,7 @@ class GenerationService(
             culture = culture,
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
+            limits = renderLimits.forPurpose(purpose),
         )
     }
 
@@ -184,7 +189,7 @@ class GenerationService(
         metadata: PdfMetadata = PdfMetadata(),
     ) {
         templateDocumentValidator.validateTemplateGraphForRendering(templateModel)
-        pdfRenderer.render(document = templateModel, data = data, outputStream = outputStream, metadata = metadata, clock = EpistolaClock.current())
+        pdfRenderer.render(document = templateModel, data = data, outputStream = outputStream, metadata = metadata, clock = EpistolaClock.current(), limits = renderLimits.forPurpose(RenderPurpose.GENERATION))
     }
 
     /**

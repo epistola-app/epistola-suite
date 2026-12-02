@@ -157,6 +157,22 @@ one over 40 million pixels or whose size cannot be read; an SVG is measured by t
 as `data:` URIs. A refused image fails a strict render and shows a placeholder in a preview
 (EPIS-2026-008).
 
+### Render budget
+
+A render has a budget as a whole, besides the per-expression bounds below (`RenderLimits`,
+EPIS-2026-009). Layout time grows quadratically with the number of elements — 10,000 paragraphs take
+about 3 seconds, 20,000 about 10, 80,000 about 200 — and a template that loops over request data lets the caller
+choose that number. So a render stops with `RenderLimitExceededException` once one pass has rendered
+more than `max-elements` nodes and loop iterations together, or once it has run past its timeout,
+checked between nodes and between laid-out top-level elements. The UI preview answers `422` with
+the reason, and refuses a request body over 8 MB with `413`; a generation job fails with the reason.
+
+| Property                                               | Default | Effect                                        |
+| ------------------------------------------------------ | ------- | --------------------------------------------- |
+| `epistola.generation.render-limits.max-elements`       | `20000` | Nodes plus loop iterations per rendering pass |
+| `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render      |
+| `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render                 |
+
 ### Expression Evaluation
 
 Epistola evaluates two expression languages, with the language stored per expression in the

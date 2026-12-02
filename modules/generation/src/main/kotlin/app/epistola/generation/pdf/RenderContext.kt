@@ -65,6 +65,8 @@ data class RenderContext(
      * snapshot prop, future static-parametrised components answer with a constant.
      */
     val parameterSchemaProvider: (Node, TemplateDocument) -> Map<String, Any?>? = { _, _ -> null },
+    /** What this rendering pass has spent of the render's [RenderLimits] (EPIS-2026-009). */
+    val budget: RenderBudget = RenderBudget.unlimited(),
     /** Pre-calculated total page count from two-pass rendering. Null during first pass or single-pass rendering. */
     val totalPages: Int? = null,
     /**

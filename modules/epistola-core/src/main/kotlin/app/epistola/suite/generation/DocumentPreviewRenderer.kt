@@ -102,6 +102,7 @@ class DocumentPreviewRenderer(
                 fontFamilyResolver = fontResolver,
                 culture = culture,
                 watermarkText = PREVIEW_WATERMARK,
+                purpose = RenderPurpose.PREVIEW,
             )
         } else {
             val metadataWithEngine = metadata.copy(
@@ -122,6 +123,7 @@ class DocumentPreviewRenderer(
                 tenantDefaultThemeCatalogKey = tenant.defaultThemeCatalogKey,
                 culture = culture,
                 watermarkText = PREVIEW_WATERMARK,
+                purpose = RenderPurpose.PREVIEW,
                 resolvedThemeOverride = resolvedThemeOverride,
             )
         }

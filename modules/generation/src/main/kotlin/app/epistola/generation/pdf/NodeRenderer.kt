@@ -70,6 +70,7 @@ class NodeRendererRegistry(
             ?: throw IllegalStateException("Node '$nodeId' not found in template document")
         val renderer = renderers[node.type]
             ?: throw IllegalStateException("Unknown node type '${node.type}' for node '$nodeId'. Supported types: ${renderers.keys.sorted()}")
+        context.budget.charge()
         val elements = renderer.render(node, document, context, this)
         if (elements.isNotEmpty() && node.type !in NON_CONTENT_TYPES) context.pageBands?.markContent()
         return elements

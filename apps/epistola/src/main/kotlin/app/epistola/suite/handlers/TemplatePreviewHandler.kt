@@ -4,6 +4,7 @@
 
 package app.epistola.suite.templates
 
+import app.epistola.generation.pdf.RenderLimitExceededException
 import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.generation.pdf.SpacingScale
 import app.epistola.suite.common.ids.VersionKey
@@ -17,6 +18,7 @@ import app.epistola.suite.htmx.variantId
 import app.epistola.suite.mediator.query
 import app.epistola.suite.validation.ValidationException
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
@@ -60,8 +62,12 @@ class TemplatePreviewHandler(
         val variantId = request.variantId(templateId)
             ?: return ServerResponse.badRequest().build()
 
+        // Read at most MAX_BODY_BYTES: the body is parsed in memory before anything is authorised,
+        // and a preview's data and live model need nowhere near that (EPIS-2026-009).
+        val bodyBytes = request.servletRequest().inputStream.readNBytes(MAX_BODY_BYTES + 1)
+        if (bodyBytes.size > MAX_BODY_BYTES) return ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).build()
         val previewRequest: PreviewRequest = try {
-            val body = request.body(String::class.java)
+            val body = String(bodyBytes, Charsets.UTF_8)
             if (body.isBlank()) PreviewRequest() else objectMapper.readValue(body, PreviewRequest::class.java)
         } catch (_: Exception) {
             PreviewRequest()
@@ -118,6 +124,11 @@ class TemplatePreviewHandler(
                         ),
                     ),
                 )
+        } catch (e: RenderLimitExceededException) {
+            // The document is too large or too slow to render (EPIS-2026-009): said, not a 500.
+            return ServerResponse.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(mapOf("errors" to listOf(mapOf("path" to "", "message" to e.message))))
         } catch (e: IllegalArgumentException) {
             return ServerResponse.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -139,5 +150,10 @@ class TemplatePreviewHandler(
             .contentType(MediaType.APPLICATION_PDF)
             .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"preview.pdf\"")
             .body(pdfBytes)
+    }
+
+    companion object {
+        /** The largest preview request read: data plus the editor's live template model. */
+        const val MAX_BODY_BYTES = 8 * 1024 * 1024
     }
 }
