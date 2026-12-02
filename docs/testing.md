@@ -557,7 +557,7 @@ Each test task writes `build/test-metrics/<module>-<task>.json`:
   "classes": [...], "commands": [...], "queries": [...] }
 ```
 
-CI uploads these as the `test-run-metrics` artifact (30-day retention), so suite
+CI uploads these as the `test-run-metrics-<shard>` artifacts (one per test runner, 30-day retention), so suite
 performance is monitorable over time and regressions (like a series that silently
 adds minutes) are caught with evidence rather than eyeballing. The console summary
 also prints the slowest classes and costliest commands at the end of each run.
