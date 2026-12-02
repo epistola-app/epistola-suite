@@ -48,7 +48,9 @@ data class DeleteCatalogRelease(
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     val catalogKey: CatalogKey get() = catalog.key
-    override val permission get() = Permission.CATALOG_MANAGE
+
+    // Deleting a release frees its number for other content, so it is releasing (EPIS-2026-011).
+    override val permission get() = Permission.CATALOG_RELEASE
 }
 
 @Component

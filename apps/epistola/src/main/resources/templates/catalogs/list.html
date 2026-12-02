@@ -613,6 +613,10 @@
                        Installing one adds it beside the others: nothing is replaced or removed,
                        and which one an environment serves is decided by deploying it. */-->
                 <th:block th:if="${available != null}">
+                    <!--/* Installing another release of a catalog the tenant has is releasing (EPIS-2026-011):
+                           the releases stay listed, the Install buttons go, and this says why. */-->
+                    <p th:if="${receiptRefusal != null and !available.available.isEmpty()}" class="alert alert-info"
+                       data-testid="catalog-available-publisher-needed" th:text="${#text.of(receiptRefusal)}">Needs the publisher role.</p>
                     <p th:if="${available.available.isEmpty()}" class="text-muted" data-testid="catalog-available-none" th:text="#{ep.app.catalogs.catalog-release-source}">
                         This catalog has every release its source offers.
                     </p>
@@ -620,7 +624,8 @@
                          th:attr="data-version=${release.releaseVersion}">
                         <div style="display: flex; justify-content: space-between; align-items: center; gap: var(--ep-space-2);">
                             <strong th:text="'v' + ${release.releaseVersion}">v1.4.1</strong>
-                            <form th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/upgrade(tenantId=${tenantId},catalogId=${catalogId})}"
+                            <form th:if="${receiptRefusal == null}"
+                                  th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogId}/upgrade(tenantId=${tenantId},catalogId=${catalogId})}"
                                   hx-target="#upgrade-dialog-container" hx-swap="innerHTML">
                                 <input type="hidden" name="releaseVersion" th:value="${release.releaseVersion}">
                                 <button type="submit" class="ep-btn ep-btn-primary ep-btn-sm" data-testid="catalog-available-install" th:text="#{ep.app.catalogs.install}">Install</button>

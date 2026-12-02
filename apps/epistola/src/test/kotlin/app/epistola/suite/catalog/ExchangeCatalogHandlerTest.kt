@@ -24,10 +24,12 @@ import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.handlers.ExchangeHandlerTestBase
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.FakeExchangeServer
+import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
+import app.epistola.suite.themes.commands.UpdateTheme
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
@@ -219,6 +221,75 @@ class ExchangeCatalogHandlerTest : ExchangeHandlerTestBase() {
         assertThat(response.body).contains("v2.0.0")
         // The guarantee is stated where the decision is made, not only in a commit message.
         assertThat(response.body).containsIgnoringCase("nothing is")
+    }
+
+    /**
+     * Updating an installed Exchange catalog is releasing (EPIS-2026-011): without the publisher role
+     * both dialogs say so in place of an enabled button, and a forged update is refused in words.
+     */
+    @Test
+    fun `without the publisher role an installed catalog is not offered for update, and updating is refused in words`() {
+        val tenant = connectedTenant("upgrade-no-publisher")
+        val (first, second) = twoReleasesFromOnePublisher("upgrade-no-publisher")
+        exchange.publish("acme", "invoices", first, version = "1.0.0")
+        withMediator { InstallExchangeCatalog(tenant, "acme", "invoices").execute() }
+        exchange.publish("acme", "invoices", second, version = "2.0.0")
+        val roles = "CONTENT_VIEWER,CONTENT_AUTHOR,TENANT_ADMINISTRATOR"
+        val catalogPath = "/tenants/$tenant/catalogs/${testCatalog(TenantId(tenant), CatalogKey.of("invoices")).address}/exchange-upgrade"
+
+        val update = restTemplate.exchange(catalogPath, HttpMethod.GET, HttpEntity<Void>(htmxGet().apply { set(TEST_TENANT_ROLES_HEADER, roles) }), String::class.java)
+        assertThat(update.body).contains("data-testid=\"exchange-upgrade-publisher-needed\"", "needs the publisher role")
+        assertThat(Regex("""<button[^>]*data-testid="exchange-upgrade-submit"[^>]*>""").find(update.body!!)?.value).contains("disabled")
+
+        val install = restTemplate.exchange("/tenants/$tenant/catalogs/exchange/acme/invoices", HttpMethod.GET, HttpEntity<Void>(htmxGet().apply { set(TEST_TENANT_ROLES_HEADER, roles) }), String::class.java)
+        assertThat(install.body).contains("data-testid=\"exchange-install-publisher-needed\"")
+        assertThat(Regex("""<button[^>]*data-testid="exchange-install-submit"[^>]*>""").find(install.body!!)?.value).contains("disabled")
+
+        val posted = restTemplate.postForEntity(
+            catalogPath,
+            HttpEntity(LinkedMultiValueMap<String, String>().apply { add("version", "2.0.0") }, htmxForm().apply { set(TEST_TENANT_ROLES_HEADER, roles) }),
+            String::class.java,
+        )
+        assertThat(posted.body).contains("needs the publisher role").doesNotContain("does not have permission")
+    }
+
+    @Test
+    fun `with the publisher role an installed catalog is offered for update`() {
+        val tenant = connectedTenant("upgrade-publisher")
+        val (first, second) = twoReleasesFromOnePublisher("upgrade-publisher")
+        exchange.publish("acme", "invoices", first, version = "1.0.0")
+        withMediator { InstallExchangeCatalog(tenant, "acme", "invoices").execute() }
+        exchange.publish("acme", "invoices", second, version = "2.0.0")
+        val roles = "CONTENT_VIEWER,CONTENT_AUTHOR,TENANT_ADMINISTRATOR,CONTENT_PUBLISHER"
+
+        val update = restTemplate.exchange(
+            "/tenants/$tenant/catalogs/${testCatalog(TenantId(tenant), CatalogKey.of("invoices")).address}/exchange-upgrade",
+            HttpMethod.GET,
+            HttpEntity<Void>(htmxGet().apply { set(TEST_TENANT_ROLES_HEADER, roles) }),
+            String::class.java,
+        )
+        assertThat(update.body).doesNotContain("exchange-upgrade-publisher-needed")
+        assertThat(Regex("""<button[^>]*data-testid="exchange-upgrade-submit"[^>]*>""").find(update.body!!)?.value).doesNotContain("disabled")
+    }
+
+    /**
+     * Releases 1.0.0 and 2.0.0 of `invoices` from one publisher, so both name the same catalog, as
+     * Epistola Exchange's releases of one catalog do ([releaseArchive] makes a publisher per call).
+     */
+    private fun twoReleasesFromOnePublisher(name: String): Pair<ByteArray, ByteArray> {
+        val publisher = createTenant("handler-publisher-$name").id
+        val catalog = testCatalog(publisher, CatalogKey.of("invoices"))
+        return withMediator {
+            CreateCatalog(publisher, catalog.key, "Invoices").execute()
+            CreateTheme(id = ThemeId(ThemeKey.of("thm"), catalog), name = "Theme 1", catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog, version = "1.0.0", catalogVersion = null).execute()
+            val first = ExportCatalogZip(catalog = catalog, version = "1.0.0").execute().zipBytes
+            UpdateTheme(ThemeId(ThemeKey.of("thm"), catalog), name = "Theme 2", catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog, version = "2.0.0", catalogVersion = null).execute()
+            first to ExportCatalogZip(catalog = catalog, version = "2.0.0").execute().zipBytes
+        }
     }
 
     private fun recordAvailable(tenant: TenantKey, version: String) {

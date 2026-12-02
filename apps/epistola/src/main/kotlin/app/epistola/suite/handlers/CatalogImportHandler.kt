@@ -31,6 +31,7 @@ import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
+import app.epistola.suite.security.PermissionDeniedException
 import app.epistola.suite.security.requirePermission
 import jakarta.servlet.http.Part
 import org.slf4j.LoggerFactory
@@ -121,6 +122,12 @@ class CatalogImportHandler {
             } else {
                 redirect("/tenants/${tenantId.key}/catalogs/${result.catalog?.address ?: result.catalogKey}/browse")
             }
+        } catch (e: PermissionDeniedException) {
+            // Importing into a catalog the tenant already has records a release there, which is the
+            // publisher's to do (EPIS-2026-011); a catalog the tenant does not have needs only managing.
+            // Any other refusal (an administrator without edit rights, say) is said as it is.
+            log.warn("Import refused permission={}", e.permission)
+            importError(request, ReleaseReceiptText.of(e) ?: e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.error.permission-denied"))
         } catch (e: CatalogSchemaException) {
             // The uploaded catalog's wire format is too new, too old, or
             // unrecognised — the migrator rejected it before binding. Render the

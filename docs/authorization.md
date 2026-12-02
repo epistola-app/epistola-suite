@@ -64,24 +64,24 @@ publishes the same vocabulary as data (`x-authorization` in the server stubs' sp
 `PermissionContractAlignmentTest` fails the build when the two differ: a name, a grant, an
 identity-provider name, or an operation requiring a permission the suite does not have.
 
-| Permission group                                                     | Permissions                                         | Default role                       |
-| -------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------- |
-| Templates                                                            | `TEMPLATE_VIEW` / `TEMPLATE_EDIT`                   | viewer / author                    |
-| Stencils                                                             | `STENCIL_VIEW` / `STENCIL_EDIT`                     | viewer / author                    |
-| Releasing (cut a release, discard a draft)                           | `CATALOG_RELEASE`                                   | publisher                          |
-| Deploying (what an environment serves)                               | `ENVIRONMENT_DEPLOY`                                | publisher                          |
-| Publishing to Exchange                                               | `CATALOG_PUBLISH`                                   | publisher                          |
-| Quality profiles and their bindings                                  | `QUALITY_EDIT`                                      | publisher                          |
-| Themes                                                               | `THEME_VIEW` / `THEME_EDIT`                         | viewer / author                    |
-| Documents                                                            | `DOCUMENT_VIEW` / `DOCUMENT_GENERATE`               | generator or reader / generator    |
-| Reference data (attributes, code lists, fonts)                       | `REFERENCE_VIEW` / `REFERENCE_EDIT`                 | viewer / author                    |
-| Catalogs                                                             | `CATALOG_VIEW` / `CATALOG_MANAGE`                   | viewer / administrator             |
-| Diagnostics (logs, consumers, load tests)                            | `DIAGNOSTICS_VIEW` / `DIAGNOSTICS_MANAGE`           | administrator (view also observer) |
-| Audit trail                                                          | `AUDIT_VIEW`                                        | administrator, observer            |
-| Tenant config (feature toggles, defaults, environments)              | `TENANT_SETTINGS`                                   | administrator                      |
-| Integrations that send tenant data out (Exchange, quality providers) | `INTEGRATIONS_MANAGE`                               | administrator                      |
-| API keys                                                             | `CREDENTIALS_MANAGE`                                | administrator                      |
-| Support requests: send and follow up / handle the tenant's           | `SUPPORT_REQUEST_SUBMIT` / `SUPPORT_REQUEST_HANDLE` | viewer / administrator             |
+| Permission group                                                                                        | Permissions                                         | Default role                       |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------- |
+| Templates                                                                                               | `TEMPLATE_VIEW` / `TEMPLATE_EDIT`                   | viewer / author                    |
+| Stencils                                                                                                | `STENCIL_VIEW` / `STENCIL_EDIT`                     | viewer / author                    |
+| Releasing (cut a release, discard a draft, delete a release, receive one into a catalog the tenant has) | `CATALOG_RELEASE`                                   | publisher                          |
+| Deploying (what an environment serves)                                                                  | `ENVIRONMENT_DEPLOY`                                | publisher                          |
+| Publishing to Exchange                                                                                  | `CATALOG_PUBLISH`                                   | publisher                          |
+| Quality profiles and their bindings                                                                     | `QUALITY_EDIT`                                      | publisher                          |
+| Themes                                                                                                  | `THEME_VIEW` / `THEME_EDIT`                         | viewer / author                    |
+| Documents                                                                                               | `DOCUMENT_VIEW` / `DOCUMENT_GENERATE`               | generator or reader / generator    |
+| Reference data (attributes, code lists, fonts)                                                          | `REFERENCE_VIEW` / `REFERENCE_EDIT`                 | viewer / author                    |
+| Catalogs                                                                                                | `CATALOG_VIEW` / `CATALOG_MANAGE`                   | viewer / administrator             |
+| Diagnostics (logs, consumers, load tests)                                                               | `DIAGNOSTICS_VIEW` / `DIAGNOSTICS_MANAGE`           | administrator (view also observer) |
+| Audit trail                                                                                             | `AUDIT_VIEW`                                        | administrator, observer            |
+| Tenant config (feature toggles, defaults, environments)                                                 | `TENANT_SETTINGS`                                   | administrator                      |
+| Integrations that send tenant data out (Exchange, quality providers)                                    | `INTEGRATIONS_MANAGE`                               | administrator                      |
+| API keys                                                                                                | `CREDENTIALS_MANAGE`                                | administrator                      |
+| Support requests: send and follow up / handle the tenant's                                              | `SUPPORT_REQUEST_SUBMIT` / `SUPPORT_REQUEST_HANDLE` | viewer / administrator             |
 
 `INTEGRATIONS_MANAGE`, `SUPPORT_REQUEST_SUBMIT`, `SUPPORT_REQUEST_HANDLE`, `DIAGNOSTICS_*` and `AUDIT_VIEW`
 gate suite features no REST operation reaches (`outsideApi` in the contract).

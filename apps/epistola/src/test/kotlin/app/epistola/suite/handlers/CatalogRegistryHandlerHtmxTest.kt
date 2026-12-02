@@ -26,6 +26,7 @@ import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.SharedRegistries
+import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
@@ -130,6 +131,45 @@ class CatalogRegistryHandlerHtmxTest : BaseIntegrationTest() {
         assertThat(review).`as`("the update button").isNotNull()
         assertThat(review).contains("/catalogs/registry?registry=local&amp;namespace=$namespace&amp;catalogKey=ui-update", "hx-target=\"#dialog-mount\"")
         assertThat(list).`as`("no manifest check for a registry catalog").doesNotContain("/ui-update/upgrade-check")
+    }
+
+    /**
+     * A newer release of a catalog the tenant has is releasing (EPIS-2026-011): without the publisher
+     * role the versions are listed with no form and a sentence saying why, and a forged install is
+     * refused in words.
+     */
+    @Test
+    fun `without the publisher role a newer release of a catalog here is listed but not offered, and installing it is refused in words`() {
+        val (a, namespace) = released("Registry UI no publisher", "ui-nopub")
+        val key = CatalogKey.of("ui-nopub")
+        val b = createTenant("Registry UI no publisher target").id
+        withMediator {
+            PublishReleaseToRegistry(testCatalog(a, key), "1.0.0", "local").execute()
+            InstallReleaseFromRegistry(b, "local", namespace, "ui-nopub", "1.0.0").execute()
+            UpdateTheme(ThemeId(ThemeKey.of("brand"), testCatalog(TenantId(a), key)), name = "Brand 1.1", catalogVersion = null).execute()
+            MarkCatalogReady(testCatalog(a, key), catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = testCatalog(a, key), version = "1.1.0", catalogVersion = null).execute()
+            PublishReleaseToRegistry(testCatalog(a, key), "1.1.0", "local").execute()
+        }
+        val roles = "CONTENT_VIEWER,CONTENT_AUTHOR,TENANT_ADMINISTRATOR"
+        fun withRoles(headers: HttpHeaders) = headers.apply { set(TEST_TENANT_ROLES_HEADER, roles) }
+
+        val listed = restTemplate.exchange(
+            "/tenants/${b.value}/catalogs/registry/releases?registry=local&namespace=$namespace&catalogKey=ui-nopub",
+            HttpMethod.GET,
+            HttpEntity<Void>(withRoles(htmx())),
+            String::class.java,
+        )
+        assertThat(listed.body).contains("data-testid=\"registry-publisher-needed\"", "needs the publisher role")
+            .doesNotContain("id=\"registry-install-form\"")
+
+        val installed = restTemplate.postForEntity(
+            "/tenants/${b.value}/catalogs/registry/install",
+            HttpEntity(form("registry" to "local", "namespace" to namespace, "catalogKey" to "ui-nopub", "version" to "1.1.0"), withRoles(htmxForm())),
+            String::class.java,
+        )
+        assertThat(installed.body).contains("needs the publisher role").doesNotContain("does not have permission")
+        assertThat(withMediator { ListCatalogReleaseSummaries(testCatalog(b, key)).query().map { it.version } }).containsExactly("1.0.0")
     }
 
     @Test

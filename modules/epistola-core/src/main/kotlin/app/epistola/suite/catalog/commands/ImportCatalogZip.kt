@@ -30,6 +30,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
+import app.epistola.suite.security.requirePermission
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -305,6 +306,11 @@ class ImportCatalogZipHandler(
         val catalogKey = catalog.key
         val namespace = catalog.namespace
         val existing = GetCatalog(catalog).query()
+        // Receiving a release into a catalog the tenant already has puts new content where its
+        // consumers look: that is releasing, the publisher's duty, not only managing catalogs
+        // (EPIS-2026-011). The check reads the caller, so a nested install (a registry install, an
+        // upgrade, a dependency) is held to it too.
+        if (existing != null) requirePermission(command.tenantKey, Permission.CATALOG_RELEASE)
         if (existing != null && (existing.registry != registry || existing.namespace != namespace)) {
             throw CatalogImportConflictException(
                 "This tenant has a catalog '${catalogKey.value}' in ${existing.registry}/${existing.namespace}; the archive names $registry/$namespace/${catalogKey.value}, another catalog.",

@@ -8,13 +8,16 @@ import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.queries.ListCatalogReleaseSummaries
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.Tenant
+import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
@@ -23,6 +26,8 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 
 /**
  * The published versions: listed under Versions on the catalog page, each with its own page that
@@ -179,6 +184,29 @@ class CatalogReleaseHistoryTest : BaseIntegrationTest() {
     private fun versionsPage(tenantKey: String, catalogKey: String): String = restTemplate
         .getForEntity("/tenants/$tenantKey/catalogs/$catalogKey/releases", String::class.java)
         .body!!
+
+    @Test
+    fun `only a publisher is offered deleting a version, and an administrator is refused`() {
+        val tenant = tenantWithCatalog("hist-delete-perm")
+        withMediator {
+            val catalog = testCatalog(TenantId(tenant.id), CatalogKey.of("hist-delete-perm"))
+            CreateTheme(id = ThemeId(ThemeKey.of("brand"), catalog), name = "Brand", catalogVersion = null).execute()
+            MarkCatalogReady(testCatalog(tenant.id, catalog.key), catalogVersion = null).execute()
+            ReleaseCatalogDraft(testCatalog(tenant.id, catalog.key), version = "1.0.0", catalogVersion = null).execute()
+        }
+        val admin = "CONTENT_VIEWER,TENANT_ADMINISTRATOR"
+        val page = "/tenants/${tenant.id.value}/catalogs/hist-delete-perm/releases/1.0.0"
+        fun headers(roles: String) = HttpHeaders().apply { set(TEST_TENANT_ROLES_HEADER, roles) }
+
+        val asAdmin = restTemplate.exchange(page, HttpMethod.GET, HttpEntity<Void>(headers(admin)), String::class.java).body!!
+        assertThat(asAdmin).doesNotContain("data-testid=\"release-delete\"")
+        val asPublisher = restTemplate.exchange(page, HttpMethod.GET, HttpEntity<Void>(headers("$admin,CONTENT_PUBLISHER")), String::class.java).body!!
+        assertThat(asPublisher).contains("data-testid=\"release-delete\"")
+
+        val posted = restTemplate.exchange("$page/delete", HttpMethod.POST, HttpEntity<Void>(headers(admin)), String::class.java)
+        assertThat(posted.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(withMediator { ListCatalogReleaseSummaries(testCatalog(tenant.id, CatalogKey.of("hist-delete-perm"))).query().map { it.version } }).containsExactly("1.0.0")
+    }
 
     private fun release(tenantKey: String, catalogKey: String, version: String): String = restTemplate
         .getForEntity("/tenants/$tenantKey/catalogs/$catalogKey/releases/$version", String::class.java)

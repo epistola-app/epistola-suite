@@ -23,6 +23,7 @@ import app.epistola.suite.htmx.redirect
 import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.security.PermissionDeniedException
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
@@ -79,6 +80,8 @@ class CatalogUpgradeHandler {
         model["tenantId"] = tenantId.key
         model["catalogId"] = catalogKey.value
         model["error"] = error
+        // The catalog is here, so installing another release of it is releasing (EPIS-2026-011).
+        model["receiptRefusal"] = ReleaseReceiptText.refusal(catalog)
         try {
             model["available"] = ListAvailableCatalogReleases(catalog).query()
         } catch (e: Exception) {
@@ -126,6 +129,10 @@ class CatalogUpgradeHandler {
             }
         } catch (e: CatalogUpgradeConflictException) {
             upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade.installing-blocked-resources"), refused = true)
+        } catch (e: PermissionDeniedException) {
+            // A release refused for want of the publisher role: the dialog itself says so, as it
+            // knows who is asking. Any other refusal is said as it is.
+            upgradeDialog(request, catalog, if (ReleaseReceiptText.of(e) != null) null else e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.error.permission-denied"), refused = true)
         } catch (e: Exception) {
             log.warn("Failed to install a release of catalog reason=\"{}\"", e.message, e)
             upgradeDialog(request, catalog, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.catalog-upgrade.failed-install-release"), refused = true)

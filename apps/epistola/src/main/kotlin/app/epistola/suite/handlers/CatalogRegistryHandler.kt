@@ -7,6 +7,7 @@ package app.epistola.suite.handlers
 import app.epistola.suite.catalog.commands.CatalogImportConflictException
 import app.epistola.suite.catalog.commands.CatalogImportDependenciesMissingException
 import app.epistola.suite.catalog.commands.CatalogImportValidationException
+import app.epistola.suite.catalog.commands.ReleaseReceipt
 import app.epistola.suite.catalog.commands.ReleaseRenderingDefaultsTooNewException
 import app.epistola.suite.catalog.migrations.CatalogSchemaException
 import app.epistola.suite.catalog.namespaces.CatalogNamespaceHolding
@@ -18,6 +19,9 @@ import app.epistola.suite.catalog.registry.ReleaseRegistryException
 import app.epistola.suite.catalog.registry.ReleaseRegistryList
 import app.epistola.suite.catalog.releases.CatalogReleaseNotFoundException
 import app.epistola.suite.catalog.sources.CatalogSourceUnavailableException
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
@@ -29,6 +33,7 @@ import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
+import app.epistola.suite.security.PermissionDeniedException
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.requirePermission
 import app.epistola.suite.validation.ValidationException
@@ -44,8 +49,9 @@ import org.springframework.web.servlet.function.ServerResponse
  * Offered only when the tenant has a release registry.
  *
  * Getting a release takes [Permission.CATALOG_MANAGE], what [InstallReleaseRegistryRelease] and the
- * archive import it dispatches require: receiving a release writes no draft. Publishing takes
- * [Permission.CATALOG_PUBLISH].
+ * archive import it dispatches require: receiving a release writes no draft. A release of a catalog
+ * the tenant has already takes [Permission.CATALOG_RELEASE] as well ([ReleaseReceipt]). Publishing
+ * takes [Permission.CATALOG_PUBLISH].
  */
 @Component
 class CatalogRegistryHandler {
@@ -159,7 +165,15 @@ class CatalogRegistryHandler {
         val base = mapOf("tenantId" to tenantKey, "asked" to true)
         if (namespace.isEmpty() || catalogKey.isEmpty()) return base + ("releasesError" to UiText("ep.app.catalog-registry.enter-catalogs-namespace"))
         return try {
-            base + ("found" to ListReleaseRegistryReleases(tenantKey, registry, namespace, catalogKey).query())
+            val found = ListReleaseRegistryReleases(tenantKey, registry, namespace, catalogKey).query()
+            // A release of a catalog the tenant has already is releasing (EPIS-2026-011): the form goes,
+            // and the dialog says why. A conflicting catalog is said by the listing itself.
+            val receiptRefusal = if (found.installable) {
+                runCatching { CatalogKey.of(found.catalogKey) }.getOrNull()?.let { ReleaseReceiptText.refusal(CatalogId(found.namespace, it, TenantId(tenantKey))) }
+            } else {
+                null
+            }
+            base + mapOf("found" to found, "receiptRefusal" to receiptRefusal, "canGet" to (found.installable && receiptRefusal == null))
         } catch (e: Exception) {
             base + ("releasesError" to refusal(e, UiText("ep.app.catalog-registry.could-not-asked")))
         }
@@ -185,6 +199,8 @@ class CatalogRegistryHandler {
         is ReleaseRenderingDefaultsTooNewException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 
         is CatalogReleaseNotFoundException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
+
+        is PermissionDeniedException -> ReleaseReceiptText.of(e) ?: e.message?.let { UiText.verbatim(it) } ?: unexpected
 
         is IllegalArgumentException -> e.message?.let { UiText.verbatim(it) } ?: unexpected
 

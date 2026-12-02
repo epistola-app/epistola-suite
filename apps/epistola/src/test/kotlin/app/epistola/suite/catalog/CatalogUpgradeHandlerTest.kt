@@ -17,6 +17,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.BundledCatalogFingerprints
+import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
@@ -134,6 +135,50 @@ class CatalogUpgradeHandlerTest : BaseIntegrationTest() {
             assertThat(release).contains("Install").contains("Against v1.0.0")
             // Named, not merely counted, for each of the three kinds.
             assertThat(release).contains("Letter added").contains("Letter removed").contains("House modified")
+        }
+    }
+
+    /**
+     * Installing another release of a catalog the tenant has is releasing (EPIS-2026-011): an
+     * administrator and author without the publisher role is shown the releases and told why there
+     * is no Install button, and a forged install is refused with that sentence, not an exception.
+     */
+    @Test
+    fun `without the publisher role the releases are listed with no Install, and installing one is refused in words`(@TempDir tmp: Path) = fixture {
+        lateinit var testTenant: Tenant
+        given {
+            writeDiffCatalog(tmp, version = "1.0.0", templateSlug = "old-letter", themeSize = "11pt")
+            testTenant = tenant("Upgrade Without Publisher")
+            withMediator {
+                RegisterCatalog(tenantKey = testTenant.id, sourceUrl = tmp.resolve("catalog.json").toUri().toString(), authType = AuthType.NONE).execute()
+                InstallFromCatalog(catalog = testCatalog(testTenant.id, CatalogKey.of("diff-test"))).execute()
+            }
+            writeDiffCatalog(tmp, version = "1.1.0", templateSlug = "new-letter", themeSize = "12pt")
+        }
+        val roles = "CONTENT_VIEWER,CONTENT_AUTHOR,TENANT_ADMINISTRATOR"
+
+        whenever {
+            val preview = restTemplate.exchange(
+                "/tenants/${testTenant.id}/catalogs/diff-test/upgrade-preview",
+                org.springframework.http.HttpMethod.GET,
+                HttpEntity<Void>(htmxGet().apply { set(TEST_TENANT_ROLES_HEADER, roles) }),
+                String::class.java,
+            )
+            val install = restTemplate.postForEntity(
+                "/tenants/${testTenant.id}/catalogs/diff-test/upgrade",
+                HttpEntity(LinkedMultiValueMap<String, String>().apply { add("releaseVersion", "1.1.0") }, htmxForm().apply { set(TEST_TENANT_ROLES_HEADER, roles) }),
+                String::class.java,
+            )
+            preview to install
+        }
+
+        then {
+            val (preview, install) = result<Pair<org.springframework.http.ResponseEntity<String>, org.springframework.http.ResponseEntity<String>>>()
+            assertThat(preview.body).contains("data-version=\"1.1.0\"", "data-testid=\"catalog-available-publisher-needed\"", "needs the publisher role")
+                .doesNotContain("data-testid=\"catalog-available-install\"")
+            assertThat(install.body).contains("needs the publisher role").doesNotContain("does not have permission")
+            assertThat(withMediator { app.epistola.suite.catalog.queries.ListCatalogReleaseSummaries(testCatalog(testTenant.id, CatalogKey.of("diff-test"))).query().map { it.version } })
+                .containsExactly("1.0.0")
         }
     }
 

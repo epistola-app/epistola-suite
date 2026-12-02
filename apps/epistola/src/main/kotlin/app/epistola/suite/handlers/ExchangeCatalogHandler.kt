@@ -7,6 +7,7 @@ package app.epistola.suite.handlers
 import app.epistola.suite.catalog.CatalogKey
 import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.queries.GetCatalog
+import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.exchange.ExchangeSourceUri
 import app.epistola.suite.exchange.GetExchangeCatalogDetail
@@ -21,6 +22,7 @@ import app.epistola.suite.htmx.tenantId
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
+import app.epistola.suite.security.PermissionDeniedException
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.requirePermission
 import app.epistola.suite.validation.ValidationException
@@ -103,6 +105,11 @@ class ExchangeCatalogHandler {
                 "existing" to GetCatalog(app.epistola.suite.common.ids.CatalogId(namespace, CatalogKey.of(catalogKey), app.epistola.suite.common.ids.TenantId(tenantKey))).query()
                     ?.takeIf { it.sourceUrl != ExchangeSourceUri.of(namespace, catalogKey) },
                 "canInstall" to canInstall(tenantKey),
+                // Installed already from these coordinates: another release of it is releasing
+                // (EPIS-2026-011). Found by its source, as a received catalog keeps its publisher's namespace.
+                "receiptRefusal" to ListCatalogs(tenantKey).query()
+                    .firstOrNull { it.sourceUrl == ExchangeSourceUri.of(namespace, catalogKey) }
+                    ?.let { ReleaseReceiptText.refusal(it.catalogId) },
             ),
         )
     }
@@ -138,6 +145,9 @@ class ExchangeCatalogHandler {
             }
         } catch (e: ValidationException) {
             installError(request, UiText.error(e))
+        } catch (e: PermissionDeniedException) {
+            log.info("Install refused namespace={} catalog={} permission={}", namespace, catalogKey, e.permission)
+            installError(request, ReleaseReceiptText.of(e) ?: e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.error.permission-denied"))
         } catch (e: IllegalArgumentException) {
             // The import refuses this way for things the reader can act on — an unmet cross-catalog
             // dependency above all. Its own branch so a refusal is not logged as a failure: a stack
@@ -180,6 +190,8 @@ class ExchangeCatalogHandler {
                 "highestRelease" to catalog?.latestReleaseVersion,
                 "detail" to detail,
                 "canInstall" to canInstall(tenantKey),
+                // The catalog is here, so updating it is releasing (EPIS-2026-011).
+                "receiptRefusal" to ReleaseReceiptText.refusal(catalogId),
             ),
         )
     }
@@ -210,6 +222,9 @@ class ExchangeCatalogHandler {
             }
         } catch (e: ValidationException) {
             installError(request, UiText.error(e))
+        } catch (e: PermissionDeniedException) {
+            log.info("Upgrade refused catalog={} permission={}", catalogKey, e.permission)
+            installError(request, ReleaseReceiptText.of(e) ?: e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.error.permission-denied"))
         } catch (e: IllegalArgumentException) {
             log.info("Upgrade refused catalog={} reason=\"{}\"", catalogKey, e.message)
             installError(request, e.message?.let { UiText.verbatim(it) } ?: UiText("ep.app.exchange-catalog.epistola-refused-release"))

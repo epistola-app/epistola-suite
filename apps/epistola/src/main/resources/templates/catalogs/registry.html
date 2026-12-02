@@ -82,7 +82,10 @@
             <p th:if="${found.conflict == null and !found.releases.isEmpty() and !found.installable}" data-testid="registry-all-present" th:text="#{ep.app.catalogs.tenant-release-registry}">
                 This tenant has every release the registry holds already.
             </p>
-            <form th:if="${found.installable}" id="registry-install-form"
+            <!--/* A release of a catalog the tenant has already is releasing (EPIS-2026-011). */-->
+            <p th:if="${receiptRefusal != null}" class="alert alert-info" data-testid="registry-publisher-needed"
+               th:text="${#text.of(receiptRefusal)}">Needs the publisher role.</p>
+            <form th:if="${canGet}" id="registry-install-form"
                   th:hx-post="@{/tenants/{tenantId}/catalogs/registry/install(tenantId=${tenantId})}"
                   hx-swap="none">
                 <div th:replace="~{epistola-web/form-error :: form-error(id='registry-install-error')}"></div>

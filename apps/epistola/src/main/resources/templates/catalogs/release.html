@@ -31,7 +31,7 @@
         <!--/* What a published version is for: where it is live, and what can still be done with it.
                It never changes, so changing it means a draft that starts from it. */-->
         <div class="ep-panel detail-section" data-testid="release-status"
-             th:with="bar=${draftBar}, canManage=${auth.has('CATALOG_MANAGE')}, version=${release.version}">
+             th:with="bar=${draftBar}, canRelease=${auth.has('CATALOG_RELEASE')}, version=${release.version}">
             <div class="detail-section-body">
                 <p style="margin-top: 0;" data-testid="release-live">
                     <th:block th:if="${liveIn.isEmpty()}" th:text="#{ep.app.catalog-releases.not-deployed-anywhere}">Not deployed anywhere.</th:block>
@@ -58,8 +58,9 @@
                           th:class="|badge ${releaseView.exchangeStatus.badgeClass}|" data-testid="release-exchange-status"
                           th:text="#{ep.app.catalog-releases.exchange-status(${#labels.of(releaseView.exchangeStatus)})}">Epistola Exchange: Accepted</span>
 
-                    <!--/* The stronger of the two: the version leaves the list altogether. */-->
-                    <form th:if="${canManage}" method="post" style="display: inline;"
+                    <!--/* The stronger of the two: the version leaves the list altogether. Deleting a
+                           version frees its number for other content, so it is the publisher's. */-->
+                    <form th:if="${canRelease}" method="post" style="display: inline;"
                           th:action="@{/tenants/{tenantId}/catalogs/{catalogId}/releases/{version}/delete(tenantId=${tenantId},catalogId=${catalogId},version=${version})}">
                         <button type="button" class="ep-btn ep-btn-ghost ep-btn-destructive ep-btn-sm" data-testid="release-delete"
                                 data-confirm-submit

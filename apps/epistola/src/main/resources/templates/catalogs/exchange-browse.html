@@ -138,11 +138,14 @@
                         changed at all.
                     </p>
                 </div>
+                <!--/* Installed already: another release of it is releasing (EPIS-2026-011). */-->
+                <p th:if="${canInstall and existing == null and receiptRefusal != null and !detail.installable.isEmpty()}" class="alert alert-info"
+                   data-testid="exchange-install-publisher-needed" th:text="${#text.of(receiptRefusal)}">Needs the publisher role.</p>
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary"
-                        th:disabled="${existing != null or detail.installable.isEmpty() or !canInstall}"
+                        th:disabled="${existing != null or detail.installable.isEmpty() or !canInstall or receiptRefusal != null}"
                         data-testid="exchange-install-submit" th:text="#{ep.app.catalogs.install}">Install</button>
             </div>
         </form>
@@ -184,11 +187,14 @@
                 <div th:if="${detail.installable.isEmpty()}" class="alert alert-error" th:text="#{ep.app.catalogs.epistola-exchange-currently}">
                     Epistola Exchange currently offers no installable release of this catalog.
                 </div>
+                <!--/* Updating a catalog the tenant has is releasing (EPIS-2026-011). */-->
+                <p th:if="${canInstall and receiptRefusal != null and !detail.installable.isEmpty()}" class="alert alert-info"
+                   data-testid="exchange-upgrade-publisher-needed" th:text="${#text.of(receiptRefusal)}">Needs the publisher role.</p>
             </div>
             <div class="ep-dialog-footer">
                 <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog th:text="#{ep.common.cancel}">Cancel</button>
                 <button type="submit" class="ep-btn ep-btn-primary"
-                        th:disabled="${detail.installable.isEmpty() or !canInstall}"
+                        th:disabled="${detail.installable.isEmpty() or !canInstall or receiptRefusal != null}"
                         data-testid="exchange-upgrade-submit" th:text="#{ep.app.catalogs.update}">Update</button>
             </div>
         </form>
