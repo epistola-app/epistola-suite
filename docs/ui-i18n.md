@@ -116,7 +116,7 @@ element.
 - Timestamps keep their ISO form (`yyyy-MM-dd HH:mm`), which reads the same in both languages; where a
   pattern spells a month (`d MMM yyyy`), the month name follows the language.
 - The time zone a time is shown in is not a language matter. Today it is UTC on most pages and the
-  browser's on the logs and audit pages; ADR 0058
+  browser's on the logs and audit pages; [ADR 0058](adr/0058-times-on-screen-in-the-browsers-time-zone.md)
   (proposed) chooses the browser's everywhere.
 
 ## Checking it
