@@ -34,6 +34,8 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository
+import org.springframework.security.web.firewall.HttpFirewall
+import org.springframework.security.web.firewall.StrictHttpFirewall
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
 import tools.jackson.databind.ObjectMapper
@@ -111,6 +113,18 @@ class SecurityConfig(
             .authorizeHttpRequests { it.anyRequest().permitAll() }
             .csrf { it.disable() }
         return http.build()
+    }
+
+    /**
+     * Spring Security's firewall with its defaults, plus the `QUERY` method. The defaults refuse any
+     * method but `DELETE`, `GET`, `HEAD`, `OPTIONS`, `PATCH`, `POST` and `PUT` with a 400 before any
+     * routing, so a client sending `QUERY` (a safe method HTTP defines for queries with a body) got a
+     * refusal rather than the 405 it gets for a method a route does not take. A method HTTP does not
+     * define is still refused.
+     */
+    @Bean
+    fun httpFirewall(): HttpFirewall = StrictHttpFirewall().apply {
+        setAllowedHttpMethods(listOf("DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT", "QUERY"))
     }
 
     /**
