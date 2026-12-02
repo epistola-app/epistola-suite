@@ -160,11 +160,36 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     private val incomplete = InteractiveGeneration(trigger = InteractiveTrigger.INCOMPLETE)
 
     @Test
-    fun `without the feature the request is accepted as before and nothing is echoed`() = withReleasedTemplate(featureOn = false) { setup ->
-        val request = execute(setup.generate("{}", incomplete))
+    fun `without the feature, incomplete with complete data renders from the caller's data and nothing is echoed`() = withReleasedTemplate(featureOn = false) { setup ->
+        val request = execute(setup.generate(complete, incomplete))
 
         assertThat(request.status).isEqualTo(RequestStatus.PENDING)
         assertThat(request.interactive).isNull()
+    }
+
+    @Test
+    fun `without the feature, incomplete with missing data is refused, since a person would have to complete it`() = withReleasedTemplate(featureOn = false) { setup ->
+        val error = assertThrows<ValidationException> { execute(setup.generate("""{"customer": {}}""", incomplete)) }
+
+        assertThat(error.field).isEqualTo("interactive.trigger")
+        assertThat(error.code).isEqualTo(ValidationCode.INTERACTIVE_GENERATION_UNAVAILABLE)
+        assertThat(storedRequests(setup)).`as`("refused before anything is stored").isZero()
+    }
+
+    @Test
+    fun `always without the feature is refused, since the caller asked that a person complete the data`() = withReleasedTemplate(featureOn = false) { setup ->
+        val error = assertThrows<ValidationException> {
+            execute(setup.generate(complete, InteractiveGeneration(trigger = InteractiveTrigger.ALWAYS)))
+        }
+
+        assertThat(error.field).isEqualTo("interactive.trigger")
+        assertThat(error.code).isEqualTo(ValidationCode.INTERACTIVE_GENERATION_UNAVAILABLE)
+        // Refused before anything is stored: the caller gets no job to render the unchecked data.
+        assertThat(storedRequests(setup)).isZero()
+    }
+
+    private fun storedRequests(setup: DocumentSetup): Int = jdbi.withHandle<Int, Exception> { handle ->
+        handle.createQuery("SELECT count(*) FROM document_generation_requests WHERE tenant_key = :t").bind("t", setup.tenant.id.value).mapTo(Int::class.java).one()
     }
 
     @Test
