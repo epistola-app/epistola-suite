@@ -322,14 +322,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: s4-j4, slots: 4, junit: 4 } # today
-          - { id: s3-j4, slots: 3, junit: 4 }
-          - { id: s2-j4, slots: 2, junit: 4 }
-          - { id: s1-j4, slots: 1, junit: 4 }
-          - { id: s4-j2, slots: 4, junit: 2 }
-          - { id: s2-j2, slots: 2, junit: 2 }
-          - { id: s4-j4-b, slots: 4, junit: 4 } # today again: how far two runners differ
-          - { id: s2-j4-b, slots: 2, junit: 4 }
+          # Second round: the whole suite on one runner (today, and with 2 class threads), against
+          # the suite split over three runners.
+          - { id: s4-j4, slots: 4, junit: 4, tasks: "test" }
+          - { id: s4-j4-b, slots: 4, junit: 4, tasks: "test" }
+          - { id: s4-j2, slots: 4, junit: 2, tasks: "test" }
+          - { id: s4-j2-b, slots: 4, junit: 2, tasks: "test" }
+          - { id: shard-apps, slots: 4, junit: 4, tasks: ":apps:epistola:test" }
+          - { id: shard-core, slots: 4, junit: 4, tasks: ":modules:epistola-core:test" }
+          - { id: shard-rest-s4, slots: 4, junit: 4, tasks: "test -x :apps:epistola:test -x :modules:epistola-core:test" }
+          - { id: shard-rest-s2, slots: 2, junit: 4, tasks: "test -x :apps:epistola:test -x :modules:epistola-core:test" }
     permissions:
       contents: read
     steps:
@@ -384,7 +386,7 @@ jobs:
           nproc; free -m
           # r = runnable threads, si/so = swap, us/sy/id/wa/st = CPU split; one line per 5 s.
           vmstat -t 5 > vmstat.log &
-          gradle test $COVERAGE_TASK -PtestJvmSlots=${{ matrix.slots }} -PtestParallelism=${{ matrix.junit }}
+          gradle ${{ matrix.tasks }} $COVERAGE_TASK -PtestJvmSlots=${{ matrix.slots }} -PtestParallelism=${{ matrix.junit }}
 
       - name: Upload vmstat
         if: always()
