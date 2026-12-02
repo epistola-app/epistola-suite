@@ -75,6 +75,30 @@ normalization {
     }
 }
 
+// Downloads what running needs and compiling does not: the JDBC driver, the JUnit engines, Netty and
+// the like sit on the runtime classpaths only. CI's compile job is the one job that saves the Gradle
+// dependency cache, and it resolved compile classpaths alone, so every test job fetched those modules
+// from Maven Central again on every run, and failed when Central answered 429. The compile job runs
+// this task so the saved cache holds them. Only external modules are resolved: a project dependency
+// would make this task build that project's jar.
+tasks.register("resolveRuntimeDependencies") {
+    description = "Resolves the external modules of the runtime classpaths, so a dependency cache saved afterwards holds them"
+    group = "build setup"
+    val externalModules =
+        listOf("runtimeClasspath", "testRuntimeClasspath").map { name ->
+            configurations.named(name).map { configuration ->
+                configuration.incoming.artifactView {
+                    componentFilter { it is ModuleComponentIdentifier }
+                }.files
+            }
+        }
+    inputs.files(externalModules)
+    doLast {
+        val count = externalModules.sumOf { it.get().files.size }
+        logger.lifecycle("Resolved {} runtime artifacts", count)
+    }
+}
+
 /**
  * Caps how many test JVMs run at once across the whole build. Compilation and
  * ktlint stay fully parallel; only tasks holding a slot queue. A Spring +
