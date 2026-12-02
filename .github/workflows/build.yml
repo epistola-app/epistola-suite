@@ -92,6 +92,9 @@ jobs:
       # away — so CLAUDE.md claimed an enforcement that did not exist. Both are
       # cheap (ktlint over the whole repo is seconds) and fail fast on style or a
       # half-finished contract bump.
+      # resolveRuntimeDependencies downloads the runtime-only modules (JDBC driver, JUnit engines)
+      # that compiling never asks for. This job is the only one that saves the Gradle dependency
+      # cache, so without it every test job fetched them from Maven Central on every run.
       - name: Check migrations, changelog, style, contract alignment and compile
         env:
           # Waives the "a change to shipped code needs a changelog fragment" requirement.
@@ -101,7 +104,7 @@ jobs:
           # line on a maintenance branch: release/1.x then fails on 2.0's migrations, and a v1.x tag
           # publishes no image. Those commits are already merged, so compare them with themselves.
           MIGRATION_VERSION_BASE_REF: ${{ github.event_name != 'pull_request' && 'HEAD' || '' }}
-        run: gradle checkMigrationVersions checkChangelogFragments checkBundledCatalogVersions ktlintCheck checkContractVersionAlignment testClasses
+        run: gradle checkMigrationVersions checkChangelogFragments checkBundledCatalogVersions ktlintCheck checkContractVersionAlignment testClasses resolveRuntimeDependencies
 
       # setup-gradle does NOT share the local build cache across jobs, so we
       # ship it explicitly. It is content-addressed (location-independent), so
