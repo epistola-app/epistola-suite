@@ -27,6 +27,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.TestPropertySource
 import tools.jackson.databind.ObjectMapper
 import java.time.Duration
 
@@ -34,7 +35,13 @@ import java.time.Duration
  * A preview renders with the request's data, and anyone who may view the template may ask for
  * one. A template that loops over that data must not let a large array hold the node: the render
  * stops at its budget (EPIS-2026-009). Unbounded, 60,000 items take minutes.
+ *
+ * The element cap is lowered here, so the loop stops after about a thousand items however busy the
+ * machine is. At the default cap, 20,000 elements took over a minute to lay out on a busy CI
+ * runner, and integration tests render with deadlines too long to stop it (#1490). The deadline
+ * itself is covered by RenderBudgetTest.
  */
+@TestPropertySource(properties = ["epistola.generation.render-limits.max-elements=2000"])
 class PreviewRenderBudgetIT : IntegrationTestBase() {
 
     @Autowired
