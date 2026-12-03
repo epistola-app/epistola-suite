@@ -327,26 +327,30 @@ export class EpistolaTextEditor extends LitElement {
     return {
       isAlive: () => this._pmView !== null && this._pmView.dom.isConnected,
       undoDepth: () => (this._pmView ? undoDepth(this._pmView.state) : 0),
-      undo: () => {
-        if (!this._pmView) return false;
-        this._isEngineOp = true;
-        try {
-          return undo(this._pmView.state, this._pmView.dispatch);
-        } finally {
-          this._isEngineOp = false;
-        }
-      },
-      redo: () => {
-        if (!this._pmView) return false;
-        this._isEngineOp = true;
-        try {
-          return redo(this._pmView.state, this._pmView.dispatch);
-        } finally {
-          this._isEngineOp = false;
-        }
-      },
+      undo: () => this._runEngineHistoryOp(undo),
+      redo: () => this._runEngineHistoryOp(redo),
       getContent: () => (this._pmView ? this._pmView.state.doc.toJSON() : null),
     };
+  }
+
+  /**
+   * Step ProseMirror's history for the engine. The engine syncs the result itself (TextChange), so
+   * a sync still pending from typing is dropped first: it holds the document from before this step,
+   * and firing afterwards it wrote that back, leaving the engine (and what is saved) with text the
+   * editor no longer shows (#1508).
+   */
+  private _runEngineHistoryOp(op: typeof undo): boolean {
+    const view = this._pmView;
+    if (!view) return false;
+    this._cancelDebounce();
+    this._hasPendingEdits = false;
+    this._isEngineOp = true;
+    try {
+      return op(view.state, view.dispatch);
+    } finally {
+      this._isEngineOp = false;
+      this._lastContentJson = JSON.stringify(view.state.doc.toJSON());
+    }
   }
 
   private _destroyProseMirror(): void {

@@ -325,6 +325,22 @@ const EDITOR_SHORTCUT_KEYBINDINGS: readonly KeybindingDefinition<EditorShortcutR
     preventDefault: true,
     display: '{cmd} + Shift + Z / {cmd} + Y',
   },
+  // While typing in a text block, undo and redo go to the same engine history: it steps back
+  // through the text's own edits first (TextChange), then through block-level changes.
+  {
+    commandId: C.undo,
+    context: 'text',
+    keys: ['mod+z'],
+    preventDefault: true,
+    display: '{cmd} + Z',
+  },
+  {
+    commandId: C.redo,
+    context: 'text',
+    keys: ['mod+shift+z', 'mod+y'],
+    preventDefault: true,
+    display: '{cmd} + Shift + Z / {cmd} + Y',
+  },
   {
     commandId: C.deleteSelectedBlock,
     context: 'editor',
