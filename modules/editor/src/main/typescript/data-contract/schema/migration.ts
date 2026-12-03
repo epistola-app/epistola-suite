@@ -459,6 +459,41 @@ export function stripOrphanedKeys(data: JsonObject, schema: JsonSchema): JsonObj
 }
 
 /**
+ * Remove a key from example data at the given path context: the values of a field removed from the
+ * schema. pathSegments identifies the parent objects from root to the object holding the key; for
+ * array parents the key is removed from every item. Returns a new object; does not mutate the input.
+ */
+export function removeExampleKey(
+  data: JsonObject,
+  pathSegments: string[],
+  name: string,
+): JsonObject {
+  const newData = structuredClone(data);
+  removeKeyRecursive(newData, pathSegments, 0, name);
+  return newData;
+}
+
+function removeKeyRecursive(
+  current: unknown,
+  pathSegments: string[],
+  depth: number,
+  name: string,
+): void {
+  if (current === null || typeof current !== 'object') return;
+  if (Array.isArray(current)) {
+    for (const item of current) removeKeyRecursive(item, pathSegments, depth, name);
+    return;
+  }
+  const obj = current as Record<string, unknown>;
+  if (depth >= pathSegments.length) {
+    delete obj[name];
+    return;
+  }
+  const segment = pathSegments[depth];
+  if (segment in obj) removeKeyRecursive(obj[segment], pathSegments, depth + 1, name);
+}
+
+/**
  * Rename a key in example data at the given path context.
  * pathSegments identifies the parent objects from root to the object containing the key.
  * For array parents, applies the rename to all items.
