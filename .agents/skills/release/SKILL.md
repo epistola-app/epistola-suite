@@ -109,16 +109,18 @@ that's the guard against releasing a snapshot.)
 
 ### 4. Re-open the next -SNAPSHOT
 
-In a follow-up PR, set `gradle.properties` `version=` to the next dev version
-(default `X.Y.(Z+1)-SNAPSHOT`; raise to minor/major when the next cycle's first
-`feat`/breaking change lands). Merge.
+In a follow-up PR, set `gradle.properties` `version=` to the next dev version (default `X.Y.(Z+1)-SNAPSHOT`;
+raise to minor/major when the next cycle's first `feat`/breaking change lands). Merge.
 
-### 5. Verify
+### 5. Verify, and ask for a training check
 
 ```bash
 gh run list --workflow=build.yml --limit 1
 gh release view vX.Y.Z
 ```
+
+Then file an issue on the website (Forgejo, not GitHub) to check its trainings and exercises
+against the release, a pre-release too: [references/training-check.md](references/training-check.md).
 
 ### 6. Announce on the community forum
 
