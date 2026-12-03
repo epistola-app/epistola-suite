@@ -7,6 +7,18 @@
 /* ── Rich Text Variable block canvas styles ──────────────────────────── */
 
 @layer components {
+  .rich-text-variable-canvas.pm-list-markers-inside .rich-text-variable-rendered {
+    ul,
+    ol {
+      padding-left: 0;
+      list-style-position: inside;
+    }
+
+    li > p:first-child {
+      display: inline;
+    }
+  }
+
   .rich-text-variable-canvas {
     overflow-wrap: break-word;
     word-break: break-word;
@@ -31,9 +43,10 @@
       word-break: break-word;
     }
 
+    /* As in a text block (prosemirror.css): where the PDF puts a list (#1509). */
     ul,
     ol {
-      padding-left: 1.5em;
+      padding-left: 44pt;
       margin: 0.3em 0;
     }
 

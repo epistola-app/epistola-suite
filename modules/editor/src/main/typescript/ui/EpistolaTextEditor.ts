@@ -45,6 +45,7 @@ import { type DocumentIndexes, isAncestor } from '../engine/indexes.js';
 import { rewriteExpressionsInContent } from '../engine/alias-rewrite.js';
 import { DEFAULT_LOCALE } from '../engine/locale.js';
 import { collapseEditorSelection } from '../prosemirror/selection.js';
+import { LIST_MARKERS_INSIDE_CLASS, listMarkersInside } from './list-markers.js';
 
 const DEBOUNCE_MS = 300;
 
@@ -505,7 +506,13 @@ export class EpistolaTextEditor extends LitElement {
   // ---------------------------------------------------------------------------
 
   override render() {
-    return html` <div class="prosemirror-container" style=${styleMap(this.resolvedStyles)}></div> `;
+    const markersInside = listMarkersInside(this.resolvedStyles['text-align']);
+    return html`
+      <div
+        class="prosemirror-container ${markersInside ? LIST_MARKERS_INSIDE_CLASS : ''}"
+        style=${styleMap(this.resolvedStyles)}
+      ></div>
+    `;
   }
 }
 

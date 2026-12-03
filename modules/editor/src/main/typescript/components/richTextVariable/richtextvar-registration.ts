@@ -4,8 +4,10 @@
 
 import { html } from 'lit';
 import type { ComponentDefinition } from '../../engine/registry.js';
+import type { EditorEngine } from '../../engine/EditorEngine.js';
 import { richTextVariablePathDisabled } from '../../data-contract/binding-compatibility.js';
 import './EpistolaRichTextVariablePreview.js';
+import { LIST_MARKERS_INSIDE_CLASS, listMarkersInside } from '../../ui/list-markers.js';
 
 /**
  * `richTextVariable` block component — renders the rich-text doc bound at the
@@ -41,8 +43,11 @@ export function createRichTextVariableDefinition(): ComponentDefinition {
     defaultProps: { binding: '' },
     renderCanvas: ({ node, engine: eng }) => {
       const binding = (node.props?.binding as string | undefined) ?? '';
+      const markersInside = listMarkersInside(
+        (eng as EditorEngine).getResolvedNodeStyles(node.id).textAlign,
+      );
       return html`
-        <div class="rich-text-variable-canvas">
+        <div class="rich-text-variable-canvas ${markersInside ? LIST_MARKERS_INSIDE_CLASS : ''}">
           <epistola-rich-text-variable-preview
             .engine=${eng}
             .nodeId=${node.id}
