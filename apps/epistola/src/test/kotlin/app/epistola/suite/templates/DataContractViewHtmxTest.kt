@@ -1,0 +1,80 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.templates
+
+import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TenantId
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.testing.TestHttpClient
+import app.epistola.suite.testing.default
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
+
+/**
+ * The read-only data contract shows each field with the type the contract editor gives it, a date
+ * as "Date" rather than "string", and indents a nested field's name rather than widening its
+ * background (#1517).
+ */
+class DataContractViewHtmxTest : BaseIntegrationTest() {
+
+    @Autowired
+    private lateinit var restTemplate: TestHttpClient
+
+    private val schema = JsonMapper.builder().build().readTree(
+        """
+        {
+          "type": "object",
+          "properties": {
+            "born": { "type": "string", "format": "date" },
+            "address": { "type": "object", "properties": { "city": { "type": "string" } } },
+            "tags": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+        """,
+    ) as ObjectNode
+
+    @Test
+    fun `fields show the editor's type names and nested names are indented`() = fixture {
+        lateinit var url: String
+        given {
+            val tenant = tenant("Contract View")
+            val template = template(tenant, "Letter")
+            withMediator {
+                UpdateDataContract(
+                    templateId = TemplateId(template.id, CatalogId.default(TenantId(tenant.id))),
+                    dataModel = schema,
+                    dataExamples = listOf(DataExample(id = "example-1", name = "Example", data = JsonNodeFactory.instance.objectNode().put("born", "1990-01-01"))),
+                    catalogVersion = null,
+                ).execute()
+            }
+            url = "/tenants/${tenant.id.value}/catalogs/default/templates/${template.id.value}/data-contract"
+        }
+        whenever {
+            restTemplate.getForEntity(url, String::class.java).body!!
+        }
+        then {
+            val page = result<String>()
+            assertThat(typeOf(page, "born")).isEqualTo("Date")
+            assertThat(typeOf(page, "city")).isEqualTo("Text")
+            assertThat(typeOf(page, "tags")).isEqualTo("List of Text")
+            assertThat(nameStyle(page, "city")).isEqualTo("margin-left: 20px")
+            assertThat(nameStyle(page, "born")).isEqualTo("margin-left: 0px")
+        }
+    }
+
+    /** The type badge in the row whose name is [name]. */
+    private fun typeOf(page: String, name: String): String = page.substringAfter(">$name</code>").substringAfter("badge-outline").substringAfter(">").substringBefore("<").trim()
+
+    /** The style on the `<code>` holding [name]. */
+    private fun nameStyle(page: String, name: String): String = page.substringBefore(">$name</code>").substringAfterLast("<code").substringAfter("style=\"").substringBefore("\"")
+}
