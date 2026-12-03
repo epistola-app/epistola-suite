@@ -8,12 +8,9 @@
  * when the condition does not hold. Undo removes that slot again.
  */
 
-import { html, nothing } from 'lit';
 import { nanoid } from 'nanoid';
 import type { Node, NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 import type { CommandResult } from '../../engine/commands.js';
-import type { EditorEngine } from '../../engine/EditorEngine.js';
-import type { SlotRenderOptions } from '../../engine/registry.js';
 
 export interface AddConditionalElse {
   type: 'AddConditionalElse';
@@ -83,67 +80,4 @@ export function applyConditionalCommand(
     inverse: { type: 'AddConditionalElse', nodeId: node.id, _slotId: slotId },
     structureChanged: true,
   };
-}
-
-/** Inspector section: offers "Add else branch" when the conditional has none. */
-export function renderConditionalInspector(node: Node, engine: EditorEngine): unknown {
-  if (elseSlotOf(engine.doc, node)) return nothing;
-  return html`
-    <div class="inspector-section">
-      <div class="inspector-section-label">Else</div>
-      <button
-        class="ep-btn ep-btn-outline ep-btn-sm"
-        id=${`conditional-${node.id}-add-else`}
-        @click=${() => engine.dispatch({ type: 'AddConditionalElse', nodeId: node.id })}
-      >
-        Add else branch
-      </button>
-    </div>
-  `;
-}
-
-/** The longest condition a branch label shows in full; a longer one is cut off with "…". */
-const LABEL_CONDITION_MAX = 48;
-
-/**
- * What a conditional's branch is labelled on the canvas: when the body shows ("If <condition>",
- * or "If not <condition>" for an inverse conditional) and "Else" for the else branch.
- */
-export function conditionalSlotLabel(node: Node, slotName: string): string | undefined {
-  if (slotName === 'else') return 'Else';
-  if (slotName !== 'body') return undefined;
-  const condition = node.props?.condition;
-  const raw =
-    typeof condition === 'object' &&
-    condition !== null &&
-    'raw' in condition &&
-    typeof condition.raw === 'string'
-      ? condition.raw.trim()
-      : '';
-  const shown =
-    raw.length > LABEL_CONDITION_MAX ? `${raw.slice(0, LABEL_CONDITION_MAX - 1)}…` : raw;
-  const lead = node.props?.inverse === true ? 'If not' : 'If';
-  return shown ? `${lead} ${shown}` : `${lead} (no condition yet)`;
-}
-
-/**
- * The conditional on the canvas: each branch under its label (`conditionalSlotLabel`), which stays
- * once the branch holds blocks, so the two can still be told apart (#1511).
- */
-export function renderConditionalCanvas(
-  node: Node,
-  doc: TemplateDocument,
-  renderSlot: (slotId: SlotId, options?: SlotRenderOptions) => unknown,
-): unknown {
-  return html`${node.slots.map((slotId) => {
-    const slotName = doc.slots[slotId]?.name ?? '';
-    return html`
-      <div class="canvas-conditional-branch" data-slot-name=${slotName}>
-        <span class="canvas-conditional-label" data-testid="conditional-branch-label"
-          >${conditionalSlotLabel(node, slotName) ?? slotName}</span
-        >
-        ${renderSlot(slotId, { emptyHint: 'Drop blocks here' })}
-      </div>
-    `;
-  })}`;
 }
