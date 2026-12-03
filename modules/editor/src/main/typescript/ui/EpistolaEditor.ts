@@ -89,6 +89,8 @@ interface InsertTarget {
 const INSERT_DIALOG_SHORTCUTS = INSERT_DIALOG_KEYS;
 
 const EDITABLE_TARGET_SELECTOR = 'input, textarea, select, [contenteditable="true"], .ProseMirror';
+/** A canvas text block's editing surface: typed into, with undo and redo routed to the engine. */
+const TEXT_BLOCK_TARGET_SELECTOR = 'epistola-text-editor .ProseMirror';
 
 function isClosestCapableTarget(value: unknown): value is ClosestCapableTarget {
   return (
@@ -394,6 +396,10 @@ export class EpistolaEditor extends LitElement {
     return !!target && !!target.closest(EDITABLE_TARGET_SELECTOR);
   }
 
+  private _isTextBlockTarget(target: ClosestCapableTarget | null): boolean {
+    return !!target && !!target.closest(TEXT_BLOCK_TARGET_SELECTOR);
+  }
+
   private _isCopyPasteEventInsideEditor(target: EventTarget | null): boolean {
     const targetElement = getClosestCapableTarget(target);
     const ownerDocument = this.ownerDocument;
@@ -532,11 +538,17 @@ export class EpistolaEditor extends LitElement {
     }
 
     const inInsertDialog = this._insertDialogOpen;
+    const target = e.target as HTMLElement | null;
+    // Typing in a text block is editing too, but its undo and redo belong to the engine: ProseMirror
+    // binds no undo keys and the browser's own undo is blocked there (EpistolaTextEditor), so with
+    // only 'global' active Ctrl+Z did nothing until the block was left (#1508).
     const activeContexts = inInsertDialog
       ? (['insertDialog'] as const)
-      : this._isShortcutEditingTarget(e.target as HTMLElement | null)
-        ? (['global'] as const)
-        : (['global', 'editor'] as const);
+      : this._isTextBlockTarget(target)
+        ? (['global', 'text'] as const)
+        : this._isShortcutEditingTarget(target)
+          ? (['global'] as const)
+          : (['global', 'editor'] as const);
     const runtimeContext: unknown = inInsertDialog
       ? this._buildInsertDialogShortcutRuntimeContext()
       : this._buildShortcutRuntimeContext();
