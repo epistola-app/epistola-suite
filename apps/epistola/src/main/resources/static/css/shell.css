@@ -104,7 +104,9 @@
     background: var(--ep-white);
     position: sticky;
     top: 0;
-    z-index: var(--ep-z-sticky);
+    /* Above a page's own sticky bars (such as the data contract's status bar), which come later in
+       the page: on one layer they were drawn over the menus hanging from this bar. */
+    z-index: var(--ep-z-shell);
     flex-shrink: 0;
   }
 

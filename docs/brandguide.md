@@ -1786,6 +1786,7 @@ transition: all var(--ep-transition-slow); /* all properties, slow */
 | Base     | 0       | —                 | Normal content flow            |
 | Dropdown | 10      | `--ep-z-dropdown` | Select menus, dropdown panels  |
 | Sticky   | 20      | `--ep-z-sticky`   | Sticky headers, toolbars       |
+| Shell    | 30      | `--ep-z-shell`    | The app bar and its menus      |
 | Overlay  | 40      | `--ep-z-overlay`  | Modal backdrop, drawer overlay |
 | Modal    | 50      | `--ep-z-modal`    | Modal dialog, context menu     |
 | Tooltip  | 60      | `--ep-z-tooltip`  | Tooltips, popovers             |

@@ -224,6 +224,8 @@
   /* ── Z-index scale ──────────────────────────────────────────────────── */
   --ep-z-dropdown: 10;
   --ep-z-sticky: 20;
+  /* The app's own bar, above every page's sticky bars so the menus hanging from it stay on top. */
+  --ep-z-shell: 30;
   --ep-z-overlay: 40;
   --ep-z-modal: 50;
   --ep-z-tooltip: 60;
