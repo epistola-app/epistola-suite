@@ -16,7 +16,9 @@ import app.epistola.suite.testing.default
 import app.epistola.suite.testing.withRequiredDataExample
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
+import com.microsoft.playwright.options.KeyboardModifier
 import org.junit.jupiter.api.Test
+import org.assertj.core.api.Assertions.assertThat as assertThatValue
 
 /**
  * Editing text in a text block works as in any text editor: undo while typing, double and triple
@@ -56,5 +58,38 @@ class EditorTextEditingUiTest : BasePlaywrightTest() {
 
         page.keyboard().press("ControlOrMeta+Shift+z")
         assertThat(text).hasText("Dear customer")
+    }
+
+    /** The selection once the canvas has handled the click: it acted a frame later, so read after two. */
+    private fun settledSelection(): String = page.evaluate(
+        "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(window.getSelection()?.toString() ?? ''))))",
+    ) as String
+
+    /** A click into the text collapsed the selection a frame later, undoing the browser's word and paragraph selection (#1507). */
+    @Test
+    fun `a double click selects a word and a triple click the paragraph`() {
+        val text = editorWithTextBlock("select")
+        page.keyboard().type("Dear valued customer")
+        val paragraph = text.locator("p").first()
+
+        // On the first word, away from the click that focused the text: ProseMirror counts clicks
+        // close together in place and time as one series, which would make this a triple click.
+        paragraph.dblclick(Locator.DblclickOptions().setPosition(4.0, 6.0))
+        assertThatValue(settledSelection().trim()).isEqualTo("Dear")
+
+        paragraph.click(Locator.ClickOptions().setClickCount(3))
+        assertThatValue(settledSelection().trim()).isEqualTo("Dear valued customer")
+    }
+
+    /** A Shift+click to extend a selection was collapsed the same way. */
+    @Test
+    fun `a Shift+click extends the selection`() {
+        val text = editorWithTextBlock("extend")
+        page.keyboard().type("Dear valued customer")
+        page.keyboard().press("Home")
+
+        text.locator("p").first().click(Locator.ClickOptions().setModifiers(listOf(KeyboardModifier.SHIFT)))
+
+        assertThatValue(settledSelection()).isNotEmpty()
     }
 }
