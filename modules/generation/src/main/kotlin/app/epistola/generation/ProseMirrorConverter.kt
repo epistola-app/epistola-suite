@@ -319,7 +319,7 @@ class ProseMirrorConverter(
         list.setListSymbol(Text(marker).setFont(fontCache.fontCoveringOrFallback(contentFont, marker)))
         list.setMarginBottom(renderingDefaults.listMarginBottom)
         list.setMarginLeft(renderingDefaults.listMarginLeft)
-        if (renderingDefaults.alignedListMarkers) alignListMarkers(list, resolvedStyles)
+        alignListMarkers(list, resolvedStyles)
 
         @Suppress("UNCHECKED_CAST")
         val items = node["content"] as? kotlin.collections.List<Map<String, Any>> ?: emptyList()
@@ -358,7 +358,7 @@ class ProseMirrorConverter(
         if (startNumber > 1) list.setItemStartIndex(startNumber)
         list.setMarginBottom(renderingDefaults.listMarginBottom)
         list.setMarginLeft(renderingDefaults.listMarginLeft)
-        if (renderingDefaults.alignedListMarkers) alignListMarkers(list, resolvedStyles)
+        alignListMarkers(list, resolvedStyles)
 
         @Suppress("UNCHECKED_CAST")
         val items = node["content"] as? kotlin.collections.List<Map<String, Any>> ?: emptyList()
@@ -373,7 +373,8 @@ class ProseMirrorConverter(
     }
 
     /**
-     * Line [list]'s markers up as the editor shows them ([RenderingDefaults.alignedListMarkers]).
+     * Line [list]'s markers up as the editor shows them (#1509), whatever the rendering defaults
+     * version: markers that did not line up were a bug, so every release gets the fix.
      *
      * In centred or right-aligned text the marker goes inside the line, so it moves with the text,
      * and the list loses its left margin, which would push the centre off. Otherwise its markers

@@ -26,7 +26,7 @@ import org.assertj.core.api.Assertions.assertThat as assertThatValue
 import org.assertj.core.api.Assertions.within as withinValue
 
 /**
- * The editor puts a list where the PDF does (#1509, rendering defaults V9): its text 44pt in, and in
+ * The editor puts a list where the PDF does (#1509): its text 44pt in, and in
  * centred text the markers inside the line, moving with it. Centred, the markers stayed at the left
  * while the text was centred.
  */

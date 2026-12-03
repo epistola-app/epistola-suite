@@ -56,8 +56,8 @@ class RenderingDefaultsTest {
     }
 
     @Test
-    fun `CURRENT is V9`() {
-        assertSame(RenderingDefaults.V9, RenderingDefaults.CURRENT)
+    fun `CURRENT is V8`() {
+        assertSame(RenderingDefaults.V8, RenderingDefaults.CURRENT)
     }
 
     // -----------------------------------------------------------------------

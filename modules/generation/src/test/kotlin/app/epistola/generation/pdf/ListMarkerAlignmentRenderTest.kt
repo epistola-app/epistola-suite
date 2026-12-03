@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * List markers line up (#1509, rendering defaults V9). A list's text started after its own widest
+ * List markers line up (#1509), in every rendering defaults version: it was a bug, not a default. A list's text started after its own widest
  * marker, so a numbered, a roman and a bulleted list each started theirs elsewhere; and in centred
  * text the markers stayed at the left margin while the text was centred.
  */
@@ -33,7 +33,7 @@ class ListMarkerAlignmentRenderTest {
 
     @Test
     fun `in left-aligned text every list starts its text at the same place`() {
-        val chunks = render(RenderingDefaults.V9, align = null)
+        val chunks = render(RenderingDefaults.CURRENT, align = null)
 
         val starts = listOf("Decimal 1", "Decimal 10", "Roman 3", "Bullet 1").map { chunks.x(it) }
         assertTrue(starts.all { abs(it - starts[0]) < 0.1f }, "text starts differ: $starts")
@@ -43,7 +43,7 @@ class ListMarkerAlignmentRenderTest {
 
     @Test
     fun `in centred text a list's markers move with its text`() {
-        val chunks = render(RenderingDefaults.V9, align = "center")
+        val chunks = render(RenderingDefaults.CURRENT, align = "center")
 
         for ((marker, text) in listOf("•  " to "Bullet 1", "1. " to "Decimal 1", "10. " to "Decimal 10")) {
             assertApprox(chunks.x(text), chunks.end(marker), "'$marker' directly before '$text'")
@@ -52,17 +52,21 @@ class ListMarkerAlignmentRenderTest {
     }
 
     @Test
-    fun `a release cut with V8 renders its lists as before`() {
-        val left = render(RenderingDefaults.V8, align = null)
-        assertTrue(abs(left.x("Roman 3") - left.x("Decimal 1")) > 1f, "V8 starts a list's text after its widest marker")
+    fun `a release cut with any earlier defaults version gets the fix too`() {
+        for (version in 1..RenderingDefaults.CURRENT.version) {
+            val defaults = RenderingDefaults.forVersion(version)
+            val left = render(defaults, align = null)
+            val starts = listOf("Decimal 1", "Roman 3", "Bullet 1").map { left.x(it) }
+            assertTrue(starts.all { abs(it - starts[0]) < 0.1f }, "V$version text starts differ: $starts")
 
-        val centred = render(RenderingDefaults.V8, align = "center")
-        assertTrue(centred.x("1. ") < 100f, "V8 keeps the marker at the left margin: x=${centred.x("1. ")}")
+            val centred = render(defaults, align = "center")
+            assertApprox(centred.x("Decimal 1"), centred.end("1. "), "V$version '1. ' directly before 'Decimal 1'")
+        }
     }
 
     @Test
     fun `a tagged PDF still labels every item`() {
-        val pdf = renderBytes(RenderingDefaults.V9, align = null, pdfaCompliant = true)
+        val pdf = renderBytes(RenderingDefaults.CURRENT, align = null, pdfaCompliant = true)
         val roles = mutableListOf<String>()
         PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { document ->
             fun walk(node: IStructureNode) {

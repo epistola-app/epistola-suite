@@ -164,18 +164,10 @@ data class RenderingDefaults(
     val cleanUpText: Boolean = false,
 
     /**
-     * When true, list markers line up the way the editor shows them (#1509). In left-aligned or
-     * justified text every list's text starts [listMarkerColumn] after the list's left margin, its
-     * marker right-aligned before it, whatever the marker: before, a list's text started after its
-     * widest marker, so a numbered, a roman and a bulleted list each started theirs elsewhere. In
-     * centred or right-aligned text the marker sits in the line and moves with it; before, it stayed
-     * at the left margin, half a page from its text.
-     */
-    val alignedListMarkers: Boolean = false,
-
-    /**
-     * The width of a list's marker column, the space after the marker included, where
-     * [alignedListMarkers] applies (pt): room for "10. " or "iii. " at 12pt.
+     * The width of a list's marker column, the space after the marker included (pt): room for
+     * "10. " or "iii. " at 12pt. In left-aligned or justified text every list's text starts this far
+     * after the list's left margin, as the editor shows it (#1509). The same in every version: lists
+     * that did not line up were a bug, not a default a release keeps.
      */
     val listMarkerColumn: Float = 24f,
 
@@ -346,18 +338,8 @@ data class RenderingDefaults(
                 "Line breaks, hyphens and bullets pasted from Word show as such instead of as nothing.",
         )
 
-        /**
-         * V9: list markers line up ([alignedListMarkers]): in left-aligned text every list's text
-         * starts at the same place, and in centred or right-aligned text the marker moves with it.
-         */
-        val V9 = V8.copy(
-            version = 9,
-            alignedListMarkers = true,
-            summary = "The text of every list starts at the same place, and in centred or right-aligned text a list's bullets and numbers move with it.",
-        )
-
         /** The defaults version used for newly published template versions. */
-        val CURRENT = V9
+        val CURRENT = V8
 
         private val REGISTRY: Map<Int, RenderingDefaults> = mapOf(
             1 to V1,
@@ -368,7 +350,6 @@ data class RenderingDefaults(
             6 to V6,
             7 to V7,
             8 to V8,
-            9 to V9,
         )
 
         /**

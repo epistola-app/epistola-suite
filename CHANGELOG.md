@@ -4,7 +4,7 @@
 
 ## [2.2.1] - 2026-12-04
 
-This release fixes a run of template editor problems: undo while typing, double- and triple-click selection, lists made from several lines, if/else branch labels, and templates, themes or contracts holding the text `<!--` that would not open. List bullets and numbers in generated PDFs now line up and follow centred text (rendering defaults version 9, for drafts and new releases), and removing a data contract field also removes its example values. It has no database migrations, so it can be rolled back to 2.2.0 by redeploying that image, except that a release cut on 2.2.1 uses rendering defaults 9, which 2.2.0 cannot render: undeploy such releases first ([rollback](docs/upgrades.md#rollback)).
+This release fixes a run of template editor problems: undo while typing, double- and triple-click selection, lists made from several lines, if/else branch labels, and templates, themes or contracts holding the text `<!--` that would not open. List bullets and numbers in generated PDFs now line up and follow centred text, in every release, and removing a data contract field also removes its example values. It has no database migrations, so it can be rolled back to 2.2.0 by redeploying that image ([rollback](docs/upgrades.md#rollback)).
 
 - **[user]** fix(data-contract,editor): **Removing a data contract field removes its values from the examples.** A removed field's values stayed in the examples, where the example editor no longer showed them and so could not remove them. They now go with the field, and undo brings them back; undoing a rename moves them back to the old name. Values no field describes, left from before or from an import or the API, are listed under "Not in the contract" with a Remove button.
 
@@ -20,7 +20,7 @@ This release fixes a run of template editor problems: undo while typing, double-
 
 - **[user]** fix(editor): **An if/else block keeps showing which branch is which.** Once both branches of a conditional held blocks, the editor no longer showed which one appears when the condition holds and which otherwise. Each branch is now labelled on the canvas, with "If" and the condition (or "If not" for an inverse one) above the first and "Else" above the second, whether it is empty or filled.
 
-- **[user]** fix(generation,editor): **List bullets and numbers line up, and follow centred text.** In centred or right-aligned text a list's bullets and numbers stayed at the left margin; they now move with the text. In left-aligned text every list starts its text at the same place, whatever its marker, and the editor shows lists where the PDF puts them. This comes with rendering defaults version 9: drafts and new releases use it, and a release cut before renders as it did.
+- **[user]** fix(generation,editor): **List bullets and numbers line up, and follow centred text.** In centred or right-aligned text a list's bullets and numbers stayed at the left margin; they now move with the text. In left-aligned text every list starts its text at the same place, whatever its marker, and the editor shows lists where the PDF puts them. The fix applies to every release, including releases cut before 2.2.1.
 
 - **[user]** fix(operations,ui): **The Logs page stays readable in a narrow or zoomed window.** The message column took whatever the fixed columns left, so at 120% zoom it shrank to a letter wide and every message ran one letter per line. The table now keeps room for the message and scrolls sideways instead.
 

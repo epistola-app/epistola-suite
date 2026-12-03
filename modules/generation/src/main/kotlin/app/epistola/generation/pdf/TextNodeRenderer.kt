@@ -60,7 +60,7 @@ class TextNodeRenderer : NodeRenderer {
             put("listItemSpacing", resolveListItemSpacing(node, context))
             // A list's markers follow the text's alignment (#1509); its paragraphs already did,
             // through the block.
-            if (context.renderingDefaults.alignedListMarkers) rawStyles["textAlign"]?.let { put("textAlign", it) }
+            rawStyles["textAlign"]?.let { put("textAlign", it) }
         }
 
         // Convert ProseMirror content to iText elements

@@ -69,7 +69,7 @@
   }
 
   /*
-   * Where the PDF puts a list (rendering defaults V9, #1509): its text 44pt in, the list's 20pt
+   * Where the PDF puts a list (#1509): its text 44pt in, the list's 20pt
    * margin (listMarginLeft) plus a 24pt marker column (listMarkerColumn), the marker right-aligned
    * before the text. In centred or right-aligned text the marker sits inside the line and moves
    * with it, and the list has no indent to push the centre off (list-markers.ts sets the class).
