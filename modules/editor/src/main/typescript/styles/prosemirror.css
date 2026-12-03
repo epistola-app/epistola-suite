@@ -68,10 +68,26 @@
     line-height: 1.3;
   }
 
+  /*
+   * Where the PDF puts a list (rendering defaults V9, #1509): its text 44pt in, the list's 20pt
+   * margin (listMarginLeft) plus a 24pt marker column (listMarkerColumn), the marker right-aligned
+   * before the text. In centred or right-aligned text the marker sits inside the line and moves
+   * with it, and the list has no indent to push the centre off (list-markers.ts sets the class).
+   */
   .prosemirror-container .ProseMirror ul,
   .prosemirror-container .ProseMirror ol {
-    padding-left: 1.5em;
+    padding-left: 44pt;
     margin: 0.3em 0;
+  }
+
+  .prosemirror-container.pm-list-markers-inside .ProseMirror :is(ul, ol) {
+    padding-left: 0;
+    list-style-position: inside;
+  }
+
+  /* An inside marker starts a line of its own before a block: keep the first paragraph on it. */
+  .prosemirror-container.pm-list-markers-inside .ProseMirror li > p:first-child {
+    display: inline;
   }
 
   .prosemirror-container .ProseMirror li {

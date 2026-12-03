@@ -99,6 +99,9 @@ class RichTextVariableRenderer : NodeRenderer {
             rawStyles["fontWeight"]?.let { put("fontWeight", it) }
             rawStyles["fontStyle"]?.let { put("fontStyle", it) }
             put("listItemSpacing", resolveListItemSpacing(node, context))
+            // A list's markers follow the text's alignment (#1509); its paragraphs already did,
+            // through the block.
+            if (context.renderingDefaults.alignedListMarkers) rawStyles["textAlign"]?.let { put("textAlign", it) }
         }
 
         val elements = context.proseMirrorConverter.convert(
