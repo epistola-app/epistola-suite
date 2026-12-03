@@ -286,8 +286,16 @@ export function renderExampleForm(
   }
 
   const effectiveSchema = resolveSchemaForValue(schema, schema, data);
+  const unknownValues = renderUnknownValues(
+    findUnknownValues(data, effectiveSchema),
+    onChange,
+    readOnly,
+  );
   if (!effectiveSchema.properties || Object.keys(effectiveSchema.properties).length === 0) {
-    return html` <div class="dc-form-empty">Define a schema first to create examples.</div> `;
+    return html`
+      <div class="dc-form-empty">Define a schema first to create examples.</div>
+      ${unknownValues}
+    `;
   }
 
   const requiredSet = new Set(effectiveSchema.required ?? []);
@@ -309,6 +317,106 @@ export function renderExampleForm(
         ),
       )}
     </div>
+    ${unknownValues}
+  `;
+}
+
+/** A value in an example that no field of the contract describes, at its form path. */
+export interface UnknownValue {
+  path: string;
+  value: JsonValue;
+}
+
+/**
+ * The values in [data] that no property of [schema] describes: in nested objects and in the items of
+ * arrays of objects too, as far as the schema describes them. Paths are form paths (`lines.0.sku`).
+ */
+export function findUnknownValues(
+  data: JsonObject,
+  schema: { properties?: Record<string, JsonSchemaProperty> },
+): UnknownValue[] {
+  const found: UnknownValue[] = [];
+  collectUnknownValues(data, schema.properties ?? {}, '', found);
+  return found;
+}
+
+function collectUnknownValues(
+  data: JsonObject,
+  properties: Record<string, JsonSchemaProperty>,
+  prefix: string,
+  found: UnknownValue[],
+): void {
+  for (const [key, value] of Object.entries(data)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    const prop = Object.hasOwn(properties, key) ? properties[key] : undefined;
+    if (!prop) {
+      found.push({ path, value });
+    } else if (prop.type === 'object' && prop.properties && isPlainObject(value)) {
+      collectUnknownValues(value, prop.properties, path, found);
+    } else if (prop.items?.type === 'object' && prop.items.properties && Array.isArray(value)) {
+      const itemProperties = prop.items.properties;
+      value.forEach((item, i) => {
+        if (isPlainObject(item)) collectUnknownValues(item, itemProperties, `${path}.${i}`, found);
+      });
+    }
+  }
+}
+
+function isPlainObject(value: JsonValue | undefined): value is JsonObject {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** A form path as a person reads it: `lines.0.colour` is `lines › 1 › colour`. */
+function readablePath(path: string): string {
+  return path
+    .split('.')
+    .map((segment) => (/^\d+$/.test(segment) ? String(Number(segment) + 1) : segment))
+    .join(' › ');
+}
+
+function previewValue(value: JsonValue): string {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+}
+
+/**
+ * The example's values that no field describes, each with a Remove button. The form shows only the
+ * contract's fields, so a value left by a removed field, an import or the API could not be seen or
+ * removed anywhere (#1519).
+ */
+function renderUnknownValues(
+  unknown: UnknownValue[],
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  readOnly: boolean,
+): unknown {
+  if (unknown.length === 0) return nothing;
+  return html`
+    <section class="dc-unknown-values" aria-label="Not in the contract">
+      <div class="dc-unknown-values-title">Not in the contract</div>
+      <p class="dc-tree-hint">
+        No field of the data contract describes these values, so templates cannot use them.
+      </p>
+      ${unknown.map(
+        ({ path, value }) => html`
+          <div class="dc-tree-row dc-unknown-value-row" data-unknown-path=${path}>
+            <span class="dc-tree-label" title=${readablePath(path)}>${readablePath(path)}</span>
+            <span class="dc-unknown-value">${previewValue(value)}</span>
+            ${
+              readOnly
+                ? nothing
+                : html`<button
+                    type="button"
+                    class="ep-btn ep-btn-outline ep-btn-sm"
+                    aria-label="Remove ${readablePath(path)}"
+                    @click=${() => onChange(path, undefined)}
+                  >
+                    Remove
+                  </button>`
+            }
+          </div>
+        `,
+      )}
+    </section>
   `;
 }
 

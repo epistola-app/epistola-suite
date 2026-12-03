@@ -44,9 +44,14 @@ import {
 } from './schema/field-location.js';
 import { SnapshotHistory } from './schema/snapshot-history.js';
 import {
+  applyExampleEffect,
+  ExampleEffectHistory,
+  revertExampleEffect,
+  type ExampleDataEffect,
+} from './schema/example-effects.js';
+import {
   detectMigrations,
   applyAllMigrations,
-  renameExampleKey,
   type MigrationSuggestion,
 } from './schema/migration.js';
 import { validateDataAgainstSchema } from './schema/validation.js';
@@ -98,6 +103,11 @@ export class EpistolaDataContractEditor extends LitElement {
   @state() private _visualSchema: VisualSchema = { fields: [] };
   private _committedVisualSchema: VisualSchema = { fields: [] };
   private _commandHistory = new SchemaCommandHistory();
+  /**
+   * What each schema command did to the examples, in step with [_commandHistory]: a rename moves
+   * example values and a removal takes them out, so undoing the command has to put them back.
+   */
+  private _exampleEffects = new ExampleEffectHistory();
   /** Whether this template has ever had a published data contract (false while authoring the first one). */
   private _hasPublishedContract = false;
 
@@ -195,6 +205,7 @@ export class EpistolaDataContractEditor extends LitElement {
     this._visualSchema = jsonSchemaToVisualSchema(initialSchema);
     this._committedVisualSchema = structuredClone(this._visualSchema);
     this._commandHistory.clear();
+    this._exampleEffects.clear();
     this._hasPublishedContract = initialSchema !== null;
 
     // Pre-select first field if available
@@ -621,6 +632,9 @@ export class EpistolaDataContractEditor extends LitElement {
     const prevSchema = this._visualSchema;
     const previousSelection = this._selectedFieldId;
     this._visualSchema = this._commandHistory.execute(command, this._visualSchema);
+    const effect = this._exampleEffectOf(command, prevSchema.fields);
+    this._exampleEffects.push(effect);
+    if (effect) this._applyExampleEffect(effect);
     this._syncVisualSchemaToState();
     this._clearSaveStatus();
 
@@ -639,17 +653,6 @@ export class EpistolaDataContractEditor extends LitElement {
         this._visualSchema.fields,
         previousSelection,
       );
-    }
-
-    // Auto-rename example data keys when a field is renamed
-    // (Non-destructive: the value moves to the new key. Deletions are NOT
-    // auto-stripped — the migration dialog surfaces orphaned keys at save
-    // time so the user sees which data will be removed.)
-    if (command.type === 'updateField' && command.updates.name) {
-      const oldFieldInfo = findFieldPath(prevSchema.fields, command.fieldId);
-      if (oldFieldInfo && oldFieldInfo.field.name !== command.updates.name) {
-        this._renameExampleKeys(oldFieldInfo.path, oldFieldInfo.field.name, command.updates.name);
-      }
     }
 
     // Re-validate examples and recompute breaking changes
@@ -680,12 +683,53 @@ export class EpistolaDataContractEditor extends LitElement {
   }
 
   /**
-   * Rename a key in all examples' data when a schema field is renamed.
+   * What [command] does to the examples. A rename moves the field's values to the new name. A
+   * removal takes them out: left in, they were invisible in the example editor, which shows only
+   * what the schema knows, so nothing could remove them (#1519). Undo takes either back.
    */
-  private _renameExampleKeys(pathSegments: string[], oldName: string, newName: string): void {
+  private _exampleEffectOf(
+    command: SchemaCommand,
+    prevFields: readonly SchemaField[],
+  ): ExampleDataEffect | null {
+    if (command.type === 'deleteField') {
+      const removed = findFieldPath(prevFields, command.fieldId);
+      return removed
+        ? {
+            type: 'remove',
+            path: removed.path,
+            name: removed.field.name,
+            before: this._currentExampleData(),
+          }
+        : null;
+    }
+    if (command.type === 'updateField' && command.updates.name) {
+      const renamed = findFieldPath(prevFields, command.fieldId);
+      return renamed && renamed.field.name !== command.updates.name
+        ? { type: 'rename', path: renamed.path, from: renamed.field.name, to: command.updates.name }
+        : null;
+    }
+    return null;
+  }
+
+  /** Every example's data by id. */
+  private _currentExampleData(): Record<string, JsonObject> {
+    return Object.fromEntries(
+      this.contractState!.dataExamples.map((example) => [example.id, example.data]),
+    );
+  }
+
+  private _applyExampleEffect(effect: ExampleDataEffect): void {
+    this._updateAllExampleData((example) => applyExampleEffect(example.data, effect));
+  }
+
+  private _revertExampleEffect(effect: ExampleDataEffect): void {
+    this._updateAllExampleData((example) => revertExampleEffect(example.data, example.id, effect));
+  }
+
+  private _updateAllExampleData(change: (example: DataExample) => JsonObject): void {
     const state = this.contractState!;
     for (const example of state.dataExamples) {
-      const updated = renameExampleKey(example.data, pathSegments, oldName, newName);
+      const updated = change(example);
       if (JSON.stringify(updated) !== JSON.stringify(example.data)) {
         state.updateDraftExample(example.id, { data: updated });
       }
@@ -729,6 +773,8 @@ export class EpistolaDataContractEditor extends LitElement {
     const current = this._visualSchema;
     const prev = this._commandHistory.undo(current);
     if (prev) {
+      const effect = this._exampleEffects.undo();
+      if (effect) this._revertExampleEffect(effect);
       this._visualSchema = prev;
       this._selectedFieldId = reconcileFieldSelection(
         current.fields,
@@ -746,6 +792,9 @@ export class EpistolaDataContractEditor extends LitElement {
     const current = this._visualSchema;
     const next = this._commandHistory.redo(current);
     if (next) {
+      const effect = this._exampleEffects.redo();
+      if (effect?.type === 'remove') effect.before = this._currentExampleData();
+      if (effect) this._applyExampleEffect(effect);
       this._visualSchema = next;
       this._selectedFieldId = reconcileFieldSelection(
         current.fields,
@@ -888,6 +937,7 @@ export class EpistolaDataContractEditor extends LitElement {
           return;
         }
         this._commandHistory.clear();
+        this._exampleEffects.clear();
         this._committedVisualSchema = structuredClone(this._visualSchema);
         this._hasPublishedContract = true;
         // The new committed baseline has no diff against itself — recompute so a
@@ -1338,6 +1388,7 @@ export class EpistolaDataContractEditor extends LitElement {
 
     // Snapshot current state for undo before applying import
     this._commandHistory.snapshotForImport(this._visualSchema);
+    this._exampleEffects.push(null);
 
     if (normalization.schema) {
       // Convert the normalized schema to the canonical visual representation.
