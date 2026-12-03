@@ -219,3 +219,41 @@ describe('EpistolaTextEditor empty state', () => {
     expect(view.dom.hasAttribute('data-empty')).toBe(false);
   });
 });
+
+describe('EpistolaTextEditor undo right after typing (#1508)', () => {
+  const START = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start' }] }],
+  };
+
+  function plainDocument(): TemplateDocument {
+    const doc = initialDocument();
+    doc.nodes['initial-text'] = { ...doc.nodes['initial-text'], props: { content: START } };
+    return doc;
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('an undo before the typed text is synced leaves the engine with the undone text', async () => {
+    const engine = new EditorEngine(plainDocument(), createDefaultRegistry());
+    const editor = new EpistolaTextEditor();
+    editor.engine = engine;
+    editor.nodeId = 'initial-text' as NodeId;
+    editor.content = START;
+    document.body.appendChild(editor);
+    await editor.updateComplete;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const view = (editor as unknown as { _pmView: EditorView })._pmView;
+    view.dispatch(view.state.tr.insertText(' more', view.state.doc.content.size - 1));
+    // Within the sync delay, as Ctrl+Z right after typing does.
+    engine.undo();
+    vi.advanceTimersByTime(1_000);
+
+    expect(view.state.doc.textContent).toBe('Start');
+    const engineContent = engine.doc.nodes['initial-text'].props?.content;
+    expect(JSON.stringify(engineContent)).toBe(JSON.stringify(view.state.doc.toJSON()));
+  });
+});
