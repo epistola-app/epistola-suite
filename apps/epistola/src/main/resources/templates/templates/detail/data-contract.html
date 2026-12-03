@@ -44,9 +44,10 @@
                             <tbody>
                                 <tr th:each="field : ${schemaFields}">
                                     <td>
-                                        <code th:style="'padding-left: ' + ${field.depth * 16} + 'px'" th:text="${field.name}"></code>
+                                        <!--/* A margin moves the name in; padding only widened its grey background (#1517). */-->
+                                        <code th:style="'margin-left: ' + ${field.depth * 20} + 'px'" th:text="${field.name}"></code>
                                     </td>
-                                    <td><span class="badge badge-outline" th:text="${field.type}"></span></td>
+                                    <td><span class="badge badge-outline" th:text="${#text.of(field.type)}"></span></td>
                                     <td>
                                         <span th:if="${field.required}" style="color: var(--ep-red-600);" th:text="#{ep.app.templates.required}">Required</span>
                                         <span th:unless="${field.required}" class="text-muted" th:text="#{ep.app.templates.optional}">Optional</span>

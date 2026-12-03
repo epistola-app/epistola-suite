@@ -20,7 +20,6 @@ import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
-import app.epistola.suite.templates.validation.RefTypeRegistry
 import app.epistola.suite.validation.ValidationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -46,7 +45,7 @@ class DataContractTabHandler(
         val contract = GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()
 
         // For view mode: extract schema fields as a simple list for rendering
-        val schemaFields = contract?.dataModel?.let { extractSchemaFields(it) } ?: emptyList()
+        val schemaFields = contract?.dataModel?.let { schemaFieldViews(it) } ?: emptyList()
 
         // A template starts with its data: the editor offers the fields the contract describes, and
         // with none it can offer nothing. An empty contract someone may change says so and leads on,
@@ -132,50 +131,7 @@ class DataContractTabHandler(
             .contentType(MediaType.APPLICATION_JSON)
             .body(objectMapper.writeValueAsString(response))
     }
-
-    /** Extracts a flat list of schema fields for read-only display. */
-    private fun extractSchemaFields(dataModel: ObjectNode, prefix: String = "", depth: Int = 0): List<SchemaFieldView> {
-        val properties = dataModel.get("properties") as? ObjectNode ?: return emptyList()
-        val requiredNode = dataModel.get("required")
-        val required = mutableSetOf<String>()
-        if (requiredNode != null) {
-            for (el in requiredNode) {
-                required.add(el.asString())
-            }
-        }
-        val fields = mutableListOf<SchemaFieldView>()
-
-        for ((name, _) in properties.properties()) {
-            val prop = properties.get(name) as? ObjectNode ?: continue
-            val type = prop.get("type")?.asString()
-                ?: RefTypeRegistry.findByUrl(prop.get("\$ref")?.asString())?.label
-                ?: "unknown"
-            val path = if (prefix.isEmpty()) name else "$prefix.$name"
-            val description = prop.get("description")?.asString()
-
-            fields.add(SchemaFieldView(path = path, name = name, type = type, required = name in required, description = description, depth = depth))
-
-            if (type == "object") {
-                fields.addAll(extractSchemaFields(prop, path, depth + 1))
-            } else if (type == "array") {
-                val items = prop.get("items") as? ObjectNode
-                if (items != null && items.get("type")?.asString() == "object") {
-                    fields.addAll(extractSchemaFields(items, "$path[]", depth + 1))
-                }
-            }
-        }
-        return fields
-    }
 }
-
-data class SchemaFieldView(
-    val path: String,
-    val name: String,
-    val type: String,
-    val required: Boolean,
-    val description: String?,
-    val depth: Int,
-)
 
 private data class ContractUpdateRequest(
     val dataModel: ObjectNode? = null,
