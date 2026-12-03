@@ -28,7 +28,7 @@ export function wrapLinesInList(listType: NodeType): Command {
         node.forEach((child, offset) => {
           if (child.type === hardBreak) inBlock.push(pos + 1 + offset);
         });
-        const before = inBlock.filter((b) => b < from).at(-1);
+        const before = inBlock.findLast((b) => b < from);
         const after = inBlock.find((b) => b >= to);
         breaks.push(
           ...inBlock.filter(
@@ -42,7 +42,7 @@ export function wrapLinesInList(listType: NodeType): Command {
 
     const tr = state.tr;
     // From the end, so each split leaves the positions before it where they were.
-    for (const pos of breaks.sort((a, b) => b - a)) {
+    for (const pos of breaks.toSorted((a, b) => b - a)) {
       tr.delete(pos, pos + 1);
       tr.split(pos);
     }
