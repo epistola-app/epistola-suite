@@ -204,7 +204,7 @@ function createButtonGroups(schema: Schema): ButtonDef[][] {
         } else if (blockActive(view, schema.nodes.ordered_list)) {
           convertListType(view, schema.nodes.ordered_list, schema.nodes.bullet_list);
         } else {
-          wrapLinesInList(schema.nodes.bullet_list)(view.state, view.dispatch, view);
+          wrapLinesInList(schema.nodes.bullet_list)(view.state, view.dispatch);
         }
       },
     });
@@ -223,7 +223,7 @@ function createButtonGroups(schema: Schema): ButtonDef[][] {
         } else if (blockActive(view, schema.nodes.bullet_list)) {
           convertListType(view, schema.nodes.bullet_list, schema.nodes.ordered_list);
         } else {
-          wrapLinesInList(schema.nodes.ordered_list)(view.state, view.dispatch, view);
+          wrapLinesInList(schema.nodes.ordered_list)(view.state, view.dispatch);
         }
       },
     });
