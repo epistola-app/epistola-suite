@@ -11,6 +11,7 @@
 import type { JsonSchema } from '../data-contract/types.js';
 import {
   applyConditionalCommand,
+  renderConditionalCanvas,
   renderConditionalInspector,
   CONDITIONAL_COMMAND_TYPES,
   type ConditionalCommand,
@@ -948,6 +949,8 @@ export function createDefaultRegistry(): ComponentRegistry {
     commandHandler: (doc, _indexes, command) =>
       applyConditionalCommand(doc, command as ConditionalCommand),
     renderInspector: ({ node, engine }) => renderConditionalInspector(node, engine as EditorEngine),
+    // Each branch says when it shows, also once it holds blocks (#1511).
+    renderCanvas: ({ node, doc, renderSlot }) => renderConditionalCanvas(node, doc, renderSlot),
     examples: [
       {
         name: 'show-when-present',

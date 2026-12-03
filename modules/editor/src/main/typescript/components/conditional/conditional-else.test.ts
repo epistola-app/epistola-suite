@@ -8,8 +8,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from 'lit';
 import { EditorEngine } from '../../engine/EditorEngine.js';
 import { createDefaultRegistry } from '../../engine/registry.js';
-import { elseSlotOf } from './conditional-else.js';
-import type { NodeId, SlotId, TemplateDocument } from '../../types/index.js';
+import { conditionalSlotLabel, elseSlotOf } from './conditional-else.js';
+import type { Node, NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 
 /** A conditional as it was made before the else slot existed: only `body`. */
 function engineWithOldConditional(): EditorEngine {
@@ -87,5 +87,25 @@ describe('conditional — add else branch', () => {
 
     expect(elseSlotOf(engine.doc, engine.doc.nodes['cond' as NodeId])).toBeUndefined();
     expect(engine.doc.nodes['cond' as NodeId].slots).toEqual(['cond-body']);
+  });
+});
+
+describe('conditionalSlotLabel (#1511)', () => {
+  const node = (props: Record<string, unknown>) =>
+    ({ id: 'c', type: 'conditional', slots: [], props }) as unknown as Node;
+
+  it('names the body after its condition and the other branch Else', () => {
+    const cond = node({ condition: { raw: ' total > 100 ' }, inverse: false });
+    expect(conditionalSlotLabel(cond, 'body')).toBe('If total > 100');
+    expect(conditionalSlotLabel(cond, 'else')).toBe('Else');
+    expect(conditionalSlotLabel(cond, 'other')).toBeUndefined();
+  });
+
+  it('says when there is no condition yet, and cuts off a long one', () => {
+    expect(conditionalSlotLabel(node({ condition: { raw: '' } }), 'body')).toBe(
+      'If (no condition yet)',
+    );
+    const long = conditionalSlotLabel(node({ condition: { raw: 'x'.repeat(80) } }), 'body')!;
+    expect(long).toBe(`If ${'x'.repeat(47)}…`);
   });
 });
