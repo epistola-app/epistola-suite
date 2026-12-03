@@ -234,8 +234,10 @@
     <!--/* Straight to the thing that is wrong — the editor when the finding names a variant,
            since that is where it can actually be fixed. */-->
     <th:block th:fragment="quality-detail-actions">
+        <!--/* Not boosted: the editor is a full page with its own layout and scripts, outside the shell. */-->
         <a th:if="${finding.variantKey != null}"
            class="ep-btn ep-btn-primary"
+           hx-boost="false"
            data-testid="quality-open-editor"
            th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/editor(tenantId=${tenantId},catalogId=${finding.catalogAddress},id=${finding.templateKey},variantId=${finding.variantKey})}">
             <th:block th:replace="~{epistola-web/icon :: icon(name='pencil', class='ep-icon')}" />
