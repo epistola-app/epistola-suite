@@ -13,7 +13,8 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Schema, MarkType, NodeType } from 'prosemirror-model';
 import { toggleMark, setBlockType } from 'prosemirror-commands';
-import { wrapInList, liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { liftListItem, sinkListItem } from 'prosemirror-schema-list';
+import { wrapLinesInList } from './list-commands.js';
 import { computePosition, offset, flip, shift } from '@floating-ui/dom';
 import { TEXT_SHORTCUT_COMMAND_IDS, getTextBubbleTitle } from '../shortcuts/text-runtime.js';
 
@@ -203,7 +204,7 @@ function createButtonGroups(schema: Schema): ButtonDef[][] {
         } else if (blockActive(view, schema.nodes.ordered_list)) {
           convertListType(view, schema.nodes.ordered_list, schema.nodes.bullet_list);
         } else {
-          wrapInList(schema.nodes.bullet_list)(view.state, view.dispatch, view);
+          wrapLinesInList(schema.nodes.bullet_list)(view.state, view.dispatch, view);
         }
       },
     });
@@ -222,7 +223,7 @@ function createButtonGroups(schema: Schema): ButtonDef[][] {
         } else if (blockActive(view, schema.nodes.bullet_list)) {
           convertListType(view, schema.nodes.bullet_list, schema.nodes.ordered_list);
         } else {
-          wrapInList(schema.nodes.ordered_list)(view.state, view.dispatch, view);
+          wrapLinesInList(schema.nodes.ordered_list)(view.state, view.dispatch, view);
         }
       },
     });

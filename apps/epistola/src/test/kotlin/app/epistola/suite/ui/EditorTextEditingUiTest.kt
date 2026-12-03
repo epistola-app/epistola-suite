@@ -92,4 +92,21 @@ class EditorTextEditingUiTest : BasePlaywrightTest() {
 
         assertThatValue(settledSelection()).isNotEmpty()
     }
+
+    /** Lines ended with Shift+Enter (or pasted from Word) are one paragraph, and became one bullet (#1522). */
+    @Test
+    fun `selected lines become one list item each`() {
+        val text = editorWithTextBlock("list")
+        page.keyboard().type("First line")
+        page.keyboard().press("Shift+Enter")
+        page.keyboard().type("Second line")
+        page.keyboard().press("Shift+Enter")
+        page.keyboard().type("Third line")
+        page.keyboard().press("ControlOrMeta+a")
+
+        page.locator(".pm-bubble-menu button[title='Bullet List']").click()
+
+        assertThat(text.locator("ul > li")).hasCount(3)
+        assertThat(text.locator("ul > li").nth(1)).hasText("Second line")
+    }
 }
