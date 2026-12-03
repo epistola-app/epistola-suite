@@ -811,3 +811,64 @@ describe('hasChildErrors', () => {
     expect(hasChildErrors('address', errors)).toBe(false);
   });
 });
+
+describe('example values the contract does not know (#1519)', () => {
+  const schema: JsonSchema = {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      customer: { type: 'object', properties: { email: { type: 'string' } } },
+      lines: {
+        type: 'array',
+        items: { type: 'object', properties: { sku: { type: 'string' } } },
+      },
+    },
+  };
+  const data: JsonObject = {
+    name: 'Jan',
+    note: 'Call first',
+    customer: { email: 'jan@example.com', phone: '0612345678' },
+    lines: [{ sku: 'A-1', colour: 'red' }, { sku: 'B-2' }],
+  };
+
+  function renderForm(
+    onChange: (path: string, value: unknown) => void = () => {},
+    readOnly = false,
+  ): HTMLElement {
+    const container = document.createElement('div');
+    render(renderExampleForm(schema, data, onChange, undefined, readOnly), container);
+    return container;
+  }
+
+  it('lists each one with its value, at the top level, nested and in array items', () => {
+    const rows = Array.from(renderForm().querySelectorAll<HTMLElement>('[data-unknown-path]'));
+    expect(rows.map((row) => row.dataset.unknownPath)).toEqual([
+      'note',
+      'customer.phone',
+      'lines.0.colour',
+    ]);
+    expect(rows[0].textContent).toContain('Call first');
+  });
+
+  it('removes one with its Remove button', () => {
+    const changes: [string, unknown][] = [];
+    const form = renderForm((path, value) => changes.push([path, value]));
+    form.querySelector<HTMLButtonElement>('[data-unknown-path="customer.phone"] button')!.click();
+    expect(changes).toEqual([['customer.phone', undefined]]);
+  });
+
+  it('offers no Remove in a read-only contract', () => {
+    const form = renderForm(() => {}, true);
+    expect(form.querySelectorAll('[data-unknown-path]')).toHaveLength(3);
+    expect(form.querySelector('[data-unknown-path] button')).toBeNull();
+  });
+
+  it('lists nothing when every value has a field', () => {
+    const container = document.createElement('div');
+    render(
+      renderExampleForm(schema, { name: 'Jan' }, () => {}),
+      container,
+    );
+    expect(container.querySelector('.dc-unknown-values')).toBeNull();
+  });
+});
