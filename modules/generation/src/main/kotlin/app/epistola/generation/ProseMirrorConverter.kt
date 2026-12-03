@@ -8,6 +8,7 @@ import app.epistola.catalog.protocol.FontRef
 import app.epistola.generation.expression.CompositeExpressionEvaluator
 import app.epistola.generation.expression.UnsupportedExpressionLanguages
 import app.epistola.generation.pdf.BookmarkEntry
+import app.epistola.generation.pdf.MarkerColumnListRenderer
 import app.epistola.generation.pdf.RenderingDefaults
 import app.epistola.generation.pdf.StyleApplicator
 import app.epistola.generation.pdf.TextCleanup
@@ -22,6 +23,8 @@ import com.itextpdf.layout.element.ListItem
 import com.itextpdf.layout.element.Paragraph
 import com.itextpdf.layout.element.Text
 import com.itextpdf.layout.properties.ListNumberingType
+import com.itextpdf.layout.properties.ListSymbolPosition
+import com.itextpdf.layout.properties.Property
 
 /**
  * Converts ProseMirror JSON content to iText PDF elements.
@@ -316,6 +319,7 @@ class ProseMirrorConverter(
         list.setListSymbol(Text(marker).setFont(fontCache.fontCoveringOrFallback(contentFont, marker)))
         list.setMarginBottom(renderingDefaults.listMarginBottom)
         list.setMarginLeft(renderingDefaults.listMarginLeft)
+        if (renderingDefaults.alignedListMarkers) alignListMarkers(list, resolvedStyles)
 
         @Suppress("UNCHECKED_CAST")
         val items = node["content"] as? kotlin.collections.List<Map<String, Any>> ?: emptyList()
@@ -354,6 +358,7 @@ class ProseMirrorConverter(
         if (startNumber > 1) list.setItemStartIndex(startNumber)
         list.setMarginBottom(renderingDefaults.listMarginBottom)
         list.setMarginLeft(renderingDefaults.listMarginLeft)
+        if (renderingDefaults.alignedListMarkers) alignListMarkers(list, resolvedStyles)
 
         @Suppress("UNCHECKED_CAST")
         val items = node["content"] as? kotlin.collections.List<Map<String, Any>> ?: emptyList()
@@ -365,6 +370,24 @@ class ProseMirrorConverter(
         }
 
         return list
+    }
+
+    /**
+     * Line [list]'s markers up as the editor shows them ([RenderingDefaults.alignedListMarkers]).
+     *
+     * In centred or right-aligned text the marker goes inside the line, so it moves with the text,
+     * and the list loses its left margin, which would push the centre off. Otherwise its markers
+     * fill a column of [RenderingDefaults.listMarkerColumn], so every list's text starts at the same
+     * place ([MarkerColumnListRenderer]).
+     */
+    private fun alignListMarkers(list: List, resolvedStyles: Map<String, Any>) {
+        val align = (resolvedStyles["textAlign"] as? String)?.lowercase()
+        if (align == "center" || align == "right") {
+            list.setProperty(Property.LIST_SYMBOL_POSITION, ListSymbolPosition.INSIDE)
+            list.setMarginLeft(0f)
+        } else {
+            list.setNextRenderer(MarkerColumnListRenderer(list, renderingDefaults.listMarkerColumn))
+        }
     }
 
     private fun convertListItem(
