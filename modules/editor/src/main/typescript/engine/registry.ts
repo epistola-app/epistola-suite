@@ -59,6 +59,12 @@ export type AllowedChildren =
   | { mode: 'denylist'; types: string[] }
   | { mode: 'none' };
 
+/** How a block drawing its own canvas wants one of its slots drawn (`renderCanvas`'s `renderSlot`). */
+export interface SlotRenderOptions {
+  /** The text in the slot while it is empty, for a block that labels its slots itself. */
+  emptyHint?: string;
+}
+
 export interface SlotTemplate {
   name: string;
   dynamic?: boolean;
@@ -308,7 +314,7 @@ export interface ComponentDefinition {
     node: Node;
     doc: TemplateDocument;
     engine: unknown; // EditorEngine (typed as unknown to avoid circular imports)
-    renderSlot: (slotId: SlotId) => unknown;
+    renderSlot: (slotId: SlotId, options?: SlotRenderOptions) => unknown;
     selectedNodeId: NodeId | null;
   }) => unknown;
 

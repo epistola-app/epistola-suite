@@ -13,6 +13,7 @@ import { nanoid } from 'nanoid';
 import type { Node, NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 import type { CommandResult } from '../../engine/commands.js';
 import type { EditorEngine } from '../../engine/EditorEngine.js';
+import type { SlotRenderOptions } from '../../engine/registry.js';
 
 export interface AddConditionalElse {
   type: 'AddConditionalElse';
@@ -132,7 +133,7 @@ export function conditionalSlotLabel(node: Node, slotName: string): string | und
 export function renderConditionalCanvas(
   node: Node,
   doc: TemplateDocument,
-  renderSlot: (slotId: SlotId) => unknown,
+  renderSlot: (slotId: SlotId, options?: SlotRenderOptions) => unknown,
 ): unknown {
   return html`${node.slots.map((slotId) => {
     const slotName = doc.slots[slotId]?.name ?? '';
@@ -141,7 +142,7 @@ export function renderConditionalCanvas(
         <span class="canvas-conditional-label" data-testid="conditional-branch-label"
           >${conditionalSlotLabel(node, slotName) ?? slotName}</span
         >
-        ${renderSlot(slotId)}
+        ${renderSlot(slotId, { emptyHint: 'Drop blocks here' })}
       </div>
     `;
   })}`;

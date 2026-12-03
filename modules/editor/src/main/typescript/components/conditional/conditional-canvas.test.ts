@@ -93,6 +93,16 @@ describe('conditional on the canvas — branch labels (#1511)', () => {
     expect(slotLabel(container, 'else')).toBe('Else');
   });
 
+  it('does not repeat the branch name in an empty branch', async () => {
+    const container = await renderCanvas(buildDoc(false));
+
+    const hints = [...container.querySelectorAll('.canvas-conditional-branch .canvas-slot-hint')];
+    expect(hints.map((hint) => hint.textContent?.trim())).toEqual([
+      'Drop blocks here',
+      'Drop blocks here',
+    ]);
+  });
+
   it('says "If not" for an inverse conditional', async () => {
     const container = await renderCanvas(buildDoc(true, true));
 
