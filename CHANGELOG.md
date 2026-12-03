@@ -2,6 +2,32 @@
 
 > **Note:** Helm chart changes are tracked separately in [`charts/epistola/CHANGELOG.md`](charts/epistola/CHANGELOG.md).
 
+## [2.2.1] - 2026-12-04
+
+This release fixes a run of template editor problems: undo while typing, double- and triple-click selection, lists made from several lines, if/else branch labels, and templates, themes or contracts holding the text `<!--` that would not open. List bullets and numbers in generated PDFs now line up and follow centred text (rendering defaults version 9, for drafts and new releases), and removing a data contract field also removes its example values. It has no database migrations, so it can be rolled back to 2.2.0 by redeploying that image, except that a release cut on 2.2.1 uses rendering defaults 9, which 2.2.0 cannot render: undeploy such releases first ([rollback](docs/upgrades.md#rollback)).
+
+- **[user]** fix(data-contract,editor): **Removing a data contract field removes its values from the examples.** A removed field's values stayed in the examples, where the example editor no longer showed them and so could not remove them. They now go with the field, and undo brings them back; undoing a rename moves them back to the old name. Values no field describes, left from before or from an import or the API, are listed under "Not in the contract" with a Remove button.
+
+- **[user]** fix(data-contract): **The read-only data contract shows each field's type as the editor names it.** The read-only view of a data contract showed the raw schema type, so a date field read "string", and a nested field's name was not indented but sat in a wider grey box. Each field now shows the type the contract editor gives it, such as Date, Yes/No or List of Text, and nested names are indented under their parent.
+
+- **[user]** fix(editor): **Ctrl+Z and Ctrl+Shift+Z work while typing in a text block.** Undo did nothing until you left the text block, and then undid whole blocks. It now steps back through what you typed, then on to earlier changes in the template. An undo right after typing no longer lets the undone text come back on save.
+
+- **[user]** fix(editor): **Double and triple click select a word and a paragraph in a text block.** A click into a text block cleared the selection a moment later, undoing the word a double click selected, the paragraph a triple click selected and a selection extended with Shift+click. They now stay selected.
+
+- **[user]** fix(editor): **A list made from several selected lines gets one item per line.** Lines ended with Shift+Enter, or pasted from Word, are lines of one paragraph, so choosing a bulleted or numbered list made them a single item. Each selected line now becomes an item of its own; lines outside the selection stay as they were.
+
+- **[user]** fix(editor,theme-editor,data-contract): **An editor opens again when its content holds the text <!--.** A template, theme or data contract with `<!--` anywhere in it, such as in a text block, a name or an example value, could not be opened in its editor by anyone. It now opens, with the text as it was written.
+
+- **[user]** fix(editor): **An if/else block keeps showing which branch is which.** Once both branches of a conditional held blocks, the editor no longer showed which one appears when the condition holds and which otherwise. Each branch is now labelled on the canvas, with "If" and the condition (or "If not" for an inverse one) above the first and "Else" above the second, whether it is empty or filled.
+
+- **[user]** fix(generation,editor): **List bullets and numbers line up, and follow centred text.** In centred or right-aligned text a list's bullets and numbers stayed at the left margin; they now move with the text. In left-aligned text every list starts its text at the same place, whatever its marker, and the editor shows lists where the PDF puts them. This comes with rendering defaults version 9: drafts and new releases use it, and a release cut before renders as it did.
+
+- **[user]** fix(operations,ui): **The Logs page stays readable in a narrow or zoomed window.** The message column took whatever the fixed columns left, so at 120% zoom it shrank to a letter wide and every message ran one letter per line. The table now keeps room for the message and scrolls sideways instead.
+
+- **[user]** fix(quality,ui): **Opening a template from the quality report shows the editor with its styling.** The template links in the quality report and the finding's "Open in editor" button swapped the editor into the current page, so it came up without its stylesheet and layout. They now open it as a page of its own, as the template page always did.
+
+- **[user]** fix(ui): **The bar's menus open above the page's own sticky bars.** The account menu opened under a page's own sticky bar, such as the status bar of a template's Data contract tab. The app's menus now open above every page's sticky bars.
+
 ## [2.2.0] - 2026-12-02
 
 This release fixes six security vulnerabilities (EPIS-2026-007 to EPIS-2026-012), among them a denial of service through regular expressions in data contracts and two ways to exhaust a render node: upgrade promptly. It also shows the whole interface in Dutch, every time on screen in your own time zone, and lets you generate a document from a template's page, with interactive generation (a person completes the data in a form first) as an alpha behind a feature toggle. Its database migration is not rollback-compatible: to go back to 2.1, restore the backup taken before the upgrade ([rollback](docs/upgrades.md#rollback)).
