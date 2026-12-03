@@ -8,11 +8,9 @@
  * when the condition does not hold. Undo removes that slot again.
  */
 
-import { html, nothing } from 'lit';
 import { nanoid } from 'nanoid';
 import type { Node, NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 import type { CommandResult } from '../../engine/commands.js';
-import type { EditorEngine } from '../../engine/EditorEngine.js';
 
 export interface AddConditionalElse {
   type: 'AddConditionalElse';
@@ -82,21 +80,4 @@ export function applyConditionalCommand(
     inverse: { type: 'AddConditionalElse', nodeId: node.id, _slotId: slotId },
     structureChanged: true,
   };
-}
-
-/** Inspector section: offers "Add else branch" when the conditional has none. */
-export function renderConditionalInspector(node: Node, engine: EditorEngine): unknown {
-  if (elseSlotOf(engine.doc, node)) return nothing;
-  return html`
-    <div class="inspector-section">
-      <div class="inspector-section-label">Else</div>
-      <button
-        class="ep-btn ep-btn-outline ep-btn-sm"
-        id=${`conditional-${node.id}-add-else`}
-        @click=${() => engine.dispatch({ type: 'AddConditionalElse', nodeId: node.id })}
-      >
-        Add else branch
-      </button>
-    </div>
-  `;
 }

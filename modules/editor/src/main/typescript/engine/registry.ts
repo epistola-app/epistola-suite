@@ -9,13 +9,7 @@
  */
 
 import type { JsonSchema } from '../data-contract/types.js';
-import {
-  applyConditionalCommand,
-  renderConditionalInspector,
-  CONDITIONAL_COMMAND_TYPES,
-  type ConditionalCommand,
-} from '../components/conditional/conditional-else.js';
-import type { EditorEngine } from './EditorEngine.js';
+import { createConditionalDefinition } from '../components/conditional/conditional-registration.js';
 import { PAGE_HEADER_TYPE, PAGE_FOOTER_TYPE, pageBandHint } from './page-bands.js';
 import type { TemplateDocument, NodeId, SlotId, Node, Slot } from '../types/index.js';
 import type { DocumentIndexes } from './indexes.js';
@@ -57,6 +51,12 @@ export type AllowedChildren =
   | { mode: 'allowlist'; types: string[] }
   | { mode: 'denylist'; types: string[] }
   | { mode: 'none' };
+
+/** How a block drawing its own canvas wants one of its slots drawn (`renderCanvas`'s `renderSlot`). */
+export interface SlotRenderOptions {
+  /** The text in the slot while it is empty, for a block that labels its slots itself. */
+  emptyHint?: string;
+}
 
 export interface SlotTemplate {
   name: string;
@@ -307,7 +307,7 @@ export interface ComponentDefinition {
     node: Node;
     doc: TemplateDocument;
     engine: unknown; // EditorEngine (typed as unknown to avoid circular imports)
-    renderSlot: (slotId: SlotId) => unknown;
+    renderSlot: (slotId: SlotId, options?: SlotRenderOptions) => unknown;
     selectedNodeId: NodeId | null;
   }) => unknown;
 
@@ -926,120 +926,7 @@ export function createDefaultRegistry(): ComponentRegistry {
   registry.register(createQrCodeDefinition());
   registry.register(createPlaceholderDefinition());
 
-  registry.register({
-    type: 'conditional',
-    label: 'Conditional',
-    icon: 'git-branch',
-    category: 'logic',
-    // The body renders when the condition holds, the else slot when it does not.
-    slots: [{ name: 'body' }, { name: 'else' }],
-    allowedChildren: { mode: 'all' },
-    applicableStyles: LAYOUT_STYLES,
-    inspector: [
-      { key: 'condition.raw', label: 'Condition', type: 'expression' },
-      { key: 'inverse', label: 'Inverse', type: 'boolean', defaultValue: false },
-    ],
-    defaultProps: {
-      condition: { raw: '', language: 'jsonata' },
-      inverse: false,
-    },
-    // A conditional made before the else slot existed can get one ("Add else branch").
-    commandTypes: CONDITIONAL_COMMAND_TYPES,
-    commandHandler: (doc, _indexes, command) =>
-      applyConditionalCommand(doc, command as ConditionalCommand),
-    renderInspector: ({ node, engine }) => renderConditionalInspector(node, engine as EditorEngine),
-    examples: [
-      {
-        name: 'show-when-present',
-        description:
-          'Render the body only when the data field exists. Uses the JSONata $exists() helper.',
-        fragment: {
-          rootNodeId: 'n-cond-show',
-          nodes: {
-            'n-cond-show': {
-              id: 'n-cond-show',
-              type: 'conditional',
-              slots: ['s-cond-show-body'],
-              props: {
-                condition: { raw: '$exists(notes)', language: 'jsonata' },
-                inverse: false,
-              },
-            },
-            'n-cond-show-text': {
-              id: 'n-cond-show-text',
-              type: 'text',
-              slots: [],
-              props: {
-                content: {
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [
-                        { type: 'text', text: 'Notes: ' },
-                        { type: 'expression', attrs: { expression: 'notes' } },
-                      ],
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          slots: {
-            's-cond-show-body': {
-              id: 's-cond-show-body',
-              nodeId: 'n-cond-show',
-              name: 'body',
-              children: ['n-cond-show-text'],
-            },
-          },
-        },
-      },
-      {
-        name: 'inverse-else',
-        description:
-          'Inverted condition — body renders only when the expression is FALSEY. Useful as the "else" branch.',
-        fragment: {
-          rootNodeId: 'n-cond-else',
-          nodes: {
-            'n-cond-else': {
-              id: 'n-cond-else',
-              type: 'conditional',
-              slots: ['s-cond-else-body'],
-              props: {
-                condition: { raw: 'paid', language: 'jsonata' },
-                inverse: true,
-              },
-            },
-            'n-cond-else-text': {
-              id: 'n-cond-else-text',
-              type: 'text',
-              slots: [],
-              props: {
-                content: {
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'Payment is due.' }],
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          slots: {
-            's-cond-else-body': {
-              id: 's-cond-else-body',
-              nodeId: 'n-cond-else',
-              name: 'body',
-              children: ['n-cond-else-text'],
-            },
-          },
-        },
-      },
-    ],
-  });
+  registry.register(createConditionalDefinition());
 
   registry.register({
     type: 'loop',

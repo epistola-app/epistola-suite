@@ -16,6 +16,7 @@ import {
 } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge';
 import type { TemplateDocument, NodeId, SlotId } from '../types/index.js';
 import type { EditorEngine } from '../engine/EditorEngine.js';
+import type { SlotRenderOptions } from '../engine/registry.js';
 import { isDragData, isBlockDrag, type DragData } from '../dnd/types.js';
 import { resolveDropOnBlockEdge, canDropHere, type Edge } from '../dnd/drop-logic.js';
 import { handleDrop } from '../dnd/drop-handler.js';
@@ -429,7 +430,12 @@ export class EpistolaCanvas extends LitElement {
     return html` ${node.slots.map((slotId) => this._renderSlot(slotId))} `;
   }
 
-  private _renderSlot(slotId: SlotId): unknown {
+  /**
+   * One slot: its blocks, or a drop hint when empty. A block drawing its own canvas may pass
+   * `emptyHint` when it labels the slot itself, as the conditional does (#1511); otherwise a slot
+   * of a block with several shows its name.
+   */
+  private _renderSlot(slotId: SlotId, options?: SlotRenderOptions): unknown {
     const doc = this.doc!;
     const slot = doc.slots[slotId];
     if (!slot) return nothing;
@@ -446,7 +452,7 @@ export class EpistolaCanvas extends LitElement {
         ${
           slot.children.length === 0
             ? html`<span class="canvas-slot-hint"
-                >${isMultiSlot ? slot.name : 'Drop blocks here'}</span
+                >${options?.emptyHint ?? (isMultiSlot ? slot.name : 'Drop blocks here')}</span
               >`
             : repeat(
                 slot.children,
@@ -581,7 +587,8 @@ export class EpistolaCanvas extends LitElement {
         node,
         doc,
         engine: this.engine!,
-        renderSlot: (slotId: SlotId) => this._renderSlot(slotId),
+        renderSlot: (slotId: SlotId, options?: SlotRenderOptions) =>
+          this._renderSlot(slotId, options),
         selectedNodeId: this.selectedNodeId,
       });
     }

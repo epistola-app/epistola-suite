@@ -1,0 +1,26 @@
+/*
+ * SPDX-FileCopyrightText: Epistola Nederland B.V.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/* An if/else branch on the canvas: its label stays above its blocks (#1511). */
+@layer components {
+  .canvas-conditional-branch {
+    border-left: 2px solid var(--ep-stone-200);
+    padding-left: var(--ep-space-2);
+    margin-block: var(--ep-space-1);
+  }
+
+  .canvas-conditional-label {
+    display: block;
+    font-size: var(--ep-text-xs);
+    font-weight: 600;
+    color: var(--ep-stone-600);
+    overflow-wrap: anywhere;
+  }
+
+  .clean-mode .canvas-conditional-label {
+    color: var(--ep-stone-300);
+  }
+}
