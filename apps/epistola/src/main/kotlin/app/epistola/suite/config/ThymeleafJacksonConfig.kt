@@ -42,7 +42,11 @@ class ThymeleafJacksonConfig(
 /**
  * JavaScript serializer that uses Spring's ObjectMapper for consistent JSON serialization.
  *
- * Handles proper escaping of characters that could break HTML script blocks.
+ * The pages inline its output into `<script type="application/json">` and read it back with
+ * `JSON.parse` (the editor, theme editor and data contract islands). So `<`, `>` and `&` are
+ * written as `<`, `>` and `&`: still valid JSON and JavaScript that parse to the
+ * same text, and no value can end the element or open a comment in it. Rewriting `<!--` as
+ * `<\!--`, as this did before, is not valid JSON and stopped those editors from opening (#1499).
  */
 class SpringJavaScriptSerializer(
     private val objectMapper: ObjectMapper,
@@ -56,11 +60,11 @@ class SpringJavaScriptSerializer(
             return
         }
         val json = objectMapper.writeValueAsString(value)
-        // Escape characters that could break HTML script blocks
-        val escaped =
+        writer.write(
             json
-                .replace("</", "<\\/")
-                .replace("<!--", "<\\!--")
-        writer.write(escaped)
+                .replace("<", "\\u003c")
+                .replace(">", "\\u003e")
+                .replace("&", "\\u0026"),
+        )
     }
 }
