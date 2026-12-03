@@ -10,14 +10,16 @@
 
         <style>
             /* The dense log table fills the content column and scrolls sideways within it, so it never
-               overlaps the workspace's side menu. */
+               overlaps the workspace's side menu. Five columns have fixed widths (48.5rem) and the
+               message takes the rest; the minimum width keeps 24rem for it, so a narrow or zoomed
+               window scrolls the table instead of squeezing the message to a letter per line. */
             .logs-fullbleed { width: 100%; max-width: 100%; overflow-x: auto; }
-            .log-table { table-layout: fixed; width: 100%; font-size: var(--ep-text-xs); }
+            .log-table { table-layout: fixed; width: 100%; min-width: calc(48.5rem + 24rem); font-size: var(--ep-text-xs); }
             .log-table th, .log-table td { padding: var(--ep-space-1) var(--ep-space-2); }
             .log-table td { vertical-align: top; }
             .log-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
             .log-logger { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: help; }
-            .log-msg { white-space: pre-wrap; word-break: break-word; }
+            .log-msg { white-space: pre-wrap; overflow-wrap: anywhere; }
             .log-level { font-weight: 600; }
             .log-level-ERROR { color: var(--ep-destructive); }
             .log-level-WARN { color: var(--ep-warning); }
