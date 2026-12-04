@@ -389,6 +389,8 @@ export class StencilParameterDefinitionsPanel extends LitElement {
         continue;
       }
       seenNames.add(row.name);
+      const defaultError = invalidDefault(row);
+      if (defaultError) errors[row.id] = defaultError;
     }
     this._errors = errors;
 
@@ -476,6 +478,49 @@ function parseDefault(row: ParamRow): JsonValue | undefined {
     return raw.split(',').map((part) => parseScalar(part.trim(), row.type));
   }
   return parseScalar(raw, row.type);
+}
+
+/**
+ * Why [row]'s default does not fit its type, or null when it does or is empty. Said before saving:
+ * otherwise a number default was stored as text and refused by the server, and a yes/no or integer
+ * default was quietly changed (#1545).
+ */
+function invalidDefault(row: ParamRow): string | null {
+  const raw = row.defaultText.trim();
+  if (!raw) return null;
+  const parts = row.isList ? raw.split(',').map((part) => part.trim()) : [raw];
+  const wrong = parts.find((part) => !fitsType(part, row.type));
+  if (wrong === undefined) return null;
+  return `Default '${wrong}' is not ${EXPECTED_DEFAULT[row.type]}`;
+}
+
+const EXPECTED_DEFAULT: Record<ParamRow['type'], string> = {
+  string: 'text',
+  number: 'a number',
+  integer: 'a whole number',
+  boolean: 'true or false',
+  date: 'a date such as 2024-01-31',
+  datetime: 'a date-time such as 2024-01-31T12:00:00Z',
+};
+
+function fitsType(raw: string, type: ParamRow['type']): boolean {
+  switch (type) {
+    case 'number':
+      return raw !== '' && Number.isFinite(Number(raw));
+    case 'integer':
+      return /^-?\d+$/.test(raw);
+    case 'boolean':
+      return raw === 'true' || raw === 'false';
+    case 'date': {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+      const date = new Date(`${raw}T00:00:00Z`);
+      return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(raw);
+    }
+    case 'datetime':
+      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw) && !Number.isNaN(Date.parse(raw));
+    default:
+      return true;
+  }
 }
 
 function parseScalar(raw: string, type: ParamRow['type']): string | number | boolean {
