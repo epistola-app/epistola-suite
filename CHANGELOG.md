@@ -2,6 +2,12 @@
 
 > **Note:** Helm chart changes are tracked separately in [`charts/epistola/CHANGELOG.md`](charts/epistola/CHANGELOG.md).
 
+## [2.2.2] - 2026-12-04
+
+This release fixes creating a stencil and uploading an image from inside the template editor, which failed with "Resource not found" since 2.0.0. It has no database migrations, so it can be rolled back to 2.2.1 by redeploying that image ([rollback](docs/upgrades.md#rollback)).
+
+- **[user]** fix(editor): **Creating a stencil or uploading an image from the template editor works again.** Since 2.0.0 the editor's stencil picker (Create New) and image picker (upload) sent their requests to tenant-wide addresses that resources are no longer created at, so both failed with "Resource not found" and nothing was created. They now create the stencil in the template's catalog and upload the image to the catalog the picker shows.
+
 ## [2.2.1] - 2026-12-04
 
 This release fixes a run of template editor problems: undo while typing, double- and triple-click selection, lists made from several lines, if/else branch labels, and templates, themes or contracts holding the text `<!--` that would not open. List bullets and numbers in generated PDFs now line up and follow centred text, in every release, and removing a data contract field also removes its example values. It has no database migrations, so it can be rolled back to 2.2.0 by redeploying that image ([rollback](docs/upgrades.md#rollback)).
