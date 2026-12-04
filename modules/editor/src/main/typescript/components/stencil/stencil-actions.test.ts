@@ -298,6 +298,26 @@ describe('saving the template saves the stencils being edited (onBeforeSave)', (
     expect(saveCalls(env.callbacks)).toHaveLength(1);
   });
 
+  it('keeps undo working after the save, and saves the undone state with the next save', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Regret this');
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(1);
+
+    expect(env.engine.undo()).toBe(true);
+    expect(childrenOf(env.engine, 'inst:box', 'children')).toEqual([]);
+
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(2);
+    const content = (saveCalls(env.callbacks)[1][1] as { content: TemplateDocument }).content;
+    const texts = Object.keys(content.nodes).map((id) => textOf(content, id));
+    expect(texts).not.toContain('Regret this');
+
+    expect(env.engine.redo()).toBe(true);
+    expect(childrenOf(env.engine, 'inst:box', 'children')).toHaveLength(1);
+  });
+
   it('does nothing for instances that are not being edited', async () => {
     const env = setup();
 
