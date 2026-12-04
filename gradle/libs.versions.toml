@@ -17,7 +17,7 @@ uuid-creator = "6.1.1"
 playwright = "1.65.1"
 epistola-contract = "2.1.1"
 # The support connection's keys and client assertions; the version Spring Security 7.1 uses.
-nimbus-jose-jwt = "10.10"
+nimbus-jose-jwt = "10.11"
 # Checks the stand-in support service against docs/support-api.yaml (tests only).
 swagger-request-validator = "2.46.1"
 # Test only: decodes the OTLP payloads the support telemetry leg sends. The version Micrometer's
