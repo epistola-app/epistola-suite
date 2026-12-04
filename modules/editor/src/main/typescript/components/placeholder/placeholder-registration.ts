@@ -22,7 +22,14 @@ import type { Node, NodeId } from '../../types/index.js';
 import { html, nothing } from 'lit';
 import { nanoid } from 'nanoid';
 import { placeholderContext } from '../stencil/ancestry.js';
-import { PLACEHOLDER_TYPE, PLACEHOLDER_SLOT_DEFAULT, PLACEHOLDER_SLOT_FILL } from './constants.js';
+import {
+  PLACEHOLDER_PROP_FILL_PARAMETERS_AS,
+  PLACEHOLDER_PROP_PARAMETERS_AS,
+  PLACEHOLDER_PROP_PASS_PARAMETERS,
+  PLACEHOLDER_SLOT_DEFAULT,
+  PLACEHOLDER_SLOT_FILL,
+  PLACEHOLDER_TYPE,
+} from './constants.js';
 import { isPlaceholder, placeholderName } from './node-types.js';
 import './PlaceholderInspector.js';
 
@@ -63,6 +70,27 @@ export function createPlaceholderDefinition(): ComponentDefinition {
     applicableStyles: 'all',
     inspector: [],
     defaultProps: { name: '', description: '', kind: 'block' },
+
+    // A fill is the using template's content: it reads the scope where the stencil instance sits,
+    // not the stencil's, and sees the stencil's parameters only when the placeholder passes them,
+    // under the using side's name, else the stencil author's, else `params`
+    // (docs/stencil-placeholders.md §4).
+    restoresScope: {
+      slot: PLACEHOLDER_SLOT_FILL,
+      passAs: (node) => {
+        const props = node.props ?? {};
+        if (props[PLACEHOLDER_PROP_PASS_PARAMETERS] !== true) return undefined;
+        const name = (key: string) =>
+          typeof props[key] === 'string' && (props[key] as string).trim()
+            ? (props[key] as string).trim()
+            : undefined;
+        return (
+          name(PLACEHOLDER_PROP_FILL_PARAMETERS_AS) ??
+          name(PLACEHOLDER_PROP_PARAMETERS_AS) ??
+          'params'
+        );
+      },
+    },
 
     onBeforeInsert: async (engineUnknown) => {
       // Auto-generate a unique kebab-case name so a freshly dropped placeholder

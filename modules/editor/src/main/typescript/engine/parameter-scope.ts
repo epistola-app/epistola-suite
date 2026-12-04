@@ -77,13 +77,20 @@ function resolveValue(
 ): unknown {
   const trimmed = typeof expr === 'string' ? expr.trim() : '';
   if (trimmed && outer) {
-    const cached = getCachedParamValue(nodeId, alias, name, trimmed);
-    if (cached.found) return cached.value;
+    const cached = getCachedParamValue(nodeId, alias, name, trimmed, outer);
+    // A binding that finds nothing (it reads what is not in scope here) falls to the default or
+    // shows the parameter unbound, rather than an empty value the author cannot tell from a blank.
+    if (cached.found && cached.value !== undefined) return cached.value;
+    if (cached.found) return fallback(name, propSchema);
     // Kick off the async eval; the result populates the cache and triggers
     // ExpressionNodeView.refreshAll, which re-renders chips against the
     // updated scope. While pending we fall through to defaults below.
     evaluateParamAsync(nodeId, alias, name, trimmed, outer);
   }
+  return fallback(name, propSchema);
+}
+
+function fallback(name: string, propSchema: JsonSchemaProperty | undefined): unknown {
   const def = (propSchema as (JsonSchemaProperty & { default?: unknown }) | undefined)?.default;
   if (def !== undefined) return def;
   // Synthetic placeholder so authors see something while editing a draft
