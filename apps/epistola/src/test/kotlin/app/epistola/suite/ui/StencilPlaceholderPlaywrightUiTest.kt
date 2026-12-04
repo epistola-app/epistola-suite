@@ -6,6 +6,7 @@ package app.epistola.suite.ui
 
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.StencilId
+import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
@@ -14,6 +15,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.stencils.commands.UpdateStencil
+import app.epistola.suite.stencils.queries.GetStencil
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.CreateVariant
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
@@ -105,7 +107,37 @@ class StencilPlaceholderPlaywrightUiTest : BasePlaywrightTest() {
         Assertions.assertThat(stored.nodes.values.map { it.type }).doesNotContain("text")
     }
 
-    private data class TemplateAndStencil(val editorUrl: String, val variantId: VariantId, val stencilKey: String)
+    /**
+     * The picker's Create New makes the stencil in the template's own catalog. The editor posted it
+     * to the tenant-wide `/tenants/{t}/stencils` after creates moved into their catalog, which
+     * answered "Resource not found" and created nothing.
+     */
+    @Test
+    fun `a stencil created from the editor's picker lands in the template's catalog`() {
+        val setup = withMediator { setupTemplateAndStencil() }
+        val newKey = "made-in-editor"
+
+        gotoAndReady(setup.editorUrl)
+        page.getByTestId("editor-container").waitFor()
+        page.waitForSelector("epistola-editor")
+
+        page.getByTestId("palette-item-stencil").click()
+        page.locator(".stencil-picker-btn.create-new").click()
+        page.locator("#create-stencil-name").fill("Made In Editor")
+        assertThat(page.locator("#create-stencil-slug")).hasValue(newKey)
+        page.locator(".stencil-picker-btn.create-confirm").click()
+
+        // The picker closes once the stencil exists; a refused create keeps it open with the error.
+        assertThat(page.locator(".stencil-picker-btn.create-confirm")).hasCount(0)
+
+        val created = withMediator {
+            GetStencil(StencilId(StencilKey.of(newKey), CatalogId.default(setup.tenantId)), catalogVersion = null).query()
+        }
+        Assertions.assertThat(created).isNotNull
+        Assertions.assertThat(created!!.name).isEqualTo("Made In Editor")
+    }
+
+    private data class TemplateAndStencil(val editorUrl: String, val variantId: VariantId, val stencilKey: String, val tenantId: TenantId)
 
     private fun setupTemplateAndStencil(): TemplateAndStencil {
         val tenant = TestNamespaces.createTenant(TenantKey.of("ui-stencil-ins-${System.nanoTime()}"), "Stencil Insert UI Test").execute()
@@ -121,6 +153,7 @@ class StencilPlaceholderPlaywrightUiTest : BasePlaywrightTest() {
             editorUrl = "/tenants/${tenant.id}/catalogs/default/templates/${template.id}/variants/${variant.id}/editor",
             variantId = variantId,
             stencilKey = sId.key.value,
+            tenantId = tenantId,
         )
     }
 
