@@ -234,6 +234,55 @@ class DataContractSchemaValidationTest {
     }
 
     @Test
+    fun `names the field whose pattern is not a regular expression`() {
+        val result = validator.validateDataContractSchema(
+            schema("""{"type":"object","properties":{"name":{"type":"string","pattern":"(["}}}"""),
+        )
+
+        assertThat(result).isEqualTo(
+            SchemaValidationResult.Invalid(
+                "Property \"\$.name\" has a \"pattern\" that is not a regular expression: Unclosed character class",
+            ),
+        )
+    }
+
+    @Test
+    fun `finds a pattern that is not a regular expression wherever a schema can stand`() {
+        val cases = mapOf(
+            """{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string","pattern":"a)"}}}}"""
+                to "Property \"\$.tags.items\" has a \"pattern\" that is not a regular expression: Unmatched closing ')'",
+            """{"type":"object","properties":{"code":{"${'$'}ref":"#/${'$'}defs/code"}},"${'$'}defs":{"code":{"type":"string","pattern":"*a"}}}"""
+                to "Property \"\$.${'$'}defs.code\" has a \"pattern\" that is not a regular expression: Dangling meta character '*'",
+            """{"type":"object","properties":{"name":{"allOf":[{"type":"string"},{"pattern":"["}]}}}"""
+                to "Property \"\$.name.allOf[1]\" has a \"pattern\" that is not a regular expression: Unclosed character class",
+            """{"type":"object","patternProperties":{"^x-(":{"type":"string"}}}"""
+                to "Property \"\$\" has a \"patternProperties\" key that is not a regular expression: Unclosed group",
+        )
+
+        for ((json, message) in cases) {
+            assertThat(validator.validateDataContractSchema(schema(json))).describedAs(json)
+                .isEqualTo(SchemaValidationResult.Invalid(message))
+        }
+    }
+
+    @Test
+    fun `accepts the patterns the validator reads, and leaves data alone`() {
+        val schemas = listOf(
+            // Java's own syntax, and the long-form properties networknt rewrites before compiling.
+            """{"type":"object","properties":{"name":{"type":"string","pattern":"(?i)^\\p{Lu}\\d{4}\\-\\d{2}\\Z"}}}""",
+            """{"type":"object","properties":{"name":{"type":"string","pattern":"^\\p{Letter}+${'$'}"}}}""",
+            // A field called "pattern", and a "pattern" key in data, are not patterns.
+            """{"type":"object","properties":{"pattern":{"type":"string"}}}""",
+            """{"type":"object","properties":{"rule":{"type":"object","default":{"pattern":"(["},"enum":[{"pattern":"(["}]}}}""",
+        )
+
+        for (json in schemas) {
+            assertThat(validator.validateDataContractSchema(schema(json))).describedAs(json)
+                .isEqualTo(SchemaValidationResult.Valid)
+        }
+    }
+
+    @Test
     fun `rejects a negative maxItems`() {
         val result = validator.validateDataContractSchema(
             schema("""{"type":"object","properties":{"tags":{"type":"array","items":{"type":"string"},"maxItems":-1}}}"""),

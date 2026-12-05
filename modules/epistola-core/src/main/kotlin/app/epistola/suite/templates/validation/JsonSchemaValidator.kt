@@ -22,6 +22,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
+import java.util.regex.PatternSyntaxException
 
 /**
  * Validates JSON data against JSON Schema definitions, using networknt/json-schema-validator.
@@ -82,6 +83,9 @@ class JsonSchemaValidator(
      * contract is narrower: its root must guarantee object-shaped example data.
      */
     fun validateDataContractSchema(schema: ObjectNode): SchemaValidationResult {
+        // Before compiling the schema, which fails on the same pattern with Java's message and no field.
+        findInvalidPattern(schema, "$")?.let { return SchemaValidationResult.Invalid(it) }
+
         val syntaxResult = validateSchema(objectMapper.writeValueAsString(schema))
         if (syntaxResult is SchemaValidationResult.Invalid) return syntaxResult
 
@@ -218,6 +222,50 @@ class JsonSchemaValidator(
             else -> Unit
         }
 
+        return null
+    }
+
+    /**
+     * Finds the first `pattern`, or `patternProperties` key, that does not compile as the validator
+     * compiles it, and says where. Walks every keyword whose value is a schema, and only those: a
+     * `pattern` key in a `default`, `enum` or `const` value is data, and a field may be called
+     * `pattern`.
+     */
+    private fun findInvalidPattern(schema: JsonNode, path: String): String? {
+        if (schema !is ObjectNode) return null
+        fun invalid(regex: String): String? = try {
+            BoundedRegularExpressionFactory.compile(regex)
+            null
+        } catch (e: PatternSyntaxException) {
+            e.description
+        }
+
+        schema.get("pattern")?.takeIf { it.isString }?.let { pattern ->
+            invalid(pattern.asString())?.let { return "Property \"$path\" has a \"pattern\" that is not a regular expression: $it" }
+        }
+        (schema.get("patternProperties") as? ObjectNode)?.propertyNames()?.forEach { key ->
+            invalid(key)?.let { return "Property \"$path\" has a \"patternProperties\" key that is not a regular expression: $it" }
+        }
+
+        (schema.get("properties") as? ObjectNode)?.properties()?.forEach { (name, child) ->
+            findInvalidPattern(child, "$path.$name")?.let { return it }
+        }
+        for (keyword in SCHEMA_MAP_KEYWORDS) {
+            (schema.get(keyword) as? ObjectNode)?.properties()?.forEach { (name, child) ->
+                findInvalidPattern(child, "$path.$keyword.$name")?.let { return it }
+            }
+        }
+        for (keyword in SCHEMA_KEYWORDS) {
+            when (val child = schema.get(keyword)) {
+                is ObjectNode -> findInvalidPattern(child, "$path.$keyword")?.let { return it }
+
+                is ArrayNode -> child.forEachIndexed { index, member ->
+                    findInvalidPattern(member, "$path.$keyword[$index]")?.let { return it }
+                }
+
+                else -> Unit
+            }
+        }
         return null
     }
 
@@ -760,6 +808,15 @@ class JsonSchemaValidator(
         }
     }
 }
+
+/** Keywords whose value maps names to schemas (besides `properties`), across draft-07 and 2020-12. */
+private val SCHEMA_MAP_KEYWORDS = listOf("patternProperties", "${'$'}defs", "definitions", "dependentSchemas", "dependencies")
+
+/** Keywords whose value is a schema, or an array of them. */
+private val SCHEMA_KEYWORDS = listOf(
+    "items", "prefixItems", "additionalItems", "contains", "additionalProperties", "propertyNames",
+    "unevaluatedItems", "unevaluatedProperties", "allOf", "anyOf", "oneOf", "not", "if", "then", "else",
+)
 
 /**
  * Result of validating a JSON Schema definition.

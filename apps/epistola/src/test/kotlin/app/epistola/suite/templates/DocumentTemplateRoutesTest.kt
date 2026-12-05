@@ -1581,6 +1581,37 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
                 assertThat(forced.body).contains("\"warnings\"")
             }
         }
+
+        @Test
+        fun `PATCH contract with a pattern that is not a regular expression names the field`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+
+            given {
+                testTenant = tenant("Contract Pattern Tenant")
+                template = template(testTenant, "Contract Pattern Template")
+            }
+
+            whenever {
+                val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+                val body = """{"dataModel": {"type": "object", "properties": {"name": {"type": "string", "pattern": "(["}}}}"""
+                restTemplate.exchange(
+                    "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract",
+                    HttpMethod.PATCH,
+                    HttpEntity(body, headers),
+                    String::class.java,
+                )
+            }
+
+            then {
+                val response = result<org.springframework.http.ResponseEntity<String>>()
+                assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+                // What the editor's status bar shows: the field, in words, not Java's exception.
+                assertThat(response.body)
+                    .contains("Property \\\"\$.name\\\" has a \\\"pattern\\\" that is not a regular expression: Unclosed character class")
+                    .doesNotContain("PatternSyntaxException")
+            }
+        }
     }
 
     @Nested
