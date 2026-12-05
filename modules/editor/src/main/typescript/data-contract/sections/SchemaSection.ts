@@ -16,6 +16,7 @@ import type {
   ArrayField,
   JsonObject,
   JsonValue,
+  ObjectField,
   PrimitiveField,
   SchemaField,
   SchemaFieldType,
@@ -38,6 +39,8 @@ import {
 } from '../field-types.js';
 import { renderSchemaFieldListItem } from './SchemaFieldRow.js';
 import { pathToErrorId } from '../validation-display.js';
+import { NULLABLE_FIELD_TYPES } from '../schema/schema-keywords.js';
+import { selectValue } from './select-value.js';
 
 export interface SchemaUiState {
   /** Client-computed schema-field constraint errors, keyed by field id. */
@@ -217,6 +220,7 @@ const STRING_FORMATS: Array<{ value: StringFormat | ''; label: string }> = [
   { value: '', label: 'None' },
   { value: 'email', label: 'Email' },
   { value: 'uri', label: 'URI' },
+  { value: 'uuid', label: 'UUID' },
 ];
 
 /** Item-type select value for a list whose schema declares no `items`. */
@@ -378,6 +382,46 @@ function renderDetailPanel(
           <label class="dc-detail-label" for="dc-detail-required">Required</label>
         </div>
 
+        <!-- Null -->
+        ${
+          NULLABLE_FIELD_TYPES.has(field.type)
+            ? html`
+                <div class="dc-detail-row dc-detail-row-inline">
+                  <input
+                    type="checkbox"
+                    class="ep-checkbox"
+                    id="dc-detail-nullable"
+                    data-testid="dc-nullable-checkbox"
+                    .checked=${'nullable' in field && field.nullable === true}
+                    ?disabled=${uiState.readOnly}
+                    @change=${(e: Event) => {
+                      emitUpdate({ nullable: (e.target as HTMLInputElement).checked || undefined });
+                    }}
+                  />
+                  <label class="dc-detail-label" for="dc-detail-nullable">Can be null</label>
+                </div>
+              `
+            : nothing
+        }
+
+        <!-- Title -->
+        <div class="dc-detail-row">
+          <label class="dc-detail-label" for="dc-detail-title">Title</label>
+          <input
+            type="text"
+            class="ep-input dc-detail-input"
+            id="dc-detail-title"
+            data-testid="dc-title-input"
+            .value=${field.title ?? ''}
+            placeholder="Optional short label"
+            ?disabled=${uiState.readOnly}
+            @change=${(e: Event) => {
+              const value = (e.target as HTMLInputElement).value.trim();
+              emitUpdate({ title: value || undefined });
+            }}
+          />
+        </div>
+
         <!-- Description -->
         <div class="dc-detail-row">
           <label class="dc-detail-label">Description</label>
@@ -503,6 +547,17 @@ function renderDefaultValueInput(
   const errorClass = hasError ? 'dc-input-error' : '';
   const describedBy = hasError ? errorId : nothing;
 
+  if (field.type === 'string' && field.enum && field.enum.length > 0) {
+    return renderAllowedDefaultSelect(
+      field.enum,
+      field.default,
+      readOnly,
+      errorClass,
+      describedBy,
+      emitUpdate,
+    );
+  }
+
   switch (field.type) {
     case 'boolean': {
       const current = field.default === undefined ? '' : String(field.default);
@@ -599,6 +654,38 @@ function renderDefaultValueInput(
   }
 }
 
+/**
+ * The default of a field with allowed values, chosen from them. A default that
+ * is not allowed stays visible, marked, next to the error that reports it.
+ */
+function renderAllowedDefaultSelect(
+  allowed: readonly string[],
+  current: JsonValue | undefined,
+  readOnly: boolean,
+  errorClass: string,
+  describedBy: string | typeof nothing | undefined,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  const stray = typeof current === 'string' && current !== '' && !allowed.includes(current);
+  return html`
+    <select
+      class="ep-select dc-detail-select ${errorClass}"
+      data-testid="dc-default-value-input"
+      ?disabled=${readOnly}
+      aria-describedby=${describedBy ?? nothing}
+      @change=${(e: Event) => {
+        const val = (e.target as HTMLSelectElement).value;
+        emitUpdate({ default: val === '' ? undefined : val });
+      }}
+    >
+      <option value="">None</option>
+      ${allowed.map((value) => html`<option value=${value}>${value}</option>`)}
+      ${stray ? html`<option value=${current}>${current} (not allowed)</option>` : nothing}
+      ${selectValue(typeof current === 'string' ? current : '')}
+    </select>
+  `;
+}
+
 // =============================================================================
 // Type-specific constraints
 // =============================================================================
@@ -617,6 +704,9 @@ function renderTypeConstraints(
   if (field.type === 'array') {
     return renderArrayConstraints(field, uiState, emitUpdate);
   }
+  if (field.type === 'object') {
+    return renderObjectConstraints(field, uiState, emitUpdate);
+  }
   return nothing;
 }
 
@@ -625,6 +715,8 @@ function renderStringConstraints(
   uiState: SchemaUiState,
   emitUpdate: (updates: SchemaFieldUpdate) => void,
 ): unknown {
+  const fieldError = uiState.fieldErrors.get(field.id);
+  const errorId = fieldError ? pathToErrorId(field.id) : undefined;
   const currentFormat = field.format ?? '';
   // A format the list does not name, read from a schema, is offered as it is so
   // the select shows it instead of falling back to "None".
@@ -652,6 +744,90 @@ function renderStringConstraints(
             </option>`,
         )}
       </select>
+    </div>
+    <div class="dc-detail-row">
+      <label class="dc-detail-label" for="dc-detail-enum">Allowed values</label>
+      <textarea
+        class="ep-input dc-detail-textarea"
+        id="dc-detail-enum"
+        data-testid="dc-enum-input"
+        rows=${Math.min(10, Math.max(3, (field.enum?.length ?? 0) + 1))}
+        .value=${(field.enum ?? []).join('\n')}
+        placeholder="Any text — or one allowed value per line"
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) => {
+          emitUpdate({ enum: parseAllowedValues((e.target as HTMLTextAreaElement).value) });
+        }}
+      ></textarea>
+    </div>
+    <div class="dc-detail-row">
+      <label class="dc-detail-label" for="dc-detail-pattern">Pattern</label>
+      <input
+        type="text"
+        class="ep-input dc-detail-input dc-detail-input-code"
+        id="dc-detail-pattern"
+        data-testid="dc-pattern-input"
+        .value=${field.pattern ?? ''}
+        placeholder="Regular expression"
+        title="Checked by the server when an example is saved"
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) => {
+          const value = (e.target as HTMLInputElement).value;
+          emitUpdate({ pattern: value === '' ? undefined : value });
+        }}
+      />
+    </div>
+    <div class="dc-detail-constraints">
+      ${renderCountRow(
+        'Min length',
+        'dc-min-length-input',
+        field.minLength,
+        !!fieldError,
+        errorId,
+        uiState.readOnly,
+        (val) => emitUpdate({ minLength: val }),
+      )}
+      ${renderCountRow(
+        'Max length',
+        'dc-max-length-input',
+        field.maxLength,
+        !!fieldError,
+        errorId,
+        uiState.readOnly,
+        (val) => emitUpdate({ maxLength: val }),
+      )}
+    </div>
+  `;
+}
+
+/** Allowed values from the panel's list: one per line, trimmed, without blanks or repeats. */
+function parseAllowedValues(text: string): string[] | undefined {
+  const values = [...new Set(text.split(/\r?\n/).map((line) => line.trim()))].filter(Boolean);
+  return values.length > 0 ? values : undefined;
+}
+
+function renderObjectConstraints(
+  field: ObjectField,
+  uiState: SchemaUiState,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  return html`
+    <div class="dc-detail-section-label">Constraints</div>
+    <div class="dc-detail-row dc-detail-row-inline">
+      <input
+        type="checkbox"
+        class="ep-checkbox"
+        id="dc-detail-reject-unknown"
+        data-testid="dc-reject-unknown-checkbox"
+        .checked=${field.rejectUnknownFields === true}
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) => {
+          emitUpdate({ rejectUnknownFields: (e.target as HTMLInputElement).checked || undefined });
+        }}
+      />
+      <label class="dc-detail-label" for="dc-detail-reject-unknown">
+        Reject fields the contract does not name
+      </label>
     </div>
   `;
 }
@@ -704,7 +880,7 @@ function renderNumericConstraints(
   `;
 }
 
-function renderItemCountRow(
+function renderCountRow(
   label: string,
   testId: string,
   value: number | undefined,
@@ -746,7 +922,7 @@ function renderArrayConstraints(
   return html`
     <div class="dc-detail-section-label">Constraints</div>
     <div class="dc-detail-constraints">
-      ${renderItemCountRow(
+      ${renderCountRow(
         'Min items',
         'dc-min-items-input',
         field.minItems,
@@ -755,7 +931,7 @@ function renderArrayConstraints(
         uiState.readOnly,
         (val) => emitUpdate({ minItems: val }),
       )}
-      ${renderItemCountRow(
+      ${renderCountRow(
         'Max items',
         'dc-max-items-input',
         field.maxItems,
@@ -764,6 +940,20 @@ function renderArrayConstraints(
         uiState.readOnly,
         (val) => emitUpdate({ maxItems: val }),
       )}
+    </div>
+    <div class="dc-detail-row dc-detail-row-inline">
+      <input
+        type="checkbox"
+        class="ep-checkbox"
+        id="dc-detail-unique-items"
+        data-testid="dc-unique-items-checkbox"
+        .checked=${field.uniqueItems === true}
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) => {
+          emitUpdate({ uniqueItems: (e.target as HTMLInputElement).checked || undefined });
+        }}
+      />
+      <label class="dc-detail-label" for="dc-detail-unique-items">Items must be unique</label>
     </div>
     ${fieldError ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>` : nothing}
   `;

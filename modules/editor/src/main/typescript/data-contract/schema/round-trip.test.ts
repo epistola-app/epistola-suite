@@ -142,7 +142,7 @@ describe('edits next to kept keywords', () => {
   const schema = {
     type: 'object',
     properties: {
-      code: { type: 'string', title: 'Code', pattern: '^\\d+$', 'x-hint': 'digits' },
+      code: { type: 'string', title: 'Code', examples: ['1234'], 'x-hint': 'digits' },
       tags: { type: 'array', items: { type: 'string', title: 'Tag', maxLength: 20 } },
       anything: { type: 'array' },
     },
@@ -151,13 +151,13 @@ describe('edits next to kept keywords', () => {
   it('keeps every kept keyword when the field is renamed', () => {
     const [code] = jsonSchemaToVisualSchema(schema).fields;
     const renamed = applyFieldUpdate(code, { name: 'postalCode' });
-    expect(renamed.extraKeywords).toEqual({ title: 'Code', pattern: '^\\d+$', 'x-hint': 'digits' });
+    expect(renamed.extraKeywords).toEqual({ examples: ['1234'], 'x-hint': 'digits' });
   });
 
   it('keeps only the type-independent keywords when the type changes', () => {
     const [code] = jsonSchemaToVisualSchema(schema).fields;
     const changed = applyFieldUpdate(code, { type: 'integer' });
-    expect(changed.extraKeywords).toEqual({ title: 'Code', 'x-hint': 'digits' });
+    expect(changed.extraKeywords).toEqual({ 'x-hint': 'digits' });
   });
 
   it('keeps only the type-independent item keywords when the item type changes', () => {

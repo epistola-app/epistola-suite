@@ -364,7 +364,7 @@ describe('checkSchemaCompatibility', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          value: { type: ['string', 'null'] },
+          value: { type: ['string', 'number'] },
         },
       });
       expect(result.compatible).toBe(false);
@@ -494,7 +494,7 @@ describe('checkSchemaCompatibility', () => {
           address: {
             type: 'object',
             properties: {
-              zipCode: { type: ['string', 'null'] },
+              zipCode: { type: ['string', 'number'] },
             },
           },
         },
@@ -543,7 +543,7 @@ describe('checkSchemaCompatibility', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          name: { type: ['string', 'null'] },
+          name: { type: ['string', 'number'] },
           status: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
           score: { type: 'number', not: { const: 0 } },
         },

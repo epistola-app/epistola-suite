@@ -21,7 +21,6 @@
  */
 
 import { html, nothing } from 'lit';
-import { Directive, directive, PartType, type ChildPart, type PartInfo } from 'lit/directive.js';
 import {
   type JsonObject,
   type JsonSchema,
@@ -34,6 +33,7 @@ import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
 import { schemaAllowsNull } from '../schema/validation.js';
+import { selectValue } from './select-value.js';
 import { fieldIdFromPath, hasChildErrors, pathToErrorId } from '../validation-display.js';
 import './EpistolaRichTextInput.js';
 
@@ -331,33 +331,6 @@ function renderChoiceSelect(options: {
     </select>
   `;
 }
-
-/**
- * Selects the option with the given value once the select's options are in
- * place. It goes after the options: parts commit in tree order, so a `.value`
- * binding on the select itself would run before its options exist. It runs on
- * every render, so the select shows the stored value again after the author
- * has used it.
- */
-class SelectValueDirective extends Directive {
-  constructor(partInfo: PartInfo) {
-    super(partInfo);
-    if (partInfo.type !== PartType.CHILD) {
-      throw new Error('selectValue() belongs inside a <select>, after its options');
-    }
-  }
-
-  render(_value: string): typeof nothing {
-    return nothing;
-  }
-
-  override update(part: ChildPart, [value]: [string]): typeof nothing {
-    if (part.parentNode instanceof HTMLSelectElement) part.parentNode.value = value;
-    return nothing;
-  }
-}
-
-const selectValue = directive(SelectValueDirective);
 
 /**
  * The rules a value must meet that the form does not check itself. A `pattern`

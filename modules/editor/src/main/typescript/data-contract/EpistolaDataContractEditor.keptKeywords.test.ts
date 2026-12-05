@@ -19,6 +19,7 @@ const objectionDecision = {
       title: 'Case reference',
       description: 'The reference the applicant quotes',
       maxLength: 40,
+      examples: ['Z-2026-001'],
     },
     applicant: {
       type: 'object',
@@ -74,14 +75,14 @@ describe('keywords the visual editor keeps without editing them', () => {
     expect(editor.contractState?.schema).toEqual(expected);
   });
 
-  it('lists the kept keywords of the selected field', async () => {
+  it('lists the kept keywords of the selected field, and not the ones the panel edits', async () => {
     const editor = await mount(objectionDecision);
 
     const kept = editor.querySelector<HTMLElement>('[data-testid="dc-kept-keywords"]');
-    expect(kept?.textContent).toContain('title');
-    expect(kept?.textContent).toContain('"Case reference"');
-    expect(kept?.textContent).toContain('maxLength');
-    expect(kept?.textContent).toContain('40');
+    expect(kept?.textContent).toContain('examples');
+    expect(kept?.textContent).toContain('"Z-2026-001"');
+    expect(kept?.textContent).not.toContain('title');
+    expect(kept?.textContent).not.toContain('maxLength');
   });
 
   it('says that a type change removes the kept keywords that depend on the type', async () => {

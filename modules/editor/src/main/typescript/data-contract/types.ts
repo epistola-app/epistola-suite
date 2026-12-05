@@ -81,16 +81,19 @@ interface BaseField {
    * field types only; on other types it is kept as it is.
    */
   default?: JsonValue;
+  /** Short label (JSON Schema `title`). */
+  title?: string;
   /**
    * The keywords of this field's schema that the visual editor shows but does not
-   * edit, such as `title`, `pattern` or a custom `x-` keyword. They are written
-   * back unchanged, so an edit elsewhere never loses them.
+   * edit, such as `const` or a custom `x-` keyword, and edited keywords whose
+   * value the panel cannot show. They are written back unchanged, so an edit
+   * elsewhere never loses them.
    */
   extraKeywords?: JsonObject;
 }
 
 /** String formats the detail panel offers by name */
-export type StringFormat = 'date' | 'date-time' | 'email' | 'uri';
+export type StringFormat = 'date' | 'date-time' | 'email' | 'uri' | 'uuid';
 
 /** A primitive field (string, number, integer, boolean) */
 export interface PrimitiveField extends BaseField {
@@ -104,6 +107,22 @@ export interface PrimitiveField extends BaseField {
   minimum?: number;
   /** Maximum value — only for number/integer types */
   maximum?: number;
+  /**
+   * The value may be null as well (`type: [type, "null"]`) — only for the scalar
+   * types string, number, integer, boolean, date and datetime.
+   */
+  nullable?: boolean;
+  /**
+   * The values the field may take (`enum`) — only for string types. Null is not
+   * listed here: it is written into `enum` when the field is nullable.
+   */
+  enum?: string[];
+  /** Regular expression a value must match — only for string types */
+  pattern?: string;
+  /** Minimum length in characters — only for string types */
+  minLength?: number;
+  /** Maximum length in characters — only for string types */
+  maxLength?: number;
 }
 
 /** An array field with a required item type */
@@ -115,6 +134,8 @@ export interface ArrayField extends BaseField {
   minItems?: number;
   /** Maximum number of items in the array */
   maxItems?: number;
+  /** No two items may be the same (`uniqueItems: true`). */
+  uniqueItems?: boolean;
   /** The keywords of the `items` schema the visual editor does not edit, kept unchanged. */
   itemExtraKeywords?: JsonObject;
   /**
@@ -128,6 +149,8 @@ export interface ArrayField extends BaseField {
 export interface ObjectField extends BaseField {
   type: 'object';
   nestedFields?: SchemaField[];
+  /** Fields the contract does not name are not allowed (`additionalProperties: false`). */
+  rejectUnknownFields?: boolean;
 }
 
 /** A field in the visual schema editor (discriminated union on `type`) */
@@ -151,6 +174,14 @@ export interface SchemaFieldUpdate {
   minItems?: number | undefined;
   maxItems?: number | undefined;
   default?: JsonValue | undefined;
+  title?: string | undefined;
+  nullable?: boolean | undefined;
+  enum?: string[] | undefined;
+  pattern?: string | undefined;
+  minLength?: number | undefined;
+  maxLength?: number | undefined;
+  uniqueItems?: boolean | undefined;
+  rejectUnknownFields?: boolean | undefined;
 }
 
 // =============================================================================

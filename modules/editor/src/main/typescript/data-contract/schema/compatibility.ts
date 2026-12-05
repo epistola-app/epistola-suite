@@ -148,8 +148,17 @@ function checkObjectMembers(node: SchemaNode, path: string, issues: Compatibilit
   }
 }
 
-/** Check a property or list-item schema. */
-function checkField(field: unknown, path: string, issues: CompatibilityIssue[]): void {
+/**
+ * Check a property or list-item schema. A property's type may also allow null
+ * (`[type, "null"]`) on a scalar; a list item's may not, since the visual
+ * model does not carry it for items.
+ */
+function checkField(
+  field: unknown,
+  path: string,
+  issues: CompatibilityIssue[],
+  { item = false }: { item?: boolean } = {},
+): void {
   if (!isSchemaNode(field)) {
     issues.push({
       path,
@@ -193,31 +202,47 @@ function checkField(field: unknown, path: string, issues: CompatibilityIssue[]):
     return;
   }
 
-  if (Array.isArray(field.type)) {
+  if (Array.isArray(field.type) && (item || !isNullableScalarType(field.type))) {
     issues.push({
       path: `${path}.type`,
       feature: 'type-union',
-      description: 'A field with several types is not supported',
+      description: item
+        ? 'A list item with several types is not supported'
+        : 'A field with several types is not supported, except a single type that also allows null',
     });
     return;
   }
 
-  if (typeof field.type !== 'string' || !SUPPORTED_TYPES.has(field.type)) {
+  const type = Array.isArray(field.type) ? field.type.find((t) => t !== 'null') : field.type;
+  if (typeof type !== 'string' || !SUPPORTED_TYPES.has(type)) {
     issues.push({
       path: `${path}.type`,
-      feature: `type-${String(field.type)}`,
-      description: `Type "${String(field.type)}" is not supported`,
+      feature: `type-${String(type)}`,
+      description: `Type "${String(type)}" is not supported`,
     });
     return;
   }
 
-  if (field.type === 'object') {
+  if (type === 'object') {
     checkObjectMembers(field, path, issues);
   }
 
-  if (field.type === 'array') {
+  if (type === 'array') {
     checkItems(field.items, `${path}.items`, issues);
   }
+}
+
+/** Scalar types a field may combine with `null`. */
+const NULLABLE_TYPES = new Set(['string', 'number', 'integer', 'boolean']);
+
+function isNullableScalarType(type: unknown[]): boolean {
+  const others = type.filter((t) => t !== 'null');
+  return (
+    type.length === 2 &&
+    others.length === 1 &&
+    typeof others[0] === 'string' &&
+    NULLABLE_TYPES.has(others[0])
+  );
 }
 
 function checkItems(items: unknown, path: string, issues: CompatibilityIssue[]): void {
@@ -241,7 +266,7 @@ function checkItems(items: unknown, path: string, issues: CompatibilityIssue[]):
     return;
   }
 
-  checkField(items, path, issues);
+  checkField(items, path, issues, { item: true });
 }
 
 function isSchemaNode(value: unknown): value is SchemaNode {
