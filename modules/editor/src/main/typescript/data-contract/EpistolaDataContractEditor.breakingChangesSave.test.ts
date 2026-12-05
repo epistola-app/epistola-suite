@@ -54,13 +54,13 @@ describe('breaking changes after a confirmed save', () => {
     const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
     const onSaveDataExamples = vi.fn().mockResolvedValue({ success: true });
     // The host answers that removing a field breaks the contract.
-    const onCheckBreakingChanges = vi
-      .fn()
-      .mockResolvedValue([{ type: 'FIELD_REMOVED', path: 'note', description: '"note" removed' }]);
+    const checkCompatibility = vi.fn().mockResolvedValue({
+      breakingChanges: [{ type: 'FIELD_REMOVED', path: 'note', description: '"note" removed' }],
+    });
     const { editor, saveControls } = await mountEditor({
       onSaveSchema,
       onSaveDataExamples,
-      onCheckBreakingChanges,
+      checkCompatibility,
     });
 
     editor.querySelector<HTMLElement>('[data-field-id="field:note"]')!.click();
@@ -87,6 +87,6 @@ describe('breaking changes after a confirmed save', () => {
     expect(editor.querySelector('dialog.dc-dialog')).toBeNull();
     expect(onSaveDataExamples).toHaveBeenCalledOnce();
     // Once on the pause after the edit, once on the first save; the examples-only save asks nothing.
-    expect(onCheckBreakingChanges).toHaveBeenCalledTimes(2);
+    expect(checkCompatibility).toHaveBeenCalledTimes(2);
   });
 });

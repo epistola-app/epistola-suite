@@ -1509,63 +1509,38 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
         }
 
         @Test
-        fun `POST contract breaking-changes measures a draft schema against the stored contract`() = fixture {
+        fun `POST contract compatibility measures the next schema against the previous one`() = fixture {
             lateinit var testTenant: Tenant
             lateinit var template: DocumentTemplate
             val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+            val tags = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}"""
 
             given {
                 testTenant = tenant("Contract Check Tenant")
                 template = template(testTenant, "Contract Check Template")
-                insertDraftContract(
-                    tenantKey = testTenant.id.value,
-                    templateKey = template.id.value,
-                    dataModel = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}""",
-                )
             }
 
             whenever {
-                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract/breaking-changes"
-                val unique = """{"dataModel": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}}"""
-                val wider = """{"dataModel": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}}"""
-                restTemplate.postForEntity(url, HttpEntity(unique, headers), String::class.java) to
-                    restTemplate.postForEntity(url, HttpEntity(wider, headers), String::class.java)
+                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract/compatibility"
+                val unique = """{"previous": $tags, "next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}}"""
+                val wider = """{"previous": $tags, "next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}}"""
+                val patterned = """{"previous": $tags, "next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}}}}}"""
+                listOf(unique, wider, patterned).map { restTemplate.postForEntity(url, HttpEntity(it, headers), String::class.java) }
             }
 
             then {
-                val (breaking, wider) = result<Pair<org.springframework.http.ResponseEntity<String>, org.springframework.http.ResponseEntity<String>>>()
+                val (breaking, wider, patterned) = result<List<org.springframework.http.ResponseEntity<String>>>()
                 assertThat(breaking.statusCode).isEqualTo(HttpStatus.OK)
                 val changes = objectMapper.readTree(breaking.body)["breakingChanges"]
                 assertThat(changes.size()).isEqualTo(1)
                 assertThat(changes[0]["type"].asString()).isEqualTo("CONSTRAINT_NARROWED")
                 assertThat(changes[0]["description"].asString()).isEqualTo("\"tags\" must now hold unique items")
                 assertThat(changes[0]["path"].asString()).isEqualTo("tags")
+                assertThat(changes[0]["certain"].asBoolean()).isTrue()
                 assertThat(wider.body).isEqualTo("""{"breakingChanges":[]}""")
-                // Only a check: the stored contract is unchanged.
-                val contract = mediator.query(GetDataContract(TemplateId(template.id, CatalogId.default(TenantId(testTenant.id))), catalogVersion = null))!!
-                assertThat(contract.dataModel!!["properties"]["tags"].has("uniqueItems")).isFalse()
-            }
-        }
-
-        @Test
-        fun `POST contract breaking-changes returns 404 for a template that does not exist`() = fixture {
-            lateinit var testTenant: Tenant
-
-            given {
-                testTenant = tenant("Contract Check Missing Tenant")
-            }
-
-            whenever {
-                val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
-                restTemplate.postForEntity(
-                    "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/missing/contract/breaking-changes",
-                    HttpEntity("""{"dataModel": {"type": "object"}}""", headers),
-                    String::class.java,
-                )
-            }
-
-            then {
-                assertThat(result<org.springframework.http.ResponseEntity<String>>().statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+                val uncertain = objectMapper.readTree(patterned.body)["breakingChanges"][0]
+                assertThat(uncertain["description"].asString()).isEqualTo("each item of \"tags\" must now match ^[a-z]+$")
+                assertThat(uncertain["certain"].asBoolean()).isFalse()
             }
         }
 

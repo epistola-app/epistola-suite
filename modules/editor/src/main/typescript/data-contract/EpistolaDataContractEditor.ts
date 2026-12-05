@@ -87,6 +87,13 @@ import { applySchemaDefaults, completeExampleFromSchema } from './examples/examp
 /** How long schema edits pause before the editor asks what saving would break. */
 export const BREAKING_CHANGES_CHECK_DELAY_MS = 300;
 
+/** A note on a breaking change the check cannot be certain of, such as a changed pattern. */
+function renderUncertain(change: BreakingChange) {
+  return change.certain === false
+    ? html` <span class="dc-breaking-change-uncertain">(counted to be safe)</span>`
+    : nothing;
+}
+
 @customElement('epistola-data-contract-editor')
 export class EpistolaDataContractEditor extends LitElement {
   override createRenderRoot() {
@@ -406,7 +413,7 @@ export class EpistolaDataContractEditor extends LitElement {
                       <span
                         class="dc-breaking-change-chip dc-breaking-change-chip-${c.type.toLowerCase()}"
                       >
-                        ${c.description}
+                        ${c.description}${renderUncertain(c)}
                       </span>
                     `,
                   )}
@@ -439,7 +446,7 @@ export class EpistolaDataContractEditor extends LitElement {
                           <span class="dc-breaking-change-badge"
                             >${c.type.toLowerCase().replaceAll('_', ' ')}</span
                           >
-                          ${c.description}
+                          ${c.description}${renderUncertain(c)}
                         </li>
                       `,
                     )}
@@ -697,8 +704,8 @@ export class EpistolaDataContractEditor extends LitElement {
   }
 
   /**
-   * Asks again what saving the schema would break, once edits pause. The server answers, by the
-   * rule a catalog release's number follows: the editor keeps no rules of its own.
+   * Asks again what saving the schema would break, once edits pause. The host's check answers
+   * (`SaveCallbacks.checkCompatibility`): the editor keeps no rules of its own.
    */
   private _updateBreakingChanges(): void {
     if (this._breakingChangesTimer) clearTimeout(this._breakingChangesTimer);
@@ -708,7 +715,7 @@ export class EpistolaDataContractEditor extends LitElement {
     }, BREAKING_CHANGES_CHECK_DELAY_MS);
   }
 
-  /** The server's answer for the schema as it is now, kept unless a later check has started. */
+  /** The check's answer for the schema as it is now, kept unless a later check has started. */
   private async _checkBreakingChanges(): Promise<BreakingChange[]> {
     if (this._breakingChangesTimer) {
       clearTimeout(this._breakingChangesTimer);

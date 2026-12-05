@@ -65,7 +65,7 @@ class DocumentTemplateRoutes(
 
             // Data contract: one schema and its examples, edited in place
             PATCH("/{id}/contract", dataContractTabHandler::update)
-            POST("/{id}/contract/breaking-changes", dataContractTabHandler::breakingChanges)
+            POST("/{id}/contract/compatibility", dataContractTabHandler::compatibility)
             PATCH("/{id}/data-examples/{exampleId}", handler::updateDataExample)
             DELETE("/{id}/data-examples/{exampleId}", handler::deleteDataExample)
 

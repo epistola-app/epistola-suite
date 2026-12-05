@@ -35,6 +35,8 @@ export class DataContractState extends EventTarget {
   private _committedRawJsonSchema: object | null = null;
 
   private _callbacks: SaveCallbacks;
+  /** The schema as the host stores it: as given at the start, then as each save sent it. */
+  private _storedSchema: JsonSchema | null;
 
   constructor(
     initialSchema: JsonSchema | null,
@@ -47,6 +49,7 @@ export class DataContractState extends EventTarget {
     this._committedExamples = structuredClone(initialExamples);
     this._draftExamples = structuredClone(initialExamples);
     this._callbacks = callbacks;
+    this._storedSchema = structuredClone(initialSchema);
   }
 
   // ---------------------------------------------------------------------------
@@ -153,13 +156,19 @@ export class DataContractState extends EventTarget {
       : this._draftSchema;
   }
 
+  /** The schema as stored now: the one a save is measured against. */
+  get storedSchema(): JsonSchema | null {
+    return this._storedSchema;
+  }
+
   /**
-   * What saving the schema would break, as the host measures it against the stored contract.
-   * Nothing while the schema is unchanged, or when the host offers no check.
+   * What saving the schema would break: the host's check, given the stored schema and the one a
+   * save would store. Nothing while the schema is unchanged, or when the host offers no check.
    */
   async checkBreakingChanges(): Promise<BreakingChange[]> {
-    if (!this._callbacks.onCheckBreakingChanges || !this.isSchemaDirty) return [];
-    return this._callbacks.onCheckBreakingChanges(this.schemaToSave);
+    if (!this._callbacks.checkCompatibility || !this.isSchemaDirty) return [];
+    const result = await this._callbacks.checkCompatibility(this._storedSchema, this.schemaToSave);
+    return result.breakingChanges;
   }
 
   async saveSchema(forceUpdate = false, includeExamples = false): Promise<SaveSchemaResult> {
@@ -172,6 +181,7 @@ export class DataContractState extends EventTarget {
       const examples = includeExamples ? this._draftExamples : undefined;
       const result = await this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples);
       if (result.success) {
+        this._storedSchema = structuredClone(schemaToSave);
         this._markSchemaCommitted();
         if (includeExamples) {
           this._adoptStoredExamples(result.dataExamples);

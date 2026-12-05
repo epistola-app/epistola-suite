@@ -1791,6 +1791,11 @@
     color: var(--ep-amber-700);
   }
 
+  .dc-breaking-change-uncertain {
+    color: var(--ep-stone-500);
+    font-style: italic;
+  }
+
   /* --------------------------------------------------------------------------
    * Schema bottom bar & collapsible JSON panel
    * ---------------------------------------------------------------------- */

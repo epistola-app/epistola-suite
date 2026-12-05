@@ -295,24 +295,42 @@ export interface SaveExamplesResult {
   error?: string;
 }
 
-/**
- * A change that data callers send now would no longer satisfy, as the server measures it: the
- * rule a catalog release's number follows, so the editor's warning and the release agree.
- */
+/** A change that data callers send now would no longer satisfy. */
 export interface BreakingChange {
   /** The kind of change: FIELD_REMOVED, TYPE_CHANGED, REQUIRED_ADDED, MADE_REQUIRED or CONSTRAINT_NARROWED. */
   type: string;
   /** Where in the data, such as `address.city` or `lines[]`; empty for the data as a whole. */
   path: string;
   description: string;
+  /**
+   * False when the change may refuse no data at all, such as a changed pattern: it counts as
+   * breaking to be safe. Absent means certain.
+   */
+  certain?: boolean;
 }
+
+/** What changing a contract from one schema to another would break. */
+export interface CompatibilityResult {
+  /** Empty when the new schema accepts all the data the previous one did. */
+  breakingChanges: BreakingChange[];
+}
+
+/**
+ * Measures a change of schema: what data valid under [previous] the [next] schema would refuse.
+ * The editor keeps no rules of its own, so the host decides how this is answered: by a server, or
+ * by a check in the page. Null stands for no schema.
+ */
+export type CompatibilityCheck = (
+  previous: JsonSchema | null,
+  next: JsonSchema | null,
+) => Promise<CompatibilityResult>;
 
 export interface SaveCallbacks {
   /**
-   * What saving [schema] would break, measured against the contract as stored. Without it the
-   * editor warns about nothing; a rejected promise counts as nothing to warn about too.
+   * Measures the schema a save would store against the one stored now. Without it the editor
+   * warns about nothing; a rejected promise counts as nothing to warn about too.
    */
-  onCheckBreakingChanges?: (schema: JsonSchema | null) => Promise<BreakingChange[]>;
+  checkCompatibility?: CompatibilityCheck;
   onSaveSchema?: (
     schema: JsonSchema | null,
     forceUpdate?: boolean,
