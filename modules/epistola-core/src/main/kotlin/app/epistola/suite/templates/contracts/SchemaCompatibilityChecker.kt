@@ -20,7 +20,7 @@ import java.math.RoundingMode
  *
  * What a breaking data-contract change is when a draft is compared with its base release
  * (`ChangeKindEvaluator`, contract ADR 0001), and what the contract editor warns about before a save
- * ([app.epistola.suite.templates.contracts.queries.CheckSchemaCompatibility]). Stateless —
+ * ([app.epistola.suite.templates.contracts.queries.CheckDataContractChange]). Stateless —
  * instantiate directly, no Spring injection needed.
  *
  * Two schema nodes are compared as a whole, recursively. Local `$ref`s are followed (a cycle once)
