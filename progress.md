@@ -109,6 +109,17 @@ Noticed, not touched:
   fields): the release's policy, now shared by the editor's warning.
 - `const`, item-level enums and the root `additionalProperties` are kept, not editable, in the
   visual editor.
+- Monkey test through the UI (5 December, demo at 539c5baff; Playwright, seeded random edits,
+  saves, reloads; 15 runs, 3,860 steps, 305 saves, 27 reloads compared). No page errors, no 5xx, no drop to JSON-only, no type
+  change leaving rules of the old type behind, saved contracts round-trip through a reload, and the
+  banner matched the Publish dialog's reasons and number. A fixed walk (no release → release →
+  addition → change to a field added since → break → saved break shown again → undo) passed 19/19.
+  Found: an invalid regex in the new Pattern field is not marked and Save stays enabled; saving asks
+  to confirm `"name" must now match ([` as breaking, then the server refuses with the raw
+  `Invalid JSON Schema: java.util.regex.PatternSyntaxException: …` (message predates #1559, the
+  field does not). JS and Java regex dialects differ (`\Z` is Java-only), so an editor-side check
+  must not be stricter than the server. Defaults, examples and allowed values are not checked
+  against a pattern until save (#1560, host-injected check).
 
 ### Interactive generation, contract 2.1.0 (19 November; branch `feat/data-collection-form`)
 
