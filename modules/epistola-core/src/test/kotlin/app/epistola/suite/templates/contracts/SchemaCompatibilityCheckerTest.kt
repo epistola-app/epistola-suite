@@ -189,7 +189,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"status":{"type":"string","enum":["a","b"]}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("enum values removed") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"status\" no longer accepts: c")
         }
 
         @Test
@@ -206,7 +206,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"age":{"type":"integer","minimum":18}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("minimum") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"age\" must now be at least 18")
         }
 
         @Test
@@ -239,7 +239,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"code":{"type":"string","pattern":"^[A-Z]+$"}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("pattern") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"code\" must now match ^[A-Z]+$")
         }
     }
 
@@ -300,6 +300,124 @@ class SchemaCompatibilityCheckerTest {
                 BreakingChangeType.FIELD_REMOVED,
                 BreakingChangeType.MADE_REQUIRED,
             )
+        }
+    }
+
+    /** The keywords the visual contract editor edits, and how a change to each one counts. */
+    @Nested
+    inner class EditedKeywords {
+        private fun changes(oldField: String, newField: String): List<String> = checker.checkCompatibility(
+            schema("""{"type":"object","properties":{"f":$oldField}}"""),
+            schema("""{"type":"object","properties":{"f":$newField}}"""),
+        ).breakingChanges.map { "${it.type}: ${it.description}" }
+
+        @Test
+        fun `allowing null as well is compatible, whichever way round the type lists it`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":["string","null"]}""")).isEmpty()
+            assertThat(changes("""{"type":"integer"}""", """{"type":["null","integer"]}""")).isEmpty()
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":["null","string"]}""")).isEmpty()
+        }
+
+        @Test
+        fun `no longer allowing null is breaking, and not a change of type`() {
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":"string"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts null")
+        }
+
+        @Test
+        fun `a type that no longer includes the old one is still a change of type`() {
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":["integer","null"]}"""))
+                .containsExactly("TYPE_CHANGED: \"f\" type changed from string to integer")
+        }
+
+        @Test
+        fun `null on list items counts the same`() {
+            assertThat(
+                changes(
+                    """{"type":"array","items":{"type":["string","null"]}}""",
+                    """{"type":"array","items":{"type":"string"}}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: each item of \"f\" no longer accepts null")
+        }
+
+        @Test
+        fun `requiring unique items is breaking, dropping the requirement is not`() {
+            val list = """{"type":"array","items":{"type":"string"}}"""
+            val unique = """{"type":"array","items":{"type":"string"},"uniqueItems":true}"""
+            assertThat(changes(list, unique)).containsExactly("CONSTRAINT_NARROWED: \"f\" must now hold unique items")
+            assertThat(changes(unique, list)).isEmpty()
+        }
+
+        @Test
+        fun `rejecting fields the contract does not name is breaking, at every level`() {
+            assertThat(
+                changes(
+                    """{"type":"object","properties":{}}""",
+                    """{"type":"object","properties":{},"additionalProperties":false}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts fields the contract does not name")
+            assertThat(
+                changes(
+                    """{"type":"array","items":{"type":"object","properties":{}}}""",
+                    """{"type":"array","items":{"type":"object","properties":{},"additionalProperties":false}}""",
+                ),
+            ).containsExactly(
+                "CONSTRAINT_NARROWED: each item of \"f\" no longer accepts fields the contract does not name",
+            )
+            val root = checker.checkCompatibility(
+                schema("""{"type":"object","properties":{}}"""),
+                schema("""{"type":"object","properties":{},"additionalProperties":false}"""),
+            )
+            assertThat(root.breakingChanges.map { it.description })
+                .containsExactly("The data no longer accepts fields the contract does not name")
+            assertThat(
+                changes(
+                    """{"type":"object","properties":{},"additionalProperties":false}""",
+                    """{"type":"object","properties":{}}""",
+                ),
+            ).isEmpty()
+        }
+
+        @Test
+        fun `a new or changed format is breaking, a removed one is not`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","format":"uuid"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be formatted as uuid")
+            assertThat(changes("""{"type":"string","format":"email"}""", """{"type":"string","format":"uri"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be formatted as uri")
+            assertThat(changes("""{"type":"string","format":"email"}""", """{"type":"string"}""")).isEmpty()
+        }
+
+        @Test
+        fun `a new or changed fixed value is breaking`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","const":"v2"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be v2")
+        }
+
+        @Test
+        fun `allowed values compare as JSON values, null and numbers included`() {
+            assertThat(changes("""{"type":"integer","enum":[1,2]}""", """{"type":"integer","enum":[1]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts: 2")
+            assertThat(
+                changes(
+                    """{"type":["string","null"],"enum":["yes",null]}""",
+                    """{"type":["string","null"],"enum":["yes","null"]}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts: null")
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","enum":["a","b"]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" now accepts only: a, b")
+        }
+
+        @Test
+        fun `bounds are named as written`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","minLength":3,"maxLength":40}"""))
+                .containsExactly(
+                    "CONSTRAINT_NARROWED: \"f\" must now be at least 3 characters",
+                    "CONSTRAINT_NARROWED: \"f\" must now be at most 40 characters",
+                )
+            assertThat(changes("""{"type":"number","exclusiveMinimum":0}""", """{"type":"number","exclusiveMinimum":0.5}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be more than 0.5")
+            assertThat(changes("""{"type":"array","items":{"type":"string"}}""", """{"type":"array","items":{"type":"string"},"minItems":1}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now hold at least 1 item")
         }
     }
 

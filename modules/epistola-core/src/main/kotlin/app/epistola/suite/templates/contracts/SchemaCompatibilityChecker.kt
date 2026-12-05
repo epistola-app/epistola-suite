@@ -5,6 +5,7 @@
 package app.epistola.suite.templates.contracts
 
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 /**
@@ -63,6 +64,8 @@ class SchemaCompatibilityChecker {
         val oldRequired: Set<String> = extractRequired(oldSchema)
         val newRequired: Set<String> = extractRequired(newSchema)
 
+        if (basePath.isEmpty()) checkUnknownFields(oldSchema, newSchema, basePath, "The data", changes)
+
         if (oldProperties != null) {
             val oldFields = fieldNames(oldProperties)
             val newFields = if (newProperties != null) fieldNames(newProperties) else emptySet()
@@ -78,10 +81,12 @@ class SchemaCompatibilityChecker {
                 val oldField = oldProperties.get(fieldName) as? ObjectNode ?: continue
                 val newField = newProperties!!.get(fieldName) as? ObjectNode ?: continue
 
-                // Check type changes
+                // A change of type, unless the new type still includes the old one: `null` joining
+                // a type accepts more, it does not change it.
                 val oldType = effectiveType(oldField)
                 val newType = effectiveType(newField)
-                if (oldType != null && newType != null && oldType != newType) {
+                val typeChanged = oldType != null && newType != null && !newType.includes(oldType)
+                if (typeChanged) {
                     changes.add(BreakingChange(BreakingChangeType.TYPE_CHANGED, path, "\"$fieldName\" type changed from $oldType to $newType"))
                 }
 
@@ -100,22 +105,23 @@ class SchemaCompatibilityChecker {
                     changes.add(BreakingChange(BreakingChangeType.MADE_REQUIRED, path, description))
                 }
 
-                // Check constraint narrowing
-                checkConstraintNarrowing(oldField, newField, path, changes)
+                // A changed type already says existing values may no longer fit.
+                if (!typeChanged) checkConstraintNarrowing(oldField, newField, path, "\"$fieldName\"", changes)
 
                 // Recurse into nested objects
-                val oldFieldType = oldField.get("type")?.asString()
-                val newFieldType = newField.get("type")?.asString()
-                if (oldFieldType == "object" && newFieldType == "object") {
+                if (oldField.schemaTypes().contains("object") && newField.schemaTypes().contains("object")) {
+                    checkUnknownFields(oldField, newField, path, "\"$fieldName\"", changes)
                     compareProperties(oldField, newField, path, changes)
-                } else if (oldFieldType == "array" && newFieldType == "array") {
+                } else if (oldField.schemaTypes().contains("array") && newField.schemaTypes().contains("array")) {
                     val oldItems = oldField.get("items") as? ObjectNode
                     val newItems = newField.get("items") as? ObjectNode
                     if (oldItems != null && newItems != null) {
-                        if (oldItems.get("type")?.asString() == "object" && newItems.get("type")?.asString() == "object") {
+                        val items = "each item of \"$fieldName\""
+                        if (oldItems.schemaTypes().contains("object") && newItems.schemaTypes().contains("object")) {
+                            checkUnknownFields(oldItems, newItems, "$path[]", items, changes)
                             compareProperties(oldItems, newItems, "$path[]", changes)
                         }
-                        checkConstraintNarrowing(oldItems, newItems, "$path[]", changes)
+                        checkConstraintNarrowing(oldItems, newItems, "$path[]", items, changes)
                     }
                 }
             }
@@ -138,64 +144,98 @@ class SchemaCompatibilityChecker {
 
     /**
      * Detects constraint narrowing: when a new schema adds or tightens constraints
-     * that would reject data previously accepted by the old schema.
+     * that would reject data previously accepted by the old schema. [subject] names
+     * what the description is about, such as `"amount"` or `each item of "lines"`.
+     * A pattern or format that changed counts as narrowed: whether the new one accepts
+     * everything the old one did is not decided here.
      */
-    private fun checkConstraintNarrowing(oldField: ObjectNode, newField: ObjectNode, path: String, changes: MutableList<BreakingChange>) {
-        // Enum: values removed from allowed set
-        val oldEnum = extractStringSet(oldField.get("enum"))
-        val newEnum = extractStringSet(newField.get("enum"))
+    private fun checkConstraintNarrowing(oldField: ObjectNode, newField: ObjectNode, path: String, subject: String, changes: MutableList<BreakingChange>) {
+        fun narrowed(description: String) = changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "$subject $description"))
+
+        // Null: the type no longer lists it
+        if (oldField.schemaTypes().contains("null") && !newField.schemaTypes().contains("null") && newField.has("type")) {
+            narrowed("no longer accepts null")
+        }
+
+        // Enum: values removed from the allowed set, compared as JSON values
+        val oldEnum = (oldField.get("enum") as? ArrayNode)?.toList()
+        val newEnum = (newField.get("enum") as? ArrayNode)?.toList()
         if (oldEnum != null && newEnum != null) {
-            val removed = oldEnum - newEnum
-            if (removed.isNotEmpty()) {
-                changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "enum values removed: ${removed.joinToString()}"))
-            }
+            val removed = oldEnum.filter { it !in newEnum }
+            if (removed.isNotEmpty()) narrowed("no longer accepts: ${removed.joinToString { describe(it) }}")
         } else if (oldEnum == null && newEnum != null) {
-            // Adding an enum constraint where there was none
-            changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "enum constraint added"))
+            narrowed("now accepts only: ${newEnum.joinToString { describe(it) }}")
         }
 
-        // Numeric: minimum increased or maximum decreased
-        checkNumericNarrowing(oldField, newField, "minimum", path, changes, narrowsWhenNew = { old, new -> new > old })
-        checkNumericNarrowing(oldField, newField, "exclusiveMinimum", path, changes, narrowsWhenNew = { old, new -> new > old })
-        checkNumericNarrowing(oldField, newField, "maximum", path, changes, narrowsWhenNew = { old, new -> new < old })
-        checkNumericNarrowing(oldField, newField, "exclusiveMaximum", path, changes, narrowsWhenNew = { old, new -> new < old })
+        // Const: a fixed value set or changed
+        val newConst = newField.get("const")
+        if (newConst != null && newConst != oldField.get("const")) narrowed("must now be ${describe(newConst)}")
 
-        // String: minLength increased or maxLength decreased
-        checkNumericNarrowing(oldField, newField, "minLength", path, changes, narrowsWhenNew = { old, new -> new > old })
-        checkNumericNarrowing(oldField, newField, "maxLength", path, changes, narrowsWhenNew = { old, new -> new < old })
+        // Numeric: lower bounds raised, upper bounds lowered
+        checkBound(oldField, newField, "minimum", raises = true) { narrowed("must now be at least $it") }
+        checkBound(oldField, newField, "exclusiveMinimum", raises = true) { narrowed("must now be more than $it") }
+        checkBound(oldField, newField, "maximum", raises = false) { narrowed("must now be at most $it") }
+        checkBound(oldField, newField, "exclusiveMaximum", raises = false) { narrowed("must now be less than $it") }
 
-        // Array: minItems increased or maxItems decreased
-        checkNumericNarrowing(oldField, newField, "minItems", path, changes, narrowsWhenNew = { old, new -> new > old })
-        checkNumericNarrowing(oldField, newField, "maxItems", path, changes, narrowsWhenNew = { old, new -> new < old })
+        // String lengths
+        checkBound(oldField, newField, "minLength", raises = true) { narrowed("must now be at least $it characters") }
+        checkBound(oldField, newField, "maxLength", raises = false) { narrowed("must now be at most $it characters") }
 
-        // Pattern: added or changed
-        val oldPattern = oldField.get("pattern")?.asString()
-        val newPattern = newField.get("pattern")?.asString()
-        if (oldPattern == null && newPattern != null) {
-            changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "pattern constraint added: $newPattern"))
-        } else if (oldPattern != null && newPattern != null && oldPattern != newPattern) {
-            changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "pattern changed from $oldPattern to $newPattern"))
+        // Array sizes and uniqueness
+        checkBound(oldField, newField, "minItems", raises = true) { narrowed("must now hold at least $it ${items(it)}") }
+        checkBound(oldField, newField, "maxItems", raises = false) { narrowed("must now hold at most $it ${items(it)}") }
+        if (newField.get("uniqueItems")?.asBoolean() == true && oldField.get("uniqueItems")?.asBoolean() != true) {
+            narrowed("must now hold unique items")
         }
-    }
 
-    private fun checkNumericNarrowing(
-        oldField: ObjectNode,
-        newField: ObjectNode,
-        keyword: String,
-        path: String,
-        changes: MutableList<BreakingChange>,
-        narrowsWhenNew: (Double, Double) -> Boolean,
-    ) {
-        val oldVal = oldField.get(keyword)?.asDouble()
-        val newVal = newField.get(keyword)?.asDouble()
-
-        if (oldVal == null && newVal != null) {
-            // Adding a constraint where there was none
-            changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "$keyword constraint added: $newVal"))
-        } else if (oldVal != null && newVal != null && narrowsWhenNew(oldVal, newVal)) {
-            changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "$keyword narrowed from $oldVal to $newVal"))
+        // Pattern and format: added or changed
+        val newPattern = newField.get("pattern")?.takeIf { it.isString }?.asString()
+        if (newPattern != null && newPattern != oldField.get("pattern")?.takeIf { it.isString }?.asString()) {
+            narrowed("must now match $newPattern")
+        }
+        val newFormat = newField.get("format")?.takeIf { it.isString }?.asString()
+        if (newFormat != null && newFormat != oldField.get("format")?.takeIf { it.isString }?.asString()) {
+            narrowed("must now be formatted as $newFormat")
         }
     }
+
+    /**
+     * An object that starts to reject the fields its schema does not name
+     * (`additionalProperties: false`), or to check them against a schema where it
+     * accepted any, narrows what it accepts.
+     */
+    private fun checkUnknownFields(oldSchema: ObjectNode, newSchema: ObjectNode, path: String, subject: String, changes: MutableList<BreakingChange>) {
+        val old = oldSchema.get("additionalProperties")
+        val new = newSchema.get("additionalProperties") ?: return
+        val oldAcceptsAny = old == null || (old.isBoolean && old.asBoolean())
+        val description = when {
+            new.isBoolean && !new.asBoolean() && !(old?.isBoolean == true && !old.asBoolean()) ->
+                "no longer accepts fields the contract does not name"
+
+            new.isObject && oldAcceptsAny -> "now checks the fields the contract does not name against a schema"
+
+            else -> return
+        }
+        changes.add(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, path, "$subject $description"))
+    }
+
+    /**
+     * Reports [keyword] when the new bound is set where there was none, or moved past
+     * the old one: up for a lower bound ([raises]), down for an upper one. The bound is
+     * named as the schema writes it.
+     */
+    private fun checkBound(oldField: ObjectNode, newField: ObjectNode, keyword: String, raises: Boolean, report: (String) -> Unit) {
+        val newNode = newField.get(keyword)?.takeIf { it.isNumber } ?: return
+        val oldNode = oldField.get(keyword)?.takeIf { it.isNumber }
+        val stricter = oldNode == null ||
+            if (raises) newNode.decimalValue() > oldNode.decimalValue() else newNode.decimalValue() < oldNode.decimalValue()
+        if (stricter) report(newNode.toString())
+    }
+
+    private fun items(count: String) = if (count == "1") "item" else "items"
+
+    /** A value as the description names it: text as it is, anything else as JSON. */
+    private fun describe(value: JsonNode): String = if (value.isString) value.asString() else value.toString()
 
     private fun extractRequired(schema: ObjectNode): Set<String> {
         val requiredNode = schema.get("required") ?: return emptySet()
@@ -214,22 +254,22 @@ class SchemaCompatibilityChecker {
         return result
     }
 
-    private fun extractStringSet(node: JsonNode?): Set<String>? {
-        if (node == null || !node.isArray) return null
-        val result = mutableSetOf<String>()
-        for (element in node) {
-            result.add(element.asString())
+    /** A field's type without `null`, with a list's item type: what a change of type compares. */
+    private data class EffectiveType(val types: Set<String>, val items: EffectiveType?) {
+        /** True when every value of [other]'s type is also of this one. */
+        fun includes(other: EffectiveType): Boolean = types.containsAll(other.types) && (other.items == null || items == null || items.includes(other.items))
+
+        override fun toString(): String {
+            val name = types.sorted().joinToString("|")
+            return if (items != null) "$name<$items>" else name
         }
-        return result
     }
 
-    private fun effectiveType(node: JsonNode?): String? {
+    private fun effectiveType(node: JsonNode?): EffectiveType? {
         if (node == null) return null
-        val type = node.get("type")?.asString() ?: return null
-        if (type == "array") {
-            val itemType = node.get("items")?.get("type")?.asString()
-            return if (itemType != null) "array<$itemType>" else "array"
-        }
-        return type
+        val types = node.schemaTypes() - "null"
+        if (types.isEmpty()) return null
+        val items = if ("array" in types) effectiveType(node.get("items")) else null
+        return EffectiveType(types, items)
     }
 }
