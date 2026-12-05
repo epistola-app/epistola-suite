@@ -84,12 +84,10 @@ afterEach(() => {
 
 describe('the breaking-change banner', () => {
   it('shows what the stored schema already breaks as the editor opens, and against what', async () => {
-    const checkCompatibility = vi
-      .fn()
-      .mockResolvedValue({
-        ...breaking({ ...removed, alreadySaved: true }),
-        baseline: 'release 1.0.0',
-      });
+    const checkCompatibility = vi.fn().mockResolvedValue({
+      ...breaking({ ...removed, alreadySaved: true }),
+      baseline: 'release 1.0.0',
+    });
     const { editor } = await mountEditor({ checkCompatibility });
     await settle(editor);
 
