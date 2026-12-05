@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <title th:fragment="title" th:text="#{ep.app.datatypes.list-title}">Data types - Epistola</title>
+    <th:block th:fragment="content">
+        <div th:replace="~{epistola-web/page-header :: page-header(
+            pageTitle=#{ep.app.datatypes.data-types},
+            actions=~{::data-type-list-actions}
+        )}"></div>
+
+        <div th:if="${#lists.isEmpty(dataTypes)}" class="empty-state">
+            <div class="empty-state-icon">
+                <th:block th:replace="~{epistola-web/icon :: icon(name='braces', class='ep-icon ep-icon-xl')}" />
+            </div>
+            <div class="empty-state-title" th:text="#{ep.app.datatypes.empty-title}">No data types yet</div>
+            <div class="empty-state-description" th:text="#{ep.app.datatypes.empty-description}">
+                A data type describes data once, such as an address, for every data contract to include.
+            </div>
+            <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}"
+                    th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+                    hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
+                    data-testid="data-type-create-open"
+                    style="margin-top: var(--ep-space-4);">
+                <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
+                <th:block th:text="#{ep.app.datatypes.new}">New data type</th:block>
+            </button>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(dataTypes)}"
+             class="ep-table-scroll" role="region" aria-label="Data types table" th:aria-label="#{ep.app.datatypes.table}" tabindex="0"
+             data-testid="fixed-table-scroll">
+        <table class="ep-table ep-table-fixed">
+            <colgroup>
+                <col style="width: 22%" /><!-- Key -->
+                <col style="width: 14%" /><!-- Catalog -->
+                <col style="width: 34%" /><!-- Name -->
+                <col style="width: 30%" /><!-- Actions -->
+            </colgroup>
+            <thead>
+                <tr>
+                    <th th:text="#{ep.app.datatypes.key}">Key</th>
+                    <th th:text="#{ep.common.catalog}">Catalog</th>
+                    <th th:text="#{ep.common.name}">Name</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="dt : ${dataTypes}" data-testid="data-type-row">
+                    <td th:title="${dt.key}">
+                        <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/data-types/{key}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(dt.id.catalogId) ?: dt.id.catalogId.address},key=${dt.key})}"
+                           th:text="${dt.key}"></a>
+                    </td>
+                    <td th:title="${dt.id.catalogKey}">
+                        <span class="badge" th:text="${dt.id.catalogKey}"
+                              th:classappend="${catalogEditing.editable(dt.id.catalogKey)} ? 'badge-default' : 'badge-muted'"></span>
+                    </td>
+                    <td style="font-weight: 500;" th:text="${dt.name}" th:title="${dt.name}"></td>
+                    <td class="actions">
+                        <th:block th:replace="~{fragments/refactoring :: row-action('dataType', ${draftSegment?.linkFor(dt.id.catalogId) ?: dt.id.catalogId.address}, ${dt.key})}" />
+                        <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/data-types/{key}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(dt.id.catalogId) ?: dt.id.catalogId.address},key=${dt.key})}"
+                           class="ep-btn ep-btn-sm ep-btn-outline" th:text="#{ep.app.datatypes.view}">View</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+
+        <!--/* Dialog mount: the create dialog is swapped in by the trigger, or embedded when /new is
+               opened directly (openDialog). The guard wraps the th:replace on an outer element, as
+               docs/dialog-forms.md explains. */-->
+        <div id="dialog-mount" data-dialog-mount>
+            <th:block th:if="${openDialog}">
+                <th:block th:replace="~{data-types/new :: dialog}"></th:block>
+            </th:block>
+        </div>
+    </th:block>
+    <th:block th:fragment="data-type-list-actions">
+        <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}"
+                th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+                hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
+                data-testid="data-type-create-open-action">
+            <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
+            <th:block th:text="#{ep.app.datatypes.new}">New data type</th:block>
+        </button>
+    </th:block>
+</body>
+</html>

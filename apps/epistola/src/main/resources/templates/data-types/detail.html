@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <title th:fragment="title" th:text="#{ep.app.datatypes.detail-title(${dataType.name})}">… - Data type</title>
+    <th:block th:fragment="content">
+        <link rel="stylesheet" th:href="@{/editor/schema-editor.css}">
+
+        <div th:replace="~{epistola-web/page-header :: page-header(
+            pageTitle=${dataType.name},
+            backLinkHref=${draftBar != null} ? @{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types(tenantId=${tenantId},catalogSeg=${draftBar.segmentValue})} : @{/tenants/{tenantId}/catalogs(tenantId=${tenantId})},
+            backLinkLabel=#{ep.app.datatypes.data-types},
+            pageDescription=${dataType.description},
+            actions=~{::data-type-detail-actions}
+        )}"></div>
+
+        <!--/* How a data contract in this catalog includes it: the reference, by key. */-->
+        <div class="ep-row ep-row-wrap ep-gap-3" style="margin-bottom: var(--ep-space-4);">
+            <code data-testid="data-type-reference" th:text="${'epistola:dataType/' + dataType.key}"></code>
+        </div>
+
+        <div th:if="${error != null}" class="alert alert-error" style="margin-bottom: var(--ep-space-4);">
+            <span th:text="${#text.of(error)}"></span>
+        </div>
+
+        <th:block th:with="mayEdit=${editable and auth.has('REFERENCE_EDIT')}">
+            <div th:if="${mayEdit}" id="data-type-validation-alert" hx-preserve></div>
+            <div class="contract-status-bar">
+                <strong th:text="#{ep.app.datatypes.schema}">Schema and examples</strong>
+                <div th:if="${mayEdit}" id="data-type-save-controls" hx-preserve
+                     class="contract-status-save-controls" role="region"
+                     aria-label="Data type save controls" th:aria-label="#{ep.app.datatypes.save-controls}"></div>
+                <span class="contract-status-spacer"></span>
+            </div>
+
+            <!--/* data-type-schema-editor: pages/data-type-detail.js mounts the schema editor on
+                   htmx:load (idempotent via data-editor-mounted). */-->
+            <div id="data-type-editor" data-type-schema-editor
+                 th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment},data-data-type-key=${dataType.key},data-readonly=${!mayEdit},data-revision=${dataType.revision}"></div>
+            <script id="data-type-schema" type="application/json" th:inline="javascript">/*[[${dataTypeSchema}]]*/ null</script>
+            <script id="data-type-examples" type="application/json" th:inline="javascript">/*[[${dataTypeExamples}]]*/ []</script>
+        </th:block>
+    </th:block>
+    <th:block th:fragment="data-type-detail-actions">
+        <th:block th:replace="~{fragments/refactoring :: actions('dataType', ${catalogSegment}, ${dataType.key})}" />
+        <button th:if="${editable and auth.has('REFERENCE_EDIT')}" type="button"
+                class="ep-btn ep-btn-outline ep-btn-destructive" data-testid="data-type-delete"
+                data-confirm-title="Delete data type" th:data-confirm-title="#{ep.app.datatypes.delete}"
+                data-confirm-target="#main-content"
+                th:attr="data-confirm-message=#{ep.app.datatypes.delete-confirm(${dataType.name})},data-confirm-url=@{/tenants/{tenantId}/catalogs/{c}/data-types/{k}/delete(tenantId=${tenantId},c=${catalogSegment},k=${dataType.key})}" th:text="#{ep.common.delete}">
+            Delete
+        </button>
+    </th:block>
+</body>
+</html>

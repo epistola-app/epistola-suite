@@ -16,6 +16,8 @@ import './schema-editor/EpistolaSchemaEditor.js';
 import type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
 
 export type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
+import type { SchemaRules } from './schema-editor/SchemaEditorState.js';
+export type { SchemaRules } from './schema-editor/SchemaEditorState.js';
 
 // ---------------------------------------------------------------------------
 // Public mount API
@@ -24,8 +26,8 @@ export type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/typ
 export interface SchemaEditorOptions {
   /** DOM element to mount the editor into */
   container: HTMLElement;
-  /** Template ID (for context) */
-  templateId: string;
+  /** Template ID (for context); absent when the schema is not a template's, such as a data type's */
+  templateId?: string;
   /** Initial JSON Schema from the backend (null if none defined) */
   initialSchema: JsonSchema | null;
   /** Initial data examples from the backend */
@@ -38,6 +40,8 @@ export interface SchemaEditorOptions {
   saveControlsContainer: HTMLElement | null;
   /** Host element for the save-validation-errors alert, rendered above the save controls */
   validationAlertContainer: HTMLElement | null;
+  /** The rules the schema follows; by default a template data contract's */
+  rules?: SchemaRules;
 }
 
 export interface SchemaEditorInstance {
@@ -57,12 +61,13 @@ export function mountSchemaEditor(options: SchemaEditorOptions): SchemaEditorIns
     readonly = false,
     saveControlsContainer,
     validationAlertContainer,
+    rules,
   } = options;
 
   const editorEl = document.createElement('epistola-schema-editor');
   editorEl.style.display = 'block';
 
-  editorEl.init(initialSchema, initialExamples, callbacks, readonly);
+  editorEl.init(initialSchema, initialExamples, callbacks, readonly, rules);
   editorEl.setSaveControlsContainer(saveControlsContainer);
   editorEl.setValidationAlertContainer(validationAlertContainer);
 

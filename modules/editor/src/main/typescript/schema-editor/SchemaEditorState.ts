@@ -23,6 +23,15 @@ import type {
   UpdateDataExampleResult,
 } from './types.js';
 
+/**
+ * The rules the schema being edited follows, which differ by what holds it: a template's data
+ * contract needs an example, a data type does not (contract ADR 0009).
+ */
+export interface SchemaRules {
+  /** Whether at least one example is required, so the last cannot be deleted. Default true. */
+  examplesRequired?: boolean;
+}
+
 export class SchemaEditorState extends EventTarget {
   private _committedSchema: JsonSchema | null;
   private _committedExamples: DataExample[];
@@ -35,13 +44,16 @@ export class SchemaEditorState extends EventTarget {
   private _committedRawJsonSchema: object | null = null;
 
   private _callbacks: SaveCallbacks;
+  private readonly _examplesRequired: boolean;
 
   constructor(
     initialSchema: JsonSchema | null,
     initialExamples: DataExample[],
     callbacks: SaveCallbacks,
+    rules: SchemaRules = {},
   ) {
     super();
+    this._examplesRequired = rules.examplesRequired ?? true;
     this._committedSchema = structuredClone(initialSchema);
     this._draftSchema = structuredClone(initialSchema);
     this._committedExamples = structuredClone(initialExamples);
@@ -65,8 +77,14 @@ export class SchemaEditorState extends EventTarget {
     return this._committedExamples.some((example) => example.id === exampleId);
   }
 
+  /** Whether at least one example is required ([SchemaRules.examplesRequired]). */
+  get examplesRequired(): boolean {
+    return this._examplesRequired;
+  }
+
   canDeleteExample(exampleId: string): boolean {
     if (!this._draftExamples.some((example) => example.id === exampleId)) return false;
+    if (!this._examplesRequired) return true;
     if (this._draftExamples.length <= 1) return false;
     if (!this.isExampleCommitted(exampleId)) return true;
     return this._draftExamples.some(

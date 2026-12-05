@@ -132,6 +132,7 @@ object CatalogNav {
         Part("fonts", "Fonts", UiText("ep.app.catalog-nav.fonts"), "fonts", "type", Permission.REFERENCE_VIEW),
         Part("attributes", "Attributes", UiText("ep.app.catalog-nav.attributes"), "attributes", "tag", Permission.REFERENCE_VIEW),
         Part("code-lists", "Code lists", UiText("ep.app.catalog-nav.code-lists"), "code-lists", "list", Permission.REFERENCE_VIEW),
+        Part("data-types", "Data types", UiText("ep.app.catalog-nav.data-types"), "data-types", "braces", Permission.REFERENCE_VIEW),
     )
 
     /**

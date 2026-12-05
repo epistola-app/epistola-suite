@@ -1,6 +1,6 @@
 # modules/editor
 
-The Lit + ProseMirror editors — template, theme and data contract — in TypeScript, built with Vite
+The Lit + ProseMirror editors — template, theme and schema (data contracts, data types) — in TypeScript, built with Vite
 and packaged into the app as `META-INF/resources/editor`. No React.
 
 Two different jobs live here, with different rules: **document blocks** an author places in a

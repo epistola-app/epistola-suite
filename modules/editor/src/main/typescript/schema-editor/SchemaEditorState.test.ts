@@ -145,6 +145,24 @@ describe('SchemaEditorState', () => {
       expect(state.isExamplesDirty).toBe(true);
     });
 
+    it('keeps the last example when examples are required, as for a data contract', () => {
+      const state = createState(testSchema, testExamples);
+
+      expect(state.canDeleteExample('1')).toBe(false);
+    });
+
+    it('lets the last example go when examples are not required, as for a data type', () => {
+      const state = new SchemaEditorState(
+        testSchema,
+        testExamples,
+        {},
+        { examplesRequired: false },
+      );
+
+      expect(state.canDeleteExample('1')).toBe(true);
+      expect(state.canDeleteExample('unknown')).toBe(false);
+    });
+
     it('setDraftExamples replaces all examples', () => {
       const state = createState(testSchema, testExamples);
       const newExamples: DataExample[] = [{ id: '3', name: 'New', data: { name: 'X' } }];

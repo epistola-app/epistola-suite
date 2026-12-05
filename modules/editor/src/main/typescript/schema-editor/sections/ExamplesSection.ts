@@ -10,7 +10,7 @@
  * undo/redo per example, inline field validation, and save/delete controls.
  */
 
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import type { SchemaEditorState } from '../SchemaEditorState.js';
 import type { JsonValue } from '../types.js';
@@ -56,7 +56,12 @@ export function renderExamplesSection(
   return html`
     <section class="dc-section dc-examples-section">
       <h3 class="dc-section-label">
-        Test Data Examples <span class="dc-required-indicator" aria-label="required">*</span>
+        Test Data Examples
+        ${
+          state.examplesRequired
+            ? html`<span class="dc-required-indicator" aria-label="required">*</span>`
+            : nothing
+        }
       </h3>
       <p class="dc-section-hint">
         Create example data sets to test your templates. Each example must conform to the schema.
@@ -350,10 +355,16 @@ export function renderExamplesSection(
                       />
                     </svg>
                   </div>
-                  <p>At least one test data example is required</p>
-                  <span class="dc-empty-state-hint">
-                    Add an example before saving or publishing this data contract.
-                  </span>
+                  ${
+                    state.examplesRequired
+                      ? html`
+                          <p>At least one test data example is required</p>
+                          <span class="dc-empty-state-hint">
+                            Add an example before saving or publishing this data contract.
+                          </span>
+                        `
+                      : html`<p>No examples yet</p>`
+                  }
                   <button
                     class="ep-btn ep-btn-primary ep-btn-sm"
                     ?disabled=${uiState.readOnly}

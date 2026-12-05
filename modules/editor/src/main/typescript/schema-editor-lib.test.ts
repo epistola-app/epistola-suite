@@ -5,12 +5,16 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountSchemaEditor, type SchemaEditorInstance } from './schema-editor-lib.js';
+import {
+  mountSchemaEditor,
+  type SchemaEditorInstance,
+  type SchemaRules,
+} from './schema-editor-lib.js';
 import type { EpistolaSchemaEditor } from './schema-editor/EpistolaSchemaEditor.js';
 
 const instances: SchemaEditorInstance[] = [];
 
-function mount(saveControlsContainer: HTMLElement | null, readonly = false) {
+function mount(saveControlsContainer: HTMLElement | null, readonly = false, rules?: SchemaRules) {
   const container = document.createElement('div');
   document.body.append(container);
 
@@ -22,6 +26,8 @@ function mount(saveControlsContainer: HTMLElement | null, readonly = false) {
     callbacks: {},
     readonly,
     saveControlsContainer,
+    validationAlertContainer: null,
+    rules,
   });
   instances.push(instance);
 
@@ -35,6 +41,17 @@ function mount(saveControlsContainer: HTMLElement | null, readonly = false) {
 afterEach(() => {
   for (const instance of instances.splice(0)) instance.unmount();
   document.body.innerHTML = '';
+});
+
+describe('mountSchemaEditor rules', () => {
+  it('requires an example unless the host says otherwise', () => {
+    expect(mount(null).editor.contractState?.canDeleteExample('example-1')).toBe(false);
+    expect(
+      mount(null, false, { examplesRequired: false }).editor.contractState?.canDeleteExample(
+        'example-1',
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('mountSchemaEditor save controls', () => {

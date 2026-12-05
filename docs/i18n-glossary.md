@@ -54,6 +54,7 @@ whole text is one of the six terms still gets its own Dutch entry: `ep.app.catal
 | consumers (job consumers)        | verwerkers                   | nav                                        |
 | data contract                    | datacontract                 | to be used when its pages are translated   |
 | data path                        | datapad                      | finding detail                             |
+| data type                        | datatype                     | catalog nav                                |
 | defaults                         | standaardwaarden             | nav                                        |
 | dependency                       | afhankelijkheid              | catalog nav                                |
 | deployment                       | uitrol                       | catalog nav                                |

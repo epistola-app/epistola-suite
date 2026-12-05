@@ -3665,6 +3665,7 @@ anything is pushed.
 | Saving or creating a template contract runs the contract module's check in the draft (ADR 0061 §4): a schema on the web, a fragment, a malformed reference, a cycle and the example keyword are refused at their place, with the contract's code                                                                                                                                                                                                                                                                   | ✅ `DataTypeContractsTest` (+1; fails with the check off)                                                                                                                                                                                                                                                        |
 | What lists a contract's fields reads its field view (ADR 0061 §1, §5): stencil binding types (`StencilFitCheck`, `StencilInstances.expand`, the release check, the usage page; `ReleaseCheck` now gets the version), the contract tab (`GetDataContractFields`), the template editor (`GetEditorContext`: field view and resolved examples), the application request example                                                                                                                                       | ✅ `DataTypeContractsTest` (+1 binding case, fails with the field view off; editor context asserted), ✅ `DataContractViewHtmxTest` (+1, fails reading the stored contract)                                                                                                                                      |
 | A template's `checkFormats` (contract `b4cfddf`): stored in its payload, read with the contract, carried through drafts, creation, import and receiving a release; the resolver decides with `DataContracts.checksFormats` (missing: the dialect, as before; data types always); false uses a registry with format assertions off, draft 7 included; a release judges data with what it released; checking formats a contract did not check is breaking for a release and the editor warning (`FormatCheckChange`) | ✅ `DataContractFormatChecksTest` (5; mutations caught: false falling back to the dialect, the store dropping the setting, the release ignoring it; the round trip failed before `TemplateResourceType` carried it), `ChangeKindEvaluatorTest` (+1), both dropping the rule from a release or the warning caught |
+| UI (branch `feat/data-types-ui`): the data contract editor renamed the schema editor; `SchemaRules.examplesRequired` (false for a data type); data type pages (list, create dialog, page with the editor, JSON save keeping example keys, delete), catalog nav and contents, `braces` icon                                                                                                                                                                                                                         | ✅ vitest (+5: state, section, mount), ✅ `DataTypeHandlerHtmxTest` (6), ✅ `DataTypeSchemaEditorUiTest` (fails with examples required), `CatalogContentsTest`/`WorkspaceScopeTest` extended                                                                                                                     |
 
 Noticed, not touched:
 
@@ -3675,11 +3676,13 @@ Noticed, not touched:
 - `ContractResolution.orThrow` refuses a write to a template whose contract already dangles, where
   `DraftReferenceGuard` keeps an existing dangling reference.
 - Still to do: stencil parameter schemas from a data type (ADR 0062); the contract editor in the
-  browser (data types it can reach, the TypeScript resolver, ADR 0061 §5); data type pages in the UI;
-  REST and MCP for data types (a contract API slice); the impact check on changing a data type (§6);
+  browser (data types it can reach, the TypeScript resolver, ADR 0061 §5); REST and MCP for data types (a contract API slice); the impact check on changing a data type (§6);
   content-addressed caching for drafts (§3); the demo catalog.
 - `checkFormats` on REST and MCP comes with the data type API (feat/data-types-api, contract API
   slice): the template operations carrying a contract take and report it; `getTemplateDataContract`
   returns the schema alone and cannot.
+- The data type list shows no "from other catalogs" section yet: that needs a `ListVisibleDataTypes`,
+  which the reachable-types query for the editor (next slice) provides. A data type's root is still
+  an object in the editor; other root types are the slice after pages.
 - `ResolveDataContract` refuses a contract that does not resolve, so the application request page
   falls back to the stored example then. A read that never refuses for examples alone would be cleaner.

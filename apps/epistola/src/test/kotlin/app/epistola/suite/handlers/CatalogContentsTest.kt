@@ -29,14 +29,14 @@ class CatalogContentsTest {
             listOf(resource("theme", "brand", "Brand"), resource("template", "reminder", "Reminder"), resource("template", "invoice", "Invoice")),
         ) { true }
 
-        assertThat(contents.groups.map { it.type }).containsExactly("template", "stencil", "theme", "image", "font", "attribute", "codeList")
+        assertThat(contents.groups.map { it.type }).containsExactly("template", "stencil", "theme", "image", "font", "attribute", "codeList", "dataType")
         val templates = contents.groups.first()
         assertThat(templates.items.map { it.name }).containsExactly("Invoice", "Reminder")
         assertThat(templates.items.first().href).isEqualTo("/tenants/acme/catalogs/letters@$work/templates/invoice")
         assertThat(templates.newHref).isEqualTo("/tenants/acme/catalogs/letters@$work/templates/new")
         assertThat(contents.groups.first { it.type == "stencil" }.items).isEmpty()
         assertThat(contents.filled.map { it.type }).containsExactly("template", "theme")
-        assertThat(contents.addable.map { it.type }).containsExactly("stencil", "image", "font", "attribute", "codeList")
+        assertThat(contents.addable.map { it.type }).containsExactly("stencil", "image", "font", "attribute", "codeList", "dataType")
     }
 
     @Test
@@ -48,8 +48,8 @@ class CatalogContentsTest {
 
         assertThat(contents.groups.first { it.type == "image" }.items.single().href).isEqualTo("/tenants/acme/catalogs/letters/images")
         assertThat(contents.groups.first { it.type == "codeList" }.createWithheld).isTrue()
-        assertThat(contents.withheldLabels.map { it.english() }).containsExactly("fonts", "attributes", "code lists")
-        assertThat(contents.addable.map { it.type }).doesNotContain("font", "attribute", "codeList")
+        assertThat(contents.withheldLabels.map { it.english() }).containsExactly("fonts", "attributes", "code lists", "data types")
+        assertThat(contents.addable.map { it.type }).doesNotContain("font", "attribute", "codeList", "dataType")
         assertThat(contents.groups.first { it.type == "template" }.mayCreate).isTrue()
     }
 

@@ -22,7 +22,7 @@
 import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
-import { SchemaEditorState } from './SchemaEditorState.js';
+import { SchemaEditorState, type SchemaRules } from './SchemaEditorState.js';
 import type {
   BreakingChange,
   CompatibilityResult,
@@ -199,10 +199,11 @@ export class EpistolaSchemaEditor extends LitElement {
     initialExamples: DataExample[],
     callbacks: SaveCallbacks,
     readOnly = false,
+    rules: SchemaRules = {},
   ): void {
     this._readOnly = readOnly;
     this._normalizationChanges = [];
-    this.contractState = new SchemaEditorState(initialSchema, initialExamples, callbacks);
+    this.contractState = new SchemaEditorState(initialSchema, initialExamples, callbacks, rules);
 
     this.contractState.addEventListener('change', () => {
       this.requestUpdate();

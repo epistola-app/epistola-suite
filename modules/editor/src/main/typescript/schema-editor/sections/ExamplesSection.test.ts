@@ -46,6 +46,35 @@ function renderState(state: SchemaEditorState, editingId: string | null = null):
   return container;
 }
 
+describe('ExamplesSection when examples are optional', () => {
+  function renderOptional(examples: DataExample[], editingId: string | null = null): HTMLElement {
+    return renderState(
+      new SchemaEditorState(null, examples, {}, { examplesRequired: false }),
+      editingId,
+    );
+  }
+
+  it('does not mark examples required, and offers the first without demanding it', () => {
+    const container = renderOptional([]);
+
+    expect(container.querySelector('.dc-required-indicator')).toBeNull();
+    expect(container.textContent).not.toContain('is required');
+    expect(container.querySelector<HTMLButtonElement>('.dc-empty-state .ep-btn')?.disabled).toBe(
+      false,
+    );
+  });
+
+  it('offers to delete the last example', () => {
+    const example = { id: 'one', name: 'Example 1', data: {} };
+    const container = renderOptional([example], example.id);
+
+    expect(container.querySelector<HTMLButtonElement>('.dc-example-delete-btn')?.disabled).toBe(
+      false,
+    );
+    expect(container.querySelector('.dc-example-delete-requirement')).toBeNull();
+  });
+});
+
 describe('ExamplesSection required example state', () => {
   it('keeps example undo and redo local without a section-specific save action', () => {
     const example = { id: 'one', name: 'Example 1', data: {} };

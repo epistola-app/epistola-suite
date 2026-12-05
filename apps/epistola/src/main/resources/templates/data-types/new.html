@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!--/* The create-data-type dialog (DataTypeHandler): `dialog` is swapped into #dialog-mount, or
+           embedded on direct navigation; `data-type-form` is re-rendered with field errors. Model:
+           `tenantId`, `draftSegment` (the catalog it creates in), and on error `formData`/`errors`. */-->
+    <th:block th:fragment="dialog">
+        <div th:replace="~{epistola-web/dialog :: dialog-shell(
+            dialogId='create-data-type-dialog',
+            title=#{ep.app.datatypes.new},
+            closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
+            content=~{::data-type-form})}"></div>
+    </th:block>
+
+    <form th:fragment="data-type-form" id="create-data-type-form"
+          method="post" th:action="@{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+          th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogSeg}/data-types(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+          hx-target="#create-data-type-form" hx-swap="outerHTML">
+        <div th:replace="~{epistola-web/form-error :: form-error(id='create-data-type-error')}"></div>
+        <div class="ep-dialog-body">
+            <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
+                <label class="ep-label" for="name" th:text="#{ep.common.name}">Name</label>
+                <input type="text" id="name" name="name" class="ep-input"
+                       required maxlength="100" placeholder="Address" th:placeholder="#{ep.app.datatypes.name-placeholder}" data-slug-source="key"
+                       th:value="${formData?.name}">
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
+            </div>
+
+            <div class="form-group" th:classappend="${errors?.containsKey('key')} ? 'error' : ''">
+                <label class="ep-label" for="key" th:text="#{ep.app.datatypes.key}">Key</label>
+                <input type="text" id="key" name="key" class="ep-input"
+                       required pattern="^[a-z0-9]+(-[a-z0-9]+)*$" minlength="3" maxlength="50"
+                       placeholder="address" th:placeholder="#{ep.app.datatypes.key-placeholder}"
+                       th:value="${formData?.key}">
+                <span class="form-hint" th:text="#{ep.app.datatypes.key-hint}">How a data contract includes it: epistola:dataType/address. Lowercase letters, digits and hyphens.</span>
+                <span class="form-error" th:if="${errors?.containsKey('key')}" th:text="${#text.of(errors.key)}"></span>
+            </div>
+
+            <div class="form-group" th:classappend="${errors?.containsKey('description')} ? 'error' : ''">
+                <label class="ep-label" for="description" th:text="#{ep.app.datatypes.description-optional}">Description (optional)</label>
+                <textarea maxlength="2000" id="description" name="description" class="ep-textarea" rows="2"
+                          th:text="${formData?.description}"></textarea>
+                <span class="form-error" th:if="${errors?.containsKey('description')}" th:text="${#text.of(errors.description)}"></span>
+            </div>
+        </div>
+        <div class="ep-dialog-footer">
+            <button type="button" class="ep-btn ep-btn-ghost"
+                    data-close-dialog="create-data-type-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.datatypes.create}">Create data type</button>
+        </div>
+    </form>
+</body>
+</html>
