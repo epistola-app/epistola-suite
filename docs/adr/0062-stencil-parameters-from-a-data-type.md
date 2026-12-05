@@ -20,18 +20,26 @@ How parameters work today ([`docs/stencil-parameters.md`](../stencil-parameters.
 
 - A stencil's `parameterSchema` is a flat object of primitives and arrays of primitives
   (`ParameterSchemaValidator`, delegating to the contract's).
-- When an instance is expanded, the stencil's schema is set on it as the transient prop
-  `parameterSchemaSnapshot`. That one prop is what **Define parameters…** edits and **Save
-  Stencil** writes back, and also what everything that uses parameters reads: the schema provider
-  that hands it to validation and rendering, the fit check against the template, the editor's
-  scope and binding dialogs (`getNodeParameterSchema`).
+- A template stores an instance by reference: `stencilKey`, `catalogKey` and its bindings. When
+  the template is read, each instance is expanded: on the server by `StencilInstances.expand`, in
+  the editor by `refreshInstance` after it fetched the stencil. Expanding finds the stencil in its
+  own catalog version, inlines its content, and sets the stencil's schema on the node as the
+  transient prop `parameterSchemaSnapshot`. Saving the template collapses the instance again and
+  drops the prop (`TRANSIENT_PROPS`), so it is never stored.
+- Everything that uses parameters reads that prop: the schema provider that hands it to validation
+  and rendering (`StencilNodeParameterSchemaProviderConfig`), the fit check during expansion, the
+  editor's scope and binding dialogs (`getNodeParameterSchema`).
+- Editing a stencil in place starts with a working copy fetched from the stencil
+  (`startEditing`). **Define parameters…** nevertheless writes the new schema onto the prop, and
+  **Save Stencil** reads it back from there (`stencil-actions.ts`).
 - A template binds each parameter to an expression (`parameterBindings`, one entry per parameter),
   in **Configure parameters…**.
 
 Four things stand in the way:
 
-1. **One prop for two meanings.** With a reference in it, the stored schema and the parameters it
-   stands for differ, and every reader of the snapshot would have to resolve it.
+1. **One prop for two meanings.** The prop is both what the parameters are and the schema being
+   edited. With a reference in the schema, the two differ, and every reader of the prop would have
+   to resolve it.
 2. **Scope.** A stencil's reference resolves in the stencil's own catalog version: its draft while
    it is edited in place, otherwise the release its catalog pins. Resolving it in the template's
    catalog would be wrong (contract ADR 0006: lexical scope).
@@ -61,6 +69,13 @@ Four things stand in the way:
 - **D. One binding per parameter, as today, with the editor writing them**: a "bind from a field"
   action fills every binding from one field of the template's contract.
 
+### Where the stored schema and the parameters live
+
+- **G. Two props on an expanded instance**: the stored schema, edited and saved as now, and a second
+  transient prop with the resolved parameters, which every reader moves to.
+- **H. The prop holds only the resolved parameters**, and editing keeps the stored schema in the
+  working copy it already fetches. No new prop, and the prop keeps one meaning.
+
 ### The parameter subset
 
 - **E. Keep it.** Only flat data types without null or other formats can be parameters.
@@ -79,16 +94,20 @@ with a link to open the data type, and the stencil can add parameters of its own
 are stored as siblings of the reference (`properties`, `required`). A single parameter may take a
 primitive data type as its type, from the same type list the contract editor offers.
 
-### 2. Two snapshots on an expanded instance
+### 2. The snapshot holds the parameters; editing holds the schema (option H)
 
-`parameterSchemaSnapshot` keeps one meaning: the stored schema, what **Define parameters…** edits and
-**Save Stencil** writes. A second transient prop, `parameterFieldsSnapshot`, holds the stencil's
-parameters: the field view of the resolved schema (ADR 0061), a flat object schema without any
-reference. The server sets both when it expands an instance, resolving in the stencil's own version;
-the editor resolves again with the TypeScript resolver when **Define parameters…** changes the
-schema. Every reader of parameters reads the fields snapshot: the schema provider for validation and
-rendering, the fit check, the binding dialog and the editor's scope. Every template write drops both,
-as it drops the snapshot today.
+`parameterSchemaSnapshot` holds only what the stencil's parameters are: the field view of its
+resolved schema (ADR 0061), a flat object schema without any reference. Expanding resolves it where
+it finds the stencil, so in the stencil's own version: on the server in `StencilInstances.expand`,
+and in the editor from the stencil it fetched, whose response carries the resolved parameters beside
+the stored schema. Every reader keeps reading the prop as it does now, and every template write
+still drops it.
+
+The stored schema lives in the working copy that `startEditing` fetches. **Define parameters…**
+edits the working copy's schema; after each change the editor resolves it with the TypeScript
+resolver, against the data types the stencil can reach (sent with the stencil), and refreshes the
+snapshot of the instances being edited. **Save Stencil** writes the working copy's schema, never the
+snapshot.
 
 The generation module does not change: `ParameterScope` gets a flat object schema, as now, and never
 sees a reference.
@@ -142,8 +161,11 @@ data type's catalog when the stencil moves out of it, and the dependency is decl
 
 - A contract change: contract ADR 0009 part 7 and the contract's `ParameterSchemaValidator` widen
   the subset (section 3), in contract 2.2 with the rest of data types.
-- The stencil schema provider, `StencilInstances` (expansion and fit), the binding dialog, the
-  parameter panel and `getNodeParameterSchema` read `parameterFieldsSnapshot`.
+- Expansion, on the server and in the editor, puts the resolved parameters in
+  `parameterSchemaSnapshot`; the stencil response carries them beside the stored schema, with the
+  data types the stencil can reach. Its readers do not change.
+- **Define parameters…** and **Save Stencil** work on the working copy's schema instead of the
+  snapshot.
 - The parameter panel gets a data type picker; the binding dialog gets "Bind from a field".
 - `ParameterScope` treats a null value as absent for a parameter that may be null.
 - Built as its own pull request, after data types themselves.

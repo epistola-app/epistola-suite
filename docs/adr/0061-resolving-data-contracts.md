@@ -85,13 +85,19 @@ must not slow down, and a preview must stay under a second.
 - A **`FieldView`**: the contract's fields as contract ADR 0009 part 3b defines them (references
   followed, siblings merged), what everything that lists fields takes.
 
-A guard test names the files that may read the stored `dataModel` and `parameterSchema`: the
+Data examples get the same split (contract ADR 0009 part 1a). A **stored example** may hold
+`$example` references to a data type's examples; a **`ResolvedExample`** is plain data, each
+reference replaced by the data it names. Validation, previews and marking ready take only a
+`ResolvedExample`.
+
+A guard test names the files that may read the stored `dataModel`, `parameterSchema` and data
+examples: the
 stores, export and import, the contract editor's routes and the authoring mappers of REST and MCP.
 A new reader fails the build until it is listed or reads a resolved form. In the editor, branded
 TypeScript types do the same: the engine takes a resolved contract, and only the contract editor
 holds the stored one.
 
-### 2. One resolver
+### 2. One resolver for contracts and examples
 
 `ResolveDataContract(at, template)`, and the same for a stencil's parameter schema, resolves
 through the contract module's resolver, so Suite, Exchange and the editor read a contract alike. It
@@ -99,7 +105,12 @@ resolves in the version that holds the contract (a draft or a release): a refere
 alias in that same version, one with an alias through the version's declarations
 (`resolve_catalog_alias`) in the release they pin. A data type's own references resolve in its own
 catalog's version (contract ADR 0009 part 4). A reference that resolves to nothing, an external
-URL, a fragment or a cycle is a finding, never an exception.
+URL, a fragment or a cycle is a finding, never an exception. Examples resolve the same way: each
+`$example` reference through the data type it names, to that example's resolved data.
+
+A contract may be exactly one data type (`{ "$ref": "epistola:dataType/case-data" }`). The rule that
+a contract's root is an object (`JsonSchemaValidator.requiresObjectAtRoot`, which follows only `#/`
+references today) is then judged on the resolved form: the data type must be an object.
 
 ### 3. Content-addressed resolution (option C)
 
@@ -135,6 +146,9 @@ Saving a contract, a parameter schema or a data type refuses an external URL and
 draft. A reference is in the reference index (`ResourceType.references`), so `DraftReferenceGuard`
 refuses a reference to a data type that is not there when it is new, and keeps one that already
 dangled; deleting a data type still in use is refused, as deleting anything in use is (ADR 0038).
+An example's `$example` reference is indexed too, with the example it names, so removing or
+renaming an example of a data type that another example still uses is refused in the same way. A
+property named `$example` is refused in every schema (contract ADR 0009 part 1a).
 
 ### 5. The browser gets what it resolves
 
@@ -145,6 +159,19 @@ and the field-type list follow every edit without a round trip. The template edi
 the contract and receives its field view, resolved on the server, for completion and binding
 checks. A data type changed elsewhere meanwhile leaves the open editor a stale copy until it
 reloads, as for the contract itself; saving checks again on the server.
+
+What the contract editor shows:
+
+- **A field of a data type** shows the data type's fields read-only, with a link to open the data
+  type; keywords beside the reference are kept, as other keywords the editor does not edit are.
+- **A contract that is exactly one data type** shows the data type's fields the same way at the
+  root, and lets the author add fields of the contract's own beside it, stored as siblings of the
+  reference. Today a reference at the root opens the contract read-only as JSON
+  (`compatibility.ts`).
+- **In the example form**, a value taken from a data type's example shows which one ("Utrecht ·
+  example of address"), offers that data type's other examples, and offers to detach it: its
+  resolved data is copied into its place, to be edited as the template's own. For a contract that
+  is one data type, the example list offers that data type's examples as whole examples.
 
 ### 6. Changing a data type shows its impact first
 
