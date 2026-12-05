@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component
 /**
  * What saving a data type checks (ADR 0061 section 4), by the catalog validator's own rules, in the
  * scope of the draft it is saved in ([DataTypeScopes]): a schema that is valid, references that are
- * not refused (an external URL, a fragment, a cycle, an `$id`, a property named `$example`), and
+ * not refused (an external URL, a fragment, a cycle, an `$id`, the example keyword in a schema), and
  * examples with valid unique keys and names whose resolved data the resolved data type accepts.
  *
  * A reference to a data type that is not there, and one through an alias the draft does not declare,

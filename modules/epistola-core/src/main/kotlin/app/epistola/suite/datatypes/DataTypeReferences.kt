@@ -16,7 +16,7 @@ import tools.jackson.databind.node.ObjectNode
 
 /**
  * The data types a stored schema or data example names (contract ADR 0009): each
- * `$ref: epistola:dataType/[alias/]key` of a JSON Schema, and each `$example` reference of an example,
+ * `$ref: epistola:dataType/[alias/]key` of a JSON Schema, and each `$epistolaExample` reference of an example,
  * as the reference index holds them, read the way the contract module reads them. What a template's
  * data contract, a stencil's parameter schema and a data type carry, for their types' `references`.
  */

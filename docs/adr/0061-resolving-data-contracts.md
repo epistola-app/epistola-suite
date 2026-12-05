@@ -86,7 +86,7 @@ must not slow down, and a preview must stay under a second.
   followed, siblings merged), what everything that lists fields takes.
 
 Data examples get the same split (contract ADR 0009 part 1a). A **stored example** may hold
-`$example` references to a data type's examples; a **`ResolvedExample`** is plain data, each
+`$epistolaExample` references to a data type's examples; a **`ResolvedExample`** is plain data, each
 reference replaced by the data it names. Validation, previews and marking ready take only a
 `ResolvedExample`.
 
@@ -106,7 +106,7 @@ alias in that same version, one with an alias through the version's declarations
 (`resolve_catalog_alias`) in the release they pin. A data type's own references resolve in its own
 catalog's version (contract ADR 0009 part 4). A reference that resolves to nothing, an external
 URL, a fragment or a cycle is a finding, never an exception. Examples resolve the same way: each
-`$example` reference through the data type it names, to that example's resolved data.
+`$epistolaExample` reference through the data type it names, to that example's resolved data.
 
 A contract may be exactly one data type (`{ "$ref": "epistola:dataType/case-data" }`). The rule that
 a contract's root is an object (`JsonSchemaValidator.requiresObjectAtRoot`, which follows only `#/`
@@ -146,9 +146,10 @@ Saving a contract, a parameter schema or a data type refuses an external URL and
 draft. A reference is in the reference index (`ResourceType.references`), so `DraftReferenceGuard`
 refuses a reference to a data type that is not there when it is new, and keeps one that already
 dangled; deleting a data type still in use is refused, as deleting anything in use is (ADR 0038).
-An example's `$example` reference is indexed too, with the example it names, so removing or
-renaming an example of a data type that another example still uses is refused in the same way. A
-property named `$example` is refused in every schema (contract ADR 0009 part 1a).
+An example's `$epistolaExample` reference is indexed too, with the example it names, so removing or
+renaming an example of a data type that another example still uses is refused in the same way. No
+schema may use `$epistolaExample`, as a property name or in a `const`, `enum`, `default` or
+`examples` value (contract ADR 0009 part 1a).
 
 ### 5. The browser gets what it resolves
 

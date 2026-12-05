@@ -42,7 +42,7 @@ class DataTypeRelocationTest : IntegrationTestBase() {
                 schema = schema,
                 dataExamples = listOf(
                     DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht")),
-                    DataTypeExampleEntry("again", "Again", mapOf("\$example" to "epistola:dataType/address#utrecht")),
+                    DataTypeExampleEntry("again", "Again", mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")),
                 ),
                 catalogVersion = null,
             ).execute()
@@ -50,7 +50,7 @@ class DataTypeRelocationTest : IntegrationTestBase() {
                 party,
                 "Party",
                 schema = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address", "title" to "Where"))),
-                dataExamples = listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#utrecht")))),
+                dataExamples = listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))),
                 catalogVersion = null,
             ).execute()
         }
@@ -63,11 +63,11 @@ class DataTypeRelocationTest : IntegrationTestBase() {
         withMediator {
             val includer = GetDataType(party, catalogVersion = null).query()!!
             assertThat(includer.schema).isEqualTo(mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/postal-address", "title" to "Where"))))
-            assertThat(includer.dataExamples.single().data).isEqualTo(mapOf("address" to mapOf("\$example" to "epistola:dataType/shared/postal-address#utrecht")))
+            assertThat(includer.dataExamples.single().data).isEqualTo(mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/shared/postal-address#utrecht")))
 
             val moved = GetDataType(DataTypeId(DataTypeKey.of("postal-address"), testCatalog(tenant, shared)), catalogVersion = null).query()!!
             assertThat(moved.schema).isEqualTo(schema)
-            assertThat(moved.dataExamples.last().data).`as`("its own example, named in its new catalog").isEqualTo(mapOf("\$example" to "epistola:dataType/postal-address#utrecht"))
+            assertThat(moved.dataExamples.last().data).`as`("its own example, named in its new catalog").isEqualTo(mapOf("\$epistolaExample" to "epistola:dataType/postal-address#utrecht"))
             assertThat(GetDataType(address, catalogVersion = null).query()).isNull()
         }
     }

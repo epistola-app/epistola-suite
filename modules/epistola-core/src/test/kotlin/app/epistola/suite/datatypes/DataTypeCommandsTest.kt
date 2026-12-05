@@ -88,7 +88,10 @@ class DataTypeCommandsTest : IntegrationTestBase() {
         assertThat(external.field).isEqualTo("schema#/properties/a/\$ref")
 
         assertThat(refused { create(tenant, "named", mapOf("\$id" to "https://example.com/named", "type" to "object")) }.code).isEqualTo(ValidationCode.DATA_TYPE_ID_PRESENT)
-        assertThat(refused { create(tenant, "reserved", mapOf("type" to "object", "properties" to mapOf("\$example" to mapOf("type" to "string")))) }.code).isEqualTo(ValidationCode.SCHEMA_PROPERTY_RESERVED)
+        assertThat(refused { create(tenant, "reserved", mapOf("type" to "object", "properties" to mapOf("\$epistolaExample" to mapOf("type" to "string")))) }.code).isEqualTo(ValidationCode.SCHEMA_PROPERTY_RESERVED)
+        // A default is filled into examples once resolved: a reference-shaped one would read as a reference.
+        val referenceDefault = mapOf("type" to "object", "default" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))
+        assertThat(refused { create(tenant, "defaulted", referenceDefault) }.code).isEqualTo(ValidationCode.SCHEMA_PROPERTY_RESERVED)
 
         val wrong = refused { create(tenant, "address", addressSchema, listOf(DataTypeExampleEntry("bare", "Bare", mapOf("street" to "Neude 1")))) }
         assertThat(wrong.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_INVALID)
@@ -107,11 +110,11 @@ class DataTypeCommandsTest : IntegrationTestBase() {
     @Test
     fun `an example may take a value from its own or another data type's example, resolved before it is judged`() {
         val tenant = tenant("datatype-examples")
-        create(tenant, "address", addressSchema, listOf(utrecht, DataTypeExampleEntry("again", "Again", mapOf("\$example" to "epistola:dataType/address#utrecht"))))
+        create(tenant, "address", addressSchema, listOf(utrecht, DataTypeExampleEntry("again", "Again", mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))))
         val party = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address")))
-        create(tenant, "party", party, listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#utrecht")))))
+        create(tenant, "party", party, listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))))
 
-        val missing = refused { create(tenant, "client", party, listOf(DataTypeExampleEntry("nobody", "Nobody", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#nowhere"))))) }
+        val missing = refused { create(tenant, "client", party, listOf(DataTypeExampleEntry("nobody", "Nobody", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#nowhere"))))) }
         assertThat(missing.code).isEqualTo(ValidationCode.DATA_EXAMPLE_MISSING)
     }
 
@@ -145,7 +148,7 @@ class DataTypeCommandsTest : IntegrationTestBase() {
         withMediator { DeclareCatalogDependency(testCatalog(tenant, letters), testCatalog(tenant, shared), catalogVersion = null).execute() }
 
         val needsPostcode = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address", "required" to listOf("postalCode"))))
-        val example = DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$example" to "epistola:dataType/shared/address#utrecht")))
+        val example = DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/shared/address#utrecht")))
         assertThat(refused { create(tenant, "party", needsPostcode, listOf(example)) }.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_INVALID)
 
         val party = create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address"))), listOf(example))
@@ -156,7 +159,7 @@ class DataTypeCommandsTest : IntegrationTestBase() {
     fun `a released data type is exported and installed elsewhere as it was`() {
         val a = tenant("datatype-export")
         val b = createTenant("datatype-install").id
-        val again = DataTypeExampleEntry("again", "Again", mapOf("\$example" to "epistola:dataType/address#utrecht"))
+        val again = DataTypeExampleEntry("again", "Again", mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))
         create(a, "address", addressSchema, listOf(utrecht, again), catalog = shared)
         val zip = withMediator {
             UpdateDataType(id(a, "address", shared), "Address", tags = listOf("party"), schema = addressSchema, dataExamples = listOf(utrecht, again), catalogVersion = null).execute()
