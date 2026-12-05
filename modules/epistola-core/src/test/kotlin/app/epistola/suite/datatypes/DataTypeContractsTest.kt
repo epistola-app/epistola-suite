@@ -1,0 +1,187 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.datatypes
+
+import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclareCatalogDependency
+import app.epistola.suite.catalog.commands.MarkCatalogReady
+import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.VariantId
+import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.datatypes.commands.CreateDataType
+import app.epistola.suite.datatypes.commands.UpdateDataType
+import app.epistola.suite.generation.GenerationService
+import app.epistola.suite.generation.release.ReleaseRef
+import app.epistola.suite.generation.release.ReleaseRenderSource
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
+import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.variants.MarkVariantReady
+import app.epistola.suite.templates.commands.variants.UpdateVariantContent
+import app.epistola.suite.templates.contracts.queries.AnalyzeSchemaCompatibility
+import app.epistola.suite.templates.contracts.queries.ResolveDataContract
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.model.Node
+import app.epistola.suite.templates.model.Slot
+import app.epistola.suite.templates.model.TemplateDocument
+import app.epistola.suite.templates.model.ThemeRef
+import app.epistola.suite.templates.validation.DataModelValidationException
+import app.epistola.suite.templates.validation.JsonSchemaValidator
+import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
+
+/**
+ * A template's data contract that includes data types (contract ADR 0009, ADR 0061): saved, its
+ * examples and data judged, and its defaults filled, as the data types it resolves to say, in the
+ * version that holds it.
+ */
+class DataTypeContractsTest : IntegrationTestBase() {
+    @Autowired private lateinit var generation: GenerationService
+
+    @Autowired private lateinit var validator: JsonSchemaValidator
+
+    @Autowired private lateinit var renderSource: ReleaseRenderSource
+
+    @Autowired private lateinit var mapper: ObjectMapper
+
+    private val letters = CatalogKey.of("letters")
+    private val shared = CatalogKey.of("shared")
+
+    private val address = mapOf(
+        "type" to "object",
+        "properties" to mapOf(
+            "street" to mapOf("type" to "string"),
+            "city" to mapOf("type" to "string"),
+            "country" to mapOf("type" to "string", "default" to "NL"),
+        ),
+        "required" to listOf("city"),
+    )
+
+    private fun tenant(name: String): TenantKey {
+        val tenant = createTenant(name).id
+        withMediator { listOf(letters, shared).forEach { CreateCatalog(tenant, it, it.value).execute() } }
+        return tenant
+    }
+
+    private fun json(value: Any): ObjectNode = mapper.valueToTree(value)
+
+    private fun dataType(tenant: TenantKey, catalog: CatalogKey, schema: Map<String, Any?> = address) = withMediator {
+        CreateDataType(DataTypeId(DataTypeKey.of("address"), testCatalog(tenant, catalog)), "Address", schema = schema, catalogVersion = null).execute()
+    }
+
+    private fun template(catalog: CatalogId, contract: Map<String, Any?>, example: Map<String, Any?>) = withMediator {
+        CreateDocumentTemplate(
+            TemplateId(TemplateKey.of("letter"), catalog),
+            "Letter",
+            catalogVersion = null,
+            dataModel = json(contract),
+            dataExamples = listOf(DataExample(id = "first", name = "First", data = json(example))),
+        ).execute()
+    }
+
+    private fun previewAccepts(catalog: CatalogId, data: Map<String, Any?>) = withMediator { generation.validatePreviewData(catalog, TemplateKey.of("letter"), data).valid }
+
+    @Test
+    fun `a contract that is one data type is saved, its examples and data judged and its defaults filled by the data type`() {
+        val tenant = tenant("datatype-contract-root")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+
+        val refused = assertThrows<DataModelValidationException>("an example the data type refuses") {
+            template(catalog, mapOf("\$ref" to "epistola:dataType/address"), mapOf("street" to "Neude 1"))
+        }
+        assertThat(refused.validationErrors.values.flatten()).isNotEmpty()
+
+        // Before data types, a root of only a reference was refused as not requiring an object.
+        template(catalog, mapOf("\$ref" to "epistola:dataType/address"), mapOf("city" to "Utrecht"))
+
+        assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).isTrue()
+        assertThat(previewAccepts(catalog, mapOf("street" to "Neude 1"))).`as`("the data type requires a city").isFalse()
+
+        val unsaved = withMediator {
+            AnalyzeSchemaCompatibility(
+                TemplateId(TemplateKey.of("letter"), catalog),
+                json(mapOf("\$ref" to "epistola:dataType/address")),
+                listOf(DataExample(id = "bare", name = "Bare", data = json(mapOf("street" to "Neude 1")))),
+                catalogVersion = null,
+            ).query()
+        }
+        assertThat(unsaved.compatible).`as`("an unsaved contract is judged as it resolves").isFalse()
+
+        val contract = withMediator { ResolveDataContract(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.contract!! }
+        assertThat(validator.applyDefaults(contract.fields, json(mapOf("city" to "Utrecht"))).get("country").asString())
+            .`as`("a default of the data type is filled in").isEqualTo("NL")
+    }
+
+    @Test
+    fun `a data type of a declared catalog is resolved through the declaration`() {
+        val tenant = tenant("datatype-contract-alias")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, shared)
+        withMediator { DeclareCatalogDependency(catalog, testCatalog(tenant, shared), catalogVersion = null).execute() }
+
+        val contract = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/shared/address")), "required" to listOf("to"))
+        template(catalog, contract, mapOf("to" to mapOf("city" to "Utrecht")))
+
+        assertThat(previewAccepts(catalog, mapOf("to" to mapOf("city" to "Utrecht")))).isTrue()
+        assertThat(previewAccepts(catalog, mapOf("to" to mapOf("street" to "Neude 1")))).isFalse()
+    }
+
+    @Test
+    fun `a contract naming a data type that is not there is refused`() {
+        val tenant = tenant("datatype-contract-missing")
+        val refused = assertThrows<ValidationException> {
+            template(testCatalog(tenant, letters), mapOf("\$ref" to "epistola:dataType/nothing"), mapOf("city" to "Utrecht"))
+        }
+        assertThat(refused.code).isEqualTo(ValidationCode.DATA_TYPE_MISSING)
+    }
+
+    @Test
+    fun `a release validates with the data type as it released it, while the draft moves on`() {
+        val tenant = tenant("datatype-contract-release")
+        val catalog = testCatalog(tenant, letters)
+        val created = dataType(tenant, letters)
+        template(catalog, mapOf("\$ref" to "epistola:dataType/address"), mapOf("city" to "Utrecht"))
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
+        withMediator {
+            UpdateVariantContent(variant, model(), catalogVersion = null).execute()
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+
+            UpdateDataType(created.id, "Address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute()
+        }
+
+        val onlyCity = json(mapOf("city" to "Utrecht"))
+        val tenantRow = withMediator { GetTenant(tenant).query()!! }
+        val released = renderSource.resolve(tenantRow, ReleaseRef(catalog, "1.0.0"), "letter", VariantKey.INITIAL.value).dataModel!!
+        assertThat(validator.validate(released.schema, validator.applyDefaults(released.fields, onlyCity))).`as`("the release's address needs no street").isEmpty()
+        assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).`as`("the draft's address does").isFalse()
+    }
+
+    private fun model(): TemplateDocument = TemplateDocument(
+        modelVersion = 1,
+        root = "root",
+        nodes = mapOf("root" to Node(id = "root", type = "root", slots = listOf("children")), "text" to Node(id = "text", type = "text")),
+        slots = mapOf("children" to Slot(id = "children", nodeId = "root", name = "children", children = listOf("text"))),
+        themeRef = ThemeRef.Inherit,
+    )
+}

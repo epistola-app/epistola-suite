@@ -68,8 +68,8 @@ data class ReleaseRenderInputs(
     val pdfaEnabled: Boolean,
     val resolvedTheme: ResolvedTheme,
     val renderingDefaults: RenderingDefaults,
-    /** The template's data contract as the release holds it, or null when it has none. */
-    val dataModel: ObjectNode?,
+    /** The template's data contract as the release holds it, resolved in it, or null when it has none. */
+    val dataModel: app.epistola.suite.templates.validation.ResolvedContract?,
     /** The template's first data example as the release holds it: what a preview without data renders. */
     val firstDataExample: ObjectNode?,
     val assetResolver: AssetResolver,
@@ -100,7 +100,16 @@ class ReleaseRenderSource(
     private val objectMapper: ObjectMapper,
     private val dependencyStore: CatalogDependencyStore,
     private val identity: app.epistola.suite.catalog.revisions.ReleaseIdentity,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) {
+    /**
+     * Each template's contract as a release resolves it, by release and template. A release never
+     * changes, nor do the releases it pins, so neither does the result (ADR 0061 section 3).
+     */
+    private val resolvedContracts = Caffeine.newBuilder()
+        .maximumSize(MAX_RESOLVED_CONTRACTS)
+        .expireAfterAccess(Duration.ofMinutes(10))
+        .build<String, app.epistola.suite.templates.validation.ResolvedContract>()
 
     private val resources = Caffeine.newBuilder()
         .maximumSize(MAX_RESOURCES)
@@ -151,7 +160,7 @@ class ReleaseRenderSource(
             pdfaEnabled = template.pdfaEnabled,
             resolvedTheme = resolvedTheme(theme, model),
             renderingDefaults = renderingDefaultsVersion?.let(RenderingDefaults::forVersion) ?: RenderingDefaults.CURRENT,
-            dataModel = template.dataModel?.let { objectMapper.valueToTree<ObjectNode>(it) },
+            dataModel = template.dataModel?.let { resolvedContract(release, templateKey, objectMapper.valueToTree(it)) },
             firstDataExample = template.dataExamples?.firstOrNull()?.data?.let { objectMapper.valueToTree<ObjectNode>(it) },
             assetResolver = assetResolver(scope),
             fontFamilyResolver = fontResolver(scope, owning = themeCatalog ?: release),
@@ -316,6 +325,17 @@ class ReleaseRenderSource(
      * its alias names the tenant's catalog with that key, whose release [environment] serves, else its
      * latest that kept its content. Each is looked up once per render.
      */
+    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode): app.epistola.suite.templates.validation.ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
+        jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
+            val at = app.epistola.suite.catalog.releases.ContentVersion(
+                release.catalog,
+                app.epistola.suite.catalog.releases.ContentVersions.release(handle, release.catalog, release.version)
+                    ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
+            )
+            contracts.resolve(handle, at, stored).orThrow()
+        }
+    }
+
     private inner class Scope(val tenantKey: TenantKey, val release: ReleaseRef, val environment: EnvironmentKey?) {
         private val resolved = mutableMapOf<Pair<ReleaseRef, String>, ReleaseRef>()
 
@@ -395,6 +415,7 @@ class ReleaseRenderSource(
 
     private companion object {
         const val MAX_RESOURCES = 2_000L
+        const val MAX_RESOLVED_CONTRACTS = 1_000L
         const val MAX_BINARY_BYTES = 64L * 1024 * 1024
         val UNRENDERABLE = setOf(
             StencilInstances.Problem.STENCIL_NOT_FOUND,

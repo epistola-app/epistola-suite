@@ -265,20 +265,20 @@ class GenerationService(
         data: Map<String, Any?>,
     ): PreviewValidationResult {
         // The template's data contract in its catalog's next version: preview renders the working copy.
-        val dataModel: ObjectNode? = app.epistola.suite.templates.contracts.queries.GetDataContract(
+        val contract = app.epistola.suite.templates.contracts.queries.ResolveDataContract(
             templateId = app.epistola.suite.common.ids.TemplateId(
                 templateId,
                 catalog,
             ),
             catalogVersion = null,
-        ).query()?.dataModel
+        ).query()?.contract
 
-        if (dataModel == null) {
+        if (contract == null) {
             return PreviewValidationResult(valid = true) // No schema means no validation
         }
 
         val dataNode = objectMapper.valueToTree<ObjectNode>(data)
-        val errors = schemaValidator.validate(dataModel, dataNode)
+        val errors = schemaValidator.validate(contract.schema, dataNode)
 
         return PreviewValidationResult(
             valid = errors.isEmpty(),

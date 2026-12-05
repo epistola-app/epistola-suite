@@ -31,5 +31,5 @@ sealed interface FormDefinition {
 /** Resolves the form a request's page shows. One kind today; see [FormDefinition]. */
 @Component
 class FormDefinitionResolver {
-    fun resolve(@Suppress("UNUSED_PARAMETER") request: DocumentGenerationRequest, contract: BoundContract): FormDefinition = FormDefinition.Generated(contract.dataModel)
+    fun resolve(@Suppress("UNUSED_PARAMETER") request: DocumentGenerationRequest, contract: BoundContract): FormDefinition = FormDefinition.Generated(contract.dataModel?.fields?.node)
 }

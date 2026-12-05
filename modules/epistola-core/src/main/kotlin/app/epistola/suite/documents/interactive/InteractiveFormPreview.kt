@@ -60,7 +60,7 @@ class InteractiveFormPreview(
         val version = requireNotNull(request.releaseVersion) { "A request bound to neither a release nor a draft predates 2.0 and has no form" }
         val tenant = mediator.query(GetTenant(id = request.tenantKey)) ?: throw TenantNotFoundException(request.tenantKey)
         val inputs = releaseRenderSource.resolve(tenant, ReleaseRef(request.catalogId, version), request.templateKey.value, request.variantKey.value, request.environmentKey)
-        val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it, data) } ?: data
+        val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it.fields, data) } ?: data
 
         @Suppress("UNCHECKED_CAST")
         val dataMap = objectMapper.convertValue(effective, Map::class.java) as Map<String, Any?>

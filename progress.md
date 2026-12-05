@@ -3646,3 +3646,29 @@ Noticed, not touched:
 
 - The editor has its own bar, so Help is not reachable from inside the template editor.
 - Platform pages (tenant list, site banner) have no tenant, so no Help link there.
+
+## Data types (5 December)
+
+Branch `feat/data-contract-catalog-resource` (worktree `data-contract-resource`), issue #838,
+contract ADR 0009, suite ADRs 0061/0062. Builds against a **local** contract
+(`2.2.0-local.<sha>`, commits marked LOCAL ONLY), to be replaced with a released contract before
+anything is pushed.
+
+| Change                                                                                                                                                                                                                                                                                                                                                       | Coverage                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Wire v9 read; fixture catalogs at 9; the widened parameter subset                                                                                                                                                                                                                                                                                            | ✅ `ExchangeCatalogInstallTest` and the 8 other archive tests, `ParameterSchemaValidatorTest`                                         |
+| `dataType` resource: migration, store, checks through the contract validator with the suite's scope, create/update/import/delete, reference index, export                                                                                                                                                                                                    | ✅ `DataTypeCommandsTest` (8), `ResourceInstallOrderTest`                                                                             |
+| Example keyword `$epistolaExample`; no schema may use it (property name, `const`, `enum`, `default`, `examples`)                                                                                                                                                                                                                                             | ✅ contract shared cases (Kotlin 364, TS 27); ✅ `DataTypeCommandsTest`                                                               |
+| Relocation: `MovableResource.DATA_TYPE`, re-pointing in schemas and examples, listing; `DependencyRef.DataType` in built content                                                                                                                                                                                                                             | ✅ `DataTypeRelocationTest`, `RelocationTypeMatrixTest`, `RelocationAccessAndListingTest`, `CatalogResourceRelocationIntegrationTest` |
+| Template contracts resolve data types (ADR 0061 §1–2): `BundledSchema` / `FieldView` / `ResolvedContract` types the validator takes, `DataContractResolver` (no reads for a contract without data types), `ResolveDataContract`, `AnalyzeSchemaCompatibility`; drafts, releases (cached per release and template), saving and import judge the resolved form | ✅ `DataTypeContractsTest` (4; all fail with the resolver never bundling, the release case with releases resolved in the draft)       |
+
+Noticed, not touched:
+
+- `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
+- Saving a template contract does not run the contract's reference check, so an external `$ref` is
+  still accepted on save and fails networknt at validation (pre-existing; ADR 0061 §4 says refuse).
+- `ContractResolution.orThrow` refuses a write to a template whose contract already dangles, where
+  `DraftReferenceGuard` keeps an existing dangling reference.
+- Still reading the stored contract: field listers (`StencilFitCheck`, `BindingTypes`,
+  `SchemaFieldView`, quality checks, the editor), template examples' `$epistolaExample` (not resolved
+  before validation), stencil parameter schemas (ADR 0062), REST/MCP authoring, the UI.

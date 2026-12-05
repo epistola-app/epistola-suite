@@ -88,15 +88,21 @@ class CreateDocumentTemplateHandler(
     private val templates: TemplateStore,
     private val jsonSchemaValidator: JsonSchemaValidator,
     private val objectMapper: ObjectMapper,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : CommandHandler<CreateDocumentTemplate, DocumentTemplate> {
     override fun handle(command: CreateDocumentTemplate): DocumentTemplate {
         requireCatalogEditable(command.id.catalogId)
         val examples = command.dataExamples.orEmpty()
         if (command.dataModel != null || command.dataExamples != null) {
-            command.dataModel?.let { jsonSchemaValidator.requireStorableDataModel(it) }
+            val resolved = command.dataModel?.let { model ->
+                jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
+                    contracts.resolve(handle, handle.versionOf(command.id.catalogId, command), model).orThrow()
+                }
+            }
+            resolved?.let { jsonSchemaValidator.requireStorableDataModel(it) }
             requireAtLeastOneDataExample(examples)
-            command.dataModel?.let { model ->
-                val errors = jsonSchemaValidator.validateExamples(model, examples)
+            resolved?.let { resolved ->
+                val errors = jsonSchemaValidator.validateExamples(resolved, examples)
                 if (errors.isNotEmpty()) throw DataModelValidationException(errors)
             }
         }

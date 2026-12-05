@@ -41,6 +41,7 @@ import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.stencils.StencilResolvers
 import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.templates.queries.variants.GetVariantContent
@@ -117,10 +118,10 @@ class PrepareDraftRenderHandler(
             ?: throw IllegalStateException("Tenant ${query.tenantKey} not found")
 
         // The draft's contract, as generation from this draft promises it.
-        val dataModel = mediator.query(GetDataContract(templateId, catalogVersion = draft))?.dataModel
-        val data = if (dataModel != null) schemaValidator.applyDefaults(dataModel, query.data) else query.data
-        if (dataModel != null) {
-            val errors = schemaValidator.validate(dataModel, data)
+        val contract = mediator.query(ResolveDataContract(templateId, catalogVersion = draft))?.contract
+        val data = if (contract != null) schemaValidator.applyDefaults(contract.fields, query.data) else query.data
+        if (contract != null) {
+            val errors = schemaValidator.validate(contract.schema, data)
             if (errors.isNotEmpty()) {
                 throw IllegalArgumentException("Data validation failed: ${errors.joinToString("; ") { "${it.path}: ${it.message}" }}")
             }

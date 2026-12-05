@@ -399,8 +399,8 @@ class JsonSchemaValidator(
      * @param data The data to validate as an ObjectNode
      * @return List of validation errors, empty if valid
      */
-    fun validate(schema: ObjectNode, data: ObjectNode): List<ValidationError> {
-        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema))
+    fun validate(schema: BundledSchema, data: ObjectNode): List<ValidationError> {
+        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
         val dataJson = objectMapper.writeValueAsString(data)
 
         val jsonSchema = schemaRegistry.getSchema(schemaJson)
@@ -417,8 +417,8 @@ class JsonSchemaValidator(
      * Validates data against a JSON Schema like [validate], keeping each violation's keyword,
      * JSON Pointer location and named property instead of flattening them into a message.
      */
-    fun validateDetailed(schema: ObjectNode, data: ObjectNode): List<SchemaViolation> {
-        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema))
+    fun validateDetailed(schema: BundledSchema, data: ObjectNode): List<SchemaViolation> {
+        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
         val jsonSchema = schemaRegistry.getSchema(schemaJson)
         val errors = try {
             RegexBudget.run { jsonSchema.validate(objectMapper.writeValueAsString(data), InputFormat.JSON) }
@@ -450,7 +450,7 @@ class JsonSchemaValidator(
      * keyword. Composition keywords (`allOf`/`oneOf`/`anyOf`) are not expanded
      * here, matching the editor's scalar-only support for authoring a default.
      */
-    fun applyDefaults(schema: ObjectNode, data: ObjectNode): ObjectNode = data.deepCopy().also { applyDefaultsInPlace(schema, it) }
+    fun applyDefaults(fields: FieldView, data: ObjectNode): ObjectNode = data.deepCopy().also { applyDefaultsInPlace(fields.node, it) }
 
     private fun applyDefaultsInPlace(schema: ObjectNode, data: ObjectNode) {
         val properties = schema.get("properties") as? ObjectNode ?: return
@@ -508,10 +508,10 @@ class JsonSchemaValidator(
      *   example without a key is keyed as storing it would key it. A name need not be unique, a key is.
      */
     fun validateExamples(
-        schema: ObjectNode,
+        contract: ResolvedContract,
         examples: List<DataExample>,
     ): Map<String, List<ValidationError>> = assignDataExampleKeys(examples)
-        .associate { example -> checkNotNull(example.key) to validate(schema, applyDefaults(schema, example.data)) }
+        .associate { example -> checkNotNull(example.key) to validate(contract.schema, applyDefaults(contract.fields, example.data)) }
         .filterValues { errors -> errors.isNotEmpty() }
 
     /**
@@ -523,7 +523,7 @@ class JsonSchemaValidator(
      * @return SchemaCompatibilityResult with compatibility status and migration suggestions
      */
     fun analyzeCompatibility(
-        schema: ObjectNode,
+        contract: ResolvedContract,
         examples: List<DataExample>,
     ): SchemaCompatibilityResult {
         if (examples.isEmpty()) {
@@ -534,10 +534,10 @@ class JsonSchemaValidator(
         val errors = mutableListOf<ValidationError>()
 
         for (example in examples) {
-            val validationErrors = validate(schema, applyDefaults(schema, example.data))
+            val validationErrors = validate(contract.schema, applyDefaults(contract.fields, example.data))
 
             for (error in validationErrors) {
-                val migration = analyzeMigration(example, error, schema)
+                val migration = analyzeMigration(example, error, contract.fields.node)
                 if (migration != null) {
                     migrations.add(migration)
                 } else {

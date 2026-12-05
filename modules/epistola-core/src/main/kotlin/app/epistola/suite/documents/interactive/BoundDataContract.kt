@@ -20,6 +20,7 @@ import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.SystemUser
 import app.epistola.suite.templates.analysis.TemplatePathExtractor
 import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
@@ -33,7 +34,7 @@ import tools.jackson.databind.node.ObjectNode
  * The data contract of what a generation request is bound to, and the paths its template reads.
  * [dataModel] is null when the template declares no contract.
  */
-data class BoundContract(val dataModel: ObjectNode?, val referencedPaths: Set<String>)
+data class BoundContract(val dataModel: app.epistola.suite.templates.validation.ResolvedContract?, val referencedPaths: Set<String>)
 
 /**
  * The data contract a generation request renders against: the one in the release it was bound to
@@ -73,7 +74,7 @@ class BoundDataContract(
             draftId != null -> {
                 val draft = CatalogReleaseRef(catalog, DraftRef.Id(draftId))
                 val templateId = TemplateId(templateKey, catalog)
-                val dataModel = mediator.query(GetDataContract(templateId, draft))?.dataModel
+                val dataModel = mediator.query(ResolveDataContract(templateId, draft))?.contract
                 val model = mediator.query(GetVariantContent(VariantId(variantKey, templateId), draft))
                 BoundContract(dataModel, model?.let(pathExtractor::extractReferencedPaths).orEmpty())
             }
@@ -98,6 +99,6 @@ class BoundDataContract(
      */
     fun analyze(contract: BoundContract, data: ObjectNode): TemplateDataAnalysis {
         val dataModel = contract.dataModel ?: return TemplateDataAnalysis.NO_CONTRACT
-        return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel, data), contract.referencedPaths)
+        return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), contract.referencedPaths)
     }
 }

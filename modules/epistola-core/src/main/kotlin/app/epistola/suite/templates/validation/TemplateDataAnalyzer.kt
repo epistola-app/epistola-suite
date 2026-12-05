@@ -84,13 +84,16 @@ class TemplateDataAnalyzer(
 ) {
 
     /**
-     * @param contract The data contract's JSON Schema
+     * @param resolved The data contract, resolved
      * @param data The data after [JsonSchemaValidator.applyDefaults], so a defaulted field is not missing
      * @param referencedPaths Data paths the template reads, as `TemplatePathExtractor` reports them
      *   (`customer.name`, `orders[*].price`)
      */
-    fun analyze(contract: ObjectNode, data: ObjectNode, referencedPaths: Set<String>): TemplateDataAnalysis {
-        val violations = schemaValidator.validateDetailed(contract, data)
+    fun analyze(resolved: ResolvedContract, data: ObjectNode, referencedPaths: Set<String>): TemplateDataAnalysis {
+        // The bundled form is self-contained, its data types reached through local `$ref`s, which
+        // ContractSchemas follows.
+        val contract = resolved.schema.node
+        val violations = schemaValidator.validateDetailed(resolved.schema, data)
         val schemas = ContractSchemas(contract)
         val referenced = referencedPaths.map(::parseReferencedPath)
 

@@ -74,6 +74,7 @@ class UpdateDataContractHandler(
     private val objectMapper: ObjectMapper,
     private val jsonSchemaValidator: JsonSchemaValidator,
     private val templates: TemplateStore,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : CommandHandler<UpdateDataContract, UpdateDataContractResult> {
     override fun handle(command: UpdateDataContract): UpdateDataContractResult {
         val template = command.templateId
@@ -85,14 +86,14 @@ class UpdateDataContractHandler(
             // The row is locked now, so its revision holds until this transaction ends.
             Revisions.refuse("Template '${template.key.value}'", command.expectedRevision, templateRevision(handle, at, template))
 
-            command.dataModel?.let { jsonSchemaValidator.requireStorableDataModel(it) }
+            command.dataModel?.let { jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it).orThrow()) }
             val dataModel = if (command.clearDataModel) null else command.dataModel ?: current.dataModel
             val examples = command.dataExamples ?: current.dataExamples
             requireAtLeastOneDataExample(examples)
 
             val warnings = mutableMapOf<String, List<String>>()
             if (dataModel != null && examples.isNotEmpty()) {
-                val errors = jsonSchemaValidator.validateExamples(dataModel, examples)
+                val errors = jsonSchemaValidator.validateExamples(contracts.resolve(handle, at, dataModel).orThrow(), examples)
                 if (errors.isNotEmpty()) {
                     if (!command.forceUpdate) throw DataModelValidationException(errors)
                     warnings.putAll(errors.mapValues { (_, list) -> list.map { it.message } })
@@ -108,10 +109,15 @@ class UpdateDataContractHandler(
     }
 }
 
-/** Refuses [model] as a template's data model: not a data contract schema, or a property name the suite cannot address. */
-internal fun JsonSchemaValidator.requireStorableDataModel(model: ObjectNode) {
-    requireValidDataContractSchema(model)
-    val invalidNames = validatePropertyNames(model)
+/**
+ * Refuses [model] as a template's data model: not a data contract schema, or a property name the
+ * suite cannot address. Judged on the contract as it resolves (ADR 0061 section 2), so a contract
+ * that is one data type is an object when the data type is, and the data types' fields are named
+ * by the same rule.
+ */
+internal fun JsonSchemaValidator.requireStorableDataModel(model: app.epistola.suite.templates.validation.ResolvedContract) {
+    requireValidDataContractSchema(model.schema.node)
+    val invalidNames = validatePropertyNames(model.fields.node)
     if (invalidNames.isNotEmpty()) error("Invalid property names in schema: ${invalidNames.joinToString()}")
 }
 

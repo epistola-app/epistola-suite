@@ -7,6 +7,8 @@ package app.epistola.suite.templates.contracts
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker.BreakingChange
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker.BreakingChangeType
 import app.epistola.suite.templates.validation.JsonSchemaValidator
+import app.epistola.suite.templates.validation.applyDefaults
+import app.epistola.suite.templates.validation.validate
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.JsonNode

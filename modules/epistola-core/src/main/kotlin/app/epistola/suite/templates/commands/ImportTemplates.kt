@@ -144,6 +144,7 @@ class ImportTemplatesHandler(
     private val templateDocumentPreparation: TemplateDocumentPreparation,
     private val readyMarks: ReadyMarks,
     private val templates: TemplateStore,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : CommandHandler<ImportTemplates, List<ImportTemplateResult>> {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -175,9 +176,13 @@ class ImportTemplatesHandler(
         val auditUser = currentUserIdOrNull()?.value
 
         // Validate property names in the schema
-        if (input.dataModel != null) {
-            jsonSchemaValidator.requireValidDataContractSchema(input.dataModel)
-            val invalidNames = jsonSchemaValidator.validatePropertyNames(input.dataModel)
+        // Judged as the contract resolves, its data types installed before it (ResourceTypes.installOrder).
+        // One that does not resolve is left to the catalog validator and DraftReferenceGuard, which
+        // name the reference.
+        val resolved = input.dataModel?.let { contracts.resolve(handle, at, it) as? app.epistola.suite.datatypes.ContractResolution.Resolved }?.contract
+        if (resolved != null) {
+            jsonSchemaValidator.requireValidDataContractSchema(resolved.schema.node)
+            val invalidNames = jsonSchemaValidator.validatePropertyNames(resolved.fields.node)
             if (invalidNames.isNotEmpty()) {
                 error("Template '${input.slug}': invalid property names in schema: ${invalidNames.joinToString()}")
             }

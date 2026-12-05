@@ -25,6 +25,7 @@ import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.templates.analysis.TemplatePathExtractor
 import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.services.VariantSelectionCriteria
 import app.epistola.suite.templates.validation.JsonSchemaValidator
@@ -97,10 +98,10 @@ class AnalyzeTemplateDataHandler(
         val draft = CatalogReleaseRef(query.catalog, DraftRef.Id(selection.source.draftId))
         val templateId = TemplateId(query.templateId, query.catalog)
         val variant = targetResolver.resolveIn(query.catalog, selection, query.templateId, query.variantId, query.variantSelectionCriteria).variantKey
-        val contract = mediator.query(GetDataContract(templateId, draft))
-        val dataModel = contract?.dataModel ?: return TemplateDataAnalysis.NO_CONTRACT
+        val contract = mediator.query(ResolveDataContract(templateId, draft))
+        val dataModel = contract?.contract ?: return TemplateDataAnalysis.NO_CONTRACT
         val model = mediator.query(GetVariantContent(VariantId(variant, templateId), draft)) ?: return TemplateDataAnalysis.NO_CONTRACT
         val requested = if (query.data.isEmpty) contract.dataExamples.firstOrNull()?.data ?: query.data else query.data
-        return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel, requested), pathExtractor.extractReferencedPaths(model))
+        return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel.fields, requested), pathExtractor.extractReferencedPaths(model))
     }
 }

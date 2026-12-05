@@ -70,7 +70,6 @@ import app.epistola.suite.templates.queries.ListTemplateSummaries
 import app.epistola.suite.templates.queries.TemplateSort
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
-import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.MigrationSuggestion
 import app.epistola.suite.templates.validation.SchemaCompatibilityResult
 import app.epistola.suite.templates.validation.ValidationError
@@ -162,7 +161,6 @@ internal val EDITOR_FEATURES: Map<String, FeatureKey> = mapOf(
 @Component
 class DocumentTemplateHandler(
     private val objectMapper: ObjectMapper,
-    private val jsonSchemaValidator: JsonSchemaValidator,
     private val detailHelper: TemplateDetailHelper,
     private val localeResolver: TenantLocaleResolver,
 ) {
@@ -755,10 +753,12 @@ class DocumentTemplateHandler(
 
         val examplesToValidate = validateRequest.examples ?: dataContract?.dataExamples ?: DataExamples.EMPTY
 
-        val result = jsonSchemaValidator.analyzeCompatibility(
+        val result = app.epistola.suite.templates.contracts.queries.AnalyzeSchemaCompatibility(
+            templateId = templateId,
             schema = validateRequest.schema,
             examples = examplesToValidate,
-        )
+            catalogVersion = version,
+        ).query()
 
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_JSON)

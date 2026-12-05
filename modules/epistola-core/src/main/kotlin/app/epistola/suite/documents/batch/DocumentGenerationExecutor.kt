@@ -265,9 +265,9 @@ class DocumentGenerationExecutor(
         // The contract the release holds, not the working copy's: a caller generating from a release
         // is validated against what that release promises.
         val dataModel = inputs.dataModel
-        val effectiveData = if (dataModel != null) schemaValidator.applyDefaults(dataModel, request.data) else request.data
+        val effectiveData = if (dataModel != null) schemaValidator.applyDefaults(dataModel.fields, request.data) else request.data
         if (dataModel != null) {
-            val errors = schemaValidator.validate(dataModel, effectiveData)
+            val errors = schemaValidator.validate(dataModel.schema, effectiveData)
             if (errors.isNotEmpty()) {
                 throw IllegalArgumentException("Data validation failed: ${errors.joinToString("; ") { "${it.path}: ${it.message}" }}")
             }
