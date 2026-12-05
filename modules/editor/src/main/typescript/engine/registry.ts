@@ -343,6 +343,14 @@ export interface ComponentDefinition {
     context?: { targetSlotId?: SlotId },
   ) => Promise<Record<string, unknown> | null>;
 
+  /**
+   * Runs each time the template is about to be saved (autosave and Ctrl+S), before the host's save.
+   * A block whose content is saved somewhere other than the template — a stencil being edited in
+   * place — saves it here, so one save keeps both. A rejection fails the save, as a failed template
+   * save does.
+   */
+  onBeforeSave?: (engine: unknown) => Promise<void>;
+
   /** Command type strings handled by this component's commandHandler. */
   commandTypes?: string[];
   /** Handler for component-specific commands. Returned inverse must use the same type strings. */

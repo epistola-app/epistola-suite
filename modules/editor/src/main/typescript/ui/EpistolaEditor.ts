@@ -256,13 +256,20 @@ export class EpistolaEditor extends LitElement {
 
     // Create save service if onSave callback is provided
     if (this.onSave) {
-      this._saveService = new SaveService(this.onSave, (state) => {
-        this._saveState = state;
-        const next = bindingErrorsForSaveState(state);
-        if (next !== undefined) {
-          this._engine?.setComponentState(STENCIL_BINDING_ERRORS_KEY, next);
-        }
-      });
+      const onSave = this.onSave;
+      this._saveService = new SaveService(
+        async (doc) => {
+          await this._beforeSave();
+          await onSave(doc);
+        },
+        (state) => {
+          this._saveState = state;
+          const next = bindingErrorsForSaveState(state);
+          if (next !== undefined) {
+            this._engine?.setComponentState(STENCIL_BINDING_ERRORS_KEY, next);
+          }
+        },
+      );
     }
 
     // Initialize plugins
@@ -306,6 +313,18 @@ export class EpistolaEditor extends LitElement {
       selectNode: (nodeId, options) => this._selectNodeForPlugin(nodeId, options),
       saveDraftNow: () => this._saveDraftNow(),
     };
+  }
+
+  /**
+   * Give each block a chance to save what it keeps outside the template (`onBeforeSave`), such as a
+   * stencil being edited in place, before the template itself is saved.
+   */
+  private async _beforeSave(): Promise<void> {
+    const engine = this._engine;
+    if (!engine) return;
+    for (const def of engine.registry.all()) {
+      if (def.onBeforeSave) await def.onBeforeSave(engine);
+    }
   }
 
   private async _saveDraftNow(): Promise<void> {

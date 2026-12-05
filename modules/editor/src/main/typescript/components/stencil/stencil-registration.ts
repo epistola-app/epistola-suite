@@ -37,6 +37,7 @@ import { buildParameterScope } from '../../engine/parameter-scope.js';
 import { STENCIL_TYPE, STENCIL_SLOT_CHILDREN } from './constants.js';
 import { isLinkedStencil, isStencil, stencilIdentity } from './node-types.js';
 import { StencilEditingState } from './editing-state.js';
+import { saveEditedStencils } from './stencil-actions.js';
 import './StencilInspector.js';
 import { html } from 'lit';
 import { MAX_STENCIL_NESTING_DEPTH } from '@epistola.app/epistola-catalog';
@@ -319,6 +320,11 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
         .callbacks=${options.callbacks}
         .editing=${editing}
       ></stencil-inspector>`;
+    },
+
+    onBeforeSave: async (engineUnknown) => {
+      if (!options.callbacks) return;
+      await saveEditedStencils(engineUnknown as EditorEngine, options.callbacks, editing);
     },
 
     onBeforeInsert: async (engineUnknown, context) => {

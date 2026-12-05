@@ -242,3 +242,101 @@ describe('detach', () => {
     expect(ctx.editing.isEditing('inst')).toBe(false);
   });
 });
+
+describe('saving the template saves the stencils being edited (onBeforeSave)', () => {
+  const saveCalls = (callbacks: ReturnType<typeof setup>['callbacks']) =>
+    (callbacks.saveStencil as unknown as { mock: { calls: unknown[][] } }).mock.calls;
+  const beforeSave = (env: ReturnType<typeof setup>) =>
+    env.registry.get('stencil')!.onBeforeSave!(env.engine);
+
+  it('saves what changed in a stencil being edited, so a reload does not lose it', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Typed, not saved');
+
+    await beforeSave(env);
+
+    expect(saveCalls(env.callbacks)).toHaveLength(1);
+    const texts = Object.keys(savedContent(env.callbacks).nodes).map((id) =>
+      textOf(savedContent(env.callbacks), id),
+    );
+    expect(texts).toContain('Typed, not saved');
+    expect(texts).not.toContain('Mine');
+  });
+
+  it('does not save a stencil that was opened for editing but not changed', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+
+    await beforeSave(env);
+
+    expect(saveCalls(env.callbacks)).toHaveLength(0);
+  });
+
+  it('saves only once until something changes again', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'First');
+
+    await beforeSave(env);
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(1);
+
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Second');
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(2);
+  });
+
+  it('leaves a stencil alone that was saved with "Save stencil" and not changed since', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Saved by hand');
+    await actions.saveStencil(env.ctx);
+
+    await beforeSave(env);
+
+    expect(saveCalls(env.callbacks)).toHaveLength(1);
+  });
+
+  it('keeps undo working after the save, and saves the undone state with the next save', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Regret this');
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(1);
+
+    expect(env.engine.undo()).toBe(true);
+    expect(childrenOf(env.engine, 'inst:box', 'children')).toEqual([]);
+
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(2);
+    const content = (saveCalls(env.callbacks)[1][1] as { content: TemplateDocument }).content;
+    const texts = Object.keys(content.nodes).map((id) => textOf(content, id));
+    expect(texts).not.toContain('Regret this');
+
+    expect(env.engine.redo()).toBe(true);
+    expect(childrenOf(env.engine, 'inst:box', 'children')).toHaveLength(1);
+  });
+
+  it('does nothing for instances that are not being edited', async () => {
+    const env = setup();
+
+    await beforeSave(env);
+
+    expect(saveCalls(env.callbacks)).toHaveLength(0);
+  });
+
+  it('fails the save when the stencil cannot be saved', async () => {
+    const env = setup();
+    await actions.startEditing(env.ctx);
+    insertText(env.engine, env.registry, 'inst:s:box:children' as SlotId, 'Will fail');
+    (
+      env.callbacks.saveStencil as unknown as { mockRejectedValueOnce: (e: Error) => void }
+    ).mockRejectedValueOnce(new Error('Stencil save refused'));
+
+    await expect(beforeSave(env)).rejects.toThrow('Stencil save refused');
+    // Not marked as saved: the next save tries again.
+    await beforeSave(env);
+    expect(saveCalls(env.callbacks)).toHaveLength(2);
+  });
+});
