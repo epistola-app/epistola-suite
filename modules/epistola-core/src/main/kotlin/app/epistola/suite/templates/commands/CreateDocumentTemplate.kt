@@ -96,7 +96,9 @@ class CreateDocumentTemplateHandler(
         if (command.dataModel != null || command.dataExamples != null) {
             val resolved = command.dataModel?.let { model ->
                 jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
-                    contracts.resolve(handle, handle.versionOf(command.id.catalogId, command), model).orThrow()
+                    val at = handle.versionOf(command.id.catalogId, command)
+                    contracts.requireValid(handle, at, model)
+                    contracts.resolve(handle, at, model).orThrow()
                 }
             }
             resolved?.let { jsonSchemaValidator.requireStorableDataModel(it) }

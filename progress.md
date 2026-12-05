@@ -3662,12 +3662,14 @@ anything is pushed.
 | Relocation: `MovableResource.DATA_TYPE`, re-pointing in schemas and examples, listing; `DependencyRef.DataType` in built content                                                                                                                                                                                                                             | ✅ `DataTypeRelocationTest`, `RelocationTypeMatrixTest`, `RelocationAccessAndListingTest`, `CatalogResourceRelocationIntegrationTest` |
 | Template contracts resolve data types (ADR 0061 §1–2): `BundledSchema` / `FieldView` / `ResolvedContract` types the validator takes, `DataContractResolver` (no reads for a contract without data types), `ResolveDataContract`, `AnalyzeSchemaCompatibility`; drafts, releases (cached per release and template), saving and import judge the resolved form | ✅ `DataTypeContractsTest` (4; all fail with the resolver never bundling, the release case with releases resolved in the draft)       |
 | Template data examples resolve `$epistolaExample` before they are validated (saving, the compatibility check), read (`ResolveDataContract`) or previewed (a release's first example); an example naming no example is refused at its path                                                                                                                    | ✅ `DataTypeContractsTest` (+1; both example cases fail with example resolution off)                                                  |
+| Saving or creating a template contract runs the contract module's check in the draft (ADR 0061 §4): a schema on the web, a fragment, a malformed reference, a cycle and the example keyword are refused at their place, with the contract's code                                                                                                             | ✅ `DataTypeContractsTest` (+1; fails with the check off)                                                                             |
 
 Noticed, not touched:
 
 - `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
-- Saving a template contract does not run the contract's reference check, so an external `$ref` is
-  still accepted on save and fails networknt at validation (pre-existing; ADR 0061 §4 says refuse).
+- Importing a template does not run that check: the catalog validator judges the archive, and an
+  archive older than v9 may carry an external `$ref` as a warning. Such a contract still fails
+  networknt at validation, as before.
 - `ContractResolution.orThrow` refuses a write to a template whose contract already dangles, where
   `DraftReferenceGuard` keeps an existing dangling reference.
 - Still reading the stored contract: field listers (`StencilFitCheck`, `BindingTypes`,

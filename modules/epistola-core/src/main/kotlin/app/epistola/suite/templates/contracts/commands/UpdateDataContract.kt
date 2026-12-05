@@ -86,7 +86,10 @@ class UpdateDataContractHandler(
             // The row is locked now, so its revision holds until this transaction ends.
             Revisions.refuse("Template '${template.key.value}'", command.expectedRevision, templateRevision(handle, at, template))
 
-            command.dataModel?.let { jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it).orThrow()) }
+            command.dataModel?.let {
+                contracts.requireValid(handle, at, it)
+                jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it).orThrow())
+            }
             val dataModel = if (command.clearDataModel) null else command.dataModel ?: current.dataModel
             val examples = command.dataExamples ?: current.dataExamples
             requireAtLeastOneDataExample(examples)

@@ -54,6 +54,25 @@ class DataContractResolver(
     }
 
     /**
+     * Refuses [stored], a contract or parameter schema being saved in version [at], for what the
+     * contract module refuses in one (contract ADR 0009, ADR 0061 section 4): a reference to a schema
+     * on the web, a fragment into a data type, a reference that is none, a cycle, the example keyword
+     * in the schema, a data type that is not there or an alias not declared.
+     *
+     * @throws ValidationException at the first such place, with the contract's code
+     */
+    fun requireValid(handle: Handle, at: ContentVersion, stored: ObjectNode, field: String = "dataModel") {
+        @Suppress("UNCHECKED_CAST")
+        val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
+        val finding = DataContracts.check(schema, scopes.of(handle, at)).firstOrNull() ?: return
+        throw ValidationException(
+            field = "$field${finding.pointer}",
+            message = finding.message,
+            code = ValidationCode.entries.firstOrNull { it.wire == finding.code } ?: ValidationCode.GENERIC,
+        )
+    }
+
+    /**
      * [examples] (a template's data examples, as stored) with each example reference replaced by the
      * data of the data type example it names (contract ADR 0009 part 1a), resolved in version [at].
      * An example that does not resolve keeps what did, and its reasons are in

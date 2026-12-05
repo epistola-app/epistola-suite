@@ -176,6 +176,21 @@ class DataTypeContractsTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `saving a contract refuses a schema on the web and the example keyword, as the contract module does`() {
+        val catalog = testCatalog(tenant("datatype-contract-refusals"), letters)
+        val external = assertThrows<ValidationException> {
+            template(catalog, mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "https://schemas.example.org/address.json"))), mapOf("to" to emptyMap<String, Any>()))
+        }
+        assertThat(external.code).isEqualTo(ValidationCode.SCHEMA_REFERENCE_EXTERNAL)
+        assertThat(external.field).isEqualTo("dataModel/properties/to/\$ref")
+
+        val reserved = assertThrows<ValidationException> {
+            template(catalog, mapOf("type" to "object", "default" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")), emptyMap())
+        }
+        assertThat(reserved.code).isEqualTo(ValidationCode.SCHEMA_PROPERTY_RESERVED)
+    }
+
+    @Test
     fun `a release validates with the data type as it released it, while the draft moves on`() {
         val tenant = tenant("datatype-contract-release")
         val catalog = testCatalog(tenant, letters)
