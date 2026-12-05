@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JsonSchema } from './types.js';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 
 const schema: JsonSchema = {
   type: 'object',
@@ -24,8 +24,8 @@ const schema: JsonSchema = {
   },
 };
 
-async function mountEditor(readOnly = false): Promise<EpistolaDataContractEditor> {
-  const editor = new EpistolaDataContractEditor();
+async function mountEditor(readOnly = false): Promise<EpistolaSchemaEditor> {
+  const editor = new EpistolaSchemaEditor();
   editor.init(
     schema,
     [{ id: 'example-1', name: 'Example 1', data: { name: 'Authored' } }],
@@ -119,7 +119,7 @@ describe('example generation', () => {
       },
       required: ['subject', 'alternateSubjects'],
     };
-    const editor = new EpistolaDataContractEditor();
+    const editor = new EpistolaSchemaEditor();
     editor.init(
       advancedSchema,
       [

@@ -5,7 +5,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { JsonSchema } from './types.js';
 
 const schema: JsonSchema = {
@@ -18,8 +18,8 @@ const schema: JsonSchema = {
   },
 };
 
-async function mountEditor(): Promise<EpistolaDataContractEditor> {
-  const editor = new EpistolaDataContractEditor();
+async function mountEditor(): Promise<EpistolaSchemaEditor> {
+  const editor = new EpistolaSchemaEditor();
   editor.init(schema, [{ id: 'example-1', name: 'Example 1', data: { customer: {} } }], {});
   document.body.append(editor);
   await editor.updateComplete;

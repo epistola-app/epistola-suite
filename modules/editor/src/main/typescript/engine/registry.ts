@@ -8,7 +8,7 @@
  * Used by: command validation, block palette, inspector, DnD.
  */
 
-import type { JsonSchema } from '../data-contract/types.js';
+import type { JsonSchema } from '../schema-editor/types.js';
 import { createConditionalDefinition } from '../components/conditional/conditional-registration.js';
 import { PAGE_HEADER_TYPE, PAGE_FOOTER_TYPE, pageBandHint } from './page-bands.js';
 import type { TemplateDocument, NodeId, SlotId, Node, Slot } from '../types/index.js';

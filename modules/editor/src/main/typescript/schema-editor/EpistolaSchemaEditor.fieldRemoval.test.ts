@@ -5,7 +5,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { SchemaCommand } from './schema/commands.js';
 import type { DataExample, JsonObject, JsonSchema, SchemaField } from './types.js';
 
@@ -55,19 +55,19 @@ type EditorInternals = {
 async function mountEditor(
   examples: DataExample[] = [{ id: 'example-1', name: 'Example 1', data: exampleData }],
 ) {
-  const editor = new EpistolaDataContractEditor();
+  const editor = new EpistolaSchemaEditor();
   editor.init(schema, structuredClone(examples), {});
   document.body.append(editor);
   await editor.updateComplete;
   return editor;
 }
 
-function internals(editor: EpistolaDataContractEditor): EditorInternals {
+function internals(editor: EpistolaSchemaEditor): EditorInternals {
   return editor as unknown as EditorInternals;
 }
 
 /** The id of the field at [path] (names from the root), as the visual schema has it. */
-function fieldId(editor: EpistolaDataContractEditor, ...path: string[]): string {
+function fieldId(editor: EpistolaSchemaEditor, ...path: string[]): string {
   let fields = internals(editor)._visualSchema.fields;
   let found: SchemaField | undefined;
   for (const name of path) {
@@ -78,7 +78,7 @@ function fieldId(editor: EpistolaDataContractEditor, ...path: string[]): string 
   return found!.id;
 }
 
-function data(editor: EpistolaDataContractEditor): JsonObject {
+function data(editor: EpistolaSchemaEditor): JsonObject {
   return editor.contractState!.dataExamples[0].data;
 }
 

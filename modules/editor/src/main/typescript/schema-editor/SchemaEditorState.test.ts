@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it, vi } from 'vitest';
-import { DataContractState } from './DataContractState.js';
+import { SchemaEditorState } from './SchemaEditorState.js';
 import type { DataExample, JsonSchema, SaveCallbacks } from './types.js';
 
 function createState(
@@ -11,7 +11,7 @@ function createState(
   examples: DataExample[] = [],
   callbacks: SaveCallbacks = {},
 ) {
-  return new DataContractState(schema, examples, callbacks);
+  return new SchemaEditorState(schema, examples, callbacks);
 }
 
 const testSchema: JsonSchema = {
@@ -21,7 +21,7 @@ const testSchema: JsonSchema = {
 
 const testExamples: DataExample[] = [{ id: '1', name: 'Example 1', data: { name: 'John' } }];
 
-describe('DataContractState', () => {
+describe('SchemaEditorState', () => {
   // -------------------------------------------------------------------------
   // Initial state
   // -------------------------------------------------------------------------

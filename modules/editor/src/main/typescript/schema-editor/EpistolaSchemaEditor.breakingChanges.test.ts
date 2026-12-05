@@ -12,10 +12,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  BREAKING_CHANGES_CHECK_DELAY_MS,
-  EpistolaDataContractEditor,
-} from './EpistolaDataContractEditor.js';
+import { BREAKING_CHANGES_CHECK_DELAY_MS, EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { BreakingChange, CompatibilityResult, JsonSchema, SaveCallbacks } from './types.js';
 
 const schema: JsonSchema = {
@@ -37,10 +34,10 @@ const breaking = (...breakingChanges: BreakingChange[]): CompatibilityResult => 
 });
 
 async function mountEditor(callbacks: SaveCallbacks): Promise<{
-  editor: EpistolaDataContractEditor;
+  editor: EpistolaSchemaEditor;
   saveControls: HTMLElement;
 }> {
-  const editor = new EpistolaDataContractEditor();
+  const editor = new EpistolaSchemaEditor();
   editor.init(schema, [{ id: 'example-1', name: 'Example 1', data: { customer: {} } }], callbacks);
   document.body.append(editor);
   const saveControls = document.createElement('div');
@@ -50,22 +47,22 @@ async function mountEditor(callbacks: SaveCallbacks): Promise<{
   return { editor, saveControls };
 }
 
-async function settle(editor: EpistolaDataContractEditor, ms = 0): Promise<void> {
+async function settle(editor: EpistolaSchemaEditor, ms = 0): Promise<void> {
   await vi.advanceTimersByTimeAsync(ms);
   await editor.updateComplete;
 }
 
-async function selectField(editor: EpistolaDataContractEditor, name: string): Promise<void> {
+async function selectField(editor: EpistolaSchemaEditor, name: string): Promise<void> {
   editor.querySelector<HTMLElement>(`[data-field-id="field:${name}"]`)!.click();
   await editor.updateComplete;
 }
 
-async function deleteSelectedField(editor: EpistolaDataContractEditor): Promise<void> {
+async function deleteSelectedField(editor: EpistolaSchemaEditor): Promise<void> {
   editor.querySelector<HTMLButtonElement>('.dc-detail-delete-btn')!.click();
   await editor.updateComplete;
 }
 
-function banner(editor: EpistolaDataContractEditor): string | undefined {
+function banner(editor: EpistolaSchemaEditor): string | undefined {
   return editor.querySelector('.dc-breaking-changes-banner')?.textContent?.replace(/\s+/g, ' ');
 }
 

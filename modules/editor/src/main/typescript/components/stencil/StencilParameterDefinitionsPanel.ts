@@ -6,7 +6,7 @@
  * StencilParameterDefinitionsPanel — author UI for declaring a stencil's
  * input parameters.
  *
- * Two-panel layout matching the data-contract editor:
+ * Two-panel layout matching the schema editor:
  *   - Left: compact, clickable list of parameters (name + type badge).
  *   - Right: detail form for the selected parameter (name, type, list flag,
  *     required, description, default).
@@ -19,21 +19,21 @@
  * V1 surfaces the scalar subset of the shared field-type registry
  * (`STENCIL_PARAM_TYPES` — string / number / integer / boolean / date /
  * date-time, and "list of <scalar>"). Type values, UI labels and the JSON
- * Schema mapping all come from `data-contract/field-types.ts`, so the stencil
- * and data-contract editors stay in lockstep. The canonical storage stays JSON
+ * Schema mapping all come from `schema-editor/field-types.ts`, so the stencil
+ * and schema editors stay in lockstep. The canonical storage stays JSON
  * Schema, so v2 can lift restrictions without a migration.
  */
 
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { JsonSchema, JsonSchemaProperty, JsonValue } from '../../data-contract/types.js';
+import type { JsonSchema, JsonSchemaProperty, JsonValue } from '../../schema-editor/types.js';
 import {
   fieldTypeLabel,
   scalarFromJsonSchema,
   scalarToJsonSchema,
   STENCIL_PARAM_TYPES,
   type ScalarFieldType,
-} from '../../data-contract/field-types.js';
+} from '../../schema-editor/field-types.js';
 
 interface ParamRow {
   /** Stable identifier so list selection survives renames. */
@@ -50,7 +50,7 @@ const NAME_RE = /^[a-z][a-zA-Z0-9_]{0,63}$/;
 const RESERVED = new Set(['params', 'item', 'sys', 'index']);
 
 // Type values, labels and JSON Schema mapping all come from the shared
-// field-type registry (the data-contract editor's full set; stencils use the
+// field-type registry (the schema editor's full set; stencils use the
 // scalar subset flagged `stencilParam`). A new shared data type is one entry
 // there — both editors pick it up, with identical naming.
 const TYPE_OPTIONS: Array<{ value: ScalarFieldType; label: string }> = STENCIL_PARAM_TYPES.map(

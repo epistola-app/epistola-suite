@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import './StencilParameterDefinitionsPanel.js';
 import type { StencilParameterDefinitionsPanel } from './StencilParameterDefinitionsPanel.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 
 /**
  * Defining a stencil's parameters with defaults (#1545): what the author types reaches the schema the

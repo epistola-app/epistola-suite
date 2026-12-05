@@ -12,7 +12,7 @@
 
 import { html } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
-import type { DataContractState } from '../DataContractState.js';
+import type { SchemaEditorState } from '../SchemaEditorState.js';
 import type { JsonValue } from '../types.js';
 import { renderExampleForm } from './ExampleForm.js';
 
@@ -39,7 +39,7 @@ export interface ExamplesSectionCallbacks {
 }
 
 export function renderExamplesSection(
-  state: DataContractState,
+  state: SchemaEditorState,
   uiState: ExamplesUiState,
   callbacks: ExamplesSectionCallbacks,
 ): unknown {

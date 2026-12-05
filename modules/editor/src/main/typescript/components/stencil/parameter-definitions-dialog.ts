@@ -10,7 +10,7 @@
  * Opens with the current schema, lets the author edit, and resolves with
  * either the new schema (Save) or null (Cancel / Esc).
  */
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import './StencilParameterDefinitionsPanel.js';
 
 export function openParameterDefinitionsDialog(

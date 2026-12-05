@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Types for the data contract editor.
+ * Types for the schema editor.
  * Supports common JSON Schema types with visual editing.
  *
  * Ported from schema-manager — Zod removed, pure TypeScript types only.

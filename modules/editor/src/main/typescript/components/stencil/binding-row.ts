@@ -18,9 +18,9 @@
 import { openExpressionDialog } from '../../ui/expression-dialog.js';
 import { isValidExpression } from '../../engine/resolve-expression.js';
 import type { FieldPath } from '../../engine/schema-paths.js';
-import type { JsonSchemaProperty } from '../../data-contract/types.js';
-import { fieldTypeLabel, scalarFromJsonSchema } from '../../data-contract/field-types.js';
-import { findRefType } from '../../data-contract/ref-types.js';
+import type { JsonSchemaProperty } from '../../schema-editor/types.js';
+import { fieldTypeLabel, scalarFromJsonSchema } from '../../schema-editor/field-types.js';
+import { findRefType } from '../../schema-editor/ref-types.js';
 
 export interface BindingRowOptions {
   /** Parameter name. */

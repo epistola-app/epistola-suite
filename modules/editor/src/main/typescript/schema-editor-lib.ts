@@ -3,25 +3,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * @module @epistola/editor/data-contract-editor
+ * @module @epistola/editor/schema-editor
  *
  * Epistola Data Contract Editor — Lit-based schema and example editor.
  *
  * Public API:
- *   mountDataContractEditor(options)  → DataContractEditorInstance
+ *   mountSchemaEditor(options)  → SchemaEditorInstance
  */
 
-import './data-contract/data-contract-editor.css';
-import './data-contract/EpistolaDataContractEditor.js';
-import type { DataExample, JsonSchema, SaveCallbacks } from './data-contract/types.js';
+import './schema-editor/schema-editor.css';
+import './schema-editor/EpistolaSchemaEditor.js';
+import type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
 
-export type { DataExample, JsonSchema, SaveCallbacks } from './data-contract/types.js';
+export type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
 
 // ---------------------------------------------------------------------------
 // Public mount API
 // ---------------------------------------------------------------------------
 
-export interface DataContractEditorOptions {
+export interface SchemaEditorOptions {
   /** DOM element to mount the editor into */
   container: HTMLElement;
   /** Template ID (for context) */
@@ -40,17 +40,15 @@ export interface DataContractEditorOptions {
   validationAlertContainer: HTMLElement | null;
 }
 
-export interface DataContractEditorInstance {
+export interface SchemaEditorInstance {
   /** Tear down the editor and clean up */
   unmount(): void;
 }
 
 /**
- * Mount the data contract editor into a DOM element.
+ * Mount the schema editor into a DOM element.
  */
-export function mountDataContractEditor(
-  options: DataContractEditorOptions,
-): DataContractEditorInstance {
+export function mountSchemaEditor(options: SchemaEditorOptions): SchemaEditorInstance {
   const {
     container,
     initialSchema,
@@ -61,7 +59,7 @@ export function mountDataContractEditor(
     validationAlertContainer,
   } = options;
 
-  const editorEl = document.createElement('epistola-data-contract-editor');
+  const editorEl = document.createElement('epistola-schema-editor');
   editorEl.style.display = 'block';
 
   editorEl.init(initialSchema, initialExamples, callbacks, readonly);

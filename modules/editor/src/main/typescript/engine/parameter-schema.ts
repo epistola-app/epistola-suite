@@ -15,7 +15,7 @@
  * picker dialog, inspector, etc.) never have to branch on which kind of provider
  * a component supplied.
  */
-import type { JsonSchema } from '../data-contract/types.js';
+import type { JsonSchema } from '../schema-editor/types.js';
 import type { ComponentDefinition } from './registry.js';
 import type { Node, TemplateDocument } from '../types/index.js';
 

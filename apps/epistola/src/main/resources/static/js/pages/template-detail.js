@@ -19,7 +19,7 @@
 //                                [data-attr-rows] scope
 //   select[data-filter-key]      variants tab (#variant-filter-bar): attribute filter
 //                                for the variant card grid
-//   [data-contract-editor]       data-contract tab: mounts the data-contract editor on
+//   [data-contract-editor]       data-contract tab: mounts the schema editor on
 //                                htmx:load (idempotent via data-editor-mounted)
 //   [data-pdf-preview]           handled by /js/pdf-preview.js
 (function () {
@@ -112,7 +112,7 @@
     if (event.detail.target && event.detail.target.id === 'variants-section') filterVariants();
   });
 
-  // ── Data-contract tab: mount the data-contract editor ─────────────────────
+  // ── Data-contract tab: mount the schema editor ─────────────────────
   function parseJsonScript(id, fallback) {
     const el = document.getElementById(id);
     if (!el) return fallback;
@@ -134,7 +134,7 @@
 
     const initialSchema = parseJsonScript('data-contract-schema', null);
     const initialExamples = parseJsonScript('data-contract-examples', []);
-    const { mountDataContractEditor } = await import('/editor/data-contract-editor.js');
+    const { mountSchemaEditor } = await import('/editor/schema-editor.js');
 
     // The template's one data contract, edited in place (PATCH).
     const contractUrl = `/tenants/${tenantId}/catalogs/${catalogId}/templates/${templateId}/contract`;
@@ -150,7 +150,7 @@
     };
     const jsonHeaders = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() };
 
-    mountDataContractEditor({
+    mountSchemaEditor({
       container: container,
       templateId: templateId,
       initialSchema: initialSchema,

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * DataContractState — Pure state management for the data contract editor.
+ * SchemaEditorState — Pure state management for the schema editor.
  *
  * EventTarget-based: fires 'change' events so Lit components react.
  * No Lit dependency — testable with plain unit tests.
@@ -23,7 +23,7 @@ import type {
   UpdateDataExampleResult,
 } from './types.js';
 
-export class DataContractState extends EventTarget {
+export class SchemaEditorState extends EventTarget {
   private _committedSchema: JsonSchema | null;
   private _committedExamples: DataExample[];
 

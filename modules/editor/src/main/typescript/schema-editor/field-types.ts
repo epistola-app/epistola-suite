@@ -6,7 +6,7 @@
  * Single source of truth for the editor's field/data types — their UI names,
  * their JSON Schema mapping, and which surfaces may use them.
  *
- * The data-contract editor offers the **full** set; the stencil-parameter
+ * The schema editor offers the **full** set; the stencil-parameter
  * editor offers the **subset** flagged `stencilParam` (the scalar primitives).
  * Adding a future data type is a single entry here (plus widening the
  * `SchemaFieldType` union in `types.ts`) — not a tour through every dropdown,
@@ -114,7 +114,7 @@ const SCALAR_DEFS: readonly FieldTypeDef[] = [
 
 /**
  * The full registry: scalars, then the ref types (rich text), then containers.
- * Order is the dropdown order in the data-contract editor.
+ * Order is the dropdown order in the schema editor.
  */
 export const FIELD_TYPE_DEFS: readonly FieldTypeDef[] = [
   ...SCALAR_DEFS,

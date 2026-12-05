@@ -7,7 +7,7 @@
  * named in words, the author's descriptions as help, groups always open, lists with add and remove,
  * and a field marked only once the person has been there or tried to submit.
  *
- * Not the data contract editor's example form, which is a tool for authors (types, counters, raw
+ * Not the schema editor's example form, which is a tool for authors (types, counters, raw
  * keys). Paths are JSON Pointers throughout, the notation the server's problems use.
  */
 
@@ -17,7 +17,7 @@ import type {
   JsonSchema,
   JsonSchemaProperty,
   JsonValue,
-} from '../data-contract/types.js';
+} from '../schema-editor/types.js';
 
 /** A field the server refused, by JSON Pointer; `missing` when it is a required field left empty. */
 export interface FieldProblem {

@@ -8,7 +8,7 @@
  * Bubble menu (floating toolbar) for ProseMirror editors.
  *
  * Shared by the canvas text editor (via prosemirror.css) and the
- * data-contract rich-text value inputs (via data-contract-editor.css).
+ * data-contract rich-text value inputs (via schema-editor.css).
  * The menu element is appended to document.body and positioned with
  * @floating-ui/dom; buttons are schema-adaptive (see bubble-menu.ts).
  */

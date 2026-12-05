@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Schema } from 'prosemirror-model';
 import { EditorState, type Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { buildRichTextInputPlugins } from '../data-contract/sections/EpistolaRichTextInput.js';
+import { buildRichTextInputPlugins } from '../schema-editor/sections/EpistolaRichTextInput.js';
 import { createPlugins } from './plugins.js';
 import { richTextBlockSchema } from './richTextBlockSchema.js';
 import { richTextInlineSchema } from './richTextInlineSchema.js';

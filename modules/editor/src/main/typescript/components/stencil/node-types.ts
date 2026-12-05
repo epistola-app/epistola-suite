@@ -17,7 +17,7 @@
  * contract's JSON Schema; these types are a TypeScript contract over that.
  */
 
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import type { Node } from '../../types/index.js';
 import { STENCIL_TYPE } from './constants.js';
 import type { StencilRef } from './types.js';

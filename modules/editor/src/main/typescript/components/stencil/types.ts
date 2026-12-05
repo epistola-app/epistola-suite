@@ -16,7 +16,7 @@
  */
 
 import type { TemplateDocument } from '../../types/index.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 
 /** Names a stencil within a tenant. */
 export interface StencilRef {

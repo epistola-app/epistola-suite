@@ -22,7 +22,7 @@ import {
   type FieldProblem,
   type RespondentFormState,
 } from './data-form/respondent-form.js';
-import type { JsonObject, JsonSchema, JsonValue } from './data-contract/types.js';
+import type { JsonObject, JsonSchema, JsonValue } from './schema-editor/types.js';
 
 /** What the server says the form is. One kind today. */
 export type FormDefinition = { kind: 'generated'; schema: JsonSchema | null };

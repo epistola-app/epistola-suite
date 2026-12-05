@@ -9,7 +9,7 @@ import type { FieldPath } from '../engine/schema-paths.js';
 import {
   formatFieldPathTypeLabel,
   formatBindingPreview,
-} from '../data-contract/binding-compatibility.js';
+} from '../schema-editor/binding-compatibility.js';
 import {
   isValidExpression,
   tryEvaluateExpression,

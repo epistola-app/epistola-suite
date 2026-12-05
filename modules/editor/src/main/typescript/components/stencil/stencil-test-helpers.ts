@@ -14,7 +14,7 @@ import { createStencilDefinition, prepareStencilInsert } from './stencil-registr
 import { StencilEditingState } from './editing-state.js';
 import { lexicalScopeAt } from './instances.js';
 import type { Node, NodeId, Slot, SlotId, TemplateDocument } from '../../types/index.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import type { StencilCallbacks, StencilRef, StencilWorkingCopy } from './types.js';
 import { stencilIdentity } from './node-types.js';
 

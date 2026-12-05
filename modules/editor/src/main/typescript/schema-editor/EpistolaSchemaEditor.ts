@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * EpistolaDataContractEditor — Root Lit element for the data contract editor.
+ * EpistolaSchemaEditor — Root Lit element for the schema editor.
  *
  * Two tabs: "Schema" and "Test Data".
- * Owns a DataContractState instance, manages all UI state, delegates
+ * Owns a SchemaEditorState instance, manages all UI state, delegates
  * rendering to section render functions.
  * Light DOM (no Shadow DOM) for design system CSS integration.
  *
@@ -22,7 +22,7 @@
 import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
-import { DataContractState } from './DataContractState.js';
+import { SchemaEditorState } from './SchemaEditorState.js';
 import type {
   BreakingChange,
   CompatibilityResult,
@@ -95,8 +95,8 @@ function renderUncertain(change: BreakingChange) {
     : nothing;
 }
 
-@customElement('epistola-data-contract-editor')
-export class EpistolaDataContractEditor extends LitElement {
+@customElement('epistola-schema-editor')
+export class EpistolaSchemaEditor extends LitElement {
   override createRenderRoot() {
     return this;
   }
@@ -105,7 +105,7 @@ export class EpistolaDataContractEditor extends LitElement {
   // External state (injected via init())
   // ---------------------------------------------------------------------------
 
-  contractState?: DataContractState;
+  contractState?: SchemaEditorState;
 
   // ---------------------------------------------------------------------------
   // Schema editing state (VisualSchema is the primary editing state)
@@ -202,7 +202,7 @@ export class EpistolaDataContractEditor extends LitElement {
   ): void {
     this._readOnly = readOnly;
     this._normalizationChanges = [];
-    this.contractState = new DataContractState(initialSchema, initialExamples, callbacks);
+    this.contractState = new SchemaEditorState(initialSchema, initialExamples, callbacks);
 
     this.contractState.addEventListener('change', () => {
       this.requestUpdate();
@@ -889,7 +889,7 @@ export class EpistolaDataContractEditor extends LitElement {
   }
 
   /**
-   * Sync the current VisualSchema to DataContractState for dirty tracking and persistence.
+   * Sync the current VisualSchema to SchemaEditorState for dirty tracking and persistence.
    * Skipped when in json-only mode (raw schema is managed separately).
    */
   private _syncVisualSchemaToState(): void {
@@ -1529,6 +1529,6 @@ export class EpistolaDataContractEditor extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'epistola-data-contract-editor': EpistolaDataContractEditor;
+    'epistola-schema-editor': EpistolaSchemaEditor;
   }
 }

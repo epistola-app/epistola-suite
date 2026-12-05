@@ -5,7 +5,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { JsonSchema, SaveCallbacks } from './types.js';
 
 const schema: JsonSchema = {
@@ -19,10 +19,10 @@ const schema: JsonSchema = {
 };
 
 async function mountEditor(callbacks: SaveCallbacks): Promise<{
-  editor: EpistolaDataContractEditor;
+  editor: EpistolaSchemaEditor;
   validationAlert: HTMLElement;
 }> {
-  const editor = new EpistolaDataContractEditor();
+  const editor = new EpistolaSchemaEditor();
   // No examples: triggers the "Add at least one test data example" client message.
   editor.init(schema, [], callbacks);
   document.body.append(editor);

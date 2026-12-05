@@ -5,7 +5,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { JsonSchema } from './types.js';
 
 afterEach(() => document.body.replaceChildren());
@@ -35,7 +35,7 @@ describe('schema normalization', () => {
         },
       },
     };
-    const editor = new EpistolaDataContractEditor();
+    const editor = new EpistolaSchemaEditor();
     editor.init(
       schema,
       [
@@ -65,7 +65,7 @@ describe('schema normalization', () => {
       type: 'object',
       properties: { name: { type: 'string' } },
     };
-    const editor = new EpistolaDataContractEditor();
+    const editor = new EpistolaSchemaEditor();
     editor.init(
       originalSchema,
       [{ id: 'example-1', name: 'Example 1', data: { name: 'Ada' } }],
@@ -110,7 +110,7 @@ describe('schema normalization', () => {
       type: 'object',
       properties: { name: { type: 'string' } },
     };
-    const editor = new EpistolaDataContractEditor();
+    const editor = new EpistolaSchemaEditor();
     editor.init(
       originalSchema,
       [{ id: 'example-1', name: 'Example 1', data: { name: 'Ada' } }],
@@ -153,7 +153,7 @@ describe('schema normalization', () => {
       type: 'object',
       properties: { name: { type: 'string' } },
     };
-    const editor = new EpistolaDataContractEditor();
+    const editor = new EpistolaSchemaEditor();
     editor.init(
       originalSchema,
       [{ id: 'example-1', name: 'Example 1', data: { name: 'Ada' } }],

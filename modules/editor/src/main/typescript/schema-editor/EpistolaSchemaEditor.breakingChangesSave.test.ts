@@ -5,10 +5,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  BREAKING_CHANGES_CHECK_DELAY_MS,
-  EpistolaDataContractEditor,
-} from './EpistolaDataContractEditor.js';
+import { BREAKING_CHANGES_CHECK_DELAY_MS, EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import type { JsonSchema, SaveCallbacks } from './types.js';
 
 const schema: JsonSchema = {
@@ -20,10 +17,10 @@ const schema: JsonSchema = {
 };
 
 async function mountEditor(callbacks: SaveCallbacks): Promise<{
-  editor: EpistolaDataContractEditor;
+  editor: EpistolaSchemaEditor;
   saveControls: HTMLElement;
 }> {
-  const editor = new EpistolaDataContractEditor();
+  const editor = new EpistolaSchemaEditor();
   editor.init(schema, [{ id: 'example-1', name: 'Example 1', data: { customer: {} } }], callbacks);
   document.body.append(editor);
 
@@ -35,7 +32,7 @@ async function mountEditor(callbacks: SaveCallbacks): Promise<{
   return { editor, saveControls };
 }
 
-async function settle(editor: EpistolaDataContractEditor, ms = 0): Promise<void> {
+async function settle(editor: EpistolaSchemaEditor, ms = 0): Promise<void> {
   await editor.updateComplete;
   // Saving is async; run the timers due and flush the microtask queue.
   await vi.advanceTimersByTimeAsync(ms);

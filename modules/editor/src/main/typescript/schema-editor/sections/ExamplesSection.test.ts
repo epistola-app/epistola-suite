@@ -6,7 +6,7 @@
 
 import { render } from 'lit';
 import { describe, expect, it, vi } from 'vitest';
-import { DataContractState } from '../DataContractState.js';
+import { SchemaEditorState } from '../SchemaEditorState.js';
 import type { DataExample } from '../types.js';
 import { renderExamplesSection, type ExamplesSectionCallbacks } from './ExamplesSection.js';
 
@@ -21,11 +21,11 @@ const callbacks: ExamplesSectionCallbacks = {
 };
 
 function renderSection(examples: DataExample[], editingId: string | null = null): HTMLElement {
-  const state = new DataContractState(null, examples, {});
+  const state = new SchemaEditorState(null, examples, {});
   return renderState(state, editingId);
 }
 
-function renderState(state: DataContractState, editingId: string | null = null): HTMLElement {
+function renderState(state: SchemaEditorState, editingId: string | null = null): HTMLElement {
   const container = document.createElement('div');
   render(
     renderExamplesSection(
@@ -98,7 +98,7 @@ describe('ExamplesSection required example state', () => {
 
   it('keeps a saved example protected while its alternative is unsaved', () => {
     const savedExample = { id: 'saved', name: 'Saved example', data: {} };
-    const state = new DataContractState(null, [savedExample], {});
+    const state = new SchemaEditorState(null, [savedExample], {});
     state.addDraftExample({ id: 'new', name: 'New example', data: {} });
 
     const container = renderState(state, savedExample.id);
@@ -112,7 +112,7 @@ describe('ExamplesSection required example state', () => {
   it('allows an unsaved example to be removed locally', () => {
     const savedExample = { id: 'saved', name: 'Saved example', data: {} };
     const newExample = { id: 'new', name: 'New example', data: {} };
-    const state = new DataContractState(null, [savedExample], {});
+    const state = new SchemaEditorState(null, [savedExample], {});
     state.addDraftExample(newExample);
 
     const container = renderState(state, newExample.id);
@@ -130,7 +130,7 @@ describe('ExamplesSection property disclosure actions', () => {
       name: 'Example 1',
       data: { customer: { address: {} }, contacts: [{ name: 'Ada' }] },
     };
-    const state = new DataContractState(
+    const state = new SchemaEditorState(
       {
         type: 'object',
         properties: {

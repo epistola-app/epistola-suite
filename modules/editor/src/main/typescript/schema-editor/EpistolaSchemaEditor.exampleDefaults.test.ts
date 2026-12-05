@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JsonSchema, SaveCallbacks } from './types.js';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 
 function schemaWithCountry(country: JsonSchema['properties'][string]): JsonSchema {
   return { type: 'object', required: ['country'], properties: { country } };
@@ -15,8 +15,8 @@ function schemaWithCountry(country: JsonSchema['properties'][string]): JsonSchem
 async function mountEditor(
   schema: JsonSchema,
   callbacks: SaveCallbacks = {},
-): Promise<EpistolaDataContractEditor> {
-  const editor = new EpistolaDataContractEditor();
+): Promise<EpistolaSchemaEditor> {
+  const editor = new EpistolaSchemaEditor();
   editor.init(schema, [{ id: 'example-1', name: 'Example 1', data: {} }], callbacks);
   document.body.append(editor);
   await editor.updateComplete;

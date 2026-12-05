@@ -18,8 +18,8 @@ import type {
   Node,
 } from '../types/index.js';
 import { type FieldPath, extractFieldPaths } from './schema-paths.js';
-import { applySchemaDefaults } from '../data-contract/examples/example-generation.js';
-import type { JsonObject, JsonSchema } from '../data-contract/types.js';
+import { applySchemaDefaults } from '../schema-editor/examples/example-generation.js';
+import type { JsonObject, JsonSchema } from '../schema-editor/types.js';
 import { SYSTEM_PARAMETER_PATHS, SYSTEM_PARAM_MOCK_DATA } from './system-params.js';
 import type { StyleRegistry } from '@epistola.app/epistola-catalog';
 import { type DocumentIndexes, buildIndexes } from './indexes.js';

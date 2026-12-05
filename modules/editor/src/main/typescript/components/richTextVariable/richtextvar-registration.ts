@@ -5,7 +5,7 @@
 import { html } from 'lit';
 import type { ComponentDefinition } from '../../engine/registry.js';
 import type { EditorEngine } from '../../engine/EditorEngine.js';
-import { richTextVariablePathDisabled } from '../../data-contract/binding-compatibility.js';
+import { richTextVariablePathDisabled } from '../../schema-editor/binding-compatibility.js';
 import './EpistolaRichTextVariablePreview.js';
 import { LIST_MARKERS_INSIDE_CLASS, listMarkersInside } from '../../ui/list-markers.js';
 

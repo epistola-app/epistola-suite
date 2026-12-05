@@ -31,7 +31,7 @@
  * properties, so `params.foo` never falls through to `undefined` and never
  * renders as raw text in the editor.
  */
-import type { JsonSchema, JsonSchemaProperty } from '../data-contract/types.js';
+import type { JsonSchema, JsonSchemaProperty } from '../schema-editor/types.js';
 import type { JsonSchemaNode } from '../json-schema/schema-node.js';
 import type { ScopeDeclaration, ScopeProviderContext } from './registry.js';
 import { evaluateParamAsync, getCachedParamValue } from './parameter-evaluation-cache.js';

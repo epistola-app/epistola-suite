@@ -5,16 +5,16 @@
 // @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountDataContractEditor, type DataContractEditorInstance } from './data-contract-lib.js';
-import type { EpistolaDataContractEditor } from './data-contract/EpistolaDataContractEditor.js';
+import { mountSchemaEditor, type SchemaEditorInstance } from './schema-editor-lib.js';
+import type { EpistolaSchemaEditor } from './schema-editor/EpistolaSchemaEditor.js';
 
-const instances: DataContractEditorInstance[] = [];
+const instances: SchemaEditorInstance[] = [];
 
 function mount(saveControlsContainer: HTMLElement | null, readonly = false) {
   const container = document.createElement('div');
   document.body.append(container);
 
-  const instance = mountDataContractEditor({
+  const instance = mountSchemaEditor({
     container,
     templateId: 'example-template',
     initialSchema: null,
@@ -27,7 +27,7 @@ function mount(saveControlsContainer: HTMLElement | null, readonly = false) {
 
   return {
     container,
-    editor: container.querySelector<EpistolaDataContractEditor>('epistola-data-contract-editor')!,
+    editor: container.querySelector<EpistolaSchemaEditor>('epistola-schema-editor')!,
     instance,
   };
 }
@@ -37,7 +37,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('mountDataContractEditor save controls', () => {
+describe('mountSchemaEditor save controls', () => {
   it('renders save controls in the host bar rather than inside the editor', async () => {
     const saveControlsContainer = document.createElement('div');
     document.body.append(saveControlsContainer);

@@ -27,7 +27,7 @@
 import { MAX_STENCIL_NESTING_DEPTH } from '@epistola.app/epistola-catalog';
 import type { Node, NodeId, Slot, SlotId, TemplateDocument } from '../../types/index.js';
 import type { DocumentIndexes } from '../../engine/indexes.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import {
   PLACEHOLDER_PROP_FILL_PARAMETERS_AS,
   PLACEHOLDER_PROP_NAME,
