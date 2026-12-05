@@ -194,6 +194,43 @@ class EditorStencilPreviewUiTest : BasePlaywrightTest() {
         assertThat(page.locator("epistola-canvas")).not().containsText("Piet")
     }
 
+    /**
+     * The steps of #1544: a new stencil made from the picker, a text typed into it, **Save Stencil**.
+     * The preview renders a stencil from what is stored, and saving the stencil changes nothing in the
+     * template, so the preview kept the empty stencil until it was toggled or the page reloaded.
+     */
+    @Test
+    fun `a new stencil shows in the preview once saved`() {
+        val tenant = setUp("Stencil Preview New")
+        openEditorWithPreview(tenant)
+
+        page.getByTestId("palette-item-stencil").click()
+        page.locator(".stencil-picker-btn.create-new").click()
+        page.locator("#create-stencil-name").fill("Kop")
+        page.locator(".stencil-picker-btn.create-confirm").click()
+        assertThat(page.getByTestId("stencil-save")).isVisible()
+
+        // A text in the new stencil, as dropping one from the palette into it does.
+        page.evaluate(
+            """() => {
+                const engine = document.querySelector('epistola-editor').engine;
+                const instance = Object.values(engine.doc.nodes).find((n) => n.type === 'stencil');
+                const { node, slots } = engine.registry.createNode('text', {
+                    content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Tekst in de nieuwe stencil' }] }] },
+                });
+                const result = engine.dispatch({ type: 'InsertNode', node, slots, targetSlotId: instance.slots[0], index: -1 });
+                if (!result.ok) throw new Error(result.error);
+            }""",
+        )
+        assertThat(page.locator("epistola-canvas")).containsText("Tekst in de nieuwe stencil")
+        // Let the preview of the edit go by: it still renders the stencil as stored, empty.
+        page.waitForResponse({ it.request().method() == "POST" && it.url().endsWith("/preview") }) {}
+
+        val preview = previewAfter { page.getByTestId("stencil-save").click() }
+
+        Assertions.assertThat(pdfText(preview)).contains("Tekst in de nieuwe stencil")
+    }
+
     // ── Helpers ──
 
     private fun setUp(name: String): TenantKey {

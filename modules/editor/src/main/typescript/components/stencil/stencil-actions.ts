@@ -91,6 +91,8 @@ export async function saveStencil(ctx: StencilActionContext): Promise<void> {
     content: extractStencilContent(ctx.engine.doc, ctx.stencilNodeId),
     parameterSchema: schema && Object.keys(schema.properties ?? {}).length > 0 ? schema : null,
   });
+  // The preview renders a stencil as stored, and the template did not change: tell what renders it.
+  ctx.engine.events.emit('rendered-content:change', { reason: 'stencil-saved' });
   await refreshOtherInstances(ctx, ref);
 }
 
