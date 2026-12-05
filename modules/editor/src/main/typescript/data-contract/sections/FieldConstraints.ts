@@ -59,6 +59,8 @@ function renderStringConstraints(
 ): unknown {
   const fieldError = uiState.fieldErrors.get(field.id);
   const errorId = fieldError ? pathToErrorId(field.id) : undefined;
+  const patternError = regularExpressionError(field.pattern);
+  const patternErrorId = `${pathToErrorId(field.id)}-pattern`;
   const currentFormat = field.format ?? '';
   // A format the list does not name, read from a schema, is offered as it is so
   // the select shows it instead of falling back to "None".
@@ -106,18 +108,26 @@ function renderStringConstraints(
       <label class="dc-detail-label" for="dc-detail-pattern">Pattern</label>
       <input
         type="text"
-        class="ep-input dc-detail-input dc-detail-input-code"
+        class="ep-input dc-detail-input dc-detail-input-code ${patternError ? 'dc-input-error' : ''}"
         id="dc-detail-pattern"
         data-testid="dc-pattern-input"
         .value=${field.pattern ?? ''}
         placeholder="Regular expression"
         title="Checked by the server when an example is saved"
         ?disabled=${uiState.readOnly}
+        aria-describedby=${patternError ? patternErrorId : nothing}
         @change=${(e: Event) => {
           const value = (e.target as HTMLInputElement).value;
           emitUpdate({ pattern: value === '' ? undefined : value });
         }}
       />
+      ${
+        patternError
+          ? html`<span class="dc-field-error" id=${patternErrorId} data-testid="dc-pattern-error"
+              >Not a valid regular expression: ${patternError}</span
+            >`
+          : nothing
+      }
     </div>
     <div class="dc-detail-constraints">
       ${renderCountRow(
@@ -220,6 +230,30 @@ function renderNumericConstraints(
       </div>
     </div>
   `;
+}
+
+/**
+ * Why [pattern] is not a JSON Schema regular expression (ECMA-262, read by the browser), or
+ * `undefined` when it is.
+ *
+ * A hint that does not block saving: the server checks the pattern on save, with Java's regular
+ * expressions. Most of what is marked here, such as an unclosed bracket, the server refuses too.
+ * Java also reads inline flags (`(?i)`), atomic groups and possessive quantifiers, which ECMA-262
+ * lacks: the server saves those, but a caller validating with another JSON Schema validator cannot
+ * read them, so they are marked as well. The pattern is read without the `u` flag, which leaves
+ * escapes such as `\-` and `\Z` alone.
+ */
+function regularExpressionError(pattern: string | undefined): string | undefined {
+  if (!pattern) return undefined;
+  try {
+    // Throws a SyntaxError for what the browser cannot read.
+    RegExp(pattern);
+    return undefined;
+  } catch (error) {
+    // "Invalid regular expression: /([/: Unterminated character class" → the reason alone.
+    const message = error instanceof Error ? error.message : String(error);
+    return message.split(': ').pop() || message;
+  }
 }
 
 function renderCountRow(

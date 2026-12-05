@@ -56,7 +56,12 @@ The visual editor supports object contracts composed from:
 - Epistola's registered inline and block rich-text `$ref` types.
 
 A `pattern` is checked by the server (the regular expressions of Java and of the browser differ), so
-the example form shows it as a hint and leaves the check to the save.
+the example form shows it as a hint and leaves the check to the save. The field panel marks a
+pattern the browser cannot read as a regular expression, without blocking the save. That includes
+Java-only syntax such as inline flags (`(?i)`), which the server accepts but other JSON Schema
+validators, which follow ECMA-262, do not. A contract whose `pattern` or `patternProperties` key does
+not compile is refused with the field it is on, such as `Property "$.name" has a "pattern" that is not
+a regular expression: Unclosed character class`.
 
 Select a field to add another field in context. Container fields offer a primary child action and
 a secondary sibling action; scalar fields offer a sibling action. Each action shows the complete

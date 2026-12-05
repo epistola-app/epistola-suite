@@ -10,7 +10,9 @@ The field panel edits a field's title; for a text field its allowed values (one 
 and minimum and maximum length; whether a text, number, yes/no or date field may be null; whether a
 list's items must be unique; and whether an object rejects fields the contract does not name. The
 example editor follows these rules as you type: allowed values are a choice, a field that may be
-null has a null toggle, and Autofill keeps a unique list's items distinct.
+null has a null toggle, and Autofill keeps a unique list's items distinct. A pattern that is not a
+regular expression is marked in the field panel, and a contract with one is refused naming the field
+instead of with Java's exception.
 
 The breaking-change warning now measures the contract against the last release, the one the next
 release's number is measured against, by the same rule, so it covers every rule and agrees with the

@@ -141,6 +141,39 @@ describe('text rules', () => {
     expect(lastUpdate()).toEqual({ pattern: undefined });
   });
 
+  it('marks a pattern that is not a regular expression, and keeps it', () => {
+    const container = renderField({ ...text, pattern: '([' });
+    const pattern = control<HTMLInputElement>(container, 'dc-pattern-input');
+    const message = control<HTMLElement>(container, 'dc-pattern-error');
+
+    expect(pattern.value).toBe('([');
+    expect(pattern.classList.contains('dc-input-error')).toBe(true);
+    expect(pattern.getAttribute('aria-describedby')).toBe(message.id);
+    expect(message.textContent).toMatch(/^Not a valid regular expression: .+/);
+  });
+
+  it('marks Java-only syntax too, which other JSON Schema validators cannot read', () => {
+    for (const javaOnly of ['(?i)abc', '(?>a)b', 'a++']) {
+      const container = renderField({ ...text, pattern: javaOnly });
+
+      expect(control(container, 'dc-pattern-error').textContent, javaOnly).toMatch(
+        /^Not a valid regular expression: /,
+      );
+      container.remove();
+    }
+  });
+
+  it('marks no pattern the server reads, Java-only escapes included', () => {
+    for (const valid of ['^\\d{4}\\-\\d{2}$', '^\\p{Lu}+$', 'end\\Z', '(?<year>\\d{4})', '']) {
+      const container = renderField({ ...text, pattern: valid || undefined });
+      const pattern = control<HTMLInputElement>(container, 'dc-pattern-input');
+
+      expect(pattern.classList.contains('dc-input-error'), valid).toBe(false);
+      expect(container.querySelector('[data-testid="dc-pattern-error"]'), valid).toBeNull();
+      container.remove();
+    }
+  });
+
   it('edits the minimum and maximum length', () => {
     const container = renderField({ ...text, minLength: 2 });
     const min = control<HTMLInputElement>(container, 'dc-min-length-input');

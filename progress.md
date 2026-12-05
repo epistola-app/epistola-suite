@@ -114,12 +114,15 @@ Noticed, not touched:
   change leaving rules of the old type behind, saved contracts round-trip through a reload, and the
   banner matched the Publish dialog's reasons and number. A fixed walk (no release → release →
   addition → change to a field added since → break → saved break shown again → undo) passed 19/19.
-  Found: an invalid regex in the new Pattern field is not marked and Save stays enabled; saving asks
-  to confirm `"name" must now match ([` as breaking, then the server refuses with the raw
+  Found: an invalid regex in the new Pattern field was not marked and Save stayed enabled; saving
+  asked to confirm `"name" must now match ([` as breaking, then the server refused with the raw
   `Invalid JSON Schema: java.util.regex.PatternSyntaxException: …` (message predates #1559, the
-  field does not). JS and Java regex dialects differ (`\Z` is Java-only), so an editor-side check
-  must not be stricter than the server. Defaults, examples and allowed values are not checked
-  against a pattern until save (#1560, host-injected check).
+  field does not). Fixed: the panel marks it (browser `RegExp`, no `u` flag, not blocking), and the
+  server names the field (`findInvalidPattern`, compiling as `BoundedRegularExpressionFactory`).
+  Covered by `SchemaSection.keywords.test.ts` (3), `DataContractSchemaValidationTest` (3; 2 fail on
+  the raw message) and `DocumentTemplateRoutesTest`. Java-only syntax (`(?i)`, `(?>…)`, `a++`) is
+  marked though the server saves it, because ECMA-262 validators cannot read it. Defaults, examples
+  and allowed values are not checked against a pattern until save (#1560, host-injected check).
 
 ### Interactive generation, contract 2.1.0 (19 November; branch `feat/data-collection-form`)
 
