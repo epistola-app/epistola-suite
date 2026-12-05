@@ -1,0 +1,10 @@
+---
+type: feat
+scopes: [demo]
+issues: [838]
+title: The demo catalog shows a data type in use.
+---
+
+The demo catalog (6.13.0, wire version 9) has a Postal address data type with two examples. The
+Simple Letter's sender and recipient are that data type, and its sample letter takes its sender
+from one of the data type's examples.

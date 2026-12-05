@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "dataType",
+    "key": "postal-address",
+    "name": "Postal address",
+    "description": "Who a letter is from or for, and where: a name, a street and a city. Templates include it by reference, so every letter asks for an address the same way.",
+    "tags": ["address", "letter"],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "title": "Name",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "address": {
+          "type": "string",
+          "title": "Street and number",
+          "maxLength": 100
+        },
+        "city": {
+          "type": "string",
+          "title": "City",
+          "maxLength": 60
+        }
+      },
+      "required": ["name", "city"]
+    },
+    "dataExamples": [
+      {
+        "key": "amsterdam-office",
+        "name": "Amsterdam office",
+        "data": {
+          "name": "Jane Smith",
+          "address": "123 Main Street",
+          "city": "Amsterdam"
+        }
+      },
+      {
+        "key": "rotterdam-customer",
+        "name": "Rotterdam customer",
+        "data": {
+          "name": "John Doe",
+          "address": "456 Oak Avenue",
+          "city": "Rotterdam"
+        }
+      }
+    ]
+  }
+}

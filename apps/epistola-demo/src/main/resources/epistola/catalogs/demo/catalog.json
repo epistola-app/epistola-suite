@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "catalog": {
     "key": "epistola-demo",
     "registry": "exchange.epistola.app",
@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.12.0",
-    "releasedAt": "2026-11-20T00:00:00Z",
-    "fingerprint": "v6:f41dccdaa80fe1f449511ac62bef46f71078a9bad66c328d707d6c5ce0abb8cb"
+    "version": "6.13.0",
+    "releasedAt": "2026-12-06T00:00:00Z",
+    "fingerprint": "v6:e944624800c706b063647610291af6ea0eb63eaf06e34d15bd5c8168297d1411"
   },
   "catalogDependencies": [
     {
@@ -120,6 +120,14 @@
       "detailUrl": "./resources/stencils/customer-address.json"
     },
     {
+      "type": "dataType",
+      "key": "postal-address",
+      "name": "Postal address",
+      "description": "Who a letter is from or for, and where: a name, a street and a city. Templates include it by reference, so every letter asks for an address the same way.",
+      "updatedAt": "2026-12-06T00:00:00Z",
+      "detailUrl": "./resources/data-types/postal-address.json"
+    },
+    {
       "type": "template",
       "key": "hello-world",
       "name": "Hello World",
@@ -155,8 +163,8 @@
       "type": "template",
       "key": "simple-letter",
       "name": "Simple Letter",
-      "description": "A basic letter template with sender, recipient, subject, and body.",
-      "updatedAt": "2026-04-18T00:00:00Z",
+      "description": "A basic letter template with sender, recipient, subject, and body. Sender and recipient are the catalog's Postal address data type; the sample letter takes its sender from one of that data type's examples.",
+      "updatedAt": "2026-12-06T00:00:00Z",
       "detailUrl": "./resources/templates/simple-letter.json"
     },
     {

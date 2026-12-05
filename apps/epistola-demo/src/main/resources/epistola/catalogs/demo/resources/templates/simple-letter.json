@@ -1,41 +1,21 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "resource": {
     "type": "template",
     "key": "simple-letter",
     "name": "Simple Letter",
-    "description": "A basic letter template with sender, recipient, subject, and body.",
+    "description": "A basic letter template with sender, recipient, subject, and body. Sender and recipient are the catalog's Postal address data type; the sample letter takes its sender from one of that data type's examples.",
     "themeKey": "corporate",
     "dataModel": {
       "type": "object",
       "properties": {
         "sender": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "address": {
-              "type": "string"
-            },
-            "city": {
-              "type": "string"
-            }
-          }
+          "$ref": "epistola:dataType/postal-address",
+          "title": "Sender"
         },
         "recipient": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "address": {
-              "type": "string"
-            },
-            "city": {
-              "type": "string"
-            }
-          }
+          "$ref": "epistola:dataType/postal-address",
+          "title": "Recipient"
         },
         "subject": {
           "type": "string"
@@ -66,9 +46,7 @@
         "name": "Sample Letter",
         "data": {
           "sender": {
-            "name": "Jane Smith",
-            "address": "123 Main Street",
-            "city": "Amsterdam"
+            "$epistolaExample": "epistola:dataType/postal-address#amsterdam-office"
           },
           "recipient": {
             "name": "John Doe",

@@ -7,8 +7,8 @@ A data contract defines the JSON data a template accepts. It consists of:
 
 It is part of the template, edited in place, and versioned only with the catalog release.
 
-Data types, reusable schemas a contract includes by reference, are designed in contract ADR 0009
-and [ADR 0061](adr/0061-resolving-data-contracts.md) (proposed, not built yet).
+A contract can include data types, reusable schemas of its catalog or of a catalog it declares; see
+[Data types](#data-types).
 
 The contract connects the complete document flow:
 
@@ -212,6 +212,32 @@ operation; it is intended only for test data.
 
 Schema changes and example changes have separate undo/redo histories. Saving stores the
 current schema and all examples together as the template's contract.
+
+## Data types
+
+A data type is a catalog resource: a named JSON Schema, with examples of its own, that contracts,
+other data types and stencil parameter schemas include by reference (contract ADR 0009,
+[ADR 0061](adr/0061-resolving-data-contracts.md)). A field names one with
+`{ "$ref": "epistola:dataType/postal-address" }` for its own catalog, or
+`epistola:dataType/{alias}/{key}` for a catalog it declares. A data type's root may be any type.
+
+- **Resolving.** Validation, defaults, field discovery and the breaking-change check use the
+  contract with every data type it includes resolved at the catalog version being read: the own
+  draft, or the release each declaration pins. A reference that does not resolve refuses the save.
+- **Pages.** A catalog's data types have a list, which also shows its declared catalogs' data types,
+  and a page each, edited in the same schema editor as contracts. A data type whose root is not an
+  object is edited as one field, `value`.
+- **In the editor.** The type list offers the catalog's own and its declared catalogs' data types by
+  name. A field that is a data type shows its fields read-only, with a link to the data type's page,
+  where they are changed. Examples are checked against those fields as you edit.
+- **Examples.** In an example, `{ "$epistolaExample": "epistola:dataType/postal-address#amsterdam-office" }`
+  stands for that data type example's data. The example form offers a data type's examples on a
+  field that is one, shows a taken value by name with the others to choose from, and **Detach**
+  copies the data in to edit as the example's own. Autofill leaves a taken value as it is.
+
+Not built yet: a contract that is exactly one data type (a root `$ref`) still opens read-only as
+JSON, and a list item of a data type gets no example offer. The demo catalog's _Simple Letter_
+shows a data type in use.
 
 ## Template expressions
 
