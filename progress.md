@@ -94,8 +94,12 @@ suite answers through `CheckSchemaCompatibility` (`POST …/contract/compatibili
 
 Noticed, not touched:
 
-- The validator does not enforce `format` (only `date-time`, through its relaxation), so a new
-  format never refuses data; it is reported as uncertain rather than dropped.
+- Formats are checked only for contracts declaring Draft 7 or earlier (what the visual editor
+  writes); 2020-12 and contracts without `$schema` treat them as labels (`date-time` aside, which
+  the suite always checks). The checker does not read `$schema`: a format change counts as breaking,
+  uncertain, either way, adding `$schema: draft-07` to a contract with formats is not seen, and
+  Draft 7's rule that a `$ref` ignores its sibling keywords is not followed. The referee measures
+  2020-12 only. The example form checks formats on every contract. Follow-up PR.
 - A removed field is breaking by policy although validation refuses nothing; the release and the
   editor agree on it, but the rule predates 2.0's "a template reads what it reads".
 - Adding a contract counts as breaking even when the new one accepts every object (only optional

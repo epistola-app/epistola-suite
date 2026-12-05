@@ -103,12 +103,17 @@ How it compares:
 - **The data as a whole** is always an object, so only the object an old root schema accepted counts.
 
 A change marked uncertain counts as breaking to be safe, and says so (`certain: false`; the editor
-adds "counted to be safe"): a pattern may accept what the old one did, and a `format` is mostly not
-enforced by the validator (`date-time` is). A rule the check cannot judge in an old schema, such as
-an `anyOf`, makes every change within it uncertain too.
+adds "counted to be safe"): a pattern may accept what the old one did, and whether a `format` refuses
+anything depends on the contract's declared version. Draft 7 and earlier check formats (the visual
+editor declares Draft 7); 2019-09, 2020-12 and a contract without `$schema` treat them as labels,
+except `date-time`, which the suite always checks. The check does not read `$schema` yet, so it
+counts a format change as breaking either way. A rule the check cannot judge in an old schema, such
+as an `anyOf`, makes every change within it uncertain too.
 
 `SchemaCompatibilityOracleTest` holds all of this to the JSON Schema validator itself: every pair
-of some 90 field schemas, in six places in a contract, against a set of values. Data the old schema
+of some 90 field schemas, in six places in a contract, against a set of values. Its schemas declare
+no `$schema`, so it measures the 2020-12 rules; Draft 7 differs in formats and in a `$ref` ignoring
+the keywords beside it, which it does not measure yet. Data the old schema
 accepts and the new one refuses must be reported, and a change reported as certain must refuse some
 of that data.
 
