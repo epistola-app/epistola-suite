@@ -43,7 +43,7 @@ class TemplateResourceType(
 ) : ResourceType<TemplateResource> {
     override val name = TemplateStore.TEMPLATE
     override val wireClass = TemplateResource::class.java
-    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image")
+    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image", "dataType")
     override val layout: ContentLayout = object : ContentLayout.Parts {
         override val partType = VariantRows.TYPE
 
@@ -110,6 +110,9 @@ class TemplateResourceType(
      */
     override fun references(resource: JsonNode): Set<ContentReference> = buildSet {
         resource.text("themeKey")?.let { add(ContentReference(resource.text("themeCatalogKey"), "theme", it)) }
+        // The data types its contract includes and its examples take values from (contract ADR 0009).
+        addAll(app.epistola.suite.datatypes.DataTypeReferences.inSchema(resource.get("dataModel")))
+        addAll(app.epistola.suite.datatypes.DataTypeReferences.inExamples(resource.get("dataExamples")))
         resource.path("variants").forEach { variant ->
             variant.path("attributes").properties().map { it.key }.forEach { name ->
                 val alias = name.substringBefore('.', missingDelimiterValue = "").ifEmpty { null }

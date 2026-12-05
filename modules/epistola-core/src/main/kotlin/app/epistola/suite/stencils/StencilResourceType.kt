@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component
 class StencilResourceType : ResourceType<StencilResource> {
     override val name = StencilStore.STENCIL
     override val wireClass = StencilResource::class.java
-    override val installedAfter = setOf("theme", "font", "image")
+    override val installedAfter = setOf("theme", "font", "image", "dataType")
 
     override fun receive(at: ContentVersion, resource: StencilResource, arrival: Arrival): InstallStatus = ImportStencil(
         catalog = at.catalog,
@@ -40,6 +40,9 @@ class StencilResourceType : ResourceType<StencilResource> {
         // As received: none clears what the draft held.
         metadata = resource.metadata.orEmpty(),
     ).execute()
+
+    /** The data types its parameter schema includes (contract ADR 0009). */
+    override fun references(resource: tools.jackson.databind.JsonNode): Set<app.epistola.suite.catalog.revisions.ContentReference> = app.epistola.suite.datatypes.DataTypeReferences.inSchema(resource.get("parameterSchema"))
 
     override fun markReady(at: ContentVersion, key: String): Boolean {
         MarkStencilReady(StencilId(StencilKey.of(key), at.catalog), catalogVersion = at.ref).execute()

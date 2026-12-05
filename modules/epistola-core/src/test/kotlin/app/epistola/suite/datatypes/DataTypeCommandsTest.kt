@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.datatypes
+
+import app.epistola.catalog.protocol.DataTypeExampleEntry
+import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclareCatalogDependency
+import app.epistola.suite.catalog.commands.ExportCatalogZip
+import app.epistola.suite.catalog.commands.ImportCatalogZip
+import app.epistola.suite.catalog.commands.MarkCatalogReady
+import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.releases.ReleaseChannel
+import app.epistola.suite.catalog.releases.ReleaseProvenance
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.commands.CreateDataType
+import app.epistola.suite.datatypes.commands.DeleteDataType
+import app.epistola.suite.datatypes.commands.UpdateDataType
+import app.epistola.suite.datatypes.queries.GetDataType
+import app.epistola.suite.datatypes.queries.ListDataTypes
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
+import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+
+/** Data types as a catalog resource (contract ADR 0009, suite ADR 0061): stored, checked on save, indexed, exported. */
+class DataTypeCommandsTest : IntegrationTestBase() {
+    private val letters = CatalogKey.of("letters")
+    private val shared = CatalogKey.of("shared")
+
+    private val addressSchema = mapOf(
+        "type" to "object",
+        "properties" to mapOf("street" to mapOf("type" to "string"), "city" to mapOf("type" to "string")),
+        "required" to listOf("street", "city"),
+    )
+    private val utrecht = DataTypeExampleEntry("utrecht", "Utrecht", mapOf("street" to "Neude 1", "city" to "Utrecht"))
+
+    private fun tenant(name: String): TenantKey {
+        val tenant = createTenant(name).id
+        withMediator { listOf(letters, shared).forEach { CreateCatalog(tenant, it, it.value).execute() } }
+        return tenant
+    }
+
+    private fun id(tenant: TenantKey, key: String, catalog: CatalogKey = letters) = DataTypeId(DataTypeKey.of(key), testCatalog(tenant, catalog))
+
+    private fun create(tenant: TenantKey, key: String, schema: Map<String, Any?>, examples: List<DataTypeExampleEntry> = emptyList(), catalog: CatalogKey = letters) = withMediator {
+        CreateDataType(id(tenant, key, catalog), key.replaceFirstChar { it.uppercase() }, schema = schema, dataExamples = examples, catalogVersion = null).execute()
+    }
+
+    private fun refused(block: () -> Unit): ValidationException = assertThrows<ValidationException> { block() }
+
+    @Test
+    fun `a data type is created, read, listed, changed on its revision and deleted`() {
+        val tenant = tenant("datatype-lifecycle")
+        val created = create(tenant, "address", addressSchema, listOf(utrecht))
+        assertThat(created.schema).isEqualTo(addressSchema)
+        assertThat(created.dataExamples).containsExactly(utrecht)
+
+        withMediator {
+            val changed = UpdateDataType(id(tenant, "address"), "Postal address", description = "Where letters go", schema = addressSchema, dataExamples = listOf(utrecht), catalogVersion = null, expectedRevision = created.revision).execute()
+            assertThat(changed!!.name).isEqualTo("Postal address")
+            assertThat(GetDataType(id(tenant, "address"), catalogVersion = null).query()!!.description).isEqualTo("Where letters go")
+            assertThat(ListDataTypes(testCatalog(tenant, letters), catalogVersion = null).query().map { it.key.value }).containsExactly("address")
+            assertThrows<Exception>("an edit made on a revision since moved on") {
+                UpdateDataType(id(tenant, "address"), "Stale", schema = addressSchema, catalogVersion = null, expectedRevision = created.revision).execute()
+            }
+
+            assertThat(DeleteDataType(id(tenant, "address"), catalogVersion = null).execute()).isTrue()
+            assertThat(GetDataType(id(tenant, "address"), catalogVersion = null).query()).isNull()
+        }
+    }
+
+    @Test
+    fun `saving refuses what the contract refuses, at the place it is`() {
+        val tenant = tenant("datatype-refusals")
+
+        val external = refused { create(tenant, "web", mapOf("type" to "object", "properties" to mapOf("a" to mapOf("\$ref" to "https://example.com/a.json")))) }
+        assertThat(external.code).isEqualTo(ValidationCode.SCHEMA_REFERENCE_EXTERNAL)
+        assertThat(external.field).isEqualTo("schema#/properties/a/\$ref")
+
+        assertThat(refused { create(tenant, "named", mapOf("\$id" to "https://example.com/named", "type" to "object")) }.code).isEqualTo(ValidationCode.DATA_TYPE_ID_PRESENT)
+        assertThat(refused { create(tenant, "reserved", mapOf("type" to "object", "properties" to mapOf("\$example" to mapOf("type" to "string")))) }.code).isEqualTo(ValidationCode.SCHEMA_PROPERTY_RESERVED)
+
+        val wrong = refused { create(tenant, "address", addressSchema, listOf(DataTypeExampleEntry("bare", "Bare", mapOf("street" to "Neude 1")))) }
+        assertThat(wrong.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_INVALID)
+        assertThat(wrong.field).isEqualTo("dataExamples[0].data")
+        assertThat(refused { create(tenant, "address", addressSchema, listOf(utrecht, utrecht.copy(name = "Again"))) }.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_KEY_DUPLICATE)
+
+        // A cycle is judged with the data type as it will be: b includes a, so a may not include b.
+        create(tenant, "loop-a", mapOf("type" to "object"))
+        create(tenant, "loop-b", mapOf("type" to "object", "properties" to mapOf("a" to mapOf("\$ref" to "epistola:dataType/loop-a"))))
+        val cycle = refused {
+            withMediator { UpdateDataType(id(tenant, "loop-a"), "Loop a", schema = mapOf("type" to "object", "properties" to mapOf("b" to mapOf("\$ref" to "epistola:dataType/loop-b"))), catalogVersion = null).execute() }
+        }
+        assertThat(cycle.code).isEqualTo(ValidationCode.DATA_TYPE_CYCLE)
+    }
+
+    @Test
+    fun `an example may take a value from its own or another data type's example, resolved before it is judged`() {
+        val tenant = tenant("datatype-examples")
+        create(tenant, "address", addressSchema, listOf(utrecht, DataTypeExampleEntry("again", "Again", mapOf("\$example" to "epistola:dataType/address#utrecht"))))
+        val party = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address")))
+        create(tenant, "party", party, listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#utrecht")))))
+
+        val missing = refused { create(tenant, "client", party, listOf(DataTypeExampleEntry("nobody", "Nobody", mapOf("address" to mapOf("\$example" to "epistola:dataType/address#nowhere"))))) }
+        assertThat(missing.code).isEqualTo(ValidationCode.DATA_EXAMPLE_MISSING)
+    }
+
+    @Test
+    fun `a reference to a data type nothing here has, or through an undeclared alias, is refused when it is new`() {
+        val tenant = tenant("datatype-references")
+        val unresolved = refused { create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address")))) }
+        assertThat(unresolved.code).isEqualTo(ValidationCode.CATALOG_REFERENCE_UNRESOLVED)
+
+        create(tenant, "address", addressSchema, catalog = shared)
+        val undeclared = refused { create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address")))) }
+        assertThat(undeclared.code).isEqualTo(ValidationCode.CATALOG_NOT_DECLARED)
+    }
+
+    @Test
+    fun `a data type another one includes is not deleted`() {
+        val tenant = tenant("datatype-in-use")
+        create(tenant, "address", addressSchema)
+        create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address"))))
+
+        val refusal = assertThrows<DataTypeInUseException> { withMediator { DeleteDataType(id(tenant, "address"), catalogVersion = null).execute() } }
+        assertThat(refusal.message).contains("dataType party")
+        withMediator { assertThat(DeleteDataType(id(tenant, "party"), catalogVersion = null).execute()).isTrue() }
+        withMediator { assertThat(DeleteDataType(id(tenant, "address"), catalogVersion = null).execute()).isTrue() }
+    }
+
+    @Test
+    fun `an example taking a value from a declared catalog's data type is judged through that data type`() {
+        val tenant = tenant("datatype-across")
+        create(tenant, "address", addressSchema, listOf(utrecht), catalog = shared)
+        withMediator { DeclareCatalogDependency(testCatalog(tenant, letters), testCatalog(tenant, shared), catalogVersion = null).execute() }
+
+        val needsPostcode = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address", "required" to listOf("postalCode"))))
+        val example = DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$example" to "epistola:dataType/shared/address#utrecht")))
+        assertThat(refused { create(tenant, "party", needsPostcode, listOf(example)) }.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_INVALID)
+
+        val party = create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address"))), listOf(example))
+        assertThat(party.dataExamples).containsExactly(example)
+    }
+
+    @Test
+    fun `a released data type is exported and installed elsewhere as it was`() {
+        val a = tenant("datatype-export")
+        val b = createTenant("datatype-install").id
+        val again = DataTypeExampleEntry("again", "Again", mapOf("\$example" to "epistola:dataType/address#utrecht"))
+        create(a, "address", addressSchema, listOf(utrecht, again), catalog = shared)
+        val zip = withMediator {
+            UpdateDataType(id(a, "address", shared), "Address", tags = listOf("party"), schema = addressSchema, dataExamples = listOf(utrecht, again), catalogVersion = null).execute()
+            MarkCatalogReady(testCatalog(a, shared), catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = testCatalog(a, shared), version = "1.0.0", catalogVersion = null).execute()
+            ExportCatalogZip(testCatalog(a, shared), "1.0.0").execute().zipBytes
+        }
+
+        withMediator {
+            ImportCatalogZip(tenantKey = b, zipBytes = zip, provenance = ReleaseProvenance(ReleaseChannel.UPLOAD)).execute()
+            val installed = GetDataType(id(b, "address", shared), catalogVersion = null).query()!!
+            assertThat(installed.resource).isEqualTo(GetDataType(id(a, "address", shared), catalogVersion = null).query()!!.resource)
+            assertThat(installed.resource.tags).containsExactly("party")
+            assertThat(installed.dataExamples).containsExactly(utrecht, again)
+        }
+    }
+}

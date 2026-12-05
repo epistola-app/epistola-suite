@@ -19,8 +19,15 @@ class ResourceInstallOrderTest {
 
     @Test
     fun `every resource type has an explicit ordering`() {
-        val types = setOf("image", "codeList", "font", "attribute", "theme", "stencil", "template")
+        val types = setOf("dataType", "image", "codeList", "font", "attribute", "theme", "stencil", "template")
         assertThat(RESOURCE_INSTALL_ORDER.keys).containsExactlyInAnyOrderElementsOf(types)
+    }
+
+    @Test
+    fun `data types install before the stencils and templates that include them`() {
+        assertThat(RESOURCE_INSTALL_ORDER.getValue("dataType"))
+            .isLessThan(RESOURCE_INSTALL_ORDER.getValue("stencil"))
+            .isLessThan(RESOURCE_INSTALL_ORDER.getValue("template"))
     }
 
     @Test

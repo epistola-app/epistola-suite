@@ -14,6 +14,7 @@ enum class CatalogResourceType(val wireName: String) {
     THEME("theme"),
     STENCIL("stencil"),
     TEMPLATE("template"),
+    DATA_TYPE("dataType"),
 }
 
 data class ResourceAddress(

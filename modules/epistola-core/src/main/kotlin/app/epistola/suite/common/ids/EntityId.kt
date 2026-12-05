@@ -148,6 +148,16 @@ class ThemeId(
     val catalogKey get() = catalogId.key
 }
 
+class DataTypeId(
+    key: DataTypeKey,
+    val catalogId: CatalogId,
+) : EntityId<DataTypeKey, String, CatalogId>(key, catalogId) {
+    override val type = "data-type"
+    val tenantId get() = catalogId.tenantId
+    val tenantKey get() = catalogId.tenantKey
+    val catalogKey get() = catalogId.key
+}
+
 class EnvironmentId(key: EnvironmentKey, tenantId: TenantId) : EntityId<EnvironmentKey, String, TenantId>(key, tenantId) {
     override val type = "environment"
     val tenantKey = tenantId.key
