@@ -42,4 +42,11 @@ class DataTypeResourceType : ResourceType<DataTypeResource> {
 
     /** The data types its schema includes and its examples take values from. */
     override fun references(resource: JsonNode): Set<ContentReference> = DataTypeReferences.inSchema(resource.get("schema")) + DataTypeReferences.inExamples(resource.get("dataExamples"))
+
+    /** Its schema's references and its examples' (ADR 0042). */
+    override fun repoint(resource: tools.jackson.databind.node.ObjectNode, to: (ContentReference) -> ContentReference?): Boolean {
+        val schema = DataTypeReferences.repointSchema(resource.get("schema"), to)
+        val examples = DataTypeReferences.repointExamples(resource.get("dataExamples"), to)
+        return schema || examples
+    }
 }

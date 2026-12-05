@@ -9,8 +9,10 @@ import app.epistola.catalog.schema.LocatedExampleReference
 import app.epistola.catalog.schema.SchemaReference
 import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.suite.catalog.revisions.ContentReference
+import tools.jackson.core.JsonPointer
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 /**
  * The data types a stored schema or data example names (contract ADR 0009): each
@@ -41,4 +43,42 @@ object DataTypeReferences {
 
     /** The data types each of [examples] (an array of `{key, name, data}`, null for none) takes values from. */
     fun inExamples(examples: JsonNode?): Set<ContentReference> = examples?.flatMap { inExample(it.get("data")) }?.toSet().orEmpty()
+
+    /**
+     * Points each data type reference of [schema] (changed in place) for which [to] gives another at
+     * that one, as relocation does to what names a moved resource (ADR 0042). True when one changed.
+     */
+    fun repointSchema(schema: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean {
+        if (schema == null || !schema.isObject) return false
+
+        @Suppress("UNCHECKED_CAST")
+        val map = mapper.convertValue(schema, Map::class.java) as Map<String, Any?>
+        var changed = false
+        SchemaReferences.find(map).forEach { located ->
+            val ref = located.reference as? SchemaReference.DataType ?: return@forEach
+            val moved = to(ContentReference(ref.alias, DataTypeStore.DATA_TYPE, ref.key)) ?: return@forEach
+            val pointer = JsonPointer.compile(located.pointer)
+            val holder = schema.at(pointer.head()) as? ObjectNode ?: return@forEach
+            holder.put("\$ref", SchemaReferences.dataType(moved.alias, moved.key))
+            changed = true
+        }
+        return changed
+    }
+
+    /** As [repointSchema], for the example references of one example's [data]. */
+    fun repointExample(data: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean {
+        if (data == null || data.isNull) return false
+        var changed = false
+        ExampleReferences.find(mapper.convertValue(data, Any::class.java)).filterIsInstance<LocatedExampleReference.Valid>().forEach { located ->
+            val ref = located.reference
+            val moved = to(ContentReference(ref.alias, DataTypeStore.DATA_TYPE, ref.key)) ?: return@forEach
+            val holder = data.at(JsonPointer.compile(located.pointer)) as? ObjectNode ?: return@forEach
+            holder.put(SchemaReferences.EXAMPLE_KEYWORD, SchemaReferences.dataType(moved.alias, moved.key) + "#" + ref.exampleKey)
+            changed = true
+        }
+        return changed
+    }
+
+    /** As [repointExample], for each of [examples] (an array of `{key, name, data}`). */
+    fun repointExamples(examples: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean = examples?.toList()?.map { repointExample(it.get("data"), to) }?.any { it } ?: false
 }

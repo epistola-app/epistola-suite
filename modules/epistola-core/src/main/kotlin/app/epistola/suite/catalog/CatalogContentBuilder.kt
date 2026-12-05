@@ -81,6 +81,7 @@ class CatalogContentBuilder(
     private val dependencyStore: CatalogDependencyStore,
     private val versionResources: app.epistola.suite.catalog.revisions.VersionResourceReader,
     private val assetContentStore: app.epistola.suite.storage.AssetContentStore,
+    private val types: app.epistola.suite.catalog.types.ResourceTypes,
 ) {
     /** The content of [catalog]'s next version ([build]): the default, by name. */
     fun buildNext(catalog: CatalogId): CatalogContent = build(jdbi.withHandle<ContentVersion, Exception> { ContentVersion.next(it, catalog) })
@@ -139,6 +140,7 @@ class CatalogContentBuilder(
                 resources.filterIsInstance<ThemeResource>(),
                 resourceEntries,
                 catalog.key.value,
+                resources,
             ),
             catalogDependencies = jdbi.withHandle<List<CatalogDependency>, Exception> { handle ->
                 dependencyStore.declarations(handle, at).map { it.toWire() }
@@ -217,6 +219,7 @@ class CatalogContentBuilder(
         themes: List<ThemeResource>,
         manifestResources: List<ResourceEntry>,
         catalogKey: String,
+        all: List<app.epistola.catalog.protocol.CatalogResource>,
     ): List<DependencyRef>? {
         val ownResources = manifestResources.map { "${it.type}:${it.key}" }.toSet()
         val isOwn = { type: String, key: String -> "$type:$key" in ownResources }
@@ -239,6 +242,11 @@ class CatalogContentBuilder(
             template.variants.mapNotNull { it.templateModel }.forEach { dependencies += DependencyScanner.crossCatalogRefs(it, catalogKey, isOwn) }
         }
         stencils.forEach { dependencies += DependencyScanner.crossCatalogRefs(it.content, catalogKey, isOwn) }
+        // A data type of another catalog, named by alias in a contract, a parameter schema, a data type
+        // or an example (contract ADR 0009): what each type says it references (ADR 0039).
+        all.flatMap { resource -> types.find(resource.type)?.references(objectMapper.valueToTree(resource)).orEmpty() }
+            .filter { it.type == "dataType" && it.alias != null && it.alias != catalogKey }
+            .forEach { dependencies.add(DependencyRef.DataType(catalogKey = it.alias!!, key = it.key)) }
 
         return dependencies.toList().ifEmpty { null }
     }

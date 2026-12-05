@@ -44,6 +44,9 @@ class StencilResourceType : ResourceType<StencilResource> {
     /** The data types its parameter schema includes (contract ADR 0009). */
     override fun references(resource: tools.jackson.databind.JsonNode): Set<app.epistola.suite.catalog.revisions.ContentReference> = app.epistola.suite.datatypes.DataTypeReferences.inSchema(resource.get("parameterSchema"))
 
+    /** Its parameter schema's data type references. */
+    override fun repoint(resource: tools.jackson.databind.node.ObjectNode, to: (app.epistola.suite.catalog.revisions.ContentReference) -> app.epistola.suite.catalog.revisions.ContentReference?): Boolean = app.epistola.suite.datatypes.DataTypeReferences.repointSchema(resource.get("parameterSchema"), to)
+
     override fun markReady(at: ContentVersion, key: String): Boolean {
         MarkStencilReady(StencilId(StencilKey.of(key), at.catalog), catalogVersion = at.ref).execute()
         return true

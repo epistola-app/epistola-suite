@@ -105,6 +105,10 @@ class ListRelocatableResourcesHandler(
                 SELECT 'theme', c.namespace, c.catalog_key::text, th.id::text, th.name, c.name, c.released
                 FROM version_themes th JOIN editable c ON c.version_id = th.version_id
                 WHERE th.tenant_key = :tenantKey
+                UNION ALL
+                SELECT 'dataType', c.namespace, c.catalog_key::text, d.id::text, d.name, c.name, c.released
+                FROM version_data_types d JOIN editable c ON c.version_id = d.version_id
+                WHERE d.tenant_key = :tenantKey
             ) resources
             WHERE resource_type IN (<types>)
               AND (:search IS NULL OR resource_name ILIKE :search OR resource_key ILIKE :search)

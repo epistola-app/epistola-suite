@@ -143,6 +143,8 @@ class TemplateResourceType(
             values.forEach { (name, value) -> attributes.set(renamed.toMap()[name] ?: name, value) }
             changed = true
         }
+        if (app.epistola.suite.datatypes.DataTypeReferences.repointSchema(resource.get("dataModel"), to)) changed = true
+        if (app.epistola.suite.datatypes.DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
         return changed
     }
 

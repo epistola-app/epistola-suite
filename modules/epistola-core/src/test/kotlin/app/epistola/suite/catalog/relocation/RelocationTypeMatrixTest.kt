@@ -103,6 +103,11 @@ class RelocationTypeMatrixTest : RelocationTestSupport() {
 
                 MovableResource.THEME ->
                     assertThat(GetTheme(ThemeId(ThemeKey.of(target.key), catalog), catalogVersion = null).query()).isNotNull()
+
+                MovableResource.DATA_TYPE ->
+                    assertThat(
+                        app.epistola.suite.datatypes.queries.GetDataType(app.epistola.suite.common.ids.DataTypeId(app.epistola.suite.common.ids.DataTypeKey.of(target.key), catalog), catalogVersion = null).query()?.dataExamples?.map { it.key },
+                    ).containsExactly("utrecht")
             }
         }
     }
