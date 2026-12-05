@@ -279,4 +279,5 @@ private fun DependencyRef.toBorrowed(): Pair<String, BorrowedResource> = when (t
     is DependencyRef.CodeList -> catalogKey to BorrowedResource("codeList", key, null)
     is DependencyRef.Font -> catalogKey to BorrowedResource("font", key, null)
     is DependencyRef.QualityProfile -> catalogKey to BorrowedResource("qualityProfile", key, null)
+    is DependencyRef.DataType -> catalogKey to BorrowedResource("dataType", key, null)
 }

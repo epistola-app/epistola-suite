@@ -55,6 +55,7 @@ class UseCompatibility(
                     is DependencyRef.CodeList -> "codeList"
                     is DependencyRef.Font -> "font"
                     is DependencyRef.QualityProfile -> "qualityProfile"
+                    is DependencyRef.DataType -> "dataType"
                 }
                 BorrowedResource(type, it.key, null)
             }

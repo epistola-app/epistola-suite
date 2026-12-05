@@ -8,6 +8,7 @@ import app.epistola.catalog.protocol.CatalogKeys
 import app.epistola.suite.attributes.codelists.commands.CreateCodeList
 import app.epistola.suite.attributes.codelists.model.CodeListEntry
 import app.epistola.suite.attributes.codelists.model.CodeListSource
+import app.epistola.suite.catalog.CATALOG_SCHEMA_VERSION
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.ExportCatalogZip
 import app.epistola.suite.catalog.commands.ImportCatalogZip
@@ -109,7 +110,7 @@ class ResourceKeyFormatTest : IntegrationTestBase() {
     /** A wire-v8 archive of catalog `acme/digits` 1.0.0 holding one theme keyed [themeKey]. */
     private fun archiveWithTheme(themeKey: String): ByteArray {
         val manifest = """
-            {"schemaVersion":8,
+            {"schemaVersion":$CATALOG_SCHEMA_VERSION,
              "catalog":{"registry":"example.org","namespace":"acme","key":"digits","name":"Digits","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},
              "publisher":{"name":"Test","url":null},
              "release":{"version":"1.0.0","releasedAt":null,"fingerprint":null},
@@ -117,7 +118,7 @@ class ResourceKeyFormatTest : IntegrationTestBase() {
              "resources":[{"type":"theme","key":"$themeKey","name":"Theme","description":null,"updatedAt":null,
                            "detailUrl":"./resources/theme/$themeKey.json"}]}
         """.trimIndent()
-        val detail = """{"schemaVersion":8,"resource":{"type":"theme","key":"$themeKey","name":"Theme","documentStyles":{"fontSize":"11pt"}}}"""
+        val detail = """{"schemaVersion":$CATALOG_SCHEMA_VERSION,"resource":{"type":"theme","key":"$themeKey","name":"Theme","documentStyles":{"fontSize":"11pt"}}}"""
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
             mapOf("catalog.json" to manifest, "resources/theme/$themeKey.json" to detail).forEach { (name, body) ->

@@ -6,6 +6,7 @@ package app.epistola.suite.catalog.commands
 
 import app.epistola.suite.assets.AssetMediaType
 import app.epistola.suite.assets.commands.UploadAsset
+import app.epistola.suite.catalog.CATALOG_SCHEMA_VERSION
 import app.epistola.suite.catalog.queries.GetCatalog
 import app.epistola.suite.catalog.queries.ListCatalogReleaseSummaries
 import app.epistola.suite.catalog.releases.ReleaseChannel
@@ -114,7 +115,7 @@ class ImageDependencyProbeTest : IntegrationTestBase() {
         namespace: String = NAMESPACE,
     ): ByteArray {
         val manifest = """
-            {"schemaVersion":8,
+            {"schemaVersion":$CATALOG_SCHEMA_VERSION,
              "catalog":{"registry":"$REGISTRY","namespace":"$NAMESPACE","key":"letters","name":"Letters","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},
              "publisher":{"name":"Test","url":null},
              "release":{"version":"1.0.0","releasedAt":null,"fingerprint":null},

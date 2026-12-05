@@ -4,6 +4,7 @@
 
 package app.epistola.suite.catalog
 
+import app.epistola.suite.catalog.CATALOG_SCHEMA_VERSION
 import app.epistola.suite.catalog.commands.ImportCatalogZip
 import app.epistola.suite.catalog.queries.ListCatalogReleaseSummaries
 import app.epistola.suite.catalog.releases.ReleaseChannel
@@ -82,7 +83,7 @@ class ReceivedImageChecksTest : IntegrationTestBase() {
     private fun archive(version: String, mediaType: String, content: ByteArray): ByteArray {
         val hash = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
         val manifest = """
-            {"schemaVersion":8,
+            {"schemaVersion":$CATALOG_SCHEMA_VERSION,
              "catalog":{"registry":"example.org","namespace":"acme","key":"${key.value}","name":"Received images","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},
              "publisher":{"name":"Test","url":null},
              "release":{"version":"$version","releasedAt":null,"fingerprint":null},
@@ -91,7 +92,7 @@ class ReceivedImageChecksTest : IntegrationTestBase() {
                            "detailUrl":"./resources/image/mark.json"}]}
         """.trimIndent()
         val detail = """
-            {"schemaVersion":8,"resource":{"key":"mark","name":"Mark","mediaType":"$mediaType","width":96,"height":96,
+            {"schemaVersion":$CATALOG_SCHEMA_VERSION,"resource":{"key":"mark","name":"Mark","mediaType":"$mediaType","width":96,"height":96,
              "contentHash":"$hash","type":"image"}}
         """.trimIndent()
         val out = ByteArrayOutputStream()

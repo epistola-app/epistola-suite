@@ -4,6 +4,7 @@
 
 package app.epistola.suite.catalog.releases
 
+import app.epistola.suite.catalog.CATALOG_SCHEMA_VERSION
 import app.epistola.suite.catalog.CatalogReadOnlyException
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.DeleteCatalogRelease
@@ -81,7 +82,7 @@ class RunOnlyInstallationTest : IntegrationTestBase() {
     /** A release with no resources, as another installation exports it; run-only cannot cut one itself. */
     private fun emptyRelease(key: String, version: String): ByteArray {
         val manifest = """
-            {"schemaVersion":8,
+            {"schemaVersion":$CATALOG_SCHEMA_VERSION,
              "catalog":{"registry":"exchange.epistola.app","namespace":"acme","key":"$key","name":"Received","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},
              "publisher":{"name":"Test","url":null},
              "release":{"version":"$version","releasedAt":null,"fingerprint":null},

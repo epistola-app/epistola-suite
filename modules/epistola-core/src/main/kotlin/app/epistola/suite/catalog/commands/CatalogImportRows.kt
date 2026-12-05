@@ -236,6 +236,9 @@ class CatalogImportRows(
 
                 // The suite stores no quality profiles yet, so one named in another catalog is never there.
                 is app.epistola.catalog.protocol.DependencyRef.QualityProfile -> true
+
+                // Not stored yet either (contract ADR 0009; suite ADR 0061 is being built).
+                is app.epistola.catalog.protocol.DependencyRef.DataType -> true
             }
         }
     }
