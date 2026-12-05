@@ -5,6 +5,7 @@
 import { findRefType } from '../ref-types.js';
 import type { JsonArray, JsonObject, JsonSchema, JsonSchemaProperty, JsonValue } from '../types.js';
 import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
+import { sameJson } from '../../json-schema/schema-node.js';
 import type { ExampleField, ExampleValueProvider } from './example-value-provider.js';
 
 const GENERATED_DATE = '2024-01-01';
@@ -251,19 +252,116 @@ function completeArray(
       : Math.min(unconstrainedTarget, schema.maxItems);
   while (result.length < target) {
     const itemField = arrayItemField(field, result.length);
-    result.push(
-      completeValue(
-        schema.items as SchemaNode,
-        rootSchema,
-        undefined,
-        false,
-        itemField,
-        semanticValues,
-        depth + 1,
-      ),
+    const item = completeValue(
+      schema.items as SchemaNode,
+      rootSchema,
+      undefined,
+      false,
+      itemField,
+      semanticValues,
+      depth + 1,
     );
+    if (schema.uniqueItems !== true) {
+      result.push(item);
+      continue;
+    }
+    const itemSchema = resolveSchemaForValue(schema.items, rootSchema, item) as SchemaNode;
+    const distinct = distinctItem(item, itemSchema, result);
+    // No value left that the list does not hold yet: a longer list would repeat one.
+    if (distinct === undefined) break;
+    result.push(distinct);
   }
   return result;
+}
+
+/**
+ * A value for a new item of a list whose items must be unique: the generated
+ * one when the list does not hold it yet, otherwise a variation the item's
+ * schema still allows, or `undefined` when there is none. Objects and lists are
+ * kept as generated; their generated members usually differ already.
+ */
+function distinctItem(
+  item: JsonValue,
+  schema: SchemaNode,
+  taken: JsonArray,
+): JsonValue | undefined {
+  const isTaken = (candidate: JsonValue) => taken.some((existing) => sameJson(existing, candidate));
+  if (!isTaken(item)) return item;
+
+  if (Object.hasOwn(schema, 'const')) return undefined;
+  if (Array.isArray(schema.enum)) return schema.enum.find((allowed) => !isTaken(allowed));
+
+  let attempts = 0;
+  for (const candidate of variations(item, schema)) {
+    if (!isTaken(candidate)) return candidate;
+    if (++attempts >= MAX_VARIATIONS) break;
+  }
+  return undefined;
+}
+
+const MAX_VARIATIONS = 100;
+
+/** Variations of a generated scalar that its schema still allows, nearest first. */
+function* variations(item: JsonValue, schema: SchemaNode): Generator<JsonValue> {
+  if (typeof item === 'boolean') {
+    yield !item;
+  } else if (typeof item === 'number') {
+    const step = schema.multipleOf && schema.multipleOf > 0 ? schema.multipleOf : 1;
+    // Step away from the generated value, up and down, until both sides leave the bounds.
+    for (let offset = 1; offset <= MAX_VARIATIONS; offset += 1) {
+      const up = roundToStep(item + offset * step, step);
+      const down = roundToStep(item - offset * step, step);
+      const upFits = withinBounds(up, schema);
+      const downFits = withinBounds(down, schema);
+      if (!upFits && !downFits) return;
+      if (upFits) yield up;
+      if (downFits) yield down;
+    }
+  } else if (typeof item === 'string') {
+    for (let n = 2; n <= MAX_VARIATIONS + 1; n += 1) {
+      switch (schema.format) {
+        case 'date':
+          yield shiftDays(GENERATED_DATE, n - 1).slice(0, 10);
+          break;
+        case 'date-time':
+          yield shiftDays(GENERATED_DATE_TIME, n - 1).replace('.000Z', 'Z');
+          break;
+        case 'uuid':
+          yield `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+          break;
+        case 'email':
+          yield item.replace('@', `${n}@`);
+          break;
+        default: {
+          const suffix = ` ${n}`;
+          const room =
+            schema.maxLength === undefined ? item.length : schema.maxLength - suffix.length;
+          if (room < 0) return;
+          yield item.slice(0, room) + suffix;
+        }
+      }
+    }
+  }
+}
+
+function roundToStep(value: number, step: number): number {
+  // Keeps 1.5 + 0.5 from drifting into 1.9999999999999998.
+  const decimals = (String(step).split('.')[1] ?? '').length;
+  return Number(value.toFixed(decimals));
+}
+
+function withinBounds(value: number, schema: SchemaNode): boolean {
+  if (schema.minimum !== undefined && value < schema.minimum) return false;
+  if (schema.maximum !== undefined && value > schema.maximum) return false;
+  if (typeof schema.exclusiveMinimum === 'number' && value <= schema.exclusiveMinimum) return false;
+  if (typeof schema.exclusiveMaximum === 'number' && value >= schema.exclusiveMaximum) return false;
+  return true;
+}
+
+function shiftDays(isoDate: string, days: number): string {
+  const date = new Date(isoDate.length === 10 ? `${isoDate}T00:00:00Z` : isoDate);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString();
 }
 
 function arrayItemField(field: ExampleField, index: number): ExampleField {

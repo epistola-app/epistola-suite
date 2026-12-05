@@ -8,15 +8,31 @@ import {
   type JsonSchema,
   type JsonSchemaProperty,
   type JsonValue,
+  type PrimitiveField,
   type PrimitiveFieldType,
   type SchemaField,
   type SchemaFieldType,
   type SchemaFieldUpdate,
-  type StringFormat,
   type VisualSchema,
 } from '../types.js';
 import { classifyValue, findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { isScalarFieldType, scalarFromJsonSchema, scalarToJsonSchema } from '../field-types.js';
+import {
+  appendExtraKeywords,
+  extraKeywordsOf,
+  fieldKeywords,
+  itemKeywords,
+  NULLABLE_FIELD_TYPES,
+  ROOT_KEYWORDS,
+  typeAllowsNull,
+  typeIndependentKeywords,
+} from './schema-keywords.js';
+
+/** The root keywords of a schema created in the editor. */
+const NEW_SCHEMA_ROOT_KEYWORDS: JsonObject = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  additionalProperties: true,
+};
 
 // Re-exported for schema UI consumers; the labels themselves are defined once
 // in the field-type registry.
@@ -41,13 +57,14 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
     }
   }
 
-  return {
-    $schema: 'http://json-schema.org/draft-07/schema#',
-    type: 'object',
-    properties,
-    required: required.length > 0 ? required : undefined,
-    additionalProperties: true,
-  };
+  const rootKeywords = visual.rootKeywords ?? NEW_SCHEMA_ROOT_KEYWORDS;
+  const schema: Record<string, unknown> = {};
+  if (rootKeywords.$schema !== undefined) schema.$schema = rootKeywords.$schema;
+  schema.type = 'object';
+  schema.properties = properties;
+  if (required.length > 0) schema.required = required;
+  appendExtraKeywords(schema, rootKeywords);
+  return schema as unknown as JsonSchema;
 }
 
 /**
@@ -58,14 +75,19 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
   // (no `type` key). The registry resolves the field type to its URL.
   if (isRefFieldType(field.type)) {
     const prop: JsonSchemaProperty = { $ref: getRefTypeById(field.type).url };
+    if (field.title !== undefined) prop.title = field.title;
     if (field.description) prop.description = field.description;
+    if (field.default !== undefined) prop.default = field.default;
+    appendExtraKeywords(prop, field.extraKeywords);
     return prop;
   }
 
   // Scalars map to a JSON Schema { type, format? } per the field-type registry
   // (date → string/date, date-time → string/date-time, etc.).
   const scalar = isScalarFieldType(field.type) ? scalarToJsonSchema(field.type) : null;
-  const prop: JsonSchemaProperty = { type: scalar ? scalar.type : field.type };
+  const baseType = scalar ? scalar.type : field.type;
+  const nullable = isNullable(field);
+  const prop: JsonSchemaProperty = { type: nullable ? [baseType, 'null'] : baseType };
   if (scalar?.format) {
     prop.format = scalar.format;
   }
@@ -73,6 +95,10 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
   // String format (e.g. "email"/"uri") — the date formats are covered above.
   if (field.type === 'string' && 'format' in field && field.format) {
     prop.format = field.format;
+  }
+
+  if (field.title !== undefined) {
+    prop.title = field.title;
   }
 
   if (field.description) {
@@ -83,13 +109,24 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     prop.default = field.default;
   }
 
+  // Text rules. Null joins the allowed values when the field may be null, or
+  // `enum` would rule out what `type` allows.
+  if (field.type === 'string') {
+    if (field.pattern !== undefined) prop.pattern = field.pattern;
+    if (field.minLength !== undefined) prop.minLength = field.minLength;
+    if (field.maxLength !== undefined) prop.maxLength = field.maxLength;
+    if (field.enum !== undefined && field.enum.length > 0) {
+      prop.enum = nullable ? [...field.enum, null] : [...field.enum];
+    }
+  }
+
   // Numeric constraints
   if ((field.type === 'number' || field.type === 'integer') && 'minimum' in field) {
     if (field.minimum !== undefined) prop.minimum = field.minimum;
     if (field.maximum !== undefined) prop.maximum = field.maximum;
   }
 
-  if (field.type === 'array' && field.arrayItemType) {
+  if (field.type === 'array' && field.arrayItemType && !field.itemsUnspecified) {
     if (field.arrayItemType === 'object' && field.nestedFields) {
       // Array of objects
       const nestedRequired = field.nestedFields.filter((f) => f.required).map((f) => f.name);
@@ -113,11 +150,18 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     } else {
       prop.items = { type: field.arrayItemType };
     }
+    if (prop.items) appendExtraKeywords(prop.items, field.itemExtraKeywords);
+  }
+
+  if (field.type === 'array') {
     if (field.minItems !== undefined) {
       prop.minItems = field.minItems;
     }
     if (field.maxItems !== undefined) {
       prop.maxItems = field.maxItems;
+    }
+    if (field.uniqueItems) {
+      prop.uniqueItems = true;
     }
   }
 
@@ -129,7 +173,17 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     }
   }
 
+  if (field.type === 'object' && field.rejectUnknownFields) {
+    prop.additionalProperties = false;
+  }
+
+  appendExtraKeywords(prop, field.extraKeywords);
   return prop;
+}
+
+/** True when the field's value may also be null; only scalar types can say so. */
+function isNullable(field: SchemaField): boolean {
+  return 'nullable' in field && field.nullable === true && NULLABLE_FIELD_TYPES.has(field.type);
 }
 
 /**
@@ -156,8 +210,9 @@ export function jsonSchemaToVisualSchema(schema: JsonSchema | JsonObject | null)
   }
 
   const jsonSchema = schema as JsonSchema;
+  const rootKeywords = extraKeywordsOf(jsonSchema, ROOT_KEYWORDS) ?? {};
   if (jsonSchema.type !== 'object' || !jsonSchema.properties) {
-    return { fields: [] };
+    return { fields: [], rootKeywords };
   }
 
   const requiredFields = new Set(jsonSchema.required || []);
@@ -167,7 +222,7 @@ export function jsonSchemaToVisualSchema(schema: JsonSchema | JsonObject | null)
     fields.push(jsonSchemaPropertyToField(name, prop, requiredFields.has(name), name));
   }
 
-  return { fields };
+  return { fields, rootKeywords };
 }
 
 /**
@@ -183,25 +238,37 @@ function jsonSchemaPropertyToField(
   // Ref-based property: detected by $ref to one of the registered schema URLs.
   const refType = findRefType(prop.$ref);
   if (refType !== null) {
+    const edited = fieldKeywords(refType.id, prop);
+    const extraKeywords = extraKeywordsOf(prop, edited);
     return {
       id: `field:${path}`,
       name,
       required,
       description: prop.description,
+      ...(edited.has('title') ? { title: prop.title } : {}),
       type: refType.id,
+      ...(prop.default !== undefined ? { default: prop.default } : {}),
+      ...(extraKeywords ? { extraKeywords } : {}),
     };
   }
 
-  const rawType = Array.isArray(prop.type) ? prop.type[0] : prop.type;
+  // `[type, "null"]` names the field's type and lets null through as well.
+  const rawType = Array.isArray(prop.type)
+    ? (prop.type.find((t) => t !== 'null') ?? prop.type[0])
+    : prop.type;
   // Resolve scalars (incl. date / date-time) via the registry; everything else
-  // (array, object, or a string carrying an email/uri format) keeps rawType.
+  // (array, object, or a string carrying another format) keeps rawType.
   const type = scalarFromJsonSchema(rawType, prop.format) ?? rawType;
+  const edited = fieldKeywords(type as SchemaFieldType, prop);
+  const extraKeywords = extraKeywordsOf(prop, edited);
   const baseField = {
     id: `field:${path}`,
     name,
     required,
     description: prop.description,
     default: prop.default,
+    ...(edited.has('title') ? { title: prop.title } : {}),
+    ...(extraKeywords ? { extraKeywords } : {}),
   };
 
   if (type === 'array') {
@@ -215,6 +282,9 @@ function jsonSchemaPropertyToField(
           ((scalarFromJsonSchema(itemRawType, prop.items?.format) ??
             itemRawType ??
             'string') as SchemaFieldType);
+    const itemExtraKeywords = prop.items
+      ? extraKeywordsOf(prop.items, itemKeywords(itemType))
+      : undefined;
     const nestedFields =
       itemType === 'object' && prop.items?.properties
         ? Object.entries(prop.items.properties).map(([n, p]) =>
@@ -233,6 +303,9 @@ function jsonSchemaPropertyToField(
       nestedFields,
       ...(prop.minItems !== undefined ? { minItems: prop.minItems } : {}),
       ...(prop.maxItems !== undefined ? { maxItems: prop.maxItems } : {}),
+      ...(edited.has('uniqueItems') ? { uniqueItems: true } : {}),
+      ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
+      ...(prop.items === undefined ? { itemsUnspecified: true } : {}),
     };
   }
 
@@ -247,19 +320,34 @@ function jsonSchemaPropertyToField(
       ...baseField,
       type: 'object' as const,
       nestedFields,
+      ...(edited.has('additionalProperties') ? { rejectUnknownFields: true } : {}),
     };
   }
 
   // Primitive types — carry over format, minimum, maximum
-  const primitiveField: SchemaField = {
+  const primitiveField: PrimitiveField = {
     ...baseField,
     type: type as PrimitiveFieldType,
   };
 
   // A `string` that survived scalar resolution carries a non-date format
-  // constraint (email/uri); the date formats already became their own types.
+  // constraint (email, uri, or any other); the date formats already became
+  // their own types.
   if (type === 'string' && prop.format) {
-    primitiveField.format = prop.format as StringFormat;
+    primitiveField.format = prop.format;
+  }
+
+  if (typeAllowsNull(prop.type) && NULLABLE_FIELD_TYPES.has(type as SchemaFieldType)) {
+    primitiveField.nullable = true;
+  }
+
+  if (type === 'string') {
+    if (edited.has('pattern')) primitiveField.pattern = prop.pattern;
+    if (edited.has('minLength')) primitiveField.minLength = prop.minLength;
+    if (edited.has('maxLength')) primitiveField.maxLength = prop.maxLength;
+    if (edited.has('enum')) {
+      primitiveField.enum = (prop.enum ?? []).filter((v): v is string => typeof v === 'string');
+    }
   }
 
   // Numeric constraints
@@ -406,17 +494,39 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
   const sameType = type === field.type;
   const existingDefault = sameType ? field.default : undefined;
   const defaultValue = 'default' in updates ? updates.default : existingDefault;
+  // Kept keywords may only make sense for the old type (a `pattern` on a number),
+  // so a type change keeps only the ones that mean the same on any type.
+  // A keyword the update sets is edited from now on, so a value kept for it
+  // (one the panel could not show) gives way.
+  const extraKeywords = withoutKeywords(
+    sameType ? field.extraKeywords : typeIndependentKeywords(field.extraKeywords),
+    keywordsSetBy(updates),
+  );
+  // The title means the same on any type, so it survives a type change.
+  const title = 'title' in updates ? updates.title : field.title;
   const baseField = {
     id: field.id,
     name: updates.name ?? field.name,
     required: updates.required ?? field.required,
     description: updates.description ?? field.description,
     default: defaultValue,
+    ...(title !== undefined ? { title } : {}),
+    ...(extraKeywords ? { extraKeywords } : {}),
   };
 
   if (type === 'array') {
     const arrayItemType =
       updates.arrayItemType ?? (field.type === 'array' ? field.arrayItemType : 'string');
+    const sameItems = field.type === 'array' && arrayItemType === field.arrayItemType;
+    const itemExtraKeywords =
+      field.type !== 'array'
+        ? undefined
+        : sameItems
+          ? field.itemExtraKeywords
+          : typeIndependentKeywords(field.itemExtraKeywords);
+    // Choosing an item type gives a list without `items` one.
+    const itemsUnspecified =
+      field.type === 'array' && field.itemsUnspecified && updates.arrayItemType === undefined;
     const nestedFields =
       updates.nestedFields !== undefined
         ? updates.nestedFields
@@ -435,6 +545,12 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
         : field.type === 'array'
           ? field.maxItems
           : undefined;
+    const uniqueItems =
+      'uniqueItems' in updates
+        ? updates.uniqueItems
+        : field.type === 'array'
+          ? field.uniqueItems
+          : undefined;
     return {
       ...baseField,
       type: 'array' as const,
@@ -442,6 +558,9 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
       nestedFields,
       ...(minItems !== undefined ? { minItems } : {}),
       ...(maxItems !== undefined ? { maxItems } : {}),
+      ...(uniqueItems ? { uniqueItems: true } : {}),
+      ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
+      ...(itemsUnspecified ? { itemsUnspecified: true } : {}),
     };
   }
 
@@ -452,10 +571,17 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
         : field.type === 'object'
           ? field.nestedFields
           : undefined;
+    const rejectUnknownFields =
+      'rejectUnknownFields' in updates
+        ? updates.rejectUnknownFields
+        : field.type === 'object'
+          ? field.rejectUnknownFields
+          : undefined;
     return {
       ...baseField,
       type: 'object' as const,
       nestedFields,
+      ...(rejectUnknownFields ? { rejectUnknownFields: true } : {}),
     };
   }
 
@@ -475,13 +601,63 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
   const minimum = 'minimum' in updates ? updates.minimum : existingMinimum;
   const maximum = 'maximum' in updates ? updates.maximum : existingMaximum;
 
+  // Null stays allowed across a change between types that can be null.
+  const canBeNull = NULLABLE_FIELD_TYPES.has(type);
+  const existingNullable =
+    canBeNull && oldIsPrimitive && NULLABLE_FIELD_TYPES.has(field.type)
+      ? field.nullable
+      : undefined;
+  const nullable = canBeNull && ('nullable' in updates ? updates.nullable : existingNullable);
+
+  // Text rules: only for text, carried over only while the type stays text.
+  const textRules = type === 'string' && sameType && field.type === 'string' ? field : undefined;
+  const pick = <K extends 'enum' | 'pattern' | 'minLength' | 'maxLength'>(key: K) =>
+    type !== 'string' ? undefined : key in updates ? updates[key] : textRules?.[key];
+  const allowed = pick('enum');
+  const pattern = pick('pattern');
+  const minLength = pick('minLength');
+  const maxLength = pick('maxLength');
+
   return {
     ...baseField,
     type: type as PrimitiveFieldType,
     ...(format !== undefined ? { format } : {}),
     ...(minimum !== undefined ? { minimum } : {}),
     ...(maximum !== undefined ? { maximum } : {}),
+    ...(nullable ? { nullable: true } : {}),
+    ...(allowed !== undefined && allowed.length > 0 ? { enum: allowed } : {}),
+    ...(pattern !== undefined ? { pattern } : {}),
+    ...(minLength !== undefined ? { minLength } : {}),
+    ...(maxLength !== undefined ? { maxLength } : {}),
   };
+}
+
+/** The JSON Schema keyword each edited model property writes. */
+const KEYWORD_OF_UPDATE: Partial<Record<keyof SchemaFieldUpdate, string>> = {
+  title: 'title',
+  enum: 'enum',
+  pattern: 'pattern',
+  minLength: 'minLength',
+  maxLength: 'maxLength',
+  uniqueItems: 'uniqueItems',
+  rejectUnknownFields: 'additionalProperties',
+};
+
+function keywordsSetBy(updates: SchemaFieldUpdate): string[] {
+  return Object.entries(KEYWORD_OF_UPDATE)
+    .filter(([key]) => key in updates)
+    .map(([, keyword]) => keyword);
+}
+
+function withoutKeywords(
+  extras: JsonObject | undefined,
+  keywords: readonly string[],
+): JsonObject | undefined {
+  if (!extras || keywords.length === 0) return extras;
+  const kept = Object.fromEntries(
+    Object.entries(extras).filter(([keyword]) => !keywords.includes(keyword)),
+  );
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 /**

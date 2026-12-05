@@ -260,7 +260,7 @@ describe('checkSchemaCompatibility', () => {
       expect(result.issues.some((i) => i.feature === 'non-object-root')).toBe(true);
     });
 
-    it('flags unsupported root keys', () => {
+    it('flags definitions, which only an import inlines', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {},
@@ -270,14 +270,24 @@ describe('checkSchemaCompatibility', () => {
       expect(result.issues.some((i) => i.feature === '$defs')).toBe(true);
     });
 
-    it('flags additionalProperties: false', () => {
+    it('flags a root reference', () => {
+      const result = checkSchemaCompatibility({ type: 'object', $ref: '#/$defs/root' });
+      expect(result.issues.some((i) => i.feature === '$ref')).toBe(true);
+    });
+
+    it('flags a required name that has no field', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
-        properties: {},
-        additionalProperties: false,
+        properties: { name: { type: 'string' } },
+        required: ['name', 'email'],
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'additionalProperties-false')).toBe(true);
+      expect(result.issues).toEqual([
+        {
+          path: '$.required',
+          feature: 'required-without-property',
+          description: '"email" is required but has no field of its own',
+        },
+      ]);
     });
   });
 
@@ -322,42 +332,23 @@ describe('checkSchemaCompatibility', () => {
       expect(result.compatible).toBe(false);
       expect(result.issues.some((i) => i.feature === 'not')).toBe(true);
     });
+
+    it('flags if/then/else', () => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: {},
+        if: { properties: { type: { const: 'a' } } },
+        then: { required: ['a'] },
+        else: { required: ['b'] },
+      });
+      expect(result.compatible).toBe(false);
+      expect(result.issues.some((i) => i.feature === 'if')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'then')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'else')).toBe(true);
+    });
   });
 
-  describe('property-level issues', () => {
-    it('flags enum', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          status: { type: 'string', enum: ['active', 'inactive'] },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'enum')).toBe(true);
-    });
-
-    it('flags const', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          version: { type: 'string', const: '1.0' },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'const')).toBe(true);
-    });
-
-    it('allows default', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          name: { type: 'string', default: 'unknown' },
-        },
-      });
-      expect(result.compatible).toBe(true);
-      expect(result.issues).toHaveLength(0);
-    });
-
+  describe('field-level issues', () => {
     it('flags $ref', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
@@ -373,92 +364,27 @@ describe('checkSchemaCompatibility', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          value: { type: ['string', 'null'] },
+          value: { type: ['string', 'number'] },
         },
       });
       expect(result.compatible).toBe(false);
       expect(result.issues.some((i) => i.feature === 'type-union')).toBe(true);
     });
 
-    it('flags pattern', () => {
+    it('flags a field without a type', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
-        properties: {
-          zipCode: { type: 'string', pattern: '^\\d{5}$' },
-        },
+        properties: { status: { enum: ['a', 'b'] } },
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'pattern')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'missing-type')).toBe(true);
     });
 
-    it('flags minLength and maxLength', () => {
+    it('flags a field described by true or false', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
-        properties: {
-          name: { type: 'string', minLength: 1, maxLength: 100 },
-        },
+        properties: { anything: true },
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'minLength')).toBe(true);
-      expect(result.issues.some((i) => i.feature === 'maxLength')).toBe(true);
-    });
-
-    it('flags exclusiveMinimum and exclusiveMaximum', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          value: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100 },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'exclusiveMinimum')).toBe(true);
-      expect(result.issues.some((i) => i.feature === 'exclusiveMaximum')).toBe(true);
-    });
-
-    it('flags title', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          name: { type: 'string', title: 'User Name' },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'title')).toBe(true);
-    });
-
-    it('flags unsupported format values', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          hostname: { type: 'string', format: 'hostname' },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'format-hostname')).toBe(true);
-    });
-
-    it('flags format on non-string type', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          value: { type: 'integer', format: 'int32' },
-        },
-      });
-      expect(result.compatible).toBe(false);
-    });
-
-    it('flags if/then/else', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {},
-        if: { properties: { type: { const: 'a' } } },
-        then: { required: ['a'] },
-        else: { required: ['b'] },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'if')).toBe(true);
-      expect(result.issues.some((i) => i.feature === 'then')).toBe(true);
-      expect(result.issues.some((i) => i.feature === 'else')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'boolean-schema')).toBe(true);
     });
 
     it('flags patternProperties', () => {
@@ -472,6 +398,15 @@ describe('checkSchemaCompatibility', () => {
       expect(result.issues.some((i) => i.feature === 'patternProperties')).toBe(true);
     });
 
+    it('flags dependentRequired, which names other fields', () => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: { a: { type: 'string' }, b: { type: 'string' } },
+        dependentRequired: { a: ['b'] },
+      });
+      expect(result.issues.some((i) => i.feature === 'dependentRequired')).toBe(true);
+    });
+
     it('flags tuple-form items', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
@@ -483,51 +418,71 @@ describe('checkSchemaCompatibility', () => {
       expect(result.issues.some((i) => i.feature === 'tuple-items')).toBe(true);
     });
 
-    it('accepts maxItems but still flags uniqueItems', () => {
+    it('flags prefixItems', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          tags: { type: 'array', items: { type: 'string' }, maxItems: 10, uniqueItems: true },
+          pair: { type: 'array', prefixItems: [{ type: 'string' }, { type: 'number' }] },
         },
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'maxItems')).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'uniqueItems')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'prefixItems')).toBe(true);
+    });
+  });
+
+  describe('keywords kept unchanged on their field', () => {
+    it.each([
+      ['enum', { type: 'string', enum: ['active', 'inactive'] }],
+      ['const', { type: 'string', const: '1.0' }],
+      ['pattern', { type: 'string', pattern: '^\\d{5}$' }],
+      ['minLength and maxLength', { type: 'string', minLength: 1, maxLength: 100 }],
+      ['exclusive bounds', { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100 }],
+      ['multipleOf', { type: 'integer', multipleOf: 5 }],
+      ['title', { type: 'string', title: 'User Name' }],
+      ['examples', { type: 'string', examples: ['Ada'] }],
+      ['a format the panel does not offer', { type: 'string', format: 'hostname' }],
+      ['a format on a number', { type: 'integer', format: 'int32' }],
+      [
+        'uniqueItems',
+        { type: 'array', items: { type: 'string' }, maxItems: 10, uniqueItems: true },
+      ],
+      ['readOnly and writeOnly', { type: 'string', readOnly: true, writeOnly: false }],
+      ['deprecated', { type: 'string', deprecated: true }],
+      ['additionalProperties: false', { type: 'object', additionalProperties: false }],
+      ['a typed map', { type: 'object', additionalProperties: { type: 'string' } }],
+      ['minProperties', { type: 'object', minProperties: 1 }],
+      ['contains', { type: 'array', items: { type: 'string' }, contains: { const: 'x' } }],
+      ['a custom keyword', { type: 'string', 'x-label': 'Name', nullable: true }],
+      ['the keywords of list items', { type: 'array', items: { type: 'string', maxLength: 5 } }],
+    ])('keeps %s', (_name, field) => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: { field },
+      });
+      expect(result.issues).toEqual([]);
     });
 
-    it('flags readOnly and writeOnly', () => {
+    it('keeps root keywords such as title, description and additionalProperties: false', () => {
       const result = checkSchemaCompatibility({
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        $id: 'https://example.com/letter.json',
+        title: 'Letter',
+        description: 'Data for a letter',
         type: 'object',
-        properties: {
-          id: { type: 'string', readOnly: true },
-          password: { type: 'string', writeOnly: true },
-        },
+        properties: { name: { type: 'string' } },
+        additionalProperties: false,
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'readOnly')).toBe(true);
-      expect(result.issues.some((i) => i.feature === 'writeOnly')).toBe(true);
+      expect(result.issues).toEqual([]);
     });
 
-    it('flags deprecated', () => {
+    it('allows default', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          oldField: { type: 'string', deprecated: true },
+          name: { type: 'string', default: 'unknown' },
         },
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'deprecated')).toBe(true);
-    });
-
-    it('flags multipleOf', () => {
-      const result = checkSchemaCompatibility({
-        type: 'object',
-        properties: {
-          quantity: { type: 'integer', multipleOf: 5 },
-        },
-      });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'multipleOf')).toBe(true);
+      expect(result.compatible).toBe(true);
+      expect(result.issues).toHaveLength(0);
     });
   });
 
@@ -539,14 +494,13 @@ describe('checkSchemaCompatibility', () => {
           address: {
             type: 'object',
             properties: {
-              zipCode: { type: 'string', pattern: '^\\d{5}$' },
+              zipCode: { type: ['string', 'number'] },
             },
           },
         },
       });
       expect(result.compatible).toBe(false);
-      expect(result.issues[0].path).toContain('address');
-      expect(result.issues[0].path).toContain('zipCode');
+      expect(result.issues[0].path).toBe('$.properties.address.properties.zipCode.type');
     });
 
     it('detects issues in array items', () => {
@@ -558,30 +512,29 @@ describe('checkSchemaCompatibility', () => {
             items: {
               type: 'object',
               properties: {
-                status: { type: 'string', enum: ['active', 'inactive'] },
+                status: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
               },
             },
           },
         },
       });
       expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'enum')).toBe(true);
+      expect(result.issues.some((i) => i.feature === 'oneOf')).toBe(true);
       expect(result.issues[0].path).toContain('items');
     });
 
-    it('detects additionalProperties: false in nested objects', () => {
+    it('detects a required name without a field in a nested object', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
           data: {
             type: 'object',
             properties: { name: { type: 'string' } },
-            additionalProperties: false,
+            required: ['nme'],
           },
         },
       });
-      expect(result.compatible).toBe(false);
-      expect(result.issues.some((i) => i.feature === 'additionalProperties-false')).toBe(true);
+      expect(result.issues.map((i) => i.path)).toEqual(['$.properties.data.required']);
     });
   });
 
@@ -590,15 +543,16 @@ describe('checkSchemaCompatibility', () => {
       const result = checkSchemaCompatibility({
         type: 'object',
         properties: {
-          name: { type: 'string', minLength: 1 },
-          status: { type: 'string', enum: ['a', 'b'] },
-          score: { type: 'number', exclusiveMinimum: 0 },
+          name: { type: ['string', 'number'] },
+          status: { oneOf: [{ type: 'string' }, { type: 'integer' }] },
+          score: { type: 'number', not: { const: 0 } },
         },
         $defs: { Foo: { type: 'string' } },
       });
-      expect(result.compatible).toBe(false);
-      // Should find at least: minLength, enum, exclusiveMinimum, $defs
-      expect(result.issues.length).toBeGreaterThanOrEqual(4);
+      expect(result.issues.map((i) => i.feature)).toEqual(
+        expect.arrayContaining(['$defs', 'missing-type', 'not', 'oneOf', 'type-union']),
+      );
+      expect(result.issues).toHaveLength(5);
     });
   });
 });

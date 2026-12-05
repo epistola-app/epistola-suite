@@ -11,7 +11,7 @@ import type { JsonSchema } from './types.js';
 afterEach(() => document.body.replaceChildren());
 
 describe('schema normalization', () => {
-  it('preserves stored advanced schemas while keeping their examples editable', async () => {
+  it('shows a stored schema with references visually while storing it unchanged', async () => {
     const schema: JsonSchema = {
       type: 'object',
       $defs: {
@@ -50,11 +50,10 @@ describe('schema normalization', () => {
     document.body.append(editor);
     await editor.updateComplete;
 
-    expect(editor.contractState?.schemaEditMode).toBe('json-only');
-    expect(editor.contractState?.rawJsonSchema).toEqual(schema);
-    expect(editor.contractState?.schema?.properties?.contacts.items).toEqual({
-      $ref: '#/$defs/contact',
-    });
+    expect(editor.contractState?.schemaEditMode).toBe('visual');
+    expect(editor.contractState?.schema).toEqual(schema);
+    expect(editor.contractState?.isSchemaDirty).toBe(false);
+    expect(editor.textContent).toContain('References and compositions are shown inlined');
     expect(editor.textContent).not.toContain('Schema normalized for visual editing');
     expect(editor.querySelector<HTMLInputElement>('#dc-field-contacts-0-email')?.value).toBe(
       'ada@example.com',

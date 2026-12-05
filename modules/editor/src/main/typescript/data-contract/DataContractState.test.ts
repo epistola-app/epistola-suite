@@ -172,6 +172,50 @@ describe('DataContractState', () => {
   // Save schema
   // -------------------------------------------------------------------------
 
+  describe('checkBreakingChanges', () => {
+    const narrowed = [
+      { type: 'MADE_REQUIRED', path: 'name', description: '"name" is now required' },
+    ];
+
+    it("gives the check only the schema a save would store: the baseline is the host's", async () => {
+      const answer = { breakingChanges: narrowed, baseline: 'release 1.0.0' };
+      const checkCompatibility = vi.fn().mockResolvedValue(answer);
+      const state = createState(testSchema, [], { checkCompatibility });
+      const draft: JsonSchema = { ...testSchema, required: ['name'] };
+      state.setDraftSchema(draft);
+
+      expect(await state.checkBreakingChanges()).toEqual(answer);
+      expect(checkCompatibility).toHaveBeenCalledWith(draft);
+    });
+
+    it('measures the raw JSON in JSON-only mode', async () => {
+      const checkCompatibility = vi.fn().mockResolvedValue({ breakingChanges: [] });
+      const state = createState(testSchema, [], { checkCompatibility });
+      const raw = { type: 'object', oneOf: [{ required: ['a'] }, { required: ['b'] }] };
+      state.setRawJsonSchema(raw, 'json-only');
+
+      await state.checkBreakingChanges();
+      expect(checkCompatibility).toHaveBeenCalledWith(raw);
+    });
+
+    it('asks while the schema is as stored too, since a stored schema can still break', async () => {
+      const checkCompatibility = vi.fn().mockResolvedValue({ breakingChanges: narrowed });
+      const state = createState(testSchema, [], { checkCompatibility });
+
+      expect(state.canCheckCompatibility).toBe(true);
+      expect((await state.checkBreakingChanges()).breakingChanges).toEqual(narrowed);
+      expect(checkCompatibility).toHaveBeenCalledWith(testSchema);
+    });
+
+    it('answers nothing when the host offers no check', async () => {
+      const withoutCheck = createState(testSchema);
+      withoutCheck.setDraftSchema({ type: 'object', properties: {} });
+
+      expect(withoutCheck.canCheckCompatibility).toBe(false);
+      expect(await withoutCheck.checkBreakingChanges()).toEqual({ breakingChanges: [] });
+    });
+  });
+
   describe('saveSchema', () => {
     it('calls onSaveSchema callback and commits on success', async () => {
       const onSaveSchema = vi.fn().mockResolvedValue({ success: true });

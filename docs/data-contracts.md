@@ -42,12 +42,21 @@ The visual editor supports object contracts composed from:
 - `string`, `number`, `integer`, `boolean`, `object`, and homogeneous `array` fields;
 - nested object and array fields;
 - required and optional properties;
-- property descriptions;
-- `date`, `date-time`, `email`, and `uri` string formats;
+- property descriptions and titles;
+- **Can be null** on text, number, integer, yes/no, date and date-time fields, written as a type
+  list such as `["string", "null"]` (with `null` among the allowed values when there are any);
+- `date`, `date-time`, `email`, `uri` and `uuid` string formats;
+- for text fields: allowed values (`enum`, one per line), a `pattern`, and `minLength` and
+  `maxLength`;
 - `minimum` and `maximum` for numeric fields;
-- `minItems` and `maxItems` for arrays;
+- `minItems`, `maxItems` and **Items must be unique** (`uniqueItems`) for arrays;
+- **Reject fields the contract does not name** (`additionalProperties: false`) for objects;
 - a `default` value for scalar fields, validated against the field's own type, format, and range;
+  with allowed values it is chosen from them;
 - Epistola's registered inline and block rich-text `$ref` types.
+
+A `pattern` is checked by the server (the regular expressions of Java and of the browser differ), so
+the example form shows it as a hint and leaves the check to the save.
 
 Select a field to add another field in context. Container fields offer a primary child action and
 a secondary sibling action; scalar fields offer a sibling action. Each action shows the complete
@@ -56,16 +65,28 @@ selected immediately with its generated name ready to replace, so nested fields 
 without first navigating back to their parent object. Press Enter to confirm a name or Escape to
 restore it. Delete, undo, and redo keep the closest remaining field selected.
 
-The visual editor currently cannot represent every valid JSON Schema keyword. Among other things,
-multi-value type unions, multi-branch compositions, tuple arrays, arrays directly containing
-arrays, `additionalProperties: false`, arbitrary references, `enum`, `const`,
-string patterns and lengths, conditional schemas, and custom keywords require JSON-only schema
-mode. A `default` on an array or object field survives import/export unchanged but is only
-editable through JSON — the visual "Default value" control is scalar-only.
+Keywords the visual editor does not edit itself — `const`, `exclusiveMinimum`, `multipleOf`,
+`additionalProperties` with a schema, a format the panel does not offer, custom `x-` keywords and
+others — are kept on their field. So is an edited keyword whose value the panel cannot show: an
+`enum` on a number field or with blank, repeated or multi-line values, `uniqueItems: false`, a
+non-text `title`. The field panel lists them read-only under **Other schema keywords**, and every
+save writes them back unchanged.
+Changing a field's type removes the kept keywords that depend on the type and keeps the ones that
+mean the same on any type (`title`, `$comment`, `deprecated`, `readOnly`, `writeOnly` and `x-`
+keywords). The root keeps its own keywords the same way, `$schema` among them, so editing never
+changes a schema's dialect. A `default` on an array or object field is kept but only editable
+through JSON — the visual "Default value" control is scalar-only.
+
+Only a schema the field tree cannot show requires JSON-only schema mode: type unions other than
+a scalar type with `null`, multi-branch compositions, conditionals and `not`, keywords that name other fields
+(`dependentRequired`, `patternProperties`, `propertyNames`), tuple arrays, arrays directly
+containing arrays, unresolved or external references, fields without a type, and a `required` name
+that has no field. Renaming, adding or deleting a field next to these could silently change what
+they mean.
 
 JSON-only does not mean that the contract is invalid. It means the schema is shown read-only
-because a round trip through the visual editor would be lossy. Its examples remain editable.
-Replace or change such a schema through a schema import, catalog resource, or the REST API.
+because editing it as fields could change its meaning. Its examples remain editable. Replace or
+change such a schema through a schema import, catalog resource, or the REST API.
 
 Regular expressions in `pattern`, `patternProperties` and `format: regex` are evaluated with a work
 budget shared by every value in one validation (about ten million character reads). A pattern that
@@ -73,10 +94,10 @@ backtracks catastrophically, such as `^(a|aa){0,10000}$`, therefore fails the va
 expensive" instead of keeping the server busy. Ordinary patterns, even over long text, stay far below
 the budget.
 
-### Import normalization
+### Normalization
 
-When a schema is imported through the UI, Epistola first tries to convert it losslessly to the
-visual subset. It can:
+When a schema is imported through the UI, or opened after it arrived through a catalog or the REST
+API, Epistola first tries to convert it losslessly to the visual subset. It can:
 
 - inline resolvable local `$ref` values from `$defs` or `definitions`;
 - flatten compatible `allOf` object compositions;
@@ -84,32 +105,42 @@ visual subset. It can:
 - collapse a type array containing exactly one type.
 
 If fields or constraints conflict, a reference is unresolved or recursive, a union has multiple
-meaningful branches, or another conversion would discard meaning, Epistola preserves the original
-schema and switches to JSON-only mode. Schemas received through catalogs or the REST API are not
-rewritten automatically.
+meaningful branches, a member restricts the fields it does not name (`additionalProperties`) while
+another adds fields, or another conversion would discard meaning, Epistola preserves the original
+schema and switches to JSON-only mode.
+
+An opened schema is not rewritten by opening it: it stays stored as it is until the author saves a
+change, which stores the normalized form. A banner says so when normalization applied.
 
 ## Support across the editors
 
 "Supported by JSON Schema validation" and "editable in the visual schema editor" are different
 capabilities:
 
-| Schema shape                                                                              | Backend validation                    | Visual schema editor     | Examples and Autofill        | Expression field discovery  |
-| ----------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------ | ---------------------------- | --------------------------- |
-| Properties and nested objects                                                             | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Homogeneous arrays, including object arrays                                               | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Arrays directly containing arrays                                                         | Yes                                   | JSON-only                | Yes                          | Yes, in Code mode           |
-| Local `$ref`, `$defs`, and `definitions`                                                  | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
-| Compatible `allOf` object compositions                                                    | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
-| Multi-branch `oneOf` and `anyOf`                                                          | Yes                                   | JSON-only                | Value-aware branch selection | Fields from all branches    |
-| Nullable type unions                                                                      | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
-| `enum` and `const`                                                                        | Yes                                   | JSON-only                | Used by Autofill             | Scalar field is exposed     |
-| `default` on a scalar field                                                               | Yes                                   | Yes                      | Used by Autofill             | Scalar field is exposed     |
-| `default` on an array or object field                                                     | Yes                                   | JSON-only                | Used by Autofill             | Yes                         |
-| Recursive local references                                                                | When valid in the declared dialect    | JSON-only                | Recursion is bounded         | Exposed as a safe leaf      |
-| Unresolved local references                                                               | Must resolve for data validation      | JSON-only                | Not expanded                 | Exposed as a safe leaf      |
-| Registered Epistola rich-text references                                                  | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Arbitrary external references                                                             | Not an Epistola-supported integration | JSON-only                | Not expanded                 | Exposed as a leaf only      |
-| Conditionals, `not`, tuple validation, `patternProperties`, and similar advanced keywords | Dialect-dependent                     | JSON-only                | Not fully interpreted        | Not fully interpreted       |
+| Schema shape                                                                    | Backend validation                    | Visual schema editor     | Examples and Autofill        | Expression field discovery  |
+| ------------------------------------------------------------------------------- | ------------------------------------- | ------------------------ | ---------------------------- | --------------------------- |
+| Properties and nested objects                                                   | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Homogeneous arrays, including object arrays                                     | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Arrays directly containing arrays                                               | Yes                                   | JSON-only                | Yes                          | Yes, in Code mode           |
+| Local `$ref`, `$defs`, and `definitions`                                        | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
+| Compatible `allOf` object compositions                                          | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
+| Multi-branch `oneOf` and `anyOf`                                                | Yes                                   | JSON-only                | Value-aware branch selection | Fields from all branches    |
+| A scalar type with `null` (`["string", "null"]`)                                | Yes                                   | Yes (**Can be null**)    | Yes, with a null toggle      | Non-null fields are exposed |
+| Other type unions                                                               | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
+| `enum` on a text field                                                          | Yes                                   | Yes                      | A choice; used by Autofill   | Scalar field is exposed     |
+| Other `enum`s, and `const`                                                      | Yes                                   | Kept, not edited         | A choice; used by Autofill   | Scalar field is exposed     |
+| `title`, string lengths and patterns                                            | Yes                                   | Yes                      | Checked (patterns on save)   | Yes                         |
+| `uniqueItems`                                                                   | Yes                                   | Yes                      | Checked; used by Autofill    | Yes                         |
+| Other constraints and custom keywords                                           | Yes                                   | Kept, not edited         | Partly checked and used      | Yes                         |
+| `additionalProperties: false`                                                   | Yes                                   | Yes                      | Unknown fields reported      | Declared fields only        |
+| `additionalProperties` with a schema                                            | Yes                                   | Kept, not edited         | Yes                          | Declared fields only        |
+| `default` on a scalar field                                                     | Yes                                   | Yes                      | Used by Autofill             | Scalar field is exposed     |
+| `default` on an array or object field                                           | Yes                                   | Kept, not edited         | Used by Autofill             | Yes                         |
+| Recursive local references                                                      | When valid in the declared dialect    | JSON-only                | Recursion is bounded         | Exposed as a safe leaf      |
+| Unresolved local references                                                     | Must resolve for data validation      | JSON-only                | Not expanded                 | Exposed as a safe leaf      |
+| Registered Epistola rich-text references                                        | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Arbitrary external references                                                   | Not an Epistola-supported integration | JSON-only                | Not expanded                 | Exposed as a leaf only      |
+| Conditionals, `not`, tuple validation, `patternProperties`, `dependentRequired` | Dialect-dependent                     | JSON-only                | Not fully interpreted        | Not fully interpreted       |
 
 For a JSON-only schema, backend validation still follows its declared dialect. The table describes
 what Epistola's browser tooling understands for rendering forms, generating examples, and offering
@@ -125,6 +156,12 @@ The example form supports the same nested projection used for field discovery: l
 compositions, nullable unions, union branches selected from the current value, objects, object
 arrays, and directly nested arrays. For constructs it cannot interpret, use a valid example
 supplied through an import or API and rely on backend validation.
+
+The form follows the contract's rules as you type: allowed values and a fixed value are a choice,
+a field that may be null has a null toggle, lengths, exclusive bounds, `multipleOf`, unique items,
+`minProperties`/`maxProperties` and fields an object rejects are reported on the field, and an
+explicit `null` is refused where the field does not allow it (leave the field out instead), as the
+server does. A field's title and description show on its label.
 
 Array add actions show where the new item will be inserted. Nested numeric path segments are
 written as item numbers, for example `groups › item 1 › members`, so similarly named arrays remain
@@ -144,7 +181,8 @@ preserving meaningful values already entered. It uses, in order where applicable
 - a numbered `Example <field name> <n>` fallback when no meaning can be inferred.
 
 Autofill recursively completes nested objects and arrays. Unconstrained arrays normally receive
-two or three distinct items, while `minItems` and `maxItems` are respected. Generated values are
+two or three distinct items, while `minItems` and `maxItems` are respected; a list whose items must
+be unique gets distinct items, and stops growing when no further distinct value fits its rules. Generated values are
 deterministic, so the same example remains stable between runs. Autofill is one undoable example
 operation; it is intended only for test data.
 
@@ -190,6 +228,29 @@ again rather than saving an empty value.
 For compatibility, a field callers may omit — optional, or required with a default — is safe to
 depend on. Adding a required field with a default, or making a field with a default required, is
 not a breaking change. Removing the default from a required field is.
+
+## Breaking changes
+
+The editor says which changes reject data that callers of the last release send. Only releases
+have callers, so the contract is measured against the one in the draft's base release, the release
+its number is measured against, not against what the draft saved before: a field added since the
+release and changed again breaks nobody. A banner shows the changes when the editor opens and once
+edits pause, and stays after a save, because the saved contract still breaks what the release
+accepts until the change is undone or released. Saving asks to confirm only the changes it adds; a
+break saved before was confirmed then. A draft without a base release, and a template that is not
+in it, have nothing to break.
+
+The editor keeps no rules and no baseline of its own. Its host gives it an asynchronous check,
+`checkCompatibility(next)`, which answers with the changes, whether the stored schema already makes
+each one (`alreadySaved`), and a label for what was measured against (`baseline`, such as
+"release 2.3.0"). It may ask a server or decide in the page. The suite asks its server
+(`CheckDataContractChange`, `POST …/contract/compatibility`), which measures by the same rule a
+catalog release's number follows (`SchemaCompatibilityChecker`, see
+[schema versioning](schema-versioning.md#breaking-change-rules-schema-level)), so the warning and the
+release agree. Measuring against a base release is not tied to templates (`SchemaChangeCheck`), so a
+shared data type can use the same check. A change the check cannot be certain of, such as a changed
+pattern, is shown as "counted to be safe". A renamed field shows as the old name removed, which is
+what it is to a caller.
 
 ## Validation
 

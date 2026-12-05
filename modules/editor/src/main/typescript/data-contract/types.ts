@@ -76,22 +76,53 @@ interface BaseField {
   name: string;
   required: boolean;
   description?: string;
-  /** Default value (JSON Schema `default`) — only for scalar field types (see `SchemaSection`). */
+  /**
+   * Default value (JSON Schema `default`). The detail panel edits it for scalar
+   * field types only; on other types it is kept as it is.
+   */
   default?: JsonValue;
+  /** Short label (JSON Schema `title`). */
+  title?: string;
+  /**
+   * The keywords of this field's schema that the visual editor shows but does not
+   * edit, such as `const` or a custom `x-` keyword, and edited keywords whose
+   * value the panel cannot show. They are written back unchanged, so an edit
+   * elsewhere never loses them.
+   */
+  extraKeywords?: JsonObject;
 }
 
-/** Supported string formats */
-export type StringFormat = 'date' | 'date-time' | 'email' | 'uri';
+/** String formats the detail panel offers by name */
+export type StringFormat = 'date' | 'date-time' | 'email' | 'uri' | 'uuid';
 
 /** A primitive field (string, number, integer, boolean) */
 export interface PrimitiveField extends BaseField {
   type: PrimitiveFieldType;
-  /** Format constraint (e.g. "email") — only for string/date types */
-  format?: StringFormat;
+  /**
+   * Format constraint (e.g. "email") — only for string types. Any format a
+   * schema declares is kept, including ones the detail panel does not offer.
+   */
+  format?: string;
   /** Minimum value — only for number/integer types */
   minimum?: number;
   /** Maximum value — only for number/integer types */
   maximum?: number;
+  /**
+   * The value may be null as well (`type: [type, "null"]`) — only for the scalar
+   * types string, number, integer, boolean, date and datetime.
+   */
+  nullable?: boolean;
+  /**
+   * The values the field may take (`enum`) — only for string types. Null is not
+   * listed here: it is written into `enum` when the field is nullable.
+   */
+  enum?: string[];
+  /** Regular expression a value must match — only for string types */
+  pattern?: string;
+  /** Minimum length in characters — only for string types */
+  minLength?: number;
+  /** Maximum length in characters — only for string types */
+  maxLength?: number;
 }
 
 /** An array field with a required item type */
@@ -103,12 +134,23 @@ export interface ArrayField extends BaseField {
   minItems?: number;
   /** Maximum number of items in the array */
   maxItems?: number;
+  /** No two items may be the same (`uniqueItems: true`). */
+  uniqueItems?: boolean;
+  /** The keywords of the `items` schema the visual editor does not edit, kept unchanged. */
+  itemExtraKeywords?: JsonObject;
+  /**
+   * The schema declares no `items`, so a list item may be anything. Kept until
+   * an item type is chosen; `arrayItemType` is only a placeholder meanwhile.
+   */
+  itemsUnspecified?: boolean;
 }
 
 /** An object field with optional nested fields */
 export interface ObjectField extends BaseField {
   type: 'object';
   nestedFields?: SchemaField[];
+  /** Fields the contract does not name are not allowed (`additionalProperties: false`). */
+  rejectUnknownFields?: boolean;
 }
 
 /** A field in the visual schema editor (discriminated union on `type`) */
@@ -126,12 +168,20 @@ export interface SchemaFieldUpdate {
   description?: string;
   arrayItemType?: SchemaFieldType;
   nestedFields?: SchemaField[];
-  format?: StringFormat | undefined;
+  format?: string | undefined;
   minimum?: number | undefined;
   maximum?: number | undefined;
   minItems?: number | undefined;
   maxItems?: number | undefined;
   default?: JsonValue | undefined;
+  title?: string | undefined;
+  nullable?: boolean | undefined;
+  enum?: string[] | undefined;
+  pattern?: string | undefined;
+  minLength?: number | undefined;
+  maxLength?: number | undefined;
+  uniqueItems?: boolean | undefined;
+  rejectUnknownFields?: boolean | undefined;
 }
 
 // =============================================================================
@@ -141,6 +191,13 @@ export interface SchemaFieldUpdate {
 /** Visual schema representation for the editor */
 export interface VisualSchema {
   fields: SchemaField[];
+  /**
+   * The root keywords other than `type`, `properties` and `required` — `$schema`
+   * and `additionalProperties` among them — of a schema that was read in, kept
+   * unchanged. Absent for a schema created in the editor, which is written with
+   * Draft 7 and `additionalProperties: true`.
+   */
+  rootKeywords?: JsonObject;
 }
 
 // =============================================================================
@@ -164,6 +221,11 @@ export interface JsonSchemaProperty {
   maxItems?: number;
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
+  uniqueItems?: boolean;
+  minProperties?: number;
+  maxProperties?: number;
+  additionalProperties?: boolean | JsonSchemaProperty;
   multipleOf?: number;
   exclusiveMinimum?: number;
   exclusiveMaximum?: number;
@@ -182,7 +244,7 @@ export interface JsonSchema {
   type: 'object';
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
-  additionalProperties?: boolean;
+  additionalProperties?: boolean | JsonSchemaProperty;
   $defs?: Record<string, JsonSchemaProperty>;
   definitions?: Record<string, JsonSchemaProperty>;
   allOf?: JsonSchemaProperty[];
@@ -233,7 +295,49 @@ export interface SaveExamplesResult {
   error?: string;
 }
 
+/** A change that data callers send now would no longer satisfy. */
+export interface BreakingChange {
+  /** The kind of change: FIELD_REMOVED, TYPE_CHANGED, REQUIRED_ADDED, MADE_REQUIRED or CONSTRAINT_NARROWED. */
+  type: string;
+  /** Where in the data, such as `address.city` or `lines[]`; empty for the data as a whole. */
+  path: string;
+  description: string;
+  /**
+   * False when the change may refuse no data at all, such as a changed pattern: it counts as
+   * breaking to be safe. Absent means certain.
+   */
+  certain?: boolean;
+  /**
+   * True when the schema stored now already makes this change, so saving does not add it: the
+   * editor asks to confirm a save only for changes it adds. Absent means the save adds it.
+   */
+  alreadySaved?: boolean;
+}
+
+/** What a schema, saved, would break, measured against the host's baseline. */
+export interface CompatibilityResult {
+  /** Empty when the schema accepts all the data the baseline does. */
+  breakingChanges: BreakingChange[];
+  /**
+   * What the schema was measured against, to show: such as "release 2.3.0". Absent when the host
+   * names none.
+   */
+  baseline?: string;
+}
+
+/**
+ * Measures the schema a save would store: what data the host's baseline accepts it would refuse.
+ * The editor keeps no rules and no baseline of its own, so the host decides both: a server that
+ * compares with the last release, or a check in the page. Null stands for no schema.
+ */
+export type CompatibilityCheck = (next: JsonSchema | null) => Promise<CompatibilityResult>;
+
 export interface SaveCallbacks {
+  /**
+   * Measures the schema as it is now, when the editor opens and as it is edited. Without it the
+   * editor warns about nothing; a rejected promise counts as nothing to warn about too.
+   */
+  checkCompatibility?: CompatibilityCheck;
   onSaveSchema?: (
     schema: JsonSchema | null,
     forceUpdate?: boolean,

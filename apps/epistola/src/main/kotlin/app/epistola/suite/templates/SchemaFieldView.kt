@@ -5,6 +5,7 @@
 package app.epistola.suite.templates
 
 import app.epistola.suite.htmx.UiText
+import app.epistola.suite.templates.contracts.schemaType
 import app.epistola.suite.templates.validation.RefTypeRegistry
 import tools.jackson.databind.node.ObjectNode
 
@@ -40,9 +41,9 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
             depth = depth,
         )
         val items = prop.get("items") as? ObjectNode
-        val children = when (prop.get("type")?.asString()) {
+        val children = when (prop.schemaType()) {
             "object" -> collectFields(prop, path, depth + 1)
-            "array" -> if (items?.get("type")?.asString() == "object") collectFields(items, "$path[]", depth + 1) else emptyList()
+            "array" -> if (items?.schemaType() == "object") collectFields(items, "$path[]", depth + 1) else emptyList()
             else -> emptyList()
         }
         listOf(field) + children
@@ -52,7 +53,7 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
 /** The contract editor's name for [prop]'s type (field-types.ts), with a list's item type in it. */
 private fun fieldType(prop: ObjectNode): UiText {
     val format = prop.get("format")?.asString()
-    return when (val type = prop.get("type")?.asString()) {
+    return when (val type = prop.schemaType()) {
         "string" -> when (format) {
             "date" -> UiText("ep.app.templates.field-type.date")
             "date-time" -> UiText("ep.app.templates.field-type.date-time")

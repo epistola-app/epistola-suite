@@ -32,6 +32,7 @@ import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
 import org.assertj.core.api.Assertions.assertThat
@@ -1505,6 +1506,49 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
                 assertThat(contract.dataModel?.get("properties")?.has("name")).isTrue()
                 // Stored by its key, derived from its name (ADR 0033): its id from now on.
                 assertThat(contract.dataExamples.map { it.id }).containsExactly("example")
+            }
+        }
+
+        @Test
+        fun `POST contract compatibility measures the next schema against the base release`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+            val tags = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}"""
+            val unique = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}"""
+
+            given {
+                testTenant = tenant("Contract Check Tenant")
+                template = template(testTenant, "Contract Check Template")
+                insertDraftContract(tenantKey = testTenant.id.value, templateKey = template.id.value, dataModel = tags)
+                withMediator { mediator.releaseNext(CatalogId.default(TenantId(testTenant.id))) }
+                // The draft already makes the tags unique since release 1.0.0.
+                insertDraftContract(tenantKey = testTenant.id.value, templateKey = template.id.value, dataModel = unique)
+            }
+
+            whenever {
+                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract/compatibility"
+                val patterned = """{"next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}, "uniqueItems": true}}}}"""
+                val wider = """{"next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}}"""
+                listOf(patterned, wider).map { restTemplate.postForEntity(url, HttpEntity(it, headers), String::class.java) }
+            }
+
+            then {
+                val (breaking, wider) = result<List<org.springframework.http.ResponseEntity<String>>>()
+                assertThat(breaking.statusCode).isEqualTo(HttpStatus.OK)
+                val body = objectMapper.readTree(breaking.body)
+                assertThat(body["base"].asString()).isEqualTo("1.0.0")
+                val changes = body["breakingChanges"].associateBy { it["description"].asString() }
+                assertThat(changes.keys).containsExactlyInAnyOrder("\"tags\" must now hold unique items", "each item of \"tags\" must now match ^[a-z]+$")
+                val saved = changes.getValue("\"tags\" must now hold unique items")
+                assertThat(saved["type"].asString()).isEqualTo("CONSTRAINT_NARROWED")
+                assertThat(saved["path"].asString()).isEqualTo("tags")
+                assertThat(saved["certain"].asBoolean()).isTrue()
+                assertThat(saved["alreadySaved"].asBoolean()).isTrue()
+                val added = changes.getValue("each item of \"tags\" must now match ^[a-z]+$")
+                assertThat(added["certain"].asBoolean()).isFalse()
+                assertThat(added["alreadySaved"].asBoolean()).isFalse()
+                assertThat(wider.body).isEqualTo("""{"base":"1.0.0","breakingChanges":[]}""")
             }
         }
 
