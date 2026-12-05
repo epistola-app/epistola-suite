@@ -307,28 +307,35 @@ export interface BreakingChange {
    * breaking to be safe. Absent means certain.
    */
   certain?: boolean;
+  /**
+   * True when the schema stored now already makes this change, so saving does not add it: the
+   * editor asks to confirm a save only for changes it adds. Absent means the save adds it.
+   */
+  alreadySaved?: boolean;
 }
 
-/** What changing a contract from one schema to another would break. */
+/** What a schema, saved, would break, measured against the host's baseline. */
 export interface CompatibilityResult {
-  /** Empty when the new schema accepts all the data the previous one did. */
+  /** Empty when the schema accepts all the data the baseline does. */
   breakingChanges: BreakingChange[];
+  /**
+   * What the schema was measured against, to show: such as "release 2.3.0". Absent when the host
+   * names none.
+   */
+  baseline?: string;
 }
 
 /**
- * Measures a change of schema: what data valid under [previous] the [next] schema would refuse.
- * The editor keeps no rules of its own, so the host decides how this is answered: by a server, or
- * by a check in the page. Null stands for no schema.
+ * Measures the schema a save would store: what data the host's baseline accepts it would refuse.
+ * The editor keeps no rules and no baseline of its own, so the host decides both: a server that
+ * compares with the last release, or a check in the page. Null stands for no schema.
  */
-export type CompatibilityCheck = (
-  previous: JsonSchema | null,
-  next: JsonSchema | null,
-) => Promise<CompatibilityResult>;
+export type CompatibilityCheck = (next: JsonSchema | null) => Promise<CompatibilityResult>;
 
 export interface SaveCallbacks {
   /**
-   * Measures the schema a save would store against the one stored now. Without it the editor
-   * warns about nothing; a rejected promise counts as nothing to warn about too.
+   * Measures the schema as it is now, when the editor opens and as it is edited. Without it the
+   * editor warns about nothing; a rejected promise counts as nothing to warn about too.
    */
   checkCompatibility?: CompatibilityCheck;
   onSaveSchema?: (

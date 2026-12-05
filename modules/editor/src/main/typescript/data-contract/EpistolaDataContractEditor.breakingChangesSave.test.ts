@@ -53,10 +53,15 @@ describe('breaking changes after a confirmed save', () => {
   it('does not ask again on the next save once the breaking change is committed', async () => {
     const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
     const onSaveDataExamples = vi.fn().mockResolvedValue({ success: true });
-    // The host answers that removing a field breaks the contract.
-    const checkCompatibility = vi.fn().mockResolvedValue({
-      breakingChanges: [{ type: 'FIELD_REMOVED', path: 'note', description: '"note" removed' }],
-    });
+    const removed = { type: 'FIELD_REMOVED', path: 'note', description: '"note" removed' };
+    // The host answers that the stored schema breaks nothing, then that removing the field breaks
+    // the contract, and once it is saved, that the stored schema already makes that change.
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValueOnce({ breakingChanges: [] })
+      .mockResolvedValueOnce({ breakingChanges: [removed] })
+      .mockResolvedValueOnce({ breakingChanges: [removed] })
+      .mockResolvedValue({ breakingChanges: [{ ...removed, alreadySaved: true }] });
     const { editor, saveControls } = await mountEditor({
       onSaveSchema,
       onSaveDataExamples,
@@ -76,7 +81,10 @@ describe('breaking changes after a confirmed save', () => {
     editor.querySelector<HTMLButtonElement>('.dc-dialog-actions .ep-btn-primary')!.click();
     await settle(editor);
     expect(onSaveSchema).toHaveBeenCalledOnce();
-    expect(editor.querySelector('.dc-breaking-changes-banner')).toBeNull();
+    // The saved schema still breaks what the baseline accepts: the banner keeps saying so.
+    expect(editor.querySelector('.dc-breaking-changes-banner')?.textContent).toContain(
+      '"note" removed',
+    );
 
     // An examples-only save right after must go straight through.
     editor.querySelector<HTMLButtonElement>('.dc-example-chip-add')!.click();
@@ -86,7 +94,8 @@ describe('breaking changes after a confirmed save', () => {
 
     expect(editor.querySelector('dialog.dc-dialog')).toBeNull();
     expect(onSaveDataExamples).toHaveBeenCalledOnce();
-    // Once on the pause after the edit, once on the first save; the examples-only save asks nothing.
-    expect(checkCompatibility).toHaveBeenCalledTimes(2);
+    // On opening, on the pause after the edit, on the first save and after it; the examples-only
+    // save asks nothing.
+    expect(checkCompatibility).toHaveBeenCalledTimes(4);
   });
 });

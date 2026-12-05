@@ -25,6 +25,7 @@ import { nanoid } from 'nanoid';
 import { DataContractState } from './DataContractState.js';
 import type {
   BreakingChange,
+  CompatibilityResult,
   DataExample,
   JsonObject,
   JsonSchema,
@@ -173,6 +174,8 @@ export class EpistolaDataContractEditor extends LitElement {
   // Breaking changes (live banner + confirmation dialog)
   /** What saving the schema would break, as the server last answered for it. */
   @state() private _breakingChanges: BreakingChange[] = [];
+  /** What the host measured [_breakingChanges] against, to show; absent when it names nothing. */
+  @state() private _breakingChangesBaseline: string | undefined;
   @state() private _showBreakingChangesDialog = false;
   private _breakingChangesAcknowledged = false;
   /** The pending check after a schema edit, run once edits pause. */
@@ -227,6 +230,8 @@ export class EpistolaDataContractEditor extends LitElement {
     this._commandHistory.clear();
     this._exampleEffects.clear();
     this._clearBreakingChanges();
+    // What the stored schema already breaks of the host's baseline shows from the start.
+    if (this.contractState.canCheckCompatibility) void this._checkBreakingChanges();
 
     // Pre-select first field if available
     if (this._visualSchema.fields.length > 0) {
@@ -406,7 +411,11 @@ export class EpistolaDataContractEditor extends LitElement {
                 <div class="dc-breaking-changes-banner">
                   <div class="dc-breaking-changes-banner-title">
                     ${this._breakingChanges.length} breaking
-                    change${this._breakingChanges.length === 1 ? '' : 's'}
+                    change${this._breakingChanges.length === 1 ? '' : 's'}${
+                      this._breakingChangesBaseline
+                        ? ` compared with ${this._breakingChangesBaseline}`
+                        : ''
+                    }
                   </div>
                   ${this._breakingChanges.map(
                     (c) => html`
@@ -436,20 +445,27 @@ export class EpistolaDataContractEditor extends LitElement {
                 <div class="dc-dialog-content">
                   <h3 class="dc-dialog-title">Breaking Changes</h3>
                   <p class="dc-dialog-description">
-                    The following changes may affect external systems consuming this data contract.
-                    Are you sure you want to save?
+                    Saving adds changes that reject data
+                    ${
+                      this._breakingChangesBaseline
+                        ? `${this._breakingChangesBaseline} accepts`
+                        : 'accepted before'
+                    },
+                    which may affect the systems that send it. Are you sure you want to save?
                   </p>
                   <ul class="dc-breaking-changes-list">
-                    ${this._breakingChanges.map(
-                      (c) => html`
-                        <li class="dc-breaking-change dc-breaking-change-${c.type.toLowerCase()}">
-                          <span class="dc-breaking-change-badge"
-                            >${c.type.toLowerCase().replaceAll('_', ' ')}</span
-                          >
-                          ${c.description}${renderUncertain(c)}
-                        </li>
-                      `,
-                    )}
+                    ${this._breakingChanges
+                      .filter((c) => !c.alreadySaved)
+                      .map(
+                        (c) => html`
+                          <li class="dc-breaking-change dc-breaking-change-${c.type.toLowerCase()}">
+                            <span class="dc-breaking-change-badge"
+                              >${c.type.toLowerCase().replaceAll('_', ' ')}</span
+                            >
+                            ${c.description}${renderUncertain(c)}
+                          </li>
+                        `,
+                      )}
                   </ul>
                   <div class="dc-dialog-actions">
                     <button
@@ -722,24 +738,28 @@ export class EpistolaDataContractEditor extends LitElement {
       this._breakingChangesTimer = null;
     }
     const run = ++this._breakingChangesRun;
-    let changes: BreakingChange[];
+    let result: CompatibilityResult;
     try {
-      changes = (await this.contractState?.checkBreakingChanges()) ?? [];
+      result = (await this.contractState?.checkBreakingChanges()) ?? { breakingChanges: [] };
     } catch {
       // Saving a draft reaches no caller, and the release measures the change again: a check
       // that fails warns about nothing rather than blocking the save.
-      changes = [];
+      result = { breakingChanges: [] };
     }
-    if (run === this._breakingChangesRun) this._breakingChanges = changes;
-    return changes;
+    if (run === this._breakingChangesRun) {
+      this._breakingChanges = result.breakingChanges;
+      this._breakingChangesBaseline = result.baseline;
+    }
+    return result.breakingChanges;
   }
 
-  /** Nothing is left to break: the stored contract is the one being edited. */
+  /** Forgets the last answer, and any check still to come or under way. */
   private _clearBreakingChanges(): void {
     if (this._breakingChangesTimer) clearTimeout(this._breakingChangesTimer);
     this._breakingChangesTimer = null;
     this._breakingChangesRun++;
     this._breakingChanges = [];
+    this._breakingChangesBaseline = undefined;
   }
 
   /**
@@ -931,7 +951,8 @@ export class EpistolaDataContractEditor extends LitElement {
       } finally {
         this._saving = false;
       }
-      if (changes.length > 0) {
+      // Only what this save adds asks to confirm: a break saved before was confirmed then.
+      if (changes.some((change) => !change.alreadySaved)) {
         this._showBreakingChangesDialog = true;
         return;
       }
@@ -1007,9 +1028,8 @@ export class EpistolaDataContractEditor extends LitElement {
         }
         this._commandHistory.clear();
         this._exampleEffects.clear();
-        // The stored contract is now this one, so nothing is left to warn about until the
-        // next schema edit (an examples-only save right after goes straight through).
-        this._clearBreakingChanges();
+        // What the saved schema breaks of the baseline stays, now marked as saved: ask again.
+        if (schemaDirty && state.canCheckCompatibility) void this._checkBreakingChanges();
         this._revalidate();
         if (schemaResult.warnings) {
           this._schemaWarnings = Object.values(schemaResult.warnings).flat();

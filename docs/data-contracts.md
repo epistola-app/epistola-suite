@@ -231,16 +231,26 @@ not a breaking change. Removing the default from a required field is.
 
 ## Breaking changes
 
-While a schema is edited, the editor says which changes would reject data callers send now: a
-banner shows them once edits pause, and saving asks to confirm them. The editor keeps no rules of
-its own: its host gives it an asynchronous check, `checkCompatibility(previous, next)`, of the
-stored schema against the one a save would store, which may ask a server or decide in the page. The
-suite asks its server, which measures by the same rule a catalog release's number follows
-(`SchemaCompatibilityChecker`, see [schema versioning](schema-versioning.md#breaking-change-rules-schema-level)),
-so the warning and the release agree. A change the check cannot be certain of, such as a changed
+The editor says which changes reject data that callers of the last release send. Only releases
+have callers, so the contract is measured against the one in the draft's base release, the release
+its number is measured against, not against what the draft saved before: a field added since the
+release and changed again breaks nobody. A banner shows the changes when the editor opens and once
+edits pause, and stays after a save, because the saved contract still breaks what the release
+accepts until the change is undone or released. Saving asks to confirm only the changes it adds; a
+break saved before was confirmed then. A draft without a base release, and a template that is not
+in it, have nothing to break.
+
+The editor keeps no rules and no baseline of its own. Its host gives it an asynchronous check,
+`checkCompatibility(next)`, which answers with the changes, whether the stored schema already makes
+each one (`alreadySaved`), and a label for what was measured against (`baseline`, such as
+"release 2.3.0"). It may ask a server or decide in the page. The suite asks its server
+(`CheckDataContractChange`, `POST …/contract/compatibility`), which measures by the same rule a
+catalog release's number follows (`SchemaCompatibilityChecker`, see
+[schema versioning](schema-versioning.md#breaking-change-rules-schema-level)), so the warning and the
+release agree. Measuring against a base release is not tied to templates (`SchemaChangeCheck`), so a
+shared data type can use the same check. A change the check cannot be certain of, such as a changed
 pattern, is shown as "counted to be safe". A renamed field shows as the old name removed, which is
-what it is to a caller. Saving a draft reaches no caller; the release is where the change takes
-effect.
+what it is to a caller.
 
 ## Validation
 

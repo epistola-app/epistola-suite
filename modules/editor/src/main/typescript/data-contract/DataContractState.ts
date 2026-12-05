@@ -12,7 +12,7 @@
  */
 
 import type {
-  BreakingChange,
+  CompatibilityResult,
   DataExample,
   JsonObject,
   JsonSchema,
@@ -35,8 +35,6 @@ export class DataContractState extends EventTarget {
   private _committedRawJsonSchema: object | null = null;
 
   private _callbacks: SaveCallbacks;
-  /** The schema as the host stores it: as given at the start, then as each save sent it. */
-  private _storedSchema: JsonSchema | null;
 
   constructor(
     initialSchema: JsonSchema | null,
@@ -49,7 +47,6 @@ export class DataContractState extends EventTarget {
     this._committedExamples = structuredClone(initialExamples);
     this._draftExamples = structuredClone(initialExamples);
     this._callbacks = callbacks;
-    this._storedSchema = structuredClone(initialSchema);
   }
 
   // ---------------------------------------------------------------------------
@@ -156,19 +153,19 @@ export class DataContractState extends EventTarget {
       : this._draftSchema;
   }
 
-  /** The schema as stored now: the one a save is measured against. */
-  get storedSchema(): JsonSchema | null {
-    return this._storedSchema;
+  /** Whether the host measures schemas: without a check the editor warns about nothing. */
+  get canCheckCompatibility(): boolean {
+    return this._callbacks.checkCompatibility !== undefined;
   }
 
   /**
-   * What saving the schema would break: the host's check, given the stored schema and the one a
-   * save would store. Nothing while the schema is unchanged, or when the host offers no check.
+   * What the schema a save would store breaks: the host's check, which keeps the baseline too.
+   * Asked unsaved or not, since a saved schema can still break what the baseline accepts. Nothing
+   * when the host offers no check.
    */
-  async checkBreakingChanges(): Promise<BreakingChange[]> {
-    if (!this._callbacks.checkCompatibility || !this.isSchemaDirty) return [];
-    const result = await this._callbacks.checkCompatibility(this._storedSchema, this.schemaToSave);
-    return result.breakingChanges;
+  async checkBreakingChanges(): Promise<CompatibilityResult> {
+    if (!this._callbacks.checkCompatibility) return { breakingChanges: [] };
+    return this._callbacks.checkCompatibility(this.schemaToSave);
   }
 
   async saveSchema(forceUpdate = false, includeExamples = false): Promise<SaveSchemaResult> {
@@ -181,7 +178,6 @@ export class DataContractState extends EventTarget {
       const examples = includeExamples ? this._draftExamples : undefined;
       const result = await this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples);
       if (result.success) {
-        this._storedSchema = structuredClone(schemaToSave);
         this._markSchemaCommitted();
         if (includeExamples) {
           this._adoptStoredExamples(result.dataExamples);

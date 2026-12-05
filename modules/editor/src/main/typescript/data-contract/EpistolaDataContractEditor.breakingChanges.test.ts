@@ -5,9 +5,10 @@
 // @vitest-environment happy-dom
 
 /**
- * The breaking-change warning shows what the host's check answers: the editor asks, once schema
- * edits pause, what saving would break, and keeps no rules of its own. How the check decides is
- * the host's business (the suite's is tested with SchemaCompatibilityChecker).
+ * The breaking-change warning shows what the host's check answers: the editor asks, as it opens and
+ * once schema edits pause, what the schema a save would store breaks. It keeps no rules and no
+ * baseline of its own (the suite measures against the last release, tested with
+ * CheckDataContractChange), and asks to confirm a save only for what the save adds.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,22 +83,43 @@ afterEach(() => {
 });
 
 describe('the breaking-change banner', () => {
-  it('asks once edits pause, with the stored schema and the one a save would store', async () => {
-    const checkCompatibility = vi.fn().mockResolvedValue(breaking(removed));
+  it('shows what the stored schema already breaks as the editor opens, and against what', async () => {
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValue({
+        ...breaking({ ...removed, alreadySaved: true }),
+        baseline: 'release 1.0.0',
+      });
     const { editor } = await mountEditor({ checkCompatibility });
+    await settle(editor);
+
+    expect(checkCompatibility).toHaveBeenCalledOnce();
+    expect(checkCompatibility).toHaveBeenCalledWith(schema);
+    expect(banner(editor)).toContain('1 breaking change compared with release 1.0.0');
+    expect(banner(editor)).toContain('"note" removed');
+  });
+
+  it('asks again once edits pause, with the schema a save would store', async () => {
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValueOnce(breaking())
+      .mockResolvedValue(breaking(removed));
+    const { editor } = await mountEditor({ checkCompatibility });
+    await settle(editor);
+    expect(banner(editor)).toBeUndefined();
 
     await selectField(editor, 'note');
     await deleteSelectedField(editor);
     await settle(editor, BREAKING_CHANGES_CHECK_DELAY_MS - 1);
-    expect(checkCompatibility).not.toHaveBeenCalled();
+    expect(checkCompatibility).toHaveBeenCalledOnce();
 
     await settle(editor, 1);
-    expect(checkCompatibility).toHaveBeenCalledOnce();
-    const [previous, next] = checkCompatibility.mock.calls[0];
-    expect(previous).toEqual(schema);
+    expect(checkCompatibility).toHaveBeenCalledTimes(2);
+    const [next] = checkCompatibility.mock.calls[1];
     expect(next).toEqual(editor.contractState!.schemaToSave);
     expect(Object.keys(next.properties)).toEqual(['customer']);
     expect(banner(editor)).toContain('1 breaking change');
+    expect(banner(editor)).not.toContain('compared with');
     expect(banner(editor)).toContain('"note" removed');
     expect(editor.querySelector('.dc-breaking-change-chip-field_removed')).not.toBeNull();
     expect(banner(editor)).not.toContain('counted to be safe');
@@ -113,10 +135,7 @@ describe('the breaking-change banner', () => {
       }),
     );
     const { editor } = await mountEditor({ checkCompatibility });
-
-    await selectField(editor, 'note');
-    await deleteSelectedField(editor);
-    await settle(editor, BREAKING_CHANGES_CHECK_DELAY_MS);
+    await settle(editor);
 
     expect(banner(editor)).toContain('"note" must now match ^[A-Z]+$ (counted to be safe)');
   });
@@ -125,9 +144,11 @@ describe('the breaking-change banner', () => {
     const first = deferred<CompatibilityResult>();
     const checkCompatibility = vi
       .fn()
+      .mockResolvedValueOnce(breaking())
       .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce(breaking());
     const { editor } = await mountEditor({ checkCompatibility });
+    await settle(editor);
 
     await selectField(editor, 'note');
     await deleteSelectedField(editor);
@@ -139,29 +160,30 @@ describe('the breaking-change banner', () => {
     first.resolve(breaking(removed));
     await settle(editor);
 
-    expect(checkCompatibility).toHaveBeenCalledTimes(2);
+    expect(checkCompatibility).toHaveBeenCalledTimes(3);
     expect(banner(editor)).toBeUndefined();
   });
 
-  it('asks nothing while the schema is as stored', async () => {
-    const checkCompatibility = vi.fn().mockResolvedValue(breaking(removed));
-    const { editor } = await mountEditor({ checkCompatibility });
+  it('shows nothing when the host offers no check', async () => {
+    const { editor } = await mountEditor({});
 
     await selectField(editor, 'note');
     await deleteSelectedField(editor);
-    editor.querySelector<HTMLButtonElement>('button[aria-label="Undo"]')!.click();
     await settle(editor, BREAKING_CHANGES_CHECK_DELAY_MS);
 
-    expect(checkCompatibility).not.toHaveBeenCalled();
     expect(banner(editor)).toBeUndefined();
   });
 });
 
 describe('saving with breaking changes', () => {
   it('asks again on save, so a save right after an edit is still confirmed', async () => {
-    const checkCompatibility = vi.fn().mockResolvedValue(breaking(removed));
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValueOnce(breaking())
+      .mockResolvedValue({ ...breaking(removed), baseline: 'release 1.0.0' });
     const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
     const { editor, saveControls } = await mountEditor({ checkCompatibility, onSaveSchema });
+    await settle(editor);
 
     await selectField(editor, 'note');
     await deleteSelectedField(editor);
@@ -170,16 +192,66 @@ describe('saving with breaking changes', () => {
 
     const dialog = editor.querySelector('dialog.dc-dialog');
     expect(dialog?.textContent).toContain('"note" removed');
+    expect(dialog?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'reject data release 1.0.0 accepts',
+    );
     expect(dialog?.querySelector('.dc-breaking-change-badge')?.textContent?.trim()).toBe(
       'field removed',
     );
     expect(onSaveSchema).not.toHaveBeenCalled();
   });
 
-  it('measures the next change against the schema the last save stored', async () => {
-    const checkCompatibility = vi.fn().mockResolvedValue(breaking(removed));
+  it('saves without asking when the stored schema already makes every change', async () => {
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValue(breaking({ ...removed, alreadySaved: true }));
     const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
     const { editor, saveControls } = await mountEditor({ checkCompatibility, onSaveSchema });
+    await settle(editor);
+
+    await selectField(editor, 'customer');
+    await deleteSelectedField(editor);
+    saveControls.querySelector<HTMLButtonElement>('.dc-save-btn')!.click();
+    await settle(editor);
+
+    expect(editor.querySelector('dialog.dc-dialog')).toBeNull();
+    expect(onSaveSchema).toHaveBeenCalledOnce();
+    expect(banner(editor)).toContain('"note" removed');
+  });
+
+  it('lists only what the save adds', async () => {
+    const narrowed: BreakingChange = {
+      type: 'CONSTRAINT_NARROWED',
+      path: 'customer',
+      description: '"customer" must now hold at least 1 property',
+    };
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValue(breaking({ ...removed, alreadySaved: true }, narrowed));
+    const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
+    const { editor, saveControls } = await mountEditor({ checkCompatibility, onSaveSchema });
+    await settle(editor);
+
+    await selectField(editor, 'customer');
+    await deleteSelectedField(editor);
+    saveControls.querySelector<HTMLButtonElement>('.dc-save-btn')!.click();
+    await settle(editor);
+
+    const listed = editor.querySelectorAll('dialog.dc-dialog .dc-breaking-change');
+    expect([...listed].map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'constraint narrowed "customer" must now hold at least 1 property',
+    ]);
+    expect(banner(editor)).toContain('2 breaking changes');
+  });
+
+  it('asks again after a save, with the schema it stored', async () => {
+    const checkCompatibility = vi
+      .fn()
+      .mockResolvedValueOnce(breaking())
+      .mockResolvedValue(breaking(removed));
+    const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
+    const { editor, saveControls } = await mountEditor({ checkCompatibility, onSaveSchema });
+    await settle(editor);
 
     await selectField(editor, 'note');
     await deleteSelectedField(editor);
@@ -188,16 +260,12 @@ describe('saving with breaking changes', () => {
     editor.querySelector<HTMLButtonElement>('.dc-dialog-actions .ep-btn-primary')!.click();
     await settle(editor);
     expect(onSaveSchema).toHaveBeenCalledOnce();
+    const calls = checkCompatibility.mock.calls.length;
 
-    await selectField(editor, 'customer');
-    await deleteSelectedField(editor);
-    await settle(editor, BREAKING_CHANGES_CHECK_DELAY_MS);
-
-    const [previous, next] = checkCompatibility.mock.calls.at(-1)!;
-    expect(previous).toEqual(onSaveSchema.mock.calls[0][0]);
-    expect(Object.keys(previous.properties)).toEqual(['customer']);
-    // No fields left is no schema at all.
-    expect(next).toBeNull();
+    await settle(editor);
+    expect(checkCompatibility.mock.calls.length).toBeGreaterThanOrEqual(calls);
+    expect(checkCompatibility.mock.calls.at(-1)![0]).toEqual(onSaveSchema.mock.calls[0][0]);
+    expect(banner(editor)).toContain('"note" removed');
   });
 
   it('saves without asking when the check fails', async () => {

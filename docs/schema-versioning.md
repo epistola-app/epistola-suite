@@ -53,9 +53,9 @@ The 2.0 upgrade gave each template its draft contract, else its latest published
 
 `ChangeKindEvaluator` uses `SchemaCompatibilityChecker` alone to compare a draft with its base
 release. The contract editor keeps no rules of its own: its host gives it an asynchronous check of
-two schemas, the stored one and the one a save would store. The suite's check is the same checker,
-through the query `CheckSchemaCompatibility` and the UI route `POST …/contract/compatibility`, so
-the warning and the release agree. 1.x also cross-referenced a variant's paths against the old and
+the schema a save would store. The suite's check measures it against the contract in the same base
+release, with the same checker, through the query `CheckDataContractChange` and the UI route
+`POST …/contract/compatibility`, so the warning and the release agree. 1.x also cross-referenced a variant's paths against the old and
 new schema when a contract version was published; 2.0 has no contract versions, so that check was
 removed.
 

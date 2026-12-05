@@ -80,16 +80,19 @@ Decided and closed:
 The visual contract editor keeps keywords it cannot edit instead of dropping to JSON-only, edits
 titles, allowed values, patterns, lengths, null, unique items and closed objects, and its example
 form follows them. Breaking changes have one rule, `SchemaCompatibilityChecker`, now comparing whole
-schemas; the editor keeps none and takes an injected `checkCompatibility(previous, next)`, which the
-suite answers through `CheckSchemaCompatibility` (`POST …/contract/compatibility`).
+schemas. The editor keeps no rules and no baseline: it takes an injected `checkCompatibility(next)`.
+The suite answers through `CheckDataContractChange` (`POST …/contract/compatibility`), measuring
+against the contract in the draft's base release, as the release number does (user decision, 5
+December); `SchemaChangeCheck` holds that part apart from templates, for shared data types later.
 
 | Change                                                                                                                           | Coverage                                                                                                                      |
 | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Checker held to the JSON Schema validator: 90 field schemas × 6 places, sound and exact                                          | ✅ `SchemaCompatibilityOracleTest` (old checker: 8,658 missed, 1,859 over-reported; three mutations each caught)              |
 | `$ref` (cycles once), `allOf` merged, bounds as bounds, `multipleOf`, field counts, few-valued fields, defaults where filled     | ✅ `SchemaCompatibilityCheckerTest` `MeasuredRules` (15; 14 fail on the old checker)                                          |
 | Pattern, format and uncompared keywords count as breaking, `certain: false`; editor and release reasons say "counted to be safe" | ✅ `MeasuredRules`, `ReleaseNumberTest`, `DocumentTemplateRoutesTest`, `EpistolaDataContractEditor.breakingChanges.test.ts`   |
-| No contract → contract is breaking, contract → none is not, as the release reads it                                              | ✅ `SchemaCompatibilityCheckerTest`, `CheckSchemaCompatibilityTest`, `ChangeKindEvaluatorTest`                                |
-| Editor neutral about the check: stored schema and the one to save, the stored one moving on with each save                       | ✅ `DataContractState.test.ts`, `EpistolaDataContractEditor.breakingChanges*.test.ts`, `DataContractBreakingChangesUiTest`    |
+| No contract → contract is breaking, contract → none is not, as the release reads it                                              | ✅ `SchemaCompatibilityCheckerTest`, `CheckDataContractChangeTest`, `ChangeKindEvaluatorTest`                                 |
+| Warning measured against the base release: fields added since it break nobody; a saved break stays but is not "added"            | ✅ `CheckDataContractChangeTest` (7; two fail against the stored-draft baseline), `DocumentTemplateRoutesTest`                |
+| Editor neutral about the check and its baseline: shows it on open and after saves, confirms only added changes                   | ✅ `DataContractState.test.ts`, `EpistolaDataContractEditor.breakingChanges*.test.ts` (fail on the old flow), both UI tests   |
 | A type list (`["string","null"]`) no longer crashes save, the contract tab, migrations or release assessment                     | ✅ `UpdateDataContractTest`, `SchemaPathNavigatorTest`, `SchemaCompatibilityTest`, `SchemaFieldViewTest`, `ReleaseNumberTest` |
 
 Noticed, not touched:
