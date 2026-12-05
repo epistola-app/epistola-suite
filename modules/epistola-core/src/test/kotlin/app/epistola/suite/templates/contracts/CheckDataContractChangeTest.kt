@@ -70,9 +70,9 @@ class CheckDataContractChangeTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `saving no schema removes the contract`() {
+    fun `saving no schema accepts any input, as a release reads it`() {
         withMediator { UpdateDataContract(templateId, dataModel = schema(stored), catalogVersion = null).execute() }
 
-        assertThat(check(null)!!.breakingChanges.map { it.description }).containsExactly("Schema removed entirely")
+        assertThat(check(null)!!.breakingChanges).isEmpty()
     }
 }

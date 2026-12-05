@@ -65,7 +65,8 @@ class TemplateResourceType(
 
     /**
      * Its data contract: one that rejects input it accepted before is breaking
-     * ([SchemaCompatibilityChecker]), one that accepts more additive. A variant removed, or its
+     * ([SchemaCompatibilityChecker], which reads no contract the same way), one that accepts more
+     * additive. A change the checker is not certain of says it is counted to be safe. A variant removed, or its
      * attributes changed, is breaking (a caller selects by them); a variant added is additive.
      */
     override fun changes(old: TemplateResource, new: TemplateResource): List<ResourceChange> = buildList {
@@ -85,7 +86,8 @@ class TemplateResourceType(
                     reason(ChangeKind.ADDITIVE, "its data contract accepts more input")
                 } else {
                     result.breakingChanges.forEach { change ->
-                        reason(ChangeKind.BREAKING, "data contract: " + change.description + (change.path.takeIf { it.isNotEmpty() && !change.description.contains(it) }?.let { " ($it)" } ?: ""))
+                        val path = change.path.takeIf { it.isNotEmpty() && !change.description.contains(it) }?.let { " ($it)" } ?: ""
+                        reason(ChangeKind.BREAKING, "data contract: " + change.description + path + if (change.certain) "" else ", counted to be safe")
                     }
                 }
             }
