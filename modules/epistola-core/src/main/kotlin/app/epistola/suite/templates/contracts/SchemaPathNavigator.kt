@@ -56,7 +56,7 @@ class SchemaPathNavigator {
             }
         }
 
-        val type = current.get("type")?.asString() ?: "unknown"
+        val type = current.schemaType() ?: "unknown"
         return ResolvedField(type = type, found = true)
     }
 

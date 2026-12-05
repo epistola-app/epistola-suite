@@ -4,6 +4,7 @@
 
 package app.epistola.suite.templates.validation
 
+import app.epistola.suite.templates.contracts.schemaType
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.assignDataExampleKeys
 import app.epistola.suite.validation.ValidationCode
@@ -631,8 +632,7 @@ class JsonSchemaValidator(
             }
         }
 
-        val typeNode = current.get("type")
-        return typeNode?.asString() ?: "unknown"
+        return current.schemaType() ?: "unknown"
     }
 
     /**
@@ -747,13 +747,13 @@ class JsonSchemaValidator(
                 invalid.add(path)
             }
 
-            val type = propNode.get("type")?.asString()
+            val type = propNode.schemaType()
 
             if (type == "object" && propNode is ObjectNode) {
                 collectInvalidPropertyNames(propNode, path, invalid)
             } else if (type == "array") {
                 val items = propNode.get("items") as? ObjectNode
-                if (items != null && items.get("type")?.asString() == "object") {
+                if (items != null && items.schemaType() == "object") {
                     collectInvalidPropertyNames(items, path + "[]", invalid)
                 }
             }

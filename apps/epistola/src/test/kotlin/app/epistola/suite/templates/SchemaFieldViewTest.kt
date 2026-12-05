@@ -55,6 +55,35 @@ class SchemaFieldViewTest {
     }
 
     @Test
+    fun `a field that may be null is named by the type it has when it is there`() {
+        val nullable = json.readTree(
+            """
+            {
+              "type": "object",
+              "properties": {
+                "note": { "type": ["string", "null"] },
+                "born": { "type": ["null", "string"], "format": "date" },
+                "address": { "type": ["object", "null"], "properties": { "city": { "type": "string" } } },
+                "tags": { "type": "array", "items": { "type": ["integer", "null"] } },
+                "either": { "type": ["string", "number"] }
+              }
+            }
+            """,
+        ) as ObjectNode
+
+        assertThat(schemaFieldViews(nullable).associate { it.path to it.type.key }).containsExactlyEntriesOf(
+            linkedMapOf(
+                "note" to "ep.app.templates.field-type.text",
+                "born" to "ep.app.templates.field-type.date",
+                "address" to "ep.app.templates.field-type.object",
+                "address.city" to "ep.app.templates.field-type.text",
+                "tags" to "ep.app.templates.field-type.list-of",
+                "either" to "ep.app.templates.field-type.unknown",
+            ),
+        )
+    }
+
+    @Test
     fun `a list names its item type`() {
         assertThat(fields.getValue("tags").type.args.map { (it as UiText).key })
             .containsExactly("ep.app.templates.field-type.text")
