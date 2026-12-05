@@ -3,7 +3,9 @@
 Decision records: [`adr/0002-stencil-parameters.md`](./adr/0002-stencil-parameters.md) (parameters)
 and contract
 [ADR 0006](https://github.com/epistola-app/epistola-contract/blob/feature/v2/docs/adr/0006-stencil-instances-by-reference.md)
-(instances by reference, lexical scope, isolation). Parameters are an intrinsic property of every
+(instances by reference, lexical scope, isolation); parameters from a data type are designed in
+[`adr/0062-stencil-parameters-from-a-data-type.md`](./adr/0062-stencil-parameters-from-a-data-type.md)
+(proposed, not built yet). Parameters are an intrinsic property of every
 stencil — the set is sometimes empty — so there is no feature toggle.
 
 ## 1. Summary

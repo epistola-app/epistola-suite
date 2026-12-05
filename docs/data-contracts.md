@@ -7,6 +7,9 @@ A data contract defines the JSON data a template accepts. It consists of:
 
 It is part of the template, edited in place, and versioned only with the catalog release.
 
+Data types, reusable schemas a contract includes by reference, are designed in contract ADR 0009
+and [ADR 0061](adr/0061-resolving-data-contracts.md) (proposed, not built yet).
+
 The contract connects the complete document flow:
 
 ```text
