@@ -51,9 +51,13 @@ class AnalyzeSchemaCompatibilityHandler(
     private val validator: JsonSchemaValidator,
 ) : QueryHandler<AnalyzeSchemaCompatibility, SchemaCompatibilityResult> {
     override fun handle(query: AnalyzeSchemaCompatibility): SchemaCompatibilityResult {
-        val contract = jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
-            resolver.resolve(handle, handle.versionOf(query.templateId.catalogId, query), query.schema).orThrow()
+        val (contract, examples) = jdbi.withHandle<Pair<app.epistola.suite.templates.validation.ResolvedContract, app.epistola.suite.datatypes.ResolvedExamples>, Exception> { handle ->
+            val at = handle.versionOf(query.templateId.catalogId, query)
+            resolver.resolve(handle, at, query.schema).orThrow() to resolver.resolveExamples(handle, at, query.examples)
         }
-        return validator.analyzeCompatibility(contract, query.examples)
+        val result = validator.analyzeCompatibility(contract, examples.examples.filter { it.key !in examples.errors })
+        if (examples.errors.isEmpty()) return result
+        // An example whose reference does not resolve is not compatible, whatever its data.
+        return result.copy(compatible = false, errors = examples.errors.values.flatten() + result.errors)
     }
 }

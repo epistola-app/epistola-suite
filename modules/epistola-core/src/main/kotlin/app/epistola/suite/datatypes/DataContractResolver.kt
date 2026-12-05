@@ -8,9 +8,13 @@ import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.model.assignDataExampleKeys
 import app.epistola.suite.templates.validation.BundledSchema
 import app.epistola.suite.templates.validation.FieldView
+import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.ResolvedContract
+import app.epistola.suite.templates.validation.ValidationError
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Handle
@@ -49,6 +53,50 @@ class DataContractResolver(
         ContractResolution.Resolved(ResolvedContract(BundledSchema(stored), FieldView(stored)))
     }
 
+    /**
+     * [examples] (a template's data examples, as stored) with each example reference replaced by the
+     * data of the data type example it names (contract ADR 0009 part 1a), resolved in version [at].
+     * An example that does not resolve keeps what did, and its reasons are in
+     * [ResolvedExamples.errors]. Examples without a reference are returned as they are, reading
+     * nothing.
+     */
+    fun resolveExamples(handle: Handle, at: ContentVersion, examples: List<DataExample>): ResolvedExamples {
+        val keyed = assignDataExampleKeys(examples)
+        if (keyed.none { includesExampleReference(it.data) }) return ResolvedExamples(keyed, emptyMap())
+        val scope = scopes.of(handle, at)
+        val errors = mutableMapOf<String, List<ValidationError>>()
+        val resolved = keyed.map { example ->
+            if (!includesExampleReference(example.data)) return@map example
+            val key = checkNotNull(example.key)
+            val resolution = DataContracts.resolveExample(objectMapper.convertValue(example.data, Any::class.java), scope)
+            val reasons = resolution.findings.map { ValidationError(it.message, path(it.pointer)) } +
+                resolution.unavailable.map { ValidationError("the content of $it is not at hand", "$") }
+            val data = objectMapper.valueToTree<JsonNode>(resolution.data) as? ObjectNode
+            when {
+                data == null -> {
+                    errors[key] = reasons + ValidationError("an example's data is an object, and the example it takes is not", "$")
+                    example
+                }
+
+                else -> {
+                    if (reasons.isNotEmpty()) errors[key] = reasons
+                    example.copy(data = data)
+                }
+            }
+        }
+        return ResolvedExamples(resolved, errors)
+    }
+
+    /** A JSON Pointer as the validator writes an instance location (`/to/city` is `$.to.city`). */
+    private fun path(pointer: String): String = "$" + pointer.split('/').drop(1).joinToString("") { ".${it.replace("~1", "/").replace("~0", "~")}" }
+
+    /** Whether [node], a data example's data, takes a value from a data type's example anywhere. */
+    fun includesExampleReference(node: JsonNode): Boolean = when {
+        node.isObject -> node.has(SchemaReferences.EXAMPLE_KEYWORD) || node.properties().any { (_, value) -> includesExampleReference(value) }
+        node.isArray -> node.any(::includesExampleReference)
+        else -> false
+    }
+
     private fun bundle(handle: Handle, at: ContentVersion, stored: ObjectNode): ContractResolution {
         @Suppress("UNCHECKED_CAST")
         val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
@@ -72,6 +120,18 @@ class DataContractResolver(
 
         else -> false
     }
+}
+
+/**
+ * A template's data examples resolved: [examples] in their resolved form, as far as each resolved,
+ * and by example key why one did not ([errors]).
+ */
+data class ResolvedExamples(
+    val examples: List<DataExample>,
+    val errors: Map<String, List<ValidationError>>,
+) {
+    /** By example key, what is wrong with each example: its references, else what [contract] says of its data. */
+    fun validate(validator: JsonSchemaValidator, contract: ResolvedContract): Map<String, List<ValidationError>> = errors + validator.validateExamples(contract, examples.filter { it.key !in errors })
 }
 
 /** What resolving a contract gives: the contract, or why it cannot be used. */

@@ -41,7 +41,8 @@ data class ResolveDataContract(
 
 /**
  * @property contract the resolved contract, or null when the template has none
- * @property dataExamples the template's data examples
+ * @property dataExamples the template's data examples, each example reference replaced by the data
+ *   it names (as far as it resolves)
  */
 data class ResolvedDataContract(
     val contract: ResolvedContract?,
@@ -59,7 +60,7 @@ class ResolveDataContractHandler(
         val stored = readDataContract(handle, objectMapper, at, query.templateId) ?: return@withHandle null
         ResolvedDataContract(
             contract = stored.dataModel?.let { resolver.resolve(handle, at, it).orThrow() },
-            dataExamples = stored.dataExamples,
+            dataExamples = resolver.resolveExamples(handle, at, stored.dataExamples).examples,
         )
     }
 }

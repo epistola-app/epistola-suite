@@ -3661,6 +3661,7 @@ anything is pushed.
 | Example keyword `$epistolaExample`; no schema may use it (property name, `const`, `enum`, `default`, `examples`)                                                                                                                                                                                                                                             | ✅ contract shared cases (Kotlin 364, TS 27); ✅ `DataTypeCommandsTest`                                                               |
 | Relocation: `MovableResource.DATA_TYPE`, re-pointing in schemas and examples, listing; `DependencyRef.DataType` in built content                                                                                                                                                                                                                             | ✅ `DataTypeRelocationTest`, `RelocationTypeMatrixTest`, `RelocationAccessAndListingTest`, `CatalogResourceRelocationIntegrationTest` |
 | Template contracts resolve data types (ADR 0061 §1–2): `BundledSchema` / `FieldView` / `ResolvedContract` types the validator takes, `DataContractResolver` (no reads for a contract without data types), `ResolveDataContract`, `AnalyzeSchemaCompatibility`; drafts, releases (cached per release and template), saving and import judge the resolved form | ✅ `DataTypeContractsTest` (4; all fail with the resolver never bundling, the release case with releases resolved in the draft)       |
+| Template data examples resolve `$epistolaExample` before they are validated (saving, the compatibility check), read (`ResolveDataContract`) or previewed (a release's first example); an example naming no example is refused at its path                                                                                                                    | ✅ `DataTypeContractsTest` (+1; both example cases fail with example resolution off)                                                  |
 
 Noticed, not touched:
 
@@ -3670,5 +3671,6 @@ Noticed, not touched:
 - `ContractResolution.orThrow` refuses a write to a template whose contract already dangles, where
   `DraftReferenceGuard` keeps an existing dangling reference.
 - Still reading the stored contract: field listers (`StencilFitCheck`, `BindingTypes`,
-  `SchemaFieldView`, quality checks, the editor), template examples' `$epistolaExample` (not resolved
-  before validation), stencil parameter schemas (ADR 0062), REST/MCP authoring, the UI.
+  `SchemaFieldView`, quality checks, the editor), stencil parameter schemas (ADR 0062), REST/MCP
+  authoring, the UI. The editor sends example data to previews as stored, so previewing an example
+  that takes a data type's example sends the reference as data until the editor resolves it.

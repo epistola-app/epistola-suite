@@ -4,6 +4,7 @@
 
 package app.epistola.suite.datatypes
 
+import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.DeclareCatalogDependency
 import app.epistola.suite.catalog.commands.MarkCatalogReady
@@ -83,8 +84,10 @@ class DataTypeContractsTest : IntegrationTestBase() {
 
     private fun json(value: Any): ObjectNode = mapper.valueToTree(value)
 
+    private val utrecht = DataTypeExampleEntry("utrecht", "Utrecht", mapOf("street" to "Neude 1", "city" to "Utrecht"))
+
     private fun dataType(tenant: TenantKey, catalog: CatalogKey, schema: Map<String, Any?> = address) = withMediator {
-        CreateDataType(DataTypeId(DataTypeKey.of("address"), testCatalog(tenant, catalog)), "Address", schema = schema, catalogVersion = null).execute()
+        CreateDataType(DataTypeId(DataTypeKey.of("address"), testCatalog(tenant, catalog)), "Address", schema = schema, dataExamples = listOf(utrecht), catalogVersion = null).execute()
     }
 
     private fun template(catalog: CatalogId, contract: Map<String, Any?>, example: Map<String, Any?>) = withMediator {
@@ -132,6 +135,24 @@ class DataTypeContractsTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a template example takes a value from a data type's example, and one naming no example is refused`() {
+        val tenant = tenant("datatype-contract-examples")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+        val contract = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")), "required" to listOf("to"))
+
+        val refused = assertThrows<DataModelValidationException> {
+            template(catalog, contract, mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#nowhere")))
+        }
+        assertThat(refused.validationErrors.values.flatten().map { it.path }).contains("$.to")
+
+        // Before examples resolved, the reference itself was judged as data, and has no city.
+        template(catalog, contract, mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))
+        val examples = withMediator { ResolveDataContract(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.dataExamples }
+        assertThat(examples.single().data).isEqualTo(json(mapOf("to" to utrecht.data!!)))
+    }
+
+    @Test
     fun `a data type of a declared catalog is resolved through the declaration`() {
         val tenant = tenant("datatype-contract-alias")
         val catalog = testCatalog(tenant, letters)
@@ -159,7 +180,7 @@ class DataTypeContractsTest : IntegrationTestBase() {
         val tenant = tenant("datatype-contract-release")
         val catalog = testCatalog(tenant, letters)
         val created = dataType(tenant, letters)
-        template(catalog, mapOf("\$ref" to "epistola:dataType/address"), mapOf("city" to "Utrecht"))
+        template(catalog, mapOf("\$ref" to "epistola:dataType/address"), mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))
         val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
         withMediator {
             UpdateVariantContent(variant, model(), catalogVersion = null).execute()
@@ -167,12 +188,14 @@ class DataTypeContractsTest : IntegrationTestBase() {
             MarkCatalogReady(catalog, catalogVersion = null).execute()
             ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
 
-            UpdateDataType(created.id, "Address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute()
+            UpdateDataType(created.id, "Address", schema = address + ("required" to listOf("street", "city")), dataExamples = listOf(utrecht), catalogVersion = null, expectedRevision = created.revision).execute()
         }
 
         val onlyCity = json(mapOf("city" to "Utrecht"))
         val tenantRow = withMediator { GetTenant(tenant).query()!! }
-        val released = renderSource.resolve(tenantRow, ReleaseRef(catalog, "1.0.0"), "letter", VariantKey.INITIAL.value).dataModel!!
+        val inputs = renderSource.resolve(tenantRow, ReleaseRef(catalog, "1.0.0"), "letter", VariantKey.INITIAL.value)
+        assertThat(inputs.firstDataExample).`as`("a preview without data renders the example it takes").isEqualTo(json(utrecht.data!!))
+        val released = inputs.dataModel!!
         assertThat(validator.validate(released.schema, validator.applyDefaults(released.fields, onlyCity))).`as`("the release's address needs no street").isEmpty()
         assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).`as`("the draft's address does").isFalse()
     }
