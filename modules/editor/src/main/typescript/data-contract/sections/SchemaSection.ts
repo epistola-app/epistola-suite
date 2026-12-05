@@ -14,6 +14,7 @@
 import { html, nothing } from 'lit';
 import type {
   ArrayField,
+  JsonObject,
   JsonValue,
   PrimitiveField,
   SchemaField,
@@ -218,6 +219,9 @@ const STRING_FORMATS: Array<{ value: StringFormat | ''; label: string }> = [
   { value: 'uri', label: 'URI' },
 ];
 
+/** Item-type select value for a list whose schema declares no `items`. */
+const ANY_ITEM = '__any__';
+
 function renderDetailPanel(
   location: FieldLocation | null,
   fields: readonly SchemaField[],
@@ -329,16 +333,26 @@ function renderDetailPanel(
                   <label class="dc-detail-label">Item type</label>
                   <select
                     class="ep-select dc-detail-select"
-                    .value=${field.arrayItemType}
+                    data-testid="dc-item-type-select"
+                    .value=${field.itemsUnspecified ? ANY_ITEM : field.arrayItemType}
                     ?disabled=${uiState.readOnly}
                     @change=${(e: Event) => {
-                      const newItemType = (e.target as HTMLSelectElement).value as SchemaFieldType;
-                      emitUpdate({ arrayItemType: newItemType });
+                      const value = (e.target as HTMLSelectElement).value;
+                      if (value === ANY_ITEM) return;
+                      emitUpdate({ arrayItemType: value as SchemaFieldType });
                     }}
                   >
+                    ${
+                      field.itemsUnspecified
+                        ? html`<option value=${ANY_ITEM} selected>Anything (not specified)</option>`
+                        : nothing
+                    }
                     ${ARRAY_ITEM_TYPES.map(
                       (t) => html`
-                        <option value=${t} ?selected=${field.arrayItemType === t}>
+                        <option
+                          value=${t}
+                          ?selected=${!field.itemsUnspecified && field.arrayItemType === t}
+                        >
                           ${FIELD_TYPE_LABELS[t]}
                         </option>
                       `,
@@ -384,6 +398,9 @@ function renderDetailPanel(
 
         <!-- Type-specific constraints -->
         ${renderTypeConstraints(field, uiState, emitUpdate)}
+
+        <!-- Keywords kept without editing -->
+        ${renderKeptKeywords(field)}
 
         <!-- Actions -->
         <div class="dc-detail-actions">
@@ -609,20 +626,26 @@ function renderStringConstraints(
   emitUpdate: (updates: SchemaFieldUpdate) => void,
 ): unknown {
   const currentFormat = field.format ?? '';
+  // A format the list does not name, read from a schema, is offered as it is so
+  // the select shows it instead of falling back to "None".
+  const formats = STRING_FORMATS.some((f) => f.value === currentFormat)
+    ? STRING_FORMATS
+    : [...STRING_FORMATS, { value: currentFormat, label: currentFormat }];
   return html`
     <div class="dc-detail-section-label">Constraints</div>
     <div class="dc-detail-row">
       <label class="dc-detail-label">Format</label>
       <select
         class="ep-select dc-detail-select"
+        data-testid="dc-format-select"
         .value=${currentFormat}
         ?disabled=${uiState.readOnly}
         @change=${(e: Event) => {
           const val = (e.target as HTMLSelectElement).value;
-          emitUpdate({ format: val ? (val as StringFormat) : undefined });
+          emitUpdate({ format: val || undefined });
         }}
       >
-        ${STRING_FORMATS.map(
+        ${formats.map(
           (f) =>
             html`<option value=${f.value} ?selected=${currentFormat === f.value}>
               ${f.label}
@@ -743,5 +766,60 @@ function renderArrayConstraints(
       )}
     </div>
     ${fieldError ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>` : nothing}
+  `;
+}
+
+// =============================================================================
+// Keywords kept without editing
+// =============================================================================
+
+/** A kept value as compact JSON, shortened for the panel; the full value is in its title. */
+function keptValue(value: JsonValue): string {
+  const text = JSON.stringify(value);
+  return text.length > 60 ? `${text.slice(0, 59)}…` : text;
+}
+
+function renderKeywordList(keywords: JsonObject): unknown {
+  return html`
+    <dl class="dc-kept-keyword-list">
+      ${Object.entries(keywords).map(
+        ([keyword, value]) => html`
+          <div class="dc-kept-keyword">
+            <dt><code>${keyword}</code></dt>
+            <dd><code title=${JSON.stringify(value)}>${keptValue(value)}</code></dd>
+          </div>
+        `,
+      )}
+    </dl>
+  `;
+}
+
+/**
+ * The keywords of the field's schema the visual editor keeps but does not
+ * edit, read-only, so the author can see what else the contract asks of the
+ * field and that a type change drops what depends on the type.
+ */
+function renderKeptKeywords(field: SchemaField): unknown {
+  const own = field.extraKeywords;
+  const items = field.type === 'array' ? field.itemExtraKeywords : undefined;
+  if (!own && !items) return nothing;
+
+  return html`
+    <div class="dc-kept-keywords" data-testid="dc-kept-keywords">
+      <div class="dc-detail-section-label">Other schema keywords</div>
+      <p class="dc-detail-hint">
+        Kept as they are when you save. Changing the type removes the ones that depend on it. Change
+        them by importing a schema.
+      </p>
+      ${own ? renderKeywordList(own) : nothing}
+      ${
+        items
+          ? html`
+              <div class="dc-kept-keyword-scope">On each item</div>
+              ${renderKeywordList(items)}
+            `
+          : nothing
+      }
+    </div>
   `;
 }

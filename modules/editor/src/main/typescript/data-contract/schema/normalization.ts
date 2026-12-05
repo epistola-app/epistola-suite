@@ -204,6 +204,15 @@ function mergeSchemas(
 ): SchemaNode {
   const merged = structuredClone(base);
 
+  if (addsRestrictedProperties(base, extension) || addsRestrictedProperties(extension, base)) {
+    context.issues.push({
+      path,
+      feature: 'composition-additional-properties',
+      description:
+        'A composition member restricts the fields it does not name, and another member adds fields',
+    });
+  }
+
   for (const [key, extensionValue] of Object.entries(extension)) {
     if (!(key in merged)) {
       merged[key] = structuredClone(extensionValue);
@@ -213,7 +222,7 @@ function mergeSchemas(
     const baseValue = merged[key];
     if (sameJson(baseValue, extensionValue)) continue;
 
-    if (key === 'description') {
+    if (ANNOTATIONS_TAKEN_FROM_EXTENSION.has(key)) {
       merged[key] = extensionValue;
       continue;
     }
@@ -236,21 +245,15 @@ function mergeSchemas(
       continue;
     }
 
-    if (key === 'minimum' && typeof baseValue === 'number' && typeof extensionValue === 'number') {
-      merged[key] = Math.max(baseValue, extensionValue);
-      continue;
-    }
-
-    if (
-      (key === 'maximum' || key === 'minItems' || key === 'maxItems') &&
-      typeof baseValue === 'number' &&
-      typeof extensionValue === 'number'
-    ) {
-      merged[key] =
-        key === 'minItems'
-          ? Math.max(baseValue, extensionValue)
-          : Math.min(baseValue, extensionValue);
-      continue;
+    if (typeof baseValue === 'number' && typeof extensionValue === 'number') {
+      if (LOWER_BOUNDS.has(key)) {
+        merged[key] = Math.max(baseValue, extensionValue);
+        continue;
+      }
+      if (UPPER_BOUNDS.has(key)) {
+        merged[key] = Math.min(baseValue, extensionValue);
+        continue;
+      }
     }
 
     context.issues.push({
@@ -261,6 +264,40 @@ function mergeSchemas(
   }
 
   return merged;
+}
+
+/** Annotations both members may carry; one of them is kept, as neither constrains data. */
+const ANNOTATIONS_TAKEN_FROM_EXTENSION = new Set(['description', 'title', '$comment']);
+
+/** Numeric bounds where both members holding means the stricter one holds. */
+const LOWER_BOUNDS = new Set([
+  'minimum',
+  'exclusiveMinimum',
+  'minItems',
+  'minLength',
+  'minProperties',
+]);
+const UPPER_BOUNDS = new Set([
+  'maximum',
+  'exclusiveMaximum',
+  'maxItems',
+  'maxLength',
+  'maxProperties',
+]);
+
+/**
+ * True when `restricting` limits the fields it does not name (through
+ * `additionalProperties` or `unevaluatedProperties`) and `other` names a field
+ * it does not. In a composition that restriction only sees its own member's
+ * fields, so merging both into one object would allow what it forbade.
+ */
+function addsRestrictedProperties(restricting: SchemaNode, other: SchemaNode): boolean {
+  const restricts = (['additionalProperties', 'unevaluatedProperties'] as const).some(
+    (keyword) => keyword in restricting && restricting[keyword] !== true,
+  );
+  if (!restricts || !isSchemaNode(other.properties)) return false;
+  const named = isSchemaNode(restricting.properties) ? restricting.properties : {};
+  return Object.keys(other.properties).some((name) => !Object.hasOwn(named, name));
 }
 
 function resolveLocalReference(root: SchemaNode, reference: string): SchemaNode | null {

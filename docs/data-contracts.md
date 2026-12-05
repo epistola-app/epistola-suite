@@ -56,16 +56,26 @@ selected immediately with its generated name ready to replace, so nested fields 
 without first navigating back to their parent object. Press Enter to confirm a name or Escape to
 restore it. Delete, undo, and redo keep the closest remaining field selected.
 
-The visual editor currently cannot represent every valid JSON Schema keyword. Among other things,
-multi-value type unions, multi-branch compositions, tuple arrays, arrays directly containing
-arrays, `additionalProperties: false`, arbitrary references, `enum`, `const`,
-string patterns and lengths, conditional schemas, and custom keywords require JSON-only schema
-mode. A `default` on an array or object field survives import/export unchanged but is only
-editable through JSON — the visual "Default value" control is scalar-only.
+Keywords the visual editor does not edit itself — `title`, `enum`, `const`, `pattern`, string
+lengths, `exclusiveMinimum`, `multipleOf`, `uniqueItems`, `additionalProperties`, a format the
+panel does not offer, custom `x-` keywords and others — are kept on their field. The field panel
+lists them read-only under **Other schema keywords**, and every save writes them back unchanged.
+Changing a field's type removes the kept keywords that depend on the type and keeps the ones that
+mean the same on any type (`title`, `$comment`, `deprecated`, `readOnly`, `writeOnly` and `x-`
+keywords). The root keeps its own keywords the same way, `$schema` among them, so editing never
+changes a schema's dialect. A `default` on an array or object field is kept but only editable
+through JSON — the visual "Default value" control is scalar-only.
+
+Only a schema the field tree cannot show requires JSON-only schema mode: multi-value type unions,
+multi-branch compositions, conditionals and `not`, keywords that name other fields
+(`dependentRequired`, `patternProperties`, `propertyNames`), tuple arrays, arrays directly
+containing arrays, unresolved or external references, fields without a type, and a `required` name
+that has no field. Renaming, adding or deleting a field next to these could silently change what
+they mean.
 
 JSON-only does not mean that the contract is invalid. It means the schema is shown read-only
-because a round trip through the visual editor would be lossy. Its examples remain editable.
-Replace or change such a schema through a schema import, catalog resource, or the REST API.
+because editing it as fields could change its meaning. Its examples remain editable. Replace or
+change such a schema through a schema import, catalog resource, or the REST API.
 
 Regular expressions in `pattern`, `patternProperties` and `format: regex` are evaluated with a work
 budget shared by every value in one validation (about ten million character reads). A pattern that
@@ -73,10 +83,10 @@ backtracks catastrophically, such as `^(a|aa){0,10000}$`, therefore fails the va
 expensive" instead of keeping the server busy. Ordinary patterns, even over long text, stay far below
 the budget.
 
-### Import normalization
+### Normalization
 
-When a schema is imported through the UI, Epistola first tries to convert it losslessly to the
-visual subset. It can:
+When a schema is imported through the UI, or opened after it arrived through a catalog or the REST
+API, Epistola first tries to convert it losslessly to the visual subset. It can:
 
 - inline resolvable local `$ref` values from `$defs` or `definitions`;
 - flatten compatible `allOf` object compositions;
@@ -84,32 +94,37 @@ visual subset. It can:
 - collapse a type array containing exactly one type.
 
 If fields or constraints conflict, a reference is unresolved or recursive, a union has multiple
-meaningful branches, or another conversion would discard meaning, Epistola preserves the original
-schema and switches to JSON-only mode. Schemas received through catalogs or the REST API are not
-rewritten automatically.
+meaningful branches, a member restricts the fields it does not name (`additionalProperties`) while
+another adds fields, or another conversion would discard meaning, Epistola preserves the original
+schema and switches to JSON-only mode.
+
+An opened schema is not rewritten by opening it: it stays stored as it is until the author saves a
+change, which stores the normalized form. A banner says so when normalization applied.
 
 ## Support across the editors
 
 "Supported by JSON Schema validation" and "editable in the visual schema editor" are different
 capabilities:
 
-| Schema shape                                                                              | Backend validation                    | Visual schema editor     | Examples and Autofill        | Expression field discovery  |
-| ----------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------ | ---------------------------- | --------------------------- |
-| Properties and nested objects                                                             | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Homogeneous arrays, including object arrays                                               | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Arrays directly containing arrays                                                         | Yes                                   | JSON-only                | Yes                          | Yes, in Code mode           |
-| Local `$ref`, `$defs`, and `definitions`                                                  | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
-| Compatible `allOf` object compositions                                                    | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
-| Multi-branch `oneOf` and `anyOf`                                                          | Yes                                   | JSON-only                | Value-aware branch selection | Fields from all branches    |
-| Nullable type unions                                                                      | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
-| `enum` and `const`                                                                        | Yes                                   | JSON-only                | Used by Autofill             | Scalar field is exposed     |
-| `default` on a scalar field                                                               | Yes                                   | Yes                      | Used by Autofill             | Scalar field is exposed     |
-| `default` on an array or object field                                                     | Yes                                   | JSON-only                | Used by Autofill             | Yes                         |
-| Recursive local references                                                                | When valid in the declared dialect    | JSON-only                | Recursion is bounded         | Exposed as a safe leaf      |
-| Unresolved local references                                                               | Must resolve for data validation      | JSON-only                | Not expanded                 | Exposed as a safe leaf      |
-| Registered Epistola rich-text references                                                  | Yes                                   | Yes                      | Yes                          | Yes                         |
-| Arbitrary external references                                                             | Not an Epistola-supported integration | JSON-only                | Not expanded                 | Exposed as a leaf only      |
-| Conditionals, `not`, tuple validation, `patternProperties`, and similar advanced keywords | Dialect-dependent                     | JSON-only                | Not fully interpreted        | Not fully interpreted       |
+| Schema shape                                                                    | Backend validation                    | Visual schema editor     | Examples and Autofill        | Expression field discovery  |
+| ------------------------------------------------------------------------------- | ------------------------------------- | ------------------------ | ---------------------------- | --------------------------- |
+| Properties and nested objects                                                   | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Homogeneous arrays, including object arrays                                     | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Arrays directly containing arrays                                               | Yes                                   | JSON-only                | Yes                          | Yes, in Code mode           |
+| Local `$ref`, `$defs`, and `definitions`                                        | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
+| Compatible `allOf` object compositions                                          | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
+| Multi-branch `oneOf` and `anyOf`                                                | Yes                                   | JSON-only                | Value-aware branch selection | Fields from all branches    |
+| Nullable type unions                                                            | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
+| `enum` and `const`                                                              | Yes                                   | Kept, not edited         | Used by Autofill             | Scalar field is exposed     |
+| `title`, string lengths and patterns, other constraints and custom keywords     | Yes                                   | Kept, not edited         | Partly used by Autofill      | Yes                         |
+| `additionalProperties` (`false` or a schema)                                    | Yes                                   | Kept, not edited         | Yes                          | Declared fields only        |
+| `default` on a scalar field                                                     | Yes                                   | Yes                      | Used by Autofill             | Scalar field is exposed     |
+| `default` on an array or object field                                           | Yes                                   | Kept, not edited         | Used by Autofill             | Yes                         |
+| Recursive local references                                                      | When valid in the declared dialect    | JSON-only                | Recursion is bounded         | Exposed as a safe leaf      |
+| Unresolved local references                                                     | Must resolve for data validation      | JSON-only                | Not expanded                 | Exposed as a safe leaf      |
+| Registered Epistola rich-text references                                        | Yes                                   | Yes                      | Yes                          | Yes                         |
+| Arbitrary external references                                                   | Not an Epistola-supported integration | JSON-only                | Not expanded                 | Exposed as a leaf only      |
+| Conditionals, `not`, tuple validation, `patternProperties`, `dependentRequired` | Dialect-dependent                     | JSON-only                | Not fully interpreted        | Not fully interpreted       |
 
 For a JSON-only schema, backend validation still follows its declared dialect. The table describes
 what Epistola's browser tooling understands for rendering forms, generating examples, and offering

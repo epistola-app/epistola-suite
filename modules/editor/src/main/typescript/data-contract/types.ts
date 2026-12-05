@@ -76,18 +76,30 @@ interface BaseField {
   name: string;
   required: boolean;
   description?: string;
-  /** Default value (JSON Schema `default`) — only for scalar field types (see `SchemaSection`). */
+  /**
+   * Default value (JSON Schema `default`). The detail panel edits it for scalar
+   * field types only; on other types it is kept as it is.
+   */
   default?: JsonValue;
+  /**
+   * The keywords of this field's schema that the visual editor shows but does not
+   * edit, such as `title`, `pattern` or a custom `x-` keyword. They are written
+   * back unchanged, so an edit elsewhere never loses them.
+   */
+  extraKeywords?: JsonObject;
 }
 
-/** Supported string formats */
+/** String formats the detail panel offers by name */
 export type StringFormat = 'date' | 'date-time' | 'email' | 'uri';
 
 /** A primitive field (string, number, integer, boolean) */
 export interface PrimitiveField extends BaseField {
   type: PrimitiveFieldType;
-  /** Format constraint (e.g. "email") — only for string/date types */
-  format?: StringFormat;
+  /**
+   * Format constraint (e.g. "email") — only for string types. Any format a
+   * schema declares is kept, including ones the detail panel does not offer.
+   */
+  format?: string;
   /** Minimum value — only for number/integer types */
   minimum?: number;
   /** Maximum value — only for number/integer types */
@@ -103,6 +115,13 @@ export interface ArrayField extends BaseField {
   minItems?: number;
   /** Maximum number of items in the array */
   maxItems?: number;
+  /** The keywords of the `items` schema the visual editor does not edit, kept unchanged. */
+  itemExtraKeywords?: JsonObject;
+  /**
+   * The schema declares no `items`, so a list item may be anything. Kept until
+   * an item type is chosen; `arrayItemType` is only a placeholder meanwhile.
+   */
+  itemsUnspecified?: boolean;
 }
 
 /** An object field with optional nested fields */
@@ -126,7 +145,7 @@ export interface SchemaFieldUpdate {
   description?: string;
   arrayItemType?: SchemaFieldType;
   nestedFields?: SchemaField[];
-  format?: StringFormat | undefined;
+  format?: string | undefined;
   minimum?: number | undefined;
   maximum?: number | undefined;
   minItems?: number | undefined;
@@ -141,6 +160,13 @@ export interface SchemaFieldUpdate {
 /** Visual schema representation for the editor */
 export interface VisualSchema {
   fields: SchemaField[];
+  /**
+   * The root keywords other than `type`, `properties` and `required` — `$schema`
+   * and `additionalProperties` among them — of a schema that was read in, kept
+   * unchanged. Absent for a schema created in the editor, which is written with
+   * Draft 7 and `additionalProperties: true`.
+   */
+  rootKeywords?: JsonObject;
 }
 
 // =============================================================================
@@ -182,7 +208,7 @@ export interface JsonSchema {
   type: 'object';
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
-  additionalProperties?: boolean;
+  additionalProperties?: boolean | JsonSchemaProperty;
   $defs?: Record<string, JsonSchemaProperty>;
   definitions?: Record<string, JsonSchemaProperty>;
   allOf?: JsonSchemaProperty[];

@@ -55,7 +55,7 @@ import {
   type MigrationSuggestion,
 } from './schema/migration.js';
 import { validateDataAgainstSchema } from './schema/validation.js';
-import { checkSchemaCompatibility, type CompatibilityIssue } from './schema/compatibility.js';
+import type { CompatibilityIssue } from './schema/compatibility.js';
 import {
   normalizeSchemaForVisualEditor,
   type SchemaNormalizationChange,
@@ -124,6 +124,8 @@ export class EpistolaDataContractEditor extends LitElement {
   @state() private _jsonPanelOpen = false;
   @state() private _compatibilityIssues: CompatibilityIssue[] = [];
   @state() private _normalizationChanges: SchemaNormalizationChange[] = [];
+  /** Whether the shown conversions came from an import or from opening a stored schema. */
+  private _normalizationSource: 'import' | 'load' = 'load';
 
   // Import dialog state
   @state() private _showImportDialog = false;
@@ -191,18 +193,25 @@ export class EpistolaDataContractEditor extends LitElement {
       this.requestUpdate();
     });
 
-    // Schemas supplied through REST or catalogs remain unchanged. Advanced
-    // schemas use JSON-only schema mode while their examples stay editable.
+    // A schema supplied through REST or a catalog is shown the way an import
+    // would show it, but stays stored as it is until the author saves a change.
+    // A schema that cannot be shown as fields uses JSON-only schema mode while
+    // its examples stay editable.
+    let editableSchema: JsonSchema | null = initialSchema;
+    this._normalizationSource = 'load';
     if (initialSchema) {
-      const compatibility = checkSchemaCompatibility(initialSchema);
-      this._compatibilityIssues = compatibility.issues;
-      if (!compatibility.compatible) {
+      const normalization = normalizeSchemaForVisualEditor(initialSchema);
+      this._compatibilityIssues = normalization.issues;
+      if (normalization.schema) {
+        editableSchema = normalization.schema;
+        this._normalizationChanges = normalization.changes;
+      } else {
         this.contractState.setRawJsonSchema(initialSchema, 'json-only', true);
       }
     }
 
     // Convert initial JSON Schema to VisualSchema once — this is now the primary editing state
-    this._visualSchema = jsonSchemaToVisualSchema(initialSchema);
+    this._visualSchema = jsonSchemaToVisualSchema(editableSchema);
     this._committedVisualSchema = structuredClone(this._visualSchema);
     this._commandHistory.clear();
     this._exampleEffects.clear();
@@ -485,15 +494,20 @@ export class EpistolaDataContractEditor extends LitElement {
   // Schema section
   // ---------------------------------------------------------------------------
 
+  private _normalizationHeader(): string {
+    const count = this._normalizationChanges.length;
+    const conversions = `${count} conversion${count === 1 ? '' : 's'}`;
+    return this._normalizationSource === 'import'
+      ? `Schema normalized for visual editing — ${conversions} applied`
+      : `References and compositions are shown inlined (${conversions}). A saved change stores them inlined.`;
+  }
+
   private _renderNormalizationNotice(): unknown {
     if (this._normalizationChanges.length === 0) return nothing;
 
     return html`
       <div class="dc-compat-banner" role="status">
-        <div class="dc-compat-banner-header">
-          Schema normalized for visual editing — ${this._normalizationChanges.length}
-          conversion${this._normalizationChanges.length === 1 ? '' : 's'} applied
-        </div>
+        <div class="dc-compat-banner-header">${this._normalizationHeader()}</div>
         <details class="dc-compat-details">
           <summary class="dc-compat-details-summary">Show conversion details</summary>
           <ul class="dc-compat-issue-list">
@@ -562,9 +576,8 @@ export class EpistolaDataContractEditor extends LitElement {
           ? html`
               <div class="dc-json-panel">
                 ${renderJsonSchemaView(
-                  this._visualSchema.fields.length > 0
-                    ? visualSchemaToJsonSchema(this._visualSchema)
-                    : null,
+                  // The schema a save stores: the stored one until an edit rewrites it.
+                  state.schema,
                   [],
                   this._copySuccess,
                   jsonSchemaViewCallbacks,
@@ -1383,6 +1396,7 @@ export class EpistolaDataContractEditor extends LitElement {
     const normalization = normalizeSchemaForVisualEditor(schema);
     this._compatibilityIssues = normalization.issues;
     this._normalizationChanges = normalization.schema ? normalization.changes : [];
+    this._normalizationSource = 'import';
 
     const state = this.contractState!;
 
@@ -1414,12 +1428,8 @@ export class EpistolaDataContractEditor extends LitElement {
 
   private async _copyJsonSchemaToClipboard(): Promise<void> {
     const state = this.contractState!;
-    const schema =
-      state.schemaEditMode === 'json-only'
-        ? state.rawJsonSchema
-        : this._visualSchema.fields.length > 0
-          ? visualSchemaToJsonSchema(this._visualSchema)
-          : null;
+    // Copy what the panel shows: the schema a save stores.
+    const schema = state.schemaEditMode === 'json-only' ? state.rawJsonSchema : state.schema;
 
     if (schema) {
       await navigator.clipboard.writeText(JSON.stringify(schema, null, 2));

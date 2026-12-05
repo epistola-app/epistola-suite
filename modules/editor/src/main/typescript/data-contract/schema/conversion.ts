@@ -12,11 +12,24 @@ import {
   type SchemaField,
   type SchemaFieldType,
   type SchemaFieldUpdate,
-  type StringFormat,
   type VisualSchema,
 } from '../types.js';
 import { classifyValue, findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { isScalarFieldType, scalarFromJsonSchema, scalarToJsonSchema } from '../field-types.js';
+import {
+  appendExtraKeywords,
+  extraKeywordsOf,
+  fieldKeywords,
+  itemKeywords,
+  ROOT_KEYWORDS,
+  typeIndependentKeywords,
+} from './schema-keywords.js';
+
+/** The root keywords of a schema created in the editor. */
+const NEW_SCHEMA_ROOT_KEYWORDS: JsonObject = {
+  $schema: 'http://json-schema.org/draft-07/schema#',
+  additionalProperties: true,
+};
 
 // Re-exported for schema UI consumers; the labels themselves are defined once
 // in the field-type registry.
@@ -41,13 +54,14 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
     }
   }
 
-  return {
-    $schema: 'http://json-schema.org/draft-07/schema#',
-    type: 'object',
-    properties,
-    required: required.length > 0 ? required : undefined,
-    additionalProperties: true,
-  };
+  const rootKeywords = visual.rootKeywords ?? NEW_SCHEMA_ROOT_KEYWORDS;
+  const schema: Record<string, unknown> = {};
+  if (rootKeywords.$schema !== undefined) schema.$schema = rootKeywords.$schema;
+  schema.type = 'object';
+  schema.properties = properties;
+  if (required.length > 0) schema.required = required;
+  appendExtraKeywords(schema, rootKeywords);
+  return schema as unknown as JsonSchema;
 }
 
 /**
@@ -59,6 +73,8 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
   if (isRefFieldType(field.type)) {
     const prop: JsonSchemaProperty = { $ref: getRefTypeById(field.type).url };
     if (field.description) prop.description = field.description;
+    if (field.default !== undefined) prop.default = field.default;
+    appendExtraKeywords(prop, field.extraKeywords);
     return prop;
   }
 
@@ -89,7 +105,7 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     if (field.maximum !== undefined) prop.maximum = field.maximum;
   }
 
-  if (field.type === 'array' && field.arrayItemType) {
+  if (field.type === 'array' && field.arrayItemType && !field.itemsUnspecified) {
     if (field.arrayItemType === 'object' && field.nestedFields) {
       // Array of objects
       const nestedRequired = field.nestedFields.filter((f) => f.required).map((f) => f.name);
@@ -113,6 +129,10 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     } else {
       prop.items = { type: field.arrayItemType };
     }
+    if (prop.items) appendExtraKeywords(prop.items, field.itemExtraKeywords);
+  }
+
+  if (field.type === 'array') {
     if (field.minItems !== undefined) {
       prop.minItems = field.minItems;
     }
@@ -129,6 +149,7 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
     }
   }
 
+  appendExtraKeywords(prop, field.extraKeywords);
   return prop;
 }
 
@@ -156,8 +177,9 @@ export function jsonSchemaToVisualSchema(schema: JsonSchema | JsonObject | null)
   }
 
   const jsonSchema = schema as JsonSchema;
+  const rootKeywords = extraKeywordsOf(jsonSchema, ROOT_KEYWORDS) ?? {};
   if (jsonSchema.type !== 'object' || !jsonSchema.properties) {
-    return { fields: [] };
+    return { fields: [], rootKeywords };
   }
 
   const requiredFields = new Set(jsonSchema.required || []);
@@ -167,7 +189,7 @@ export function jsonSchemaToVisualSchema(schema: JsonSchema | JsonObject | null)
     fields.push(jsonSchemaPropertyToField(name, prop, requiredFields.has(name), name));
   }
 
-  return { fields };
+  return { fields, rootKeywords };
 }
 
 /**
@@ -183,25 +205,30 @@ function jsonSchemaPropertyToField(
   // Ref-based property: detected by $ref to one of the registered schema URLs.
   const refType = findRefType(prop.$ref);
   if (refType !== null) {
+    const extraKeywords = extraKeywordsOf(prop, fieldKeywords(refType.id));
     return {
       id: `field:${path}`,
       name,
       required,
       description: prop.description,
       type: refType.id,
+      ...(prop.default !== undefined ? { default: prop.default } : {}),
+      ...(extraKeywords ? { extraKeywords } : {}),
     };
   }
 
   const rawType = Array.isArray(prop.type) ? prop.type[0] : prop.type;
   // Resolve scalars (incl. date / date-time) via the registry; everything else
-  // (array, object, or a string carrying an email/uri format) keeps rawType.
+  // (array, object, or a string carrying another format) keeps rawType.
   const type = scalarFromJsonSchema(rawType, prop.format) ?? rawType;
+  const extraKeywords = extraKeywordsOf(prop, fieldKeywords(type as SchemaFieldType));
   const baseField = {
     id: `field:${path}`,
     name,
     required,
     description: prop.description,
     default: prop.default,
+    ...(extraKeywords ? { extraKeywords } : {}),
   };
 
   if (type === 'array') {
@@ -215,6 +242,9 @@ function jsonSchemaPropertyToField(
           ((scalarFromJsonSchema(itemRawType, prop.items?.format) ??
             itemRawType ??
             'string') as SchemaFieldType);
+    const itemExtraKeywords = prop.items
+      ? extraKeywordsOf(prop.items, itemKeywords(itemType))
+      : undefined;
     const nestedFields =
       itemType === 'object' && prop.items?.properties
         ? Object.entries(prop.items.properties).map(([n, p]) =>
@@ -233,6 +263,8 @@ function jsonSchemaPropertyToField(
       nestedFields,
       ...(prop.minItems !== undefined ? { minItems: prop.minItems } : {}),
       ...(prop.maxItems !== undefined ? { maxItems: prop.maxItems } : {}),
+      ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
+      ...(prop.items === undefined ? { itemsUnspecified: true } : {}),
     };
   }
 
@@ -257,9 +289,10 @@ function jsonSchemaPropertyToField(
   };
 
   // A `string` that survived scalar resolution carries a non-date format
-  // constraint (email/uri); the date formats already became their own types.
+  // constraint (email, uri, or any other); the date formats already became
+  // their own types.
   if (type === 'string' && prop.format) {
-    primitiveField.format = prop.format as StringFormat;
+    primitiveField.format = prop.format;
   }
 
   // Numeric constraints
@@ -406,17 +439,33 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
   const sameType = type === field.type;
   const existingDefault = sameType ? field.default : undefined;
   const defaultValue = 'default' in updates ? updates.default : existingDefault;
+  // Kept keywords may only make sense for the old type (a `pattern` on a number),
+  // so a type change keeps only the ones that mean the same on any type.
+  const extraKeywords = sameType
+    ? field.extraKeywords
+    : typeIndependentKeywords(field.extraKeywords);
   const baseField = {
     id: field.id,
     name: updates.name ?? field.name,
     required: updates.required ?? field.required,
     description: updates.description ?? field.description,
     default: defaultValue,
+    ...(extraKeywords ? { extraKeywords } : {}),
   };
 
   if (type === 'array') {
     const arrayItemType =
       updates.arrayItemType ?? (field.type === 'array' ? field.arrayItemType : 'string');
+    const sameItems = field.type === 'array' && arrayItemType === field.arrayItemType;
+    const itemExtraKeywords =
+      field.type !== 'array'
+        ? undefined
+        : sameItems
+          ? field.itemExtraKeywords
+          : typeIndependentKeywords(field.itemExtraKeywords);
+    // Choosing an item type gives a list without `items` one.
+    const itemsUnspecified =
+      field.type === 'array' && field.itemsUnspecified && updates.arrayItemType === undefined;
     const nestedFields =
       updates.nestedFields !== undefined
         ? updates.nestedFields
@@ -442,6 +491,8 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
       nestedFields,
       ...(minItems !== undefined ? { minItems } : {}),
       ...(maxItems !== undefined ? { maxItems } : {}),
+      ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
+      ...(itemsUnspecified ? { itemsUnspecified: true } : {}),
     };
   }
 

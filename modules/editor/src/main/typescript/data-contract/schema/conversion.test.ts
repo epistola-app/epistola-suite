@@ -168,7 +168,7 @@ describe('jsonSchemaToVisualSchema', () => {
 
   it('converts non-object schema to empty', () => {
     const schema = { type: 'array' } as unknown as JsonSchema;
-    expect(jsonSchemaToVisualSchema(schema)).toEqual({ fields: [] });
+    expect(jsonSchemaToVisualSchema(schema).fields).toEqual([]);
   });
 
   it('converts primitive properties', () => {
