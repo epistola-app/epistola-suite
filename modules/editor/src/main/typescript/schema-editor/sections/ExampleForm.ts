@@ -36,6 +36,18 @@ import { schemaAllowsNull } from '../schema/validation.js';
 import { selectValue } from './select-value.js';
 import { fieldIdFromPath, hasChildErrors, pathToErrorId } from '../validation-display.js';
 import './EpistolaRichTextInput.js';
+import type {
+  ExampleChoice,
+  ExampleReferences,
+  ExampleSource,
+} from '../examples/example-references.js';
+import { exampleReferenceOf } from '@epistola.app/epistola-catalog';
+
+/**
+ * The example references of the form being rendered, set for the length of one synchronous
+ * [renderExampleForm] so the recursive field renderers need not each pass it on.
+ */
+let activeReferences: ExampleReferences | null = null;
 
 /** Resolve a JSON Schema property to a simple type label, including ref types. */
 function resolvePropertyType(
@@ -368,11 +380,27 @@ export function renderExampleForm(
   onChange: (path: string, value: JsonValue | undefined) => void,
   errors: Map<string, string> = NO_ERRORS,
   readOnly = false,
+  references: ExampleReferences | null = null,
 ): unknown {
   if (!schema) {
     return html` <div class="dc-form-empty">Define a schema first to create examples.</div> `;
   }
+  const previous = activeReferences;
+  activeReferences = references;
+  try {
+    return renderExampleFormFields(schema, data, onChange, errors, readOnly);
+  } finally {
+    activeReferences = previous;
+  }
+}
 
+function renderExampleFormFields(
+  schema: JsonSchema,
+  data: JsonObject,
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  errors: Map<string, string>,
+  readOnly: boolean,
+): unknown {
   const effectiveSchema = resolveSchemaForValue(schema, schema, data);
   const unknownValues = renderUnknownValues(
     findUnknownValues(data, effectiveSchema),
@@ -439,6 +467,9 @@ function collectUnknownValues(
     const prop = Object.hasOwn(properties, key) ? properties[key] : undefined;
     if (!prop) {
       found.push({ path, value });
+    } else if (exampleReferenceOf(value) !== null) {
+      // A value taken from a data type's example: what it stands for is that example's data.
+      continue;
     } else if (prop.type === 'object' && prop.properties && isPlainObject(value)) {
       collectUnknownValues(value, prop.properties, path, found);
     } else if (prop.items?.type === 'object' && prop.items.properties && Array.isArray(value)) {
@@ -513,6 +544,152 @@ function renderUnknownValues(
  * Uses compact inline rows: label and input side-by-side.
  */
 function renderFormField(
+  name: string,
+  propSchema: JsonSchemaProperty,
+  path: string,
+  rootData: JsonObject,
+  rootSchema: JsonSchema,
+  isRequired: boolean,
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  depth: number,
+  errors: Map<string, string>,
+  readOnly: boolean,
+): unknown {
+  const value = getNestedValue(rootData, path);
+  // A field that is a data type may take one of its examples instead of a value of its own.
+  const source = activeReferences?.at(path) ?? null;
+  if (source && activeReferences) {
+    const taken = activeReferences.taken(value);
+    if (taken) {
+      return renderTakenExample(
+        name,
+        path,
+        isRequired,
+        source,
+        taken,
+        activeReferences,
+        // A taken example is a value: the reference object.
+        value ?? null,
+        onChange,
+        readOnly,
+      );
+    }
+    if (!readOnly && source.examples.length > 0) {
+      return html`
+        ${renderTakeExample(name, path, source, activeReferences, onChange)}
+        ${renderOwnValue(name, propSchema, path, rootData, rootSchema, isRequired, onChange, depth, errors, readOnly)}
+      `;
+    }
+  }
+  return renderOwnValue(
+    name,
+    propSchema,
+    path,
+    rootData,
+    rootSchema,
+    isRequired,
+    onChange,
+    depth,
+    errors,
+    readOnly,
+  );
+}
+
+/**
+ * A value taken from a data type's example: which one, a choice of the data type's others, and a
+ * Detach that copies its data in, to be edited as the example's own.
+ */
+function renderTakenExample(
+  name: string,
+  path: string,
+  isRequired: boolean,
+  source: ExampleSource,
+  taken: ExampleChoice,
+  references: ExampleReferences,
+  value: JsonValue,
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  readOnly: boolean,
+): unknown {
+  const fieldId = fieldIdFromPath(path);
+  return html`
+    <div class="dc-tree-row dc-example-taken" data-example-taken=${path}>
+      <label class="dc-tree-label" for=${fieldId}>
+        ${name}${isRequired ? html`<span class="dc-required-mark" aria-hidden="true">*</span>` : nothing}
+      </label>
+      <select
+        class="ep-select ep-select-sm dc-tree-input"
+        id=${fieldId}
+        data-testid="dc-example-taken-select"
+        ?disabled=${readOnly}
+        title="${taken.name} · example of ${source.dataType.name}"
+        @change=${(e: Event) => {
+          onChange(path, references.take((e.target as HTMLSelectElement).value));
+        }}
+      >
+        ${source.examples.map(
+          (example) =>
+            html`<option
+              value=${example.reference}
+              ?selected=${example.reference === taken.reference}
+            >
+              ${example.name} · example of ${source.dataType.name}
+            </option>`,
+        )}
+        ${
+          source.examples.some((example) => example.reference === taken.reference)
+            ? nothing
+            : html`<option value=${taken.reference} selected>${taken.name}</option>`
+        }
+        ${selectValue(taken.reference)}
+      </select>
+      ${
+        readOnly
+          ? nothing
+          : html`<button
+              type="button"
+              class="ep-btn ep-btn-outline ep-btn-sm"
+              data-testid="dc-example-detach"
+              title="Copy this example's data in, to edit it as this example's own"
+              @click=${() => onChange(path, references.detach(value))}
+            >
+              Detach
+            </button>`
+      }
+    </div>
+  `;
+}
+
+/** The offer to take one of a data type's examples in place of a value of the field's own. */
+function renderTakeExample(
+  name: string,
+  path: string,
+  source: ExampleSource,
+  references: ExampleReferences,
+  onChange: (path: string, value: JsonValue | undefined) => void,
+): unknown {
+  return html`
+    <div class="dc-tree-row dc-example-take" data-example-take=${path}>
+      <span class="dc-tree-hint">${name}: use an example of ${source.dataType.name}</span>
+      <select
+        class="ep-select ep-select-sm"
+        data-testid="dc-example-take-select"
+        aria-label="Use an example of ${source.dataType.name} for ${name}"
+        @change=${(e: Event) => {
+          const reference = (e.target as HTMLSelectElement).value;
+          if (reference) onChange(path, references.take(reference));
+        }}
+      >
+        <option value="" selected>Choose an example</option>
+        ${source.examples.map(
+          (example) => html`<option value=${example.reference}>${example.name}</option>`,
+        )}
+      </select>
+    </div>
+  `;
+}
+
+/** A field with a value of its own, as the schema describes it. */
+function renderOwnValue(
   name: string,
   propSchema: JsonSchemaProperty,
   path: string,

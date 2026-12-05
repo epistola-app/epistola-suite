@@ -142,4 +142,35 @@ describe('a data contract that names data types', () => {
     expect(editor.contractState?.schemaEditMode).toBe('visual');
     expect(errorsOf(editor, 'bare')).toEqual([]);
   });
+
+  it("shows a value taken from a data type's example, offers the others and detaches it", async () => {
+    const taken = { $epistolaExample: 'epistola:dataType/shared/address#utrecht' };
+    const editor = await mount(letter, [{ id: 'one', name: 'One', data: { to: taken } as unknown as JsonObject }]);
+
+    const select = editor.querySelector<HTMLSelectElement>('[data-testid="dc-example-taken-select"]')!;
+    expect(select.selectedOptions[0].textContent?.trim()).toBe('Utrecht · example of Address');
+    // It is not a value the contract does not describe.
+    expect(editor.querySelector('.dc-unknown-values')).toBeNull();
+
+    editor.querySelector<HTMLButtonElement>('[data-testid="dc-example-detach"]')!.click();
+    await editor.updateComplete;
+
+    expect(editor.contractState!.dataExamples[0].data).toEqual({ to: { city: 'Utrecht', postcode: '3511 AB' } });
+    expect(editor.querySelector('[data-testid="dc-example-taken-select"]')).toBeNull();
+  });
+
+  it("offers a field that is a data type one of its examples, in place of its own value", async () => {
+    const editor = await mount(letter, [{ id: 'one', name: 'One', data: {} }]);
+
+    const take = editor.querySelector<HTMLSelectElement>('[data-testid="dc-example-take-select"]')!;
+    take.value = 'epistola:dataType/shared/address#utrecht';
+    take.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+
+    expect(editor.contractState!.dataExamples[0].data).toEqual({
+      to: { $epistolaExample: 'epistola:dataType/shared/address#utrecht' },
+    });
+    expect(errorsOf(editor, 'one')).toEqual([]);
+    expect(editor.querySelector('[data-testid="dc-example-taken-select"]')).not.toBeNull();
+  });
 });

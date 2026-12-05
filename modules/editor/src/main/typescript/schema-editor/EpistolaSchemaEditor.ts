@@ -24,6 +24,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
 import { SchemaEditorState, type SchemaRules } from './SchemaEditorState.js';
 import { DataTypeResolver, type ReachableDataTypes } from './data-types.js';
+import { keepExampleReferences } from './examples/example-references.js';
 
 /** What the schema's references are read in (ADR 0061 section 5). */
 export interface SchemaReferences {
@@ -1422,11 +1423,11 @@ export class EpistolaSchemaEditor extends LitElement {
       const schema = state.examplesSchema;
       if (!example || !schema) return;
 
-      const completedData = completeExampleFromSchema(
-        schema,
+      // A value taken from a data type's example stays as it is: it stands for all of its data.
+      const completedData = keepExampleReferences(
         example.data,
-        createSemanticExampleValues(id),
-      );
+        completeExampleFromSchema(schema, example.data, createSemanticExampleValues(id)),
+      ) as JsonObject;
       if (JSON.stringify(completedData) === JSON.stringify(example.data)) return;
 
       this._getExampleHistory(id).push(example.data);

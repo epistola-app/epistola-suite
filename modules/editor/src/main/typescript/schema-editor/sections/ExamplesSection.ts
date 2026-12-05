@@ -15,6 +15,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import type { SchemaEditorState } from '../SchemaEditorState.js';
 import type { JsonValue } from '../types.js';
 import { renderExampleForm } from './ExampleForm.js';
+import { exampleReferences } from '../examples/example-references.js';
 
 export interface ExamplesUiState {
   editingId: string | null;
@@ -332,6 +333,7 @@ export function renderExamplesSection(
                         callbacks.onUpdateExampleData(selectedExample.id, path, value),
                       uiState.fieldErrorMap,
                       uiState.readOnly,
+                      exampleReferences(state.schema, state.dataTypes),
                     ),
                   )}
                 </div>

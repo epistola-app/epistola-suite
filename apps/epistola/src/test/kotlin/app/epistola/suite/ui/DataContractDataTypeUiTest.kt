@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.TestIdHelpers
@@ -69,5 +70,40 @@ class DataContractDataTypeUiTest : BasePlaywrightTest() {
         city.fill("Utrecht centrum noord")
         city.press("Tab")
         assertThat(page.locator(".dc-examples-section")).containsText("at most 10 characters")
+    }
+
+    @Test
+    fun `a value taken from a data type example is shown by name, detached and saved as the example's own`() {
+        val (tenant, template) = withMediator {
+            val tenant = TestNamespaces.createTenant(TenantKey.of("contract-data-type-example-ui-${System.nanoTime()}"), "Contract Data Type Example UI").execute()
+            val catalog = CatalogId.default(TenantId(tenant.id))
+            CreateDataType(
+                DataTypeId(DataTypeKey.of("address"), catalog),
+                "Address",
+                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string")), "required" to listOf("city")),
+                dataExamples = listOf(app.epistola.catalog.protocol.DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
+                catalogVersion = null,
+            ).execute()
+            val template = CreateDocumentTemplate(
+                id = TemplateId(TestIdHelpers.nextTemplateId(), catalog),
+                name = "Letter",
+                catalogVersion = null,
+                dataModel = json.readTree("""{"type":"object","properties":{"to":{"${'$'}ref":"epistola:dataType/address"}}}""") as ObjectNode,
+                dataExamples = listOf(DataExample(id = "one", name = "One", data = json.readTree("""{"to":{"${'$'}epistolaExample":"epistola:dataType/address#utrecht"}}""") as ObjectNode)),
+            ).execute()
+            tenant to template
+        }
+
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/templates/${template.id}/data-contract?edit=true")
+
+        assertThat(page.getByTestId("dc-example-taken-select").locator("option:checked")).hasText("Utrecht · example of Address")
+        page.getByTestId("dc-example-detach").click()
+        val saveButton = page.locator("#contract-save-controls .dc-save-btn")
+        assertThat(saveButton).isEnabled()
+        saveButton.click()
+        assertThat(page.locator("#contract-status-bar .dc-status-success")).hasText("Saved")
+
+        val stored = withMediator { app.epistola.suite.templates.contracts.queries.GetDataContract(template.id.let { TemplateId(it, CatalogId.default(TenantId(tenant.id))) }, catalogVersion = null).query() }!!
+        org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data.toString()).isEqualTo("""{"to":{"city":"Utrecht"}}""")
     }
 }
