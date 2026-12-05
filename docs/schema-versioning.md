@@ -52,21 +52,32 @@ The 2.0 upgrade gave each template its draft contract, else its latest published
    expressions reference, computed from the model.
 
 `ChangeKindEvaluator` uses `SchemaCompatibilityChecker` alone to compare a draft with its base
-release. 1.x also cross-referenced a variant's paths against the old and new schema when a contract
+release. The contract editor's breaking-change warning uses the same checker, through
+`CheckDataContractChange`, to compare the schema being edited with the stored contract; the editor
+keeps no rules of its own. 1.x also cross-referenced a variant's paths against the old and new schema when a contract
 version was published; 2.0 has no contract versions, so that check was removed.
 
 ### Breaking change rules (schema level)
 
-| Change                                      | Breaking? |
-| ------------------------------------------- | --------- |
-| Add optional field                          | No        |
-| Remove field                                | **Yes**   |
-| Change field type                           | **Yes**   |
-| Make optional field required                | **Yes**   |
-| Add new required field                      | **Yes**   |
-| Narrow constraints (enum, min/max, pattern) | **Yes**   |
-| Widen constraints                           | No        |
-| Change description                          | No        |
+| Change                                                                     | Breaking? |
+| -------------------------------------------------------------------------- | --------- |
+| Add optional field                                                         | No        |
+| Remove field                                                               | **Yes**   |
+| Change field type                                                          | **Yes**   |
+| Allow `null` as well (`"string"` → `["string", "null"]`)                   | No        |
+| No longer allow `null`                                                     | **Yes**   |
+| Make optional field required                                               | **Yes**   |
+| Add new required field                                                     | **Yes**   |
+| Narrow constraints (enum, const, min/max, lengths, item counts, pattern)   | **Yes**   |
+| Add or change a `format`                                                   | **Yes**   |
+| Require unique items (`uniqueItems: true`)                                 | **Yes**   |
+| Reject or check fields the contract does not name (`additionalProperties`) | **Yes**   |
+| Widen constraints                                                          | No        |
+| Change description or title                                                | No        |
+
+A type is read as a list of types, so a field typed `["string", "null"]` has the type `string` when
+it is there. A changed pattern or format counts as narrowed: whether the new one accepts everything
+the old one did is not decided.
 
 ### Template-level incompatibility
 

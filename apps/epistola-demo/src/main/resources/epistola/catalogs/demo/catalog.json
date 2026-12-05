@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.11.0",
+    "version": "6.12.0",
     "releasedAt": "2026-11-20T00:00:00Z",
-    "fingerprint": "v6:dfb2ab698624a3583823020c31f115f28fb4e444b9c24a701daddd38f64ddeb0"
+    "fingerprint": "v6:f41dccdaa80fe1f449511ac62bef46f71078a9bad66c328d707d6c5ce0abb8cb"
   },
   "catalogDependencies": [
     {
@@ -131,7 +131,7 @@
       "type": "template",
       "key": "objection-decision",
       "name": "Objection Decision",
-      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group.",
+      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
       "updatedAt": "2026-11-20T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },

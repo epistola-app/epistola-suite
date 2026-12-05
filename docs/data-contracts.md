@@ -42,12 +42,21 @@ The visual editor supports object contracts composed from:
 - `string`, `number`, `integer`, `boolean`, `object`, and homogeneous `array` fields;
 - nested object and array fields;
 - required and optional properties;
-- property descriptions;
-- `date`, `date-time`, `email`, and `uri` string formats;
+- property descriptions and titles;
+- **Can be null** on text, number, integer, yes/no, date and date-time fields, written as a type
+  list such as `["string", "null"]` (with `null` among the allowed values when there are any);
+- `date`, `date-time`, `email`, `uri` and `uuid` string formats;
+- for text fields: allowed values (`enum`, one per line), a `pattern`, and `minLength` and
+  `maxLength`;
 - `minimum` and `maximum` for numeric fields;
-- `minItems` and `maxItems` for arrays;
+- `minItems`, `maxItems` and **Items must be unique** (`uniqueItems`) for arrays;
+- **Reject fields the contract does not name** (`additionalProperties: false`) for objects;
 - a `default` value for scalar fields, validated against the field's own type, format, and range;
+  with allowed values it is chosen from them;
 - Epistola's registered inline and block rich-text `$ref` types.
+
+A `pattern` is checked by the server (the regular expressions of Java and of the browser differ), so
+the example form shows it as a hint and leaves the check to the save.
 
 Select a field to add another field in context. Container fields offer a primary child action and
 a secondary sibling action; scalar fields offer a sibling action. Each action shows the complete
@@ -56,18 +65,20 @@ selected immediately with its generated name ready to replace, so nested fields 
 without first navigating back to their parent object. Press Enter to confirm a name or Escape to
 restore it. Delete, undo, and redo keep the closest remaining field selected.
 
-Keywords the visual editor does not edit itself — `title`, `enum`, `const`, `pattern`, string
-lengths, `exclusiveMinimum`, `multipleOf`, `uniqueItems`, `additionalProperties`, a format the
-panel does not offer, custom `x-` keywords and others — are kept on their field. The field panel
-lists them read-only under **Other schema keywords**, and every save writes them back unchanged.
+Keywords the visual editor does not edit itself — `const`, `exclusiveMinimum`, `multipleOf`,
+`additionalProperties` with a schema, a format the panel does not offer, custom `x-` keywords and
+others — are kept on their field. So is an edited keyword whose value the panel cannot show: an
+`enum` on a number field or with blank, repeated or multi-line values, `uniqueItems: false`, a
+non-text `title`. The field panel lists them read-only under **Other schema keywords**, and every
+save writes them back unchanged.
 Changing a field's type removes the kept keywords that depend on the type and keeps the ones that
 mean the same on any type (`title`, `$comment`, `deprecated`, `readOnly`, `writeOnly` and `x-`
 keywords). The root keeps its own keywords the same way, `$schema` among them, so editing never
 changes a schema's dialect. A `default` on an array or object field is kept but only editable
 through JSON — the visual "Default value" control is scalar-only.
 
-Only a schema the field tree cannot show requires JSON-only schema mode: multi-value type unions,
-multi-branch compositions, conditionals and `not`, keywords that name other fields
+Only a schema the field tree cannot show requires JSON-only schema mode: type unions other than
+a scalar type with `null`, multi-branch compositions, conditionals and `not`, keywords that name other fields
 (`dependentRequired`, `patternProperties`, `propertyNames`), tuple arrays, arrays directly
 containing arrays, unresolved or external references, fields without a type, and a `required` name
 that has no field. Renaming, adding or deleting a field next to these could silently change what
@@ -114,10 +125,15 @@ capabilities:
 | Local `$ref`, `$defs`, and `definitions`                                        | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
 | Compatible `allOf` object compositions                                          | Yes                                   | Normalized when lossless | Yes                          | Yes                         |
 | Multi-branch `oneOf` and `anyOf`                                                | Yes                                   | JSON-only                | Value-aware branch selection | Fields from all branches    |
-| Nullable type unions                                                            | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
-| `enum` and `const`                                                              | Yes                                   | Kept, not edited         | Used by Autofill             | Scalar field is exposed     |
-| `title`, string lengths and patterns, other constraints and custom keywords     | Yes                                   | Kept, not edited         | Partly used by Autofill      | Yes                         |
-| `additionalProperties` (`false` or a schema)                                    | Yes                                   | Kept, not edited         | Yes                          | Declared fields only        |
+| A scalar type with `null` (`["string", "null"]`)                                | Yes                                   | Yes (**Can be null**)    | Yes, with a null toggle      | Non-null fields are exposed |
+| Other type unions                                                               | Yes                                   | JSON-only                | Yes                          | Non-null fields are exposed |
+| `enum` on a text field                                                          | Yes                                   | Yes                      | A choice; used by Autofill   | Scalar field is exposed     |
+| Other `enum`s, and `const`                                                      | Yes                                   | Kept, not edited         | A choice; used by Autofill   | Scalar field is exposed     |
+| `title`, string lengths and patterns                                            | Yes                                   | Yes                      | Checked (patterns on save)   | Yes                         |
+| `uniqueItems`                                                                   | Yes                                   | Yes                      | Checked; used by Autofill    | Yes                         |
+| Other constraints and custom keywords                                           | Yes                                   | Kept, not edited         | Partly checked and used      | Yes                         |
+| `additionalProperties: false`                                                   | Yes                                   | Yes                      | Unknown fields reported      | Declared fields only        |
+| `additionalProperties` with a schema                                            | Yes                                   | Kept, not edited         | Yes                          | Declared fields only        |
 | `default` on a scalar field                                                     | Yes                                   | Yes                      | Used by Autofill             | Scalar field is exposed     |
 | `default` on an array or object field                                           | Yes                                   | Kept, not edited         | Used by Autofill             | Yes                         |
 | Recursive local references                                                      | When valid in the declared dialect    | JSON-only                | Recursion is bounded         | Exposed as a safe leaf      |
@@ -141,6 +157,12 @@ compositions, nullable unions, union branches selected from the current value, o
 arrays, and directly nested arrays. For constructs it cannot interpret, use a valid example
 supplied through an import or API and rely on backend validation.
 
+The form follows the contract's rules as you type: allowed values and a fixed value are a choice,
+a field that may be null has a null toggle, lengths, exclusive bounds, `multipleOf`, unique items,
+`minProperties`/`maxProperties` and fields an object rejects are reported on the field, and an
+explicit `null` is refused where the field does not allow it (leave the field out instead), as the
+server does. A field's title and description show on its label.
+
 Array add actions show where the new item will be inserted. Nested numeric path segments are
 written as item numbers, for example `groups › item 1 › members`, so similarly named arrays remain
 distinguishable even in deeply nested examples.
@@ -159,7 +181,8 @@ preserving meaningful values already entered. It uses, in order where applicable
 - a numbered `Example <field name> <n>` fallback when no meaning can be inferred.
 
 Autofill recursively completes nested objects and arrays. Unconstrained arrays normally receive
-two or three distinct items, while `minItems` and `maxItems` are respected. Generated values are
+two or three distinct items, while `minItems` and `maxItems` are respected; a list whose items must
+be unique gets distinct items, and stops growing when no further distinct value fits its rules. Generated values are
 deterministic, so the same example remains stable between runs. Autofill is one undoable example
 operation; it is intended only for test data.
 
@@ -205,6 +228,15 @@ again rather than saving an empty value.
 For compatibility, a field callers may omit — optional, or required with a default — is safe to
 depend on. Adding a required field with a default, or making a field with a default required, is
 not a breaking change. Removing the default from a required field is.
+
+## Breaking changes
+
+While a schema is edited, the editor says which changes would reject data callers send now: a
+banner shows them once edits pause, and saving asks to confirm them. The server measures the draft
+against the contract as stored, by the same rule a catalog release's number follows
+(`SchemaCompatibilityChecker`, see [schema versioning](schema-versioning.md#breaking-change-rules-schema-level)),
+so the warning and the release agree. A renamed field shows as the old name removed, which is what
+it is to a caller. Saving a draft reaches no caller; the release is where the change takes effect.
 
 ## Validation
 
