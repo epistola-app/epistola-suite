@@ -97,6 +97,7 @@
                  th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment ?: catalogId},data-template-id=${template.id},data-readonly=${!editable},data-revision=${contractRevision}"></div>
             <script id="data-contract-schema" type="application/json" th:inline="javascript">/*[[${contractDataModel}]]*/ null</script>
             <script id="data-contract-examples" type="application/json" th:inline="javascript">/*[[${contractDataExamples}]]*/ []</script>
+            <script id="data-contract-data-types" type="application/json" th:inline="javascript">/*[[${contractDataTypes}]]*/ null</script>
         </th:block>
     </th:block>
 </body>

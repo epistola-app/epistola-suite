@@ -232,6 +232,35 @@
     white-space: nowrap;
   }
 
+  /* A data type field's fields, read-only, and the link to the data type (ADR 0061 section 5). */
+  .dc-data-type-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-1);
+  }
+
+  .dc-data-type-field-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-1);
+    color: var(--ep-stone-600);
+  }
+
+  .dc-data-type-field-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--ep-space-2);
+  }
+
+  .dc-data-type-link {
+    color: var(--ep-blue-700);
+    text-decoration: underline;
+    align-self: flex-start;
+  }
+
   .dc-field-type-badge {
     font-size: 10px;
     font-weight: 500;

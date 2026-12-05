@@ -38,6 +38,7 @@
                  th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment},data-data-type-key=${dataType.key},data-readonly=${!mayEdit},data-revision=${dataType.revision}"></div>
             <script id="data-type-schema" type="application/json" th:inline="javascript">/*[[${dataTypeSchema}]]*/ null</script>
             <script id="data-type-examples" type="application/json" th:inline="javascript">/*[[${dataTypeExamples}]]*/ []</script>
+            <script id="data-type-reach" type="application/json" th:inline="javascript">/*[[${dataTypeReach}]]*/ null</script>
         </th:block>
     </th:block>
     <th:block th:fragment="data-type-detail-actions">

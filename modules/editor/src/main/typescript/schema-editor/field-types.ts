@@ -142,6 +142,16 @@ export const FIELD_TYPE_DEFS: readonly FieldTypeDef[] = [
     arrayItem: true,
     stencilParam: false,
   },
+  // A data type (contract ADR 0009): offered by name, each data type the editor can reach, not as
+  // a type of its own.
+  {
+    id: 'dataType',
+    label: 'Data type',
+    kind: 'ref',
+    contractField: false,
+    arrayItem: false,
+    stencilParam: false,
+  },
 ];
 
 const DEF_BY_ID = new Map<string, FieldTypeDef>(FIELD_TYPE_DEFS.map((d) => [d.id, d]));

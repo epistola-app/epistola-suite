@@ -17,6 +17,7 @@ import {
 } from '../types.js';
 import { classifyValue, findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { isScalarFieldType, scalarFromJsonSchema, scalarToJsonSchema } from '../field-types.js';
+import { isDataTypeReference } from '../data-types.js';
 import {
   appendExtraKeywords,
   extraKeywordsOf,
@@ -71,6 +72,16 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
  * Convert a single field to a JSON Schema property.
  */
 export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaProperty {
+  // A data type is its reference; annotations beside it are the field's own.
+  if (field.type === 'dataType') {
+    const prop: JsonSchemaProperty = { $ref: field.ref };
+    if (field.title !== undefined) prop.title = field.title;
+    if (field.description) prop.description = field.description;
+    if (field.default !== undefined) prop.default = field.default;
+    appendExtraKeywords(prop, field.extraKeywords);
+    return prop;
+  }
+
   // Ref-based field types are stored as a `$ref` to their canonical schema URL
   // (no `type` key). The registry resolves the field type to its URL.
   if (isRefFieldType(field.type)) {
@@ -137,6 +148,8 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
       if (nestedRequired.length > 0) {
         prop.items.required = nestedRequired;
       }
+    } else if (field.arrayItemType === 'dataType' && field.itemRef) {
+      prop.items = { $ref: field.itemRef };
     } else if (isRefFieldType(field.arrayItemType)) {
       prop.items = { $ref: getRefTypeById(field.arrayItemType).url };
     } else if (isScalarFieldType(field.arrayItemType)) {
@@ -235,6 +248,23 @@ function jsonSchemaPropertyToField(
   required: boolean,
   path: string,
 ): SchemaField {
+  // A data type: its reference, with the field's own annotations beside it.
+  if (isDataTypeReference(prop.$ref)) {
+    const edited = fieldKeywords('dataType', prop);
+    const extraKeywords = extraKeywordsOf(prop, edited);
+    return {
+      id: `field:${path}`,
+      name,
+      required,
+      description: prop.description,
+      ...(edited.has('title') ? { title: prop.title } : {}),
+      type: 'dataType',
+      ref: prop.$ref,
+      ...(prop.default !== undefined ? { default: prop.default } : {}),
+      ...(extraKeywords ? { extraKeywords } : {}),
+    };
+  }
+
   // Ref-based property: detected by $ref to one of the registered schema URLs.
   const refType = findRefType(prop.$ref);
   if (refType !== null) {
@@ -273,9 +303,11 @@ function jsonSchemaPropertyToField(
 
   if (type === 'array') {
     const itemRefType = findRefType(prop.items?.$ref);
+    const itemDataType = isDataTypeReference(prop.items?.$ref) ? prop.items.$ref : undefined;
     const itemRawType = Array.isArray(prop.items?.type) ? prop.items?.type[0] : prop.items?.type;
-    const itemType: SchemaFieldType =
-      itemRefType !== null
+    const itemType: SchemaFieldType = itemDataType
+      ? 'dataType'
+      : itemRefType !== null
         ? itemRefType.id
         : // Recover date / date-time list items from `{ type, format }`, mirroring
           // the top-level scalar resolution above.
@@ -306,6 +338,7 @@ function jsonSchemaPropertyToField(
       ...(edited.has('uniqueItems') ? { uniqueItems: true } : {}),
       ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
       ...(prop.items === undefined ? { itemsUnspecified: true } : {}),
+      ...(itemDataType ? { itemRef: itemDataType } : {}),
     };
   }
 
@@ -514,9 +547,19 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
     ...(extraKeywords ? { extraKeywords } : {}),
   };
 
+  if (type === 'dataType') {
+    const ref = updates.ref ?? (field.type === 'dataType' ? field.ref : undefined);
+    if (ref === undefined) throw new Error('A data type field names its data type');
+    return { ...baseField, type: 'dataType' as const, ref };
+  }
+
   if (type === 'array') {
     const arrayItemType =
       updates.arrayItemType ?? (field.type === 'array' ? field.arrayItemType : 'string');
+    const itemRef =
+      arrayItemType !== 'dataType'
+        ? undefined
+        : (updates.itemRef ?? (field.type === 'array' ? field.itemRef : undefined));
     const sameItems = field.type === 'array' && arrayItemType === field.arrayItemType;
     const itemExtraKeywords =
       field.type !== 'array'
@@ -561,6 +604,7 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
       ...(uniqueItems ? { uniqueItems: true } : {}),
       ...(itemExtraKeywords ? { itemExtraKeywords } : {}),
       ...(itemsUnspecified ? { itemsUnspecified: true } : {}),
+      ...(itemRef !== undefined ? { itemRef } : {}),
     };
   }
 
@@ -587,26 +631,26 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
 
   // Primitive types — only carry over constraints that are relevant to the new type.
   // When the type changes, constraints from the old type are dropped.
-  const oldIsPrimitive = field.type !== 'array' && field.type !== 'object';
+  const old =
+    field.type !== 'array' && field.type !== 'object' && field.type !== 'dataType' ? field : null;
+  const oldIsPrimitive = old !== null;
   const isNumeric = type === 'number' || type === 'integer';
   const isString = type === 'string' || type === 'date';
 
   // Format: only relevant for string types, carry over only if type didn't change
-  const existingFormat = sameType && isString && oldIsPrimitive ? field.format : undefined;
+  const existingFormat = sameType && isString && oldIsPrimitive ? old?.format : undefined;
   const format = 'format' in updates ? updates.format : existingFormat;
 
   // Minimum/maximum: only relevant for numeric types, carry over only if type didn't change
-  const existingMinimum = sameType && isNumeric && oldIsPrimitive ? field.minimum : undefined;
-  const existingMaximum = sameType && isNumeric && oldIsPrimitive ? field.maximum : undefined;
+  const existingMinimum = sameType && isNumeric && oldIsPrimitive ? old?.minimum : undefined;
+  const existingMaximum = sameType && isNumeric && oldIsPrimitive ? old?.maximum : undefined;
   const minimum = 'minimum' in updates ? updates.minimum : existingMinimum;
   const maximum = 'maximum' in updates ? updates.maximum : existingMaximum;
 
   // Null stays allowed across a change between types that can be null.
   const canBeNull = NULLABLE_FIELD_TYPES.has(type);
   const existingNullable =
-    canBeNull && oldIsPrimitive && NULLABLE_FIELD_TYPES.has(field.type)
-      ? field.nullable
-      : undefined;
+    canBeNull && oldIsPrimitive && NULLABLE_FIELD_TYPES.has(field.type) ? old?.nullable : undefined;
   const nullable = canBeNull && ('nullable' in updates ? updates.nullable : existingNullable);
 
   // Text rules: only for text, carried over only while the type stays text.

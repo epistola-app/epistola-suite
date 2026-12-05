@@ -21,6 +21,7 @@
  */
 
 import { findRefType } from '../ref-types.js';
+import { isDataTypeReference } from '../data-types.js';
 
 // =============================================================================
 // Types
@@ -170,9 +171,13 @@ function checkField(
 
   checkStructuralKeywords(field, path, issues);
 
-  if (typeof field.$ref === 'string' && findRefType(field.$ref) !== null) {
-    // A registered rich-text type keeps its shape behind the URL; giving it a
-    // shape of its own as well contradicts that.
+  if (
+    typeof field.$ref === 'string' &&
+    (findRefType(field.$ref) !== null || isDataTypeReference(field.$ref))
+  ) {
+    // A registered rich-text type, or a data type (contract ADR 0009), keeps its
+    // shape behind the reference; giving it a shape of its own as well
+    // contradicts that.
     const competing = ['type', 'properties', 'items'].filter((k) => k in field);
     if (competing.length > 0) {
       issues.push({

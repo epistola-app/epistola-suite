@@ -23,6 +23,15 @@ import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
 import { SchemaEditorState, type SchemaRules } from './SchemaEditorState.js';
+import { DataTypeResolver, type ReachableDataTypes } from './data-types.js';
+
+/** What the schema's references are read in (ADR 0061 section 5). */
+export interface SchemaReferences {
+  /** The data types the page's catalog version reaches; without them none is followed. */
+  dataTypes?: ReachableDataTypes | null;
+  /** The key of the data type being edited, when it is one: it cannot name itself. */
+  self?: string | null;
+}
 import {
   allowsValueRoot,
   isValueRoot,
@@ -221,6 +230,7 @@ export class EpistolaSchemaEditor extends LitElement {
     readOnly = false,
     rules: SchemaRules = {},
     subject = 'data contract',
+    references: SchemaReferences = {},
   ): void {
     this._readOnly = readOnly;
     this._subject = subject;
@@ -239,6 +249,9 @@ export class EpistolaSchemaEditor extends LitElement {
       valueRoot ? wrapExamples(initialExamples) : initialExamples,
       this._hostCallbacks(callbacks, rootTypes),
       rules,
+    );
+    this.contractState.setDataTypes(
+      new DataTypeResolver(references.dataTypes ?? null, references.self ?? null),
     );
 
     this.contractState.addEventListener('change', () => {
@@ -722,6 +735,7 @@ export class EpistolaSchemaEditor extends LitElement {
       rootTypes: state.rootTypes,
       valueRoot: this._valueRoot,
       subject: this._subject,
+      dataTypes: state.dataTypes,
     };
 
     const callbacks: SchemaSectionCallbacks = {
@@ -789,7 +803,7 @@ export class EpistolaSchemaEditor extends LitElement {
       canUndo: this._exampleCanUndo,
       canRedo: this._exampleCanRedo,
       canGenerate: Boolean(
-        state.schema?.properties && Object.keys(state.schema.properties).length > 0,
+        state.examplesSchema?.properties && Object.keys(state.examplesSchema.properties).length > 0,
       ),
       readOnly: this._readOnly,
     };
@@ -1102,7 +1116,7 @@ export class EpistolaSchemaEditor extends LitElement {
       const schemaForMigration =
         state.schemaEditMode === 'json-only'
           ? (state.rawJsonSchema as unknown as JsonSchema | null)
-          : state.schema;
+          : state.examplesSchema;
       // As in _revalidate: a required field with a default needs no migration when omitted.
       const examples = schemaForMigration
         ? state.dataExamples.map((example) => ({
@@ -1337,7 +1351,7 @@ export class EpistolaSchemaEditor extends LitElement {
     const newExample: DataExample = {
       id: nanoid(),
       name: `Example ${state.dataExamples.length + 1}`,
-      data: state.schema ? applySchemaDefaults(state.schema, {}) : {},
+      data: state.examplesSchema ? applySchemaDefaults(state.examplesSchema, {}) : {},
     };
     state.addDraftExample(newExample);
     this._editingExampleId = newExample.id;
@@ -1393,7 +1407,7 @@ export class EpistolaSchemaEditor extends LitElement {
     const state = this.contractState!;
     if (
       this._generatingExampleIds.has(id) ||
-      !state.schema ||
+      !state.examplesSchema ||
       !state.dataExamples.some((candidate) => candidate.id === id)
     ) {
       return;
@@ -1405,10 +1419,11 @@ export class EpistolaSchemaEditor extends LitElement {
       if (this.contractState !== state) return;
 
       const example = state.dataExamples.find((candidate) => candidate.id === id);
-      if (!example || !state.schema) return;
+      const schema = state.examplesSchema;
+      if (!example || !schema) return;
 
       const completedData = completeExampleFromSchema(
-        state.schema,
+        schema,
         example.data,
         createSemanticExampleValues(id),
       );
@@ -1492,12 +1507,14 @@ export class EpistolaSchemaEditor extends LitElement {
     const state = this.contractState!;
     const newErrors = new Map<string, ValidationError[]>();
 
-    if (state.schema) {
+    const schema = state.examplesSchema;
+    if (schema) {
       for (const example of state.dataExamples) {
         // Required defaults stand in for omitted fields, as they do in generation and
         // preview. A missing optional field is never an error, so filling those is moot.
-        const data = applySchemaDefaults(state.schema, example.data);
-        const result = validateDataAgainstSchema(data, state.schema);
+        // A value taken from a data type's example is checked as the data it stands for.
+        const data = applySchemaDefaults(schema, state.dataTypes.resolveData(example.data));
+        const result = validateDataAgainstSchema(data, schema);
         newErrors.set(example.id, result.errors);
       }
     }

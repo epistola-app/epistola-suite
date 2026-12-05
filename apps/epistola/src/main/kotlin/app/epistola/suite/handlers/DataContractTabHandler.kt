@@ -8,6 +8,7 @@ import app.epistola.suite.api.v1.toUiValidationProblemBody
 import app.epistola.suite.common.ResourceModifiedException
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.handlers.AuthContext
+import app.epistola.suite.handlers.EditorDataTypes
 import app.epistola.suite.htmx.catalogVersion
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
@@ -70,6 +71,8 @@ class DataContractTabHandler(
                 "contractDataModel" to contract?.dataModel,
                 "contractDataExamples" to contract?.dataExamples,
                 "contractRevision" to contract?.revision,
+                // The data types the contract's references resolve in, for the editor (ADR 0061 section 5).
+                "contractDataTypes" to if (editMode) EditorDataTypes.of(TenantKey.of(ctx.tenantId), ctx.templateId.catalogId, ctx.catalogVersion, ctx.catalogSegment) else null,
                 "schemaFields" to schemaFields,
                 "startWithData" to startWithData,
                 "editorHref" to editorHref,

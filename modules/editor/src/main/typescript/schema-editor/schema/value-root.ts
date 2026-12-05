@@ -82,10 +82,11 @@ export function wrapSchema(schema: JsonSchema | JsonObject): JsonSchema {
  * field is gone, which the editor does not let happen.
  */
 export function unwrapSchema(wrapped: JsonSchema | null): JsonSchema | null {
-  const value = wrapped?.properties?.[VALUE_FIELD];
+  if (!wrapped) return null;
+  const value = wrapped.properties?.[VALUE_FIELD];
   if (!value) return null;
   const schema: JsonObject = {};
-  if (wrapped!.$schema !== undefined) schema.$schema = wrapped!.$schema;
+  if (wrapped.$schema !== undefined) schema.$schema = wrapped.$schema;
   return Object.assign(schema, value) as unknown as JsonSchema;
 }
 

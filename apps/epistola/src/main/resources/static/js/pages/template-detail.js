@@ -134,6 +134,8 @@
 
     const initialSchema = parseJsonScript('data-contract-schema', null);
     const initialExamples = parseJsonScript('data-contract-examples', []);
+    // The data types the contract's references resolve in (ADR 0061 section 5); null without them.
+    const dataTypes = parseJsonScript('data-contract-data-types', null);
     const { mountSchemaEditor } = await import('/editor/schema-editor.js');
 
     // The template's one data contract, edited in place (PATCH).
@@ -155,6 +157,7 @@
       templateId: templateId,
       initialSchema: initialSchema,
       initialExamples: initialExamples,
+      dataTypes: dataTypes,
       readonly: readonly,
       saveControlsContainer: document.getElementById('contract-save-controls'),
       validationAlertContainer: document.getElementById('contract-validation-alert'),

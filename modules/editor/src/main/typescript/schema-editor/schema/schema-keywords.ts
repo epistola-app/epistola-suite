@@ -25,6 +25,7 @@ const FIELD_KEYWORDS: Record<SchemaFieldType, ReadonlySet<string>> = {
   richTextBlock: new Set(['$ref', ...ANNOTATIONS_EDITED_ON_EVERY_FIELD]),
   array: new Set(['type', 'items', 'minItems', 'maxItems', ...ANNOTATIONS_EDITED_ON_EVERY_FIELD]),
   object: new Set(['type', 'properties', 'required', ...ANNOTATIONS_EDITED_ON_EVERY_FIELD]),
+  dataType: new Set(['$ref', ...ANNOTATIONS_EDITED_ON_EVERY_FIELD]),
 };
 
 /**
@@ -94,6 +95,7 @@ const ITEM_KEYWORDS: Record<SchemaFieldType, ReadonlySet<string>> = {
   richTextBlock: new Set(['$ref']),
   array: new Set(['type']),
   object: new Set(['type', 'properties', 'required']),
+  dataType: new Set(['$ref']),
 };
 
 /** Root keywords the visual model edits; the rest are kept in `rootKeywords`. */

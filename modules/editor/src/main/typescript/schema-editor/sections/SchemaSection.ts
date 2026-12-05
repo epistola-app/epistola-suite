@@ -13,6 +13,7 @@
 
 import { html, nothing } from 'lit';
 import type {
+  JsonObject,
   JsonValue,
   PrimitiveField,
   SchemaField,
@@ -39,6 +40,7 @@ import { NULLABLE_FIELD_TYPES } from '../schema/schema-keywords.js';
 import { selectValue } from './select-value.js';
 import { renderKeptKeywords, renderTypeConstraints } from './FieldConstraints.js';
 import { allowsValueRoot, type RootTypes, VALUE_FIELD_ID } from '../schema/value-root.js';
+import type { DataTypeChoice, DataTypeResolver } from '../data-types.js';
 
 export interface SchemaUiState {
   /** Client-computed schema-field constraint errors, keyed by field id. */
@@ -54,6 +56,48 @@ export interface SchemaUiState {
   valueRoot?: boolean;
   /** How the text names what holds the schema, such as "data contract" or "data type". */
   subject?: string;
+  /** The data types the schema can name and that its references are read in (ADR 0061 section 5). */
+  dataTypes?: DataTypeResolver;
+}
+
+/** A type select's value for a data type: the prefix, then its reference. */
+const DATA_TYPE_OPTION = 'dataType:';
+
+/** What a field's row and panel call the data type [ref] names: its name, or the reference. */
+export function dataTypeLabel(dataTypes: DataTypeResolver | undefined, ref: string): string {
+  return dataTypes?.describe(ref)?.name ?? ref;
+}
+
+/**
+ * The data types a type select offers, under one heading: those the schema can name, and [current]
+ * when it names one not reached, so the select shows what the field is.
+ */
+function renderDataTypeOptions(
+  dataTypes: DataTypeResolver | undefined,
+  current: string | undefined,
+): unknown {
+  const choices: DataTypeChoice[] = dataTypes?.choices() ?? [];
+  const missing = current !== undefined && !choices.some((c) => c.reference === current);
+  if (choices.length === 0 && !missing) return nothing;
+  return html`
+    <optgroup label="Data types">
+      ${choices.map(
+        (choice) => html`
+          <option
+            value=${DATA_TYPE_OPTION + choice.reference}
+            ?selected=${current === choice.reference}
+          >
+            ${choice.catalogName ? `${choice.name} (${choice.catalogName})` : choice.name}
+          </option>
+        `,
+      )}
+      ${
+        missing
+          ? html`<option value=${DATA_TYPE_OPTION + current} selected>${current}</option>`
+          : nothing
+      }
+    </optgroup>
+  `;
 }
 
 export interface SchemaSectionCallbacks {
@@ -249,6 +293,10 @@ function renderFieldList(
             uiState.selectedFieldId,
             callbacks.onToggleFieldExpand,
             callbacks.onSelectField,
+            (field) =>
+              field.type === 'dataType'
+                ? dataTypeLabel(uiState.dataTypes, field.ref)
+                : FIELD_TYPE_LABELS[field.type],
           ),
         )}
       </div>
@@ -351,10 +399,14 @@ function renderDetailPanel(
           <select
             class="ep-select dc-detail-select"
             data-testid="dc-field-type-select"
-            .value=${field.type}
             ?disabled=${uiState.readOnly}
             @change=${(e: Event) => {
-              const newType = (e.target as HTMLSelectElement).value as SchemaFieldType;
+              const value = (e.target as HTMLSelectElement).value;
+              if (value.startsWith(DATA_TYPE_OPTION)) {
+                emitUpdate({ type: 'dataType', ref: value.slice(DATA_TYPE_OPTION.length) });
+                return;
+              }
+              const newType = value as SchemaFieldType;
               const updates: SchemaFieldUpdate = { type: newType };
               if (newType === 'array') {
                 updates.arrayItemType = 'string';
@@ -368,6 +420,11 @@ function renderDetailPanel(
                   ${FIELD_TYPE_LABELS[t]}
                 </option>`,
             )}
+            ${renderDataTypeOptions(
+              uiState.dataTypes,
+              field.type === 'dataType' ? field.ref : undefined,
+            )}
+            ${selectValue(field.type === 'dataType' ? DATA_TYPE_OPTION + field.ref : field.type)}
           </select>
         </div>
 
@@ -385,6 +442,13 @@ function renderDetailPanel(
                     @change=${(e: Event) => {
                       const value = (e.target as HTMLSelectElement).value;
                       if (value === ANY_ITEM) return;
+                      if (value.startsWith(DATA_TYPE_OPTION)) {
+                        emitUpdate({
+                          arrayItemType: 'dataType',
+                          itemRef: value.slice(DATA_TYPE_OPTION.length),
+                        });
+                        return;
+                      }
                       emitUpdate({ arrayItemType: value as SchemaFieldType });
                     }}
                   >
@@ -403,11 +467,23 @@ function renderDetailPanel(
                         </option>
                       `,
                     )}
+                    ${renderDataTypeOptions(
+                      uiState.dataTypes,
+                      field.arrayItemType === 'dataType' ? field.itemRef : undefined,
+                    )}
+                    ${selectValue(
+                      field.itemsUnspecified
+                        ? ANY_ITEM
+                        : field.arrayItemType === 'dataType' && field.itemRef
+                          ? DATA_TYPE_OPTION + field.itemRef
+                          : field.arrayItemType,
+                    )}
                   </select>
                 </div>
               `
             : nothing
         }
+        ${renderDataTypeFields(field, uiState.dataTypes)}
 
         <!-- Required -->
         <div class="dc-detail-row dc-detail-row-inline" ?hidden=${isValueField}>
@@ -571,7 +647,12 @@ function renderDefaultValueRow(
   uiState: SchemaUiState,
   emitUpdate: (updates: SchemaFieldUpdate) => void,
 ): unknown {
-  if (field.type === 'array' || field.type === 'object' || !DEFAULT_VALUE_TYPES.has(field.type)) {
+  if (
+    field.type === 'array' ||
+    field.type === 'object' ||
+    field.type === 'dataType' ||
+    !DEFAULT_VALUE_TYPES.has(field.type)
+  ) {
     return nothing;
   }
 
@@ -734,4 +815,72 @@ function renderAllowedDefaultSelect(
       ${selectValue(typeof current === 'string' ? current : '')}
     </select>
   `;
+}
+
+/**
+ * A data type field's fields, read-only, with a link to the data type, where they are edited
+ * (ADR 0061 section 5); a list of data types shows its items'. Says so when the reference names no
+ * data type the editor reached.
+ */
+function renderDataTypeFields(
+  field: SchemaField,
+  dataTypes: DataTypeResolver | undefined,
+): unknown {
+  const ref =
+    field.type === 'dataType'
+      ? field.ref
+      : field.type === 'array' && field.arrayItemType === 'dataType'
+        ? field.itemRef
+        : undefined;
+  if (ref === undefined) return nothing;
+  const choice = dataTypes?.describe(ref) ?? null;
+  if (!dataTypes || !choice) {
+    return html`<div class="dc-detail-row dc-data-type-missing" data-testid="dc-data-type-missing">
+      <span class="dc-field-error"
+        >${ref} names no data type of this catalog or of the catalogs it declares.</span
+      >
+    </div>`;
+  }
+  const resolved = dataTypes.resolveSchema({ $ref: ref } as unknown as JsonObject) as {
+    properties?: Record<string, { type?: unknown; $ref?: unknown; title?: string }>;
+    type?: unknown;
+  };
+  const properties = Object.entries(resolved.properties ?? {});
+  return html`
+    <div class="dc-detail-row dc-data-type-fields" data-testid="dc-data-type-fields">
+      <span class="dc-detail-label">Fields of ${choice.name}</span>
+      ${
+        properties.length > 0
+          ? html`<ul class="dc-data-type-field-list">
+              ${properties.map(
+                ([name, schema]) =>
+                  html`<li>
+                    <code>${name}</code>
+                    <span class="dc-field-type-badge"
+                      >${describeSchemaType(schema, dataTypes)}</span
+                    >
+                  </li>`,
+              )}
+            </ul>`
+          : html`<span class="dc-tree-hint"
+              >A ${describeSchemaType(resolved, dataTypes)} value.</span
+            >`
+      }
+      <a class="dc-data-type-link" href=${choice.href} target="_blank" rel="noopener"
+        >Open ${choice.name}</a
+      >
+    </div>
+  `;
+}
+
+/** A short name for what a resolved schema holds, for the read-only list. */
+function describeSchemaType(
+  schema: { type?: unknown; $ref?: unknown },
+  dataTypes: DataTypeResolver | undefined,
+): string {
+  if (typeof schema.$ref === 'string') return dataTypeLabel(dataTypes, schema.$ref);
+  const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type;
+  return typeof type === 'string' && type in FIELD_TYPE_LABELS
+    ? FIELD_TYPE_LABELS[type as SchemaFieldType]
+    : String(type ?? 'any');
 }

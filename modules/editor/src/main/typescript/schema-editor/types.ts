@@ -47,7 +47,8 @@ export type SchemaFieldType =
   | 'richTextInline'
   | 'richTextBlock'
   | 'array'
-  | 'object';
+  | 'object'
+  | 'dataType';
 
 /** Primitive field types (non-container types) */
 export type PrimitiveFieldType =
@@ -143,6 +144,8 @@ export interface ArrayField extends BaseField {
    * an item type is chosen; `arrayItemType` is only a placeholder meanwhile.
    */
   itemsUnspecified?: boolean;
+  /** The data type each item is (`items: { $ref }`), when `arrayItemType` is `dataType`. */
+  itemRef?: string;
 }
 
 /** An object field with optional nested fields */
@@ -153,8 +156,18 @@ export interface ObjectField extends BaseField {
   rejectUnknownFields?: boolean;
 }
 
+/**
+ * A field whose value is a data type (contract ADR 0009): `{ $ref: "epistola:dataType/…" }`. Its
+ * fields are the data type's, edited there; the editor shows them read-only.
+ */
+export interface DataTypeField extends BaseField {
+  type: 'dataType';
+  /** The reference, `epistola:dataType/[{alias}/]{key}`. */
+  ref: string;
+}
+
 /** A field in the visual schema editor (discriminated union on `type`) */
-export type SchemaField = PrimitiveField | ArrayField | ObjectField;
+export type SchemaField = PrimitiveField | ArrayField | ObjectField | DataTypeField;
 
 // =============================================================================
 // Schema Field Update
@@ -182,6 +195,10 @@ export interface SchemaFieldUpdate {
   maxLength?: number | undefined;
   uniqueItems?: boolean | undefined;
   rejectUnknownFields?: boolean | undefined;
+  /** The data type a `dataType` field is. */
+  ref?: string;
+  /** The data type each item of a list of `dataType` is. */
+  itemRef?: string;
 }
 
 // =============================================================================

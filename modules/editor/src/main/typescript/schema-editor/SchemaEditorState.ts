@@ -23,6 +23,7 @@ import type {
   UpdateDataExampleResult,
 } from './types.js';
 import { OBJECT_ROOT, type RootTypes } from './schema/value-root.js';
+import { DataTypeResolver } from './data-types.js';
 
 /**
  * The rules the schema being edited follows, which differ by what holds it: a template's data
@@ -75,6 +76,34 @@ export class SchemaEditorState extends EventTarget {
 
   get schema(): JsonSchema | null {
     return this._draftSchema;
+  }
+
+  private _dataTypes: DataTypeResolver = new DataTypeResolver(null);
+  private _resolvedFrom: JsonSchema | null = null;
+  private _resolved: JsonSchema | null = null;
+
+  /** The data types references are read in (ADR 0061 section 5); none by default. */
+  setDataTypes(dataTypes: DataTypeResolver): void {
+    this._dataTypes = dataTypes;
+    this._resolvedFrom = null;
+    this._resolved = null;
+  }
+
+  get dataTypes(): DataTypeResolver {
+    return this._dataTypes;
+  }
+
+  /**
+   * The schema the examples are shown, checked and filled by: the draft with each data type it
+   * names followed (the field view). The draft itself when it names none.
+   */
+  get examplesSchema(): JsonSchema | null {
+    const schema = this._draftSchema;
+    if (schema !== this._resolvedFrom || this._resolved === null) {
+      this._resolvedFrom = schema;
+      this._resolved = this._dataTypes.resolveSchema(schema);
+    }
+    return this._resolved;
   }
 
   get dataExamples(): DataExample[] {

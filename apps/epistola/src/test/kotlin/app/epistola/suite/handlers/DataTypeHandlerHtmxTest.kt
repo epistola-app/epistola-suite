@@ -6,7 +6,10 @@ package app.epistola.suite.handlers
 
 import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclareCatalogDependency
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
@@ -20,6 +23,7 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -103,6 +107,26 @@ class DataTypeHandlerHtmxTest : BaseIntegrationTest() {
         val examples = json.readTree(page.substringAfter("id=\"data-type-examples\" type=\"application/json\">").substringBefore("</script>"))
         assertThat(examples.single().get("id").asString()).isEqualTo("utrecht")
         assertThat(examples.single().at("/data/city").asString()).isEqualTo("Utrecht")
+        // The data types its references resolve in: its own catalog's, itself among them.
+        val reach = json.readTree(page.substringAfter("id=\"data-type-reach\" type=\"application/json\">").substringBefore("</script>"))
+        assertThat(reach.get("catalogs").get(reach.get("root").asString()).get("dataTypes").toList().map { it.get("key").asString() }).containsExactly("address")
+    }
+
+    @Test
+    fun `the list shows the data types of the catalogs it declares, linked where they are changed`() {
+        val tenant = createTenant("Data Type Others")
+        val shared = CatalogKey.of("shared")
+        withMediator {
+            CreateCatalog(tenant.id, shared, "Shared").execute()
+            CreateDataType(DataTypeId(DataTypeKey.of("postcode"), testCatalog(tenant.id, shared)), "Postcode", schema = mapOf("type" to "string"), catalogVersion = null).execute()
+        }
+        val before = restTemplate.getForEntity("/tenants/${tenant.id.value}/catalogs/default/data-types", String::class.java).body!!
+        assertThat(before).doesNotContain("Postcode")
+
+        withMediator { DeclareCatalogDependency(CatalogId.default(TenantId(tenant.id)), testCatalog(tenant.id, shared), catalogVersion = null).execute() }
+
+        val list = restTemplate.getForEntity("/tenants/${tenant.id.value}/catalogs/default/data-types", String::class.java).body!!
+        assertThat(list).contains("Postcode").contains("/catalogs/${testCatalog(tenant.id, shared).address}/data-types/postcode")
     }
 
     @Test

@@ -106,6 +106,39 @@ class DataContractViewHtmxTest : BaseIntegrationTest() {
         }
     }
 
+    @Test
+    fun `the contract editor gets the data types the contract can name, each linking to its page`() = fixture {
+        lateinit var url: String
+        given {
+            val tenant = tenant("Contract Editor Data Types")
+            val template = template(tenant, "Letter")
+            withMediator {
+                CreateDataType(
+                    DataTypeId(DataTypeKey.of("address"), CatalogId.default(TenantId(tenant.id))),
+                    "Address",
+                    schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
+                    catalogVersion = null,
+                ).execute()
+            }
+            url = "/tenants/${tenant.id.value}/catalogs/default/templates/${template.id.value}/data-contract"
+        }
+        whenever {
+            restTemplate.getForEntity("$url?edit=true", String::class.java).body!! to restTemplate.getForEntity(url, String::class.java).body!!
+        }
+        then {
+            val (edit, view) = result<Pair<String, String>>()
+            val reach = JsonMapper.builder().build().readTree(edit.substringAfter("id=\"data-contract-data-types\" type=\"application/json\">").substringBefore("</script>"))
+            val root = reach.get("catalogs").get(reach.get("root").asString())
+            val address = root.get("dataTypes").single()
+            assertThat(address.get("key").asString()).isEqualTo("address")
+            assertThat(address.get("href").asString()).endsWith("/default/data-types/address")
+            assertThat(address.at("/schema/properties/city/type").asString()).isEqualTo("string")
+            assertThat(root.at("/catalog/key").asString()).isEqualTo("default")
+            // Only the editor reads them.
+            assertThat(view).doesNotContain("data-contract-data-types")
+        }
+    }
+
     /** The type badge in the row whose name is [name]. */
     private fun typeOf(page: String, name: String): String = page.substringAfter(">$name</code>").substringAfter("badge-outline").substringAfter(">").substringBefore("<").trim()
 

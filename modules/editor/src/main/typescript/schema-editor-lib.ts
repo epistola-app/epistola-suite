@@ -17,6 +17,8 @@ import type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/typ
 
 export type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
 import type { SchemaRules } from './schema-editor/SchemaEditorState.js';
+import type { ReachableDataTypes } from './schema-editor/data-types.js';
+export type { ReachableDataTypes } from './schema-editor/data-types.js';
 export type { SchemaRules } from './schema-editor/SchemaEditorState.js';
 export type { RootTypes } from './schema-editor/schema/value-root.js';
 export { ANY_ROOT } from './schema-editor/schema/value-root.js';
@@ -46,6 +48,10 @@ export interface SchemaEditorOptions {
   rules?: SchemaRules;
   /** How the editor's text names what holds the schema; "data contract" by default. */
   subject?: string;
+  /** The data types the page's catalog version reaches (ADR 0061 section 5). */
+  dataTypes?: ReachableDataTypes | null;
+  /** The key of the data type being edited, when it is one. */
+  dataTypeKey?: string | null;
 }
 
 export interface SchemaEditorInstance {
@@ -67,12 +73,17 @@ export function mountSchemaEditor(options: SchemaEditorOptions): SchemaEditorIns
     validationAlertContainer,
     rules,
     subject,
+    dataTypes,
+    dataTypeKey,
   } = options;
 
   const editorEl = document.createElement('epistola-schema-editor');
   editorEl.style.display = 'block';
 
-  editorEl.init(initialSchema, initialExamples, callbacks, readonly, rules, subject);
+  editorEl.init(initialSchema, initialExamples, callbacks, readonly, rules, subject, {
+    dataTypes,
+    self: dataTypeKey,
+  });
   editorEl.setSaveControlsContainer(saveControlsContainer);
   editorEl.setValidationAlertContainer(validationAlertContainer);
 

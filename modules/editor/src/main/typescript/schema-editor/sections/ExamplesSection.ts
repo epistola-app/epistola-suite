@@ -326,7 +326,7 @@ export function renderExamplesSection(
                   ${keyed(
                     selectedExample.id,
                     renderExampleForm(
-                      state.schema,
+                      state.examplesSchema,
                       selectedExample.data,
                       (path, value) =>
                         callbacks.onUpdateExampleData(selectedExample.id, path, value),

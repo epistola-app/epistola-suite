@@ -28,6 +28,8 @@ export function renderSchemaFieldListItem(
   selectedFieldId: string | null,
   onToggleExpand: (fieldId: string) => void,
   onSelectField: (fieldId: string) => void,
+  /** The type a row shows; by default the field type's label, for a data type its name. */
+  typeLabel: (field: SchemaField) => string = (f) => FIELD_TYPE_LABELS[f.type],
 ): unknown {
   const canExpand = supportsNestedFields(field);
   const nestedFields =
@@ -66,7 +68,7 @@ export function renderSchemaFieldListItem(
       }
 
       <span class="dc-field-list-item-name">${field.name}</span>
-      <span class="dc-field-type-badge">${FIELD_TYPE_LABELS[field.type]}</span>
+      <span class="dc-field-type-badge">${typeLabel(field)}</span>
       ${field.required ? html`<span class="dc-field-required-dot"></span>` : nothing}
     </div>
 
@@ -82,6 +84,7 @@ export function renderSchemaFieldListItem(
                   selectedFieldId,
                   onToggleExpand,
                   onSelectField,
+                  typeLabel,
                 ),
               )}
             </div>

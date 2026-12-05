@@ -6,9 +6,12 @@ package app.epistola.suite.handlers
 
 import app.epistola.catalog.protocol.CatalogKeys
 import app.epistola.catalog.protocol.DataTypeExampleEntry
+import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.suite.api.v1.toUiValidationProblemBody
 import app.epistola.suite.catalog.queries.ListCatalogs
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.common.ResourceModifiedException
+import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TenantId
@@ -18,6 +21,7 @@ import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.datatypes.commands.DeleteDataType
 import app.epistola.suite.datatypes.commands.UpdateDataType
 import app.epistola.suite.datatypes.queries.GetDataType
+import app.epistola.suite.datatypes.queries.GetReachableDataTypes
 import app.epistola.suite.datatypes.queries.ListDataTypes
 import app.epistola.suite.htmx.FormData
 import app.epistola.suite.htmx.ModelBuilder
@@ -75,6 +79,19 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
         "draftSegment" to segment
         "draftBar" to bar
         "dataTypes" to ListDataTypes(segment.catalogIn(tenantId), segment.ref(tenantId.key)).query()
+        // Those of the catalogs it declares, at the release each declaration pins: what it can name.
+        "fromOtherCatalogs" to FromOtherCatalogs.of(bar, ::declaredDataTypes, { it.first }) { (catalog, dataType), _, catalogName ->
+            FromOtherCatalog(dataType.name, "/tenants/${tenantId.key.value}/catalogs/${catalog.address}/data-types/${dataType.key}", catalogName)
+        }
+    }
+
+    /** The data types of each catalog version [catalog]'s version [ref] declares, with the catalog they are in. */
+    private fun declaredDataTypes(catalog: CatalogId, ref: CatalogReleaseRef?): List<Pair<CatalogId, DataTypeResource>> {
+        val reach = GetReachableDataTypes(catalog, ref).query()
+        val root = reach.catalogs.getValue(reach.root)
+        return root.dependencies.values.filterNotNull().distinct()
+            .mapNotNull { reach.catalogs[it] }
+            .flatMap { reached -> reached.dataTypes.map { reached.catalogId to it } }
     }
 
     fun newForm(request: ServerRequest): ServerResponse {
@@ -174,6 +191,8 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
             // What the schema editor opens with: the schema as stored, and each example by its key.
             "dataTypeSchema" to dataType.schema
             "dataTypeExamples" to dataType.dataExamples.map { EditorExample(it.key, it.name, it.data, it.key) }
+            // The data types its references resolve in, its own catalog's and those it declares.
+            "dataTypeReach" to EditorDataTypes.of(tenantId.key, id.catalogId, draftBar.ref, segment.value)
             "error" to error
         }
     }

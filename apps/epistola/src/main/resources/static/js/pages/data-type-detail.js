@@ -79,6 +79,9 @@
       container: container,
       initialSchema: current.schema,
       initialExamples: current.dataExamples,
+      // The data types its references resolve in: its own catalog's and those it declares.
+      dataTypes: parseJsonScript('data-type-reach', null),
+      dataTypeKey: dataTypeKey,
       readonly: readonly,
       rules: { examplesRequired: false, rootTypes: ANY_ROOT },
       subject: 'data type',
