@@ -285,8 +285,11 @@ export class EditorEngine {
    * Computed fresh on each call so prop changes take effect immediately.
    */
   getAvailableVariablesAt(nodeId: NodeId): FieldPath[] {
-    const dataFields = this._dataModel ? extractFieldPaths(this._dataModel) : [];
-    const scopedFields = this._collectAncestorScopeState(nodeId).fields;
+    const ancestorState = this._collectAncestorScopeState(nodeId);
+    // A stencil's content does not see the template's data unless it reads it.
+    const dataFields =
+      this._dataModel && !ancestorState.isolated ? extractFieldPaths(this._dataModel) : [];
+    const scopedFields = ancestorState.fields;
     const inPageBlock = this._isInsidePageBlock(nodeId);
     const sysParams = inPageBlock
       ? SYSTEM_PARAMETER_PATHS
@@ -330,7 +333,12 @@ export class EditorEngine {
     return false;
   }
 
-  /** Collect scoped fields, schema bindings and preview data from all ancestors. */
+  /**
+   * Collect scoped fields, schema bindings and preview data from all ancestors. A lexical scope (a
+   * stencil instance) saves what was in scope where it opens; isolated, its content starts again
+   * from `sys` alone. A slot that restores the scope (a placeholder's fill) goes back to what was
+   * saved, with the enclosing scope's data passed under a name when the node says so.
+   */
   private _collectAncestorScopeState(
     nodeId: NodeId,
     evaluationContext?: Record<string, unknown>,
@@ -338,28 +346,71 @@ export class EditorEngine {
     fields: FieldPath[];
     environment: SchemaScopeEnvironment;
     evaluationContext?: Record<string, unknown>;
+    isolated: boolean;
   } {
-    const fields: FieldPath[] = [];
-    let environment: SchemaScopeEnvironment = {
-      dataRoot: this._dataSchemaRoot,
-      bindings: {},
+    interface ScopeState {
+      fields: FieldPath[];
+      environment: SchemaScopeEnvironment;
+      data?: Record<string, unknown>;
+      isolated: boolean;
+    }
+    let state: ScopeState = {
+      fields: [],
+      environment: { dataRoot: this._dataSchemaRoot, bindings: {} },
+      data: evaluationContext,
+      isolated: false,
     };
-    let data = evaluationContext;
+    /** Per open lexical scope: what was in scope where it opened, and the data it added. */
+    const opened: Array<{ outer: ScopeState; own?: Record<string, unknown> }> = [];
 
-    for (const ancestorId of this._getAncestorsRootToNode(nodeId)) {
+    const path = this._getAncestorsRootToNode(nodeId);
+    path.forEach((ancestorId, i) => {
       const node = this._doc.nodes[ancestorId];
-      if (node) {
-        const def = this.registry.get(node.type);
-        const scope = def?.scopeProvider?.(node, { evaluationContext: data });
-        if (scope) {
-          const materialized = materializeScopeDeclaration(scope, environment);
-          fields.push(...materialized.variables);
-          environment = materialized.environment;
-          if (scope.evaluationData) data = { ...data, ...scope.evaluationData };
+      if (!node) return;
+      const def = this.registry.get(node.type);
+      const scope = def?.scopeProvider?.(node, { evaluationContext: state.data });
+      if (scope) {
+        if (scope.lexical) {
+          opened.push({ outer: state, own: scope.evaluationData });
+          if (scope.lexical.isolated) {
+            const sys = state.data?.sys;
+            state = {
+              fields: [],
+              environment: { dataRoot: undefined, bindings: {} },
+              data: state.data === undefined ? undefined : sys === undefined ? {} : { sys },
+              isolated: true,
+            };
+          }
+        }
+        const materialized = materializeScopeDeclaration(scope, state.environment);
+        state = {
+          fields: [...state.fields, ...materialized.variables],
+          environment: materialized.environment,
+          data: scope.evaluationData ? { ...state.data, ...scope.evaluationData } : state.data,
+          isolated: state.isolated,
+        };
+      }
+      const restore = def?.restoresScope;
+      if (restore && opened.length > 0) {
+        const next = path[i + 1] ?? nodeId;
+        const slotId = this._indexes.parentSlotByNodeId.get(next);
+        if (slotId && this._doc.slots[slotId]?.name === restore.slot) {
+          const enclosing = opened.pop()!;
+          const passAs = restore.passAs?.(node);
+          const passed = passAs ? Object.values(enclosing.own ?? {})[0] : undefined;
+          state =
+            passAs && passed !== undefined
+              ? { ...enclosing.outer, data: { ...enclosing.outer.data, [passAs]: passed } }
+              : enclosing.outer;
         }
       }
-    }
-    return { fields, environment, evaluationContext: data };
+    });
+    return {
+      fields: state.fields,
+      environment: state.environment,
+      evaluationContext: state.data,
+      isolated: state.isolated,
+    };
   }
 
   /** Get ancestors of nodeId ordered root-to-node (excluding nodeId itself). */

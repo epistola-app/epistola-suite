@@ -168,6 +168,20 @@ describe('saveStencil', () => {
   });
 });
 
+describe('saveStencil tells what renders the document', () => {
+  it('that the stencil it renders changed, though the document did not (#1544)', async () => {
+    const { ctx, engine, registry } = setup();
+    await actions.startEditing(ctx);
+    insertText(engine, registry, 'inst:s:box:children' as SlotId, 'Saved');
+    const reasons: string[] = [];
+    engine.events.on('rendered-content:change', ({ reason }) => reasons.push(reason));
+
+    await actions.saveStencil(ctx);
+
+    expect(reasons).toEqual(['stencil-saved']);
+  });
+});
+
 describe('saveAndMarkReady', () => {
   it('saves, marks the stencil ready and stops editing', async () => {
     const { ctx, callbacks } = setup();

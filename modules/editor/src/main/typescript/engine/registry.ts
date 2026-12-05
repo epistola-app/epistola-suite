@@ -206,6 +206,25 @@ export interface ScopeDeclaration {
   schemaBindings?: ScopeSchemaBinding[];
   /** Preview data to inject into the evaluation context (e.g., first array item). */
   evaluationData?: Record<string, unknown>;
+  /**
+   * The component opens a lexical scope, as a stencil instance does: its content is written apart
+   * from where the instance sits. `isolated` content sees only what this declaration adds, plus
+   * `sys`: not the template's data, loop variables or an outer scope, as the renderer evaluates it.
+   * A component that restores the scope ([ComponentDefinition.restoresScope]) gives back what was
+   * in scope where the lexical scope was opened.
+   */
+  lexical?: { isolated: boolean };
+}
+
+/** A slot whose content reads the scope where the enclosing lexical scope was opened. */
+export interface ScopeRestore {
+  /** The slot name, e.g. a placeholder's `fill`. */
+  slot: string;
+  /**
+   * The name under which the restored content also sees the enclosing scope's own evaluation data
+   * (a stencil's parameters, passed to a fill); undefined passes nothing.
+   */
+  passAs?: (node: Node) => string | undefined;
 }
 
 /**
@@ -378,6 +397,12 @@ export interface ComponentDefinition {
    * Returns null if the component doesn't introduce scope in its current state.
    */
   scopeProvider?: (node: Node, context: ScopeProviderContext) => ScopeDeclaration | null;
+
+  /**
+   * Content of this slot was written where the enclosing lexical scope was opened (a placeholder's
+   * fill is the using template's), so it reads that scope, not the scope around this node.
+   */
+  restoresScope?: ScopeRestore;
 
   /**
    * Optional parameter schema declared by the component type. Two shapes:

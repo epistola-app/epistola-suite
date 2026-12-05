@@ -31,6 +31,7 @@ export class EpistolaPreview extends LitElement {
   private _service?: PreviewService;
   private _unsubDoc?: () => void;
   private _unsubExample?: () => void;
+  private _unsubRendered?: () => void;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -60,6 +61,11 @@ export class EpistolaPreview extends LitElement {
       this._service?.scheduleRefresh(doc, this.engine?.currentExample);
     });
 
+    // A stencil saved while edited in place renders differently without the document changing.
+    this._unsubRendered = this.engine.events.on('rendered-content:change', () => {
+      if (this.engine) this._service?.scheduleRefresh(this.engine.doc, this.engine.currentExample);
+    });
+
     this._unsubExample = this.engine.events.on('example:change', ({ example }) => {
       if (this.engine) {
         this._service?.scheduleRefresh(this.engine.doc, example);
@@ -73,10 +79,12 @@ export class EpistolaPreview extends LitElement {
   private _teardown(): void {
     this._unsubDoc?.();
     this._unsubExample?.();
+    this._unsubRendered?.();
     this._service?.dispose();
     this._service = undefined;
     this._unsubDoc = undefined;
     this._unsubExample = undefined;
+    this._unsubRendered = undefined;
   }
 
   private _handleRetry(): void {

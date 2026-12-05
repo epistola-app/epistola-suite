@@ -112,6 +112,7 @@ dependencies {
 
     // Testing
     testImplementation(project(":modules:testing"))
+    testImplementation(libs.itext.kernel)
     testImplementation("org.springframework.boot:spring-boot-micrometer-tracing-test")
     testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
     testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
