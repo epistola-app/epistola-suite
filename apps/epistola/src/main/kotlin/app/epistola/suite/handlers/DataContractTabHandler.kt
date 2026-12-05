@@ -45,8 +45,9 @@ class DataContractTabHandler(
 
         val contract = GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()
 
-        // For view mode: extract schema fields as a simple list for rendering
-        val schemaFields = contract?.dataModel?.let { schemaFieldViews(it) } ?: emptyList()
+        // For view mode: the contract's fields as a simple list, the data types it includes followed.
+        val fields = app.epistola.suite.templates.contracts.queries.GetDataContractFields(ctx.templateId, ctx.catalogVersion).query()?.fields
+        val schemaFields = fields?.let { schemaFieldViews(it.node) } ?: emptyList()
 
         // A template starts with its data: the editor offers the fields the contract describes, and
         // with none it can offer nothing. An empty contract someone may change says so and leads on,

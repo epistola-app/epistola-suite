@@ -44,7 +44,12 @@ data class EditorContext(
      * (contract ADR 0006), as the author sees it. Saving it stores the reference form again.
      */
     val templateModel: TemplateDocument,
+    /** The template's data examples resolved (contract ADR 0009 part 1a): what the editor previews with. */
     val dataExamples: List<DataExample>,
+    /**
+     * The contract's fields, the data types it includes followed (ADR 0061 section 5): the template
+     * editor completes and checks expressions against them and does not edit the contract.
+     */
     val dataModel: ObjectNode?,
     /** The variant's revision as read with [templateModel]: what saving the model names, so a save over someone else's is refused. */
     val variantRevision: Long = 1,
@@ -73,6 +78,7 @@ class GetEditorContextHandler(
     private val objectMapper: ObjectMapper,
     private val stencilResolvers: StencilResolvers,
     private val dependencyViews: DraftDependencyViews,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : QueryHandler<GetEditorContext, EditorContext?> {
     override fun handle(query: GetEditorContext): EditorContext? = jdbi.withHandle<EditorContext?, Exception> { handle ->
         val at = handle.versionOf(query.variantId.catalogId, query)
@@ -156,12 +162,12 @@ class GetEditorContextHandler(
             variantRevision = (row["variant_revision"] as Number).toLong(),
             variantTitle = row["variant_title"] as String?,
             templateModel = stencilResolvers.expandWithWorkingCopies(at, templateModel, dependencyViews.of(at)),
-            dataExamples = dataExamples,
+            dataExamples = contracts.resolveExamples(handle, at, dataExamples).examples,
             dataModel = row["data_model"]?.let { raw ->
                 val json = raw.toString()
                 if (json.isNotBlank() && json != "null") {
                     try {
-                        objectMapper.readValue(json, ObjectNode::class.java)
+                        contracts.fields(handle, at, objectMapper.readValue(json, ObjectNode::class.java)).node
                     } catch (e: Exception) {
                         null
                     }

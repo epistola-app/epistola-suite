@@ -12,6 +12,10 @@ import app.epistola.suite.common.ids.CatalogId
  * it is (ADR 0039): releasing runs every one. Stencil instances fitting their stencil is one.
  */
 fun interface ReleaseCheck {
-    /** @throws app.epistola.suite.validation.ValidationException naming what does not satisfy the rule. */
-    fun requireSatisfied(catalog: CatalogId, content: CatalogContent)
+    /**
+     * [content] is what releasing version [at] (a draft of its catalog) builds.
+     *
+     * @throws app.epistola.suite.validation.ValidationException naming what does not satisfy the rule.
+     */
+    fun requireSatisfied(at: ContentVersion, content: CatalogContent)
 }

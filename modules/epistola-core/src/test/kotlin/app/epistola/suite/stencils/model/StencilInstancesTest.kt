@@ -11,6 +11,7 @@ import app.epistola.suite.templates.model.Node
 import app.epistola.suite.templates.model.NodeParameterKeys
 import app.epistola.suite.templates.model.Slot
 import app.epistola.suite.templates.model.TemplateDocument
+import app.epistola.suite.templates.validation.selfContainedFields
 import app.epistola.template.model.ThemeRef
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
@@ -277,7 +278,7 @@ class StencilInstancesTest {
         )
         val stored = storedTemplate(mapOf(NodeParameterKeys.PROP_PARAMETER_BINDINGS to bindings))
 
-        val findings = StencilInstances.expand(stored, "letters", resolver(("letterhead" to "letters") to content(letterhead, schema)), dataModel).findings
+        val findings = StencilInstances.expand(stored, "letters", resolver(("letterhead" to "letters") to content(letterhead, schema)), dataModel.selfContainedFields()).findings
 
         assertThat(findings.map { it.problem to it.name }).containsExactly(
             Problem.PARAMETER_TYPE_MISMATCH to "amount",
@@ -304,8 +305,8 @@ class StencilInstancesTest {
         }
         val stencils = resolver(("letterhead" to "letters") to content(letterhead, schema))
 
-        assertThat(StencilInstances.expand(fits, "letters", stencils, dataModel).findings).isEmpty()
-        assertThat(StencilInstances.expand(looped, "letters", stencils, dataModel).findings).isEmpty()
+        assertThat(StencilInstances.expand(fits, "letters", stencils, dataModel.selfContainedFields()).findings).isEmpty()
+        assertThat(StencilInstances.expand(looped, "letters", stencils, dataModel.selfContainedFields()).findings).isEmpty()
     }
 
     @Test

@@ -28,14 +28,14 @@ class StencilFitCheck(
     private val dependencyViews: DraftDependencyViews,
 ) {
     /**
-     * @param dataModel the template's data contract, which types its bindings; null for a stencil's
-     *   own content, whose bindings read its parameters.
+     * @param fields the template's data contract's fields, which type its bindings; null for a
+     *   stencil's own content, whose bindings read its parameters.
      * @param at the version of its catalog [document] is in, whose stencils it is checked against.
      * @throws ValidationException naming every instance of [document] that does not fit.
      */
-    fun requireInstancesFit(at: ContentVersion, document: TemplateDocument, what: String, dataModel: Map<String, Any?>? = null) {
+    fun requireInstancesFit(at: ContentVersion, document: TemplateDocument, what: String, fields: app.epistola.suite.templates.validation.FieldView? = null) {
         val resolver = stencilResolvers.workingCopies(at, dependencyViews.of(at))
-        val problems = StencilInstances.expand(document, at.catalog.address, resolver, dataModel).findings.filter { it.blocking }
+        val problems = StencilInstances.expand(document, at.catalog.address, resolver, fields).findings.filter { it.blocking }
         if (problems.isEmpty()) return
         throw ValidationException(
             field = "templateModel",

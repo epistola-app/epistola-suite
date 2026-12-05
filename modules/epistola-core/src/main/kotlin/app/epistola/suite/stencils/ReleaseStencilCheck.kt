@@ -32,9 +32,12 @@ class ReleaseStencilCheck(
     private val assembler: ReleaseContentAssembler,
     private val dependencyStore: app.epistola.suite.catalog.dependencies.CatalogDependencyStore,
     private val jdbi: org.jdbi.v3.core.Jdbi,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
+    private val objectMapper: tools.jackson.databind.ObjectMapper,
 ) : ReleaseCheck {
     /** @throws ValidationException naming every instance that does not fit, when one does not. */
-    override fun requireSatisfied(catalog: CatalogId, content: CatalogContent) {
+    override fun requireSatisfied(at: app.epistola.suite.catalog.releases.ContentVersion, content: CatalogContent) {
+        val catalog = at.catalog
         val own = content.resourceDetails.values.mapNotNull { it.resource as? StencilResource }.associateBy { it.key }
         // Each reference by alias from the catalog of the content it is in (ADR 0034, section 9): the
         // release's own declarations, and for a stencil of another catalog, that release's pins.
@@ -71,7 +74,9 @@ class ReleaseStencilCheck(
             }
         }
         val misfits = documents.flatMap { (where, document, dataModel) ->
-            StencilInstances.expand(document, catalog.address, resolver, dataModel).findings.filter { it.blocking }.map { where to it }
+            // The contract's fields as the draft being released resolves them.
+            val fields = dataModel?.let { model -> jdbi.withHandle<app.epistola.suite.templates.validation.FieldView, Exception> { contracts.fields(it, at, objectMapper.valueToTree(model)) } }
+            StencilInstances.expand(document, catalog.address, resolver, fields).findings.filter { it.blocking }.map { where to it }
         }
         if (misfits.isEmpty()) return
         throw ValidationException(

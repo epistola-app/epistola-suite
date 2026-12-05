@@ -13,6 +13,8 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.StencilId
+import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
@@ -25,16 +27,20 @@ import app.epistola.suite.generation.release.ReleaseRef
 import app.epistola.suite.generation.release.ReleaseRenderSource
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.stencils.commands.CreateStencil
+import app.epistola.suite.stencils.stencilDocument
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.contracts.queries.AnalyzeSchemaCompatibility
+import app.epistola.suite.templates.contracts.queries.GetDataContractFields
 import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.Node
 import app.epistola.suite.templates.model.Slot
 import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.templates.model.ThemeRef
+import app.epistola.suite.templates.queries.GetEditorContext
 import app.epistola.suite.templates.validation.DataModelValidationException
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.tenants.queries.GetTenant
@@ -129,6 +135,9 @@ class DataTypeContractsTest : IntegrationTestBase() {
         }
         assertThat(unsaved.compatible).`as`("an unsaved contract is judged as it resolves").isFalse()
 
+        val fields = withMediator { GetDataContractFields(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.fields!! }
+        assertThat(fields.node.get("properties").propertyNames()).`as`("the data type's fields are the contract's").contains("street", "city", "country")
+
         val contract = withMediator { ResolveDataContract(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.contract!! }
         assertThat(validator.applyDefaults(contract.fields, json(mapOf("city" to "Utrecht"))).get("country").asString())
             .`as`("a default of the data type is filled in").isEqualTo("NL")
@@ -150,6 +159,44 @@ class DataTypeContractsTest : IntegrationTestBase() {
         template(catalog, contract, mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))
         val examples = withMediator { ResolveDataContract(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.dataExamples }
         assertThat(examples.single().data).isEqualTo(json(mapOf("to" to utrecht.data!!)))
+
+        // The template editor previews with the resolved example and completes against the data type's fields.
+        val editor = withMediator { GetEditorContext(VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog)), catalogVersion = null).query()!! }
+        assertThat(editor.dataExamples.single().data).isEqualTo(json(mapOf("to" to utrecht.data!!)))
+        assertThat(editor.dataModel!!.at("/properties/to/properties").propertyNames()).contains("city")
+    }
+
+    @Test
+    fun `a stencil binding is typed through the data type the contract includes`() {
+        val tenant = tenant("datatype-contract-binding")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+        template(catalog, mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"))), mapOf("to" to mapOf("city" to "Utrecht")))
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
+        withMediator {
+            CreateStencil(
+                StencilId(StencilKey.of("stamp"), catalog),
+                "Stamp",
+                content = stencilDocument {
+                    text("stamp-text", "Stamp")
+                    build("stamp-text")
+                },
+                parameterSchema = json(mapOf("type" to "object", "properties" to mapOf("code" to mapOf("type" to "number")))),
+                catalogVersion = null,
+            ).execute()
+            UpdateVariantContent(
+                variant,
+                stencilDocument {
+                    stencil("inst", "stamp", bindings = mapOf("code" to "to.city"))
+                    build("inst")
+                },
+                catalogVersion = null,
+            ).execute()
+        }
+
+        // Before, `to` was a reference the check could not follow, so the binding's type was not certain.
+        val refused = assertThrows<ValidationException> { withMediator { MarkVariantReady(variant, catalogVersion = null).execute() } }
+        assertThat(refused.message).contains("binds a string, declared a number")
     }
 
     @Test

@@ -53,6 +53,7 @@ class MarkVariantReadyHandler(
     private val readyMarks: ReadyMarks,
     private val validator: TemplateDocumentValidator,
     private val stencilFit: StencilFitCheck,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
     private val objectMapper: ObjectMapper,
 ) : CommandHandler<MarkVariantReady, Unit> {
     override fun handle(command: MarkVariantReady) {
@@ -81,8 +82,8 @@ class MarkVariantReadyHandler(
                 .orElseThrow { TemplateVariantNotFoundException(variant.tenantKey, variant.templateKey, variant.key) }
             val model = TemplateModels.read(row.second, variant.catalogKey.value, objectMapper)
             validator.validateTemplatePublishable(model)
-            val dataModel = row.third?.let { objectMapper.readValue(it, Map::class.java) }?.mapKeys { (key, _) -> key as String }
-            stencilFit.requireInstancesFit(at, model, "Cannot mark variant '${variant.key.value}' ready", dataModel)
+            val fields = row.third?.let { contracts.fields(handle, at, objectMapper.readValue(it, tools.jackson.databind.node.ObjectNode::class.java)) }
+            stencilFit.requireInstancesFit(at, model, "Cannot mark variant '${variant.key.value}' ready", fields)
             readyMarks.mark(handle, at, row.first, variant.key.value)
         }
     }

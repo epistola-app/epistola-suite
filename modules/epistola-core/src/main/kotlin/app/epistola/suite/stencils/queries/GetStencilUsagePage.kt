@@ -78,6 +78,7 @@ class GetStencilUsagePageHandler(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val stencilResolvers: StencilResolvers,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
     private val dependencyViews: app.epistola.suite.catalog.dependencies.DraftDependencyViews,
 ) : QueryHandler<GetStencilUsagePage, StencilUsagePage> {
     override fun handle(query: GetStencilUsagePage): StencilUsagePage = jdbi.withHandle<StencilUsagePage, Exception> { handle ->
@@ -117,8 +118,8 @@ class GetStencilUsagePageHandler(
                 val templateVersion = ContentVersion(templateCatalog, rs.getObject("version_id", java.util.UUID::class.java))
                 val resolver = resolvers.getOrPut(templateVersion) { stencilResolvers.workingCopies(templateVersion, dependencyViews.of(templateVersion)) }
                 val document = app.epistola.suite.templates.TemplateModels.read(rs.getString("template_model"), catalogKey, objectMapper)
-                val dataModel = rs.getString("data_model")?.let { objectMapper.readValue(it, Map::class.java) }?.mapKeys { (key, _) -> key as String }
-                val problems = StencilInstances.expand(document, templateCatalog.address, resolver, dataModel).findings
+                val fields = rs.getString("data_model")?.let { contracts.fields(handle, templateVersion, objectMapper.readValue(it, tools.jackson.databind.node.ObjectNode::class.java)) }
+                val problems = StencilInstances.expand(document, templateCatalog.address, resolver, fields).findings
                     .filter { it.stencilKey == query.stencilId.key.value && it.catalogKey in setOf(query.stencilId.catalogKey.value, query.stencilId.catalogId.address) && it.blocking }
                     .map { it.describe() }
                 StencilUsageDetail(

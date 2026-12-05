@@ -34,6 +34,8 @@ import app.epistola.suite.templates.model.TemplateDocument
  * the same document twice gives the same IDs; fill content keeps the IDs the template gave it.
  */
 object StencilInstances {
+    /** Reads a contract's fields as the plain maps [BindingTypes] walks. */
+    private val FIELDS_READER = tools.jackson.databind.json.JsonMapper.builder().build()
 
     /** A stencil's content and parameter schema, as an instance resolves it. */
     data class Content(
@@ -190,13 +192,15 @@ object StencilInstances {
      * [document], owned by catalog [catalogKey], with every stencil instance's content inlined from
      * [resolver], and every way it no longer fits the stencils it uses. An instance whose stencil
      * cannot be inlined keeps its fills and renders nothing of the stencil. With the template's
-     * [dataModel] (its data contract, a JSON Schema), a binding of an instance written in the
-     * template whose type is certain is checked against the parameter's ([BindingTypes]).
+     * data contract's fields, a binding of an instance written in the template whose type is certain
+     * is checked against the parameter's ([BindingTypes]).
      */
     fun expand(document: TemplateDocument, catalogKey: String, resolver: Resolver): Expanded = expand(document, catalogKey, resolver, null)
 
-    /** [expand], judging the bindings written in the template by the template's [dataModel] too. */
-    fun expand(document: TemplateDocument, catalogKey: String, resolver: Resolver, dataModel: Map<String, Any?>?): Expanded {
+    /** [expand], judging the bindings written in the template by the template's contract's [fields] too. */
+    fun expand(document: TemplateDocument, catalogKey: String, resolver: Resolver, fields: app.epistola.suite.templates.validation.FieldView?): Expanded {
+        @Suppress("UNCHECKED_CAST")
+        val dataModel = fields?.let { FIELDS_READER.convertValue(it.node, Map::class.java) as Map<String, Any?> }
         val stored = collapse(document)
         if (stored.nodes.values.none { it.type == StencilNodeKeys.NODE_TYPE }) return Expanded(stored, emptyList())
         val nodes = stored.nodes.toMutableMap()

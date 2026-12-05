@@ -54,6 +54,18 @@ class DataContractResolver(
     }
 
     /**
+     * [stored]'s fields in version [at] (contract ADR 0009 part 3b): what lists or types its fields.
+     * Never refused: a reference that cannot be followed stays a reference, which names no field, so
+     * what reads the fields is not certain there and says nothing.
+     */
+    fun fields(handle: Handle, at: ContentVersion, stored: ObjectNode): FieldView {
+        if (!includesDataType(stored)) return FieldView(stored)
+        @Suppress("UNCHECKED_CAST")
+        val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
+        return FieldView(objectMapper.valueToTree(DataContracts.fieldView(schema, scopes.of(handle, at))))
+    }
+
+    /**
      * Refuses [stored], a contract or parameter schema being saved in version [at], for what the
      * contract module refuses in one (contract ADR 0009, ADR 0061 section 4): a reference to a schema
      * on the web, a fragment into a data type, a reference that is none, a cycle, the example keyword

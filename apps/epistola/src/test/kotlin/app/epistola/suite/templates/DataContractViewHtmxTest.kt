@@ -6,8 +6,11 @@ package app.epistola.suite.templates
 
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
@@ -69,6 +72,37 @@ class DataContractViewHtmxTest : BaseIntegrationTest() {
             assertThat(typeOf(page, "tags")).isEqualTo("List of Text")
             assertThat(nameStyle(page, "city")).isEqualTo("margin-left: 20px")
             assertThat(nameStyle(page, "born")).isEqualTo("margin-left: 0px")
+        }
+    }
+
+    @Test
+    fun `a field of a data type shows the data type's fields`() = fixture {
+        lateinit var url: String
+        given {
+            val tenant = tenant("Contract View Data Type")
+            val template = template(tenant, "Letter")
+            val catalog = CatalogId.default(TenantId(tenant.id))
+            withMediator {
+                CreateDataType(
+                    DataTypeId(DataTypeKey.of("address"), catalog),
+                    "Address",
+                    schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
+                    catalogVersion = null,
+                ).execute()
+                UpdateDataContract(
+                    templateId = TemplateId(template.id, catalog),
+                    dataModel = JsonMapper.builder().build().readTree("""{"type":"object","properties":{"to":{"${'$'}ref":"epistola:dataType/address"}}}""") as ObjectNode,
+                    dataExamples = listOf(DataExample(id = "example-1", name = "Example", data = JsonMapper.builder().build().readTree("""{"to":{"city":"Utrecht"}}""") as ObjectNode)),
+                    catalogVersion = null,
+                ).execute()
+            }
+            url = "/tenants/${tenant.id.value}/catalogs/default/templates/${template.id.value}/data-contract"
+        }
+        whenever {
+            restTemplate.getForEntity(url, String::class.java).body!!
+        }
+        then {
+            assertThat(typeOf(result<String>(), "city")).isEqualTo("Text")
         }
     }
 

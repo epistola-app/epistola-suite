@@ -30,3 +30,6 @@ internal fun JsonSchemaValidator.validateExamples(schema: ObjectNode, examples: 
 internal fun JsonSchemaValidator.analyzeCompatibility(schema: ObjectNode, examples: List<DataExample>) = analyzeCompatibility(schema.selfContained(), examples)
 
 internal fun TemplateDataAnalyzer.analyze(contract: ObjectNode, data: ObjectNode, referencedPaths: Set<String>) = analyze(contract.selfContained(), data, referencedPaths)
+
+/** A self-contained contract written as plain maps, as its field view. */
+internal fun Map<String, Any?>.selfContainedFields(): FieldView = tools.jackson.databind.json.JsonMapper.builder().build().valueToTree<ObjectNode>(this).selfContained().fields
