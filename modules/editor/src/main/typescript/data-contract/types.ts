@@ -190,6 +190,11 @@ export interface JsonSchemaProperty {
   maxItems?: number;
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
+  uniqueItems?: boolean;
+  minProperties?: number;
+  maxProperties?: number;
+  additionalProperties?: boolean | JsonSchemaProperty;
   multipleOf?: number;
   exclusiveMinimum?: number;
   exclusiveMaximum?: number;

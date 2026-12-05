@@ -1414,6 +1414,16 @@
     line-height: 1.3;
   }
 
+  /* "null" choice under a field whose type allows null. */
+  .dc-null-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-family: var(--ep-font-mono);
+    color: var(--ep-stone-600);
+  }
+
   /* Red dot on collapsed groups with child errors */
   .dc-tree-group-error-dot {
     display: inline-block;

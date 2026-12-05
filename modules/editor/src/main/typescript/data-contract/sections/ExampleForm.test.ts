@@ -201,10 +201,31 @@ describe('example form defaults', () => {
     ]);
   });
 
-  it('stores an empty value when clearing a field without a default', () => {
+  it('leaves a cleared optional field out', () => {
     const changes: [string, unknown][] = [];
     const container = renderForm(
       { type: 'object', properties: { name: { type: 'string' }, count: { type: 'integer' } } },
+      { name: 'Ada', count: 3 },
+      (path, value) => changes.push([path, value]),
+    );
+
+    clear(container.querySelector<HTMLInputElement>('#dc-field-name')!);
+    clear(container.querySelector<HTMLInputElement>('#dc-field-count')!);
+
+    expect(changes).toEqual([
+      ['name', undefined],
+      ['count', undefined],
+    ]);
+  });
+
+  it('stores an empty value when clearing a required field without a default', () => {
+    const changes: [string, unknown][] = [];
+    const container = renderForm(
+      {
+        type: 'object',
+        properties: { name: { type: 'string' }, count: { type: 'integer' } },
+        required: ['name', 'count'],
+      },
       { name: 'Ada', count: 3 },
       (path, value) => changes.push([path, value]),
     );
