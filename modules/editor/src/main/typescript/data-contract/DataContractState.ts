@@ -12,6 +12,7 @@
  */
 
 import type {
+  BreakingChange,
   DataExample,
   JsonObject,
   JsonSchema,
@@ -145,16 +146,29 @@ export class DataContractState extends EventTarget {
   // Save operations
   // ---------------------------------------------------------------------------
 
+  /** The schema a save stores: the raw JSON in JSON-only mode, else the draft. */
+  get schemaToSave(): JsonSchema | null {
+    return this._schemaEditMode === 'json-only'
+      ? (this._rawJsonSchema as unknown as JsonSchema | null)
+      : this._draftSchema;
+  }
+
+  /**
+   * What saving the schema would break, as the host measures it against the stored contract.
+   * Nothing while the schema is unchanged, or when the host offers no check.
+   */
+  async checkBreakingChanges(): Promise<BreakingChange[]> {
+    if (!this._callbacks.onCheckBreakingChanges || !this.isSchemaDirty) return [];
+    return this._callbacks.onCheckBreakingChanges(this.schemaToSave);
+  }
+
   async saveSchema(forceUpdate = false, includeExamples = false): Promise<SaveSchemaResult> {
     if (!this._callbacks.onSaveSchema) {
       return { success: false, error: 'Failed to save schema' };
     }
 
     try {
-      const schemaToSave =
-        this._schemaEditMode === 'json-only'
-          ? (this._rawJsonSchema as unknown as JsonSchema | null)
-          : this._draftSchema;
+      const schemaToSave = this.schemaToSave;
       const examples = includeExamples ? this._draftExamples : undefined;
       const result = await this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples);
       if (result.success) {

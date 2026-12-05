@@ -16,6 +16,7 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.CheckDataContractChange
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
@@ -131,7 +132,29 @@ class DataContractTabHandler(
             .contentType(MediaType.APPLICATION_JSON)
             .body(objectMapper.writeValueAsString(response))
     }
+
+    /**
+     * `POST /{catalogId}/{id}/contract/breaking-changes` — what saving the posted schema (`dataModel`,
+     * null for none) would break, measured against the contract as stored: the editor's warning
+     * before a save, by the rule a release's number follows ([CheckDataContractChange]).
+     */
+    fun breakingChanges(request: ServerRequest): ServerResponse {
+        val tenantId = request.tenantId()
+        val templateId = request.templateId(tenantId)
+            ?: return ServerResponse.badRequest().build()
+        val check = objectMapper.readValue(request.body(String::class.java), ContractCheckRequest::class.java)
+
+        val result = CheckDataContractChange(templateId, check.dataModel, request.catalogVersion()).query()
+            ?: return ServerResponse.notFound().build()
+        return ServerResponse.ok()
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(objectMapper.writeValueAsString(mapOf("breakingChanges" to result.breakingChanges)))
+    }
 }
+
+private data class ContractCheckRequest(
+    val dataModel: ObjectNode? = null,
+)
 
 private data class ContractUpdateRequest(
     val dataModel: ObjectNode? = null,

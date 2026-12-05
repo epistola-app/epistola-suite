@@ -24,6 +24,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
 import { DataContractState } from './DataContractState.js';
 import type {
+  BreakingChange,
   DataExample,
   JsonObject,
   JsonSchema,
@@ -61,7 +62,6 @@ import {
   type SchemaNormalizationChange,
 } from './schema/normalization.js';
 import { validateDataContractSchema } from './schema/contract-schema.js';
-import { detectBreakingChanges, type BreakingChange } from './schema/breaking-changes.js';
 import {
   renderSchemaSection,
   type SchemaUiState,
@@ -84,6 +84,9 @@ import {
 } from './sections/ValidationErrorsAlert.js';
 import { applySchemaDefaults, completeExampleFromSchema } from './examples/example-generation.js';
 
+/** How long schema edits pause before the editor asks what saving would break. */
+export const BREAKING_CHANGES_CHECK_DELAY_MS = 300;
+
 @customElement('epistola-data-contract-editor')
 export class EpistolaDataContractEditor extends LitElement {
   override createRenderRoot() {
@@ -101,15 +104,12 @@ export class EpistolaDataContractEditor extends LitElement {
   // ---------------------------------------------------------------------------
 
   @state() private _visualSchema: VisualSchema = { fields: [] };
-  private _committedVisualSchema: VisualSchema = { fields: [] };
   private _commandHistory = new SchemaCommandHistory();
   /**
    * What each schema command did to the examples, in step with [_commandHistory]: a rename moves
    * example values and a removal takes them out, so undoing the command has to put them back.
    */
   private _exampleEffects = new ExampleEffectHistory();
-  /** Whether this template has ever had a published data contract (false while authoring the first one). */
-  private _hasPublishedContract = false;
 
   // ---------------------------------------------------------------------------
   // UI state (reactive via @state())
@@ -164,9 +164,14 @@ export class EpistolaDataContractEditor extends LitElement {
   @state() private _selectedMigrations = new Set<string>();
 
   // Breaking changes (live banner + confirmation dialog)
+  /** What saving the schema would break, as the server last answered for it. */
   @state() private _breakingChanges: BreakingChange[] = [];
   @state() private _showBreakingChangesDialog = false;
   private _breakingChangesAcknowledged = false;
+  /** The pending check after a schema edit, run once edits pause. */
+  private _breakingChangesTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Counts checks, so an answer that arrives after a later check's is dropped. */
+  private _breakingChangesRun = 0;
 
   // Timers
   private _successTimer?: ReturnType<typeof setTimeout>;
@@ -212,10 +217,9 @@ export class EpistolaDataContractEditor extends LitElement {
 
     // Convert initial JSON Schema to VisualSchema once — this is now the primary editing state
     this._visualSchema = jsonSchemaToVisualSchema(editableSchema);
-    this._committedVisualSchema = structuredClone(this._visualSchema);
     this._commandHistory.clear();
     this._exampleEffects.clear();
-    this._hasPublishedContract = initialSchema !== null;
+    this._clearBreakingChanges();
 
     // Pre-select first field if available
     if (this._visualSchema.fields.length > 0) {
@@ -252,6 +256,7 @@ export class EpistolaDataContractEditor extends LitElement {
     window.removeEventListener('beforeunload', this._boundBeforeUnload);
     window.removeEventListener('keydown', this._boundKeyDown);
     if (this._successTimer) clearTimeout(this._successTimer);
+    this._clearBreakingChanges();
     this._clearExternalSaveControls();
     this._clearExternalValidationAlert();
   }
@@ -398,7 +403,9 @@ export class EpistolaDataContractEditor extends LitElement {
                   </div>
                   ${this._breakingChanges.map(
                     (c) => html`
-                      <span class="dc-breaking-change-chip dc-breaking-change-chip-${c.type}">
+                      <span
+                        class="dc-breaking-change-chip dc-breaking-change-chip-${c.type.toLowerCase()}"
+                      >
                         ${c.description}
                       </span>
                     `,
@@ -428,8 +435,10 @@ export class EpistolaDataContractEditor extends LitElement {
                   <ul class="dc-breaking-changes-list">
                     ${this._breakingChanges.map(
                       (c) => html`
-                        <li class="dc-breaking-change dc-breaking-change-${c.type}">
-                          <span class="dc-breaking-change-badge">${c.type.replace('_', ' ')}</span>
+                        <li class="dc-breaking-change dc-breaking-change-${c.type.toLowerCase()}">
+                          <span class="dc-breaking-change-badge"
+                            >${c.type.toLowerCase().replaceAll('_', ' ')}</span
+                          >
                           ${c.description}
                         </li>
                       `,
@@ -687,12 +696,43 @@ export class EpistolaDataContractEditor extends LitElement {
     if (newFieldId) this._queueFieldNameFocus(newFieldId, true);
   }
 
-  /** Recompute live breaking changes by diffing committed vs current visual schema. */
+  /**
+   * Asks again what saving the schema would break, once edits pause. The server answers, by the
+   * rule a catalog release's number follows: the editor keeps no rules of its own.
+   */
   private _updateBreakingChanges(): void {
-    // A contract that has never been published has no prior contract to break.
-    this._breakingChanges = this._hasPublishedContract
-      ? detectBreakingChanges(this._committedVisualSchema.fields, this._visualSchema.fields)
-      : [];
+    if (this._breakingChangesTimer) clearTimeout(this._breakingChangesTimer);
+    this._breakingChangesTimer = setTimeout(() => {
+      this._breakingChangesTimer = null;
+      void this._checkBreakingChanges();
+    }, BREAKING_CHANGES_CHECK_DELAY_MS);
+  }
+
+  /** The server's answer for the schema as it is now, kept unless a later check has started. */
+  private async _checkBreakingChanges(): Promise<BreakingChange[]> {
+    if (this._breakingChangesTimer) {
+      clearTimeout(this._breakingChangesTimer);
+      this._breakingChangesTimer = null;
+    }
+    const run = ++this._breakingChangesRun;
+    let changes: BreakingChange[];
+    try {
+      changes = (await this.contractState?.checkBreakingChanges()) ?? [];
+    } catch {
+      // Saving a draft reaches no caller, and the release measures the change again: a check
+      // that fails warns about nothing rather than blocking the save.
+      changes = [];
+    }
+    if (run === this._breakingChangesRun) this._breakingChanges = changes;
+    return changes;
+  }
+
+  /** Nothing is left to break: the stored contract is the one being edited. */
+  private _clearBreakingChanges(): void {
+    if (this._breakingChangesTimer) clearTimeout(this._breakingChangesTimer);
+    this._breakingChangesTimer = null;
+    this._breakingChangesRun++;
+    this._breakingChanges = [];
   }
 
   /**
@@ -875,10 +915,19 @@ export class EpistolaDataContractEditor extends LitElement {
     if (this._hasSchemaFieldErrors) return;
     if (this._hasExampleErrors) return;
 
-    // Confirm breaking changes before saving
-    if (this._breakingChanges.length > 0 && !this._breakingChangesAcknowledged) {
-      this._showBreakingChangesDialog = true;
-      return;
+    // Confirm breaking changes before saving, asking afresh for the schema as it is saved.
+    if (state.isSchemaDirty && !this._breakingChangesAcknowledged) {
+      this._saving = true;
+      let changes: BreakingChange[];
+      try {
+        changes = await this._checkBreakingChanges();
+      } finally {
+        this._saving = false;
+      }
+      if (changes.length > 0) {
+        this._showBreakingChangesDialog = true;
+        return;
+      }
     }
 
     // Check for pending migrations before saving
@@ -951,12 +1000,9 @@ export class EpistolaDataContractEditor extends LitElement {
         }
         this._commandHistory.clear();
         this._exampleEffects.clear();
-        this._committedVisualSchema = structuredClone(this._visualSchema);
-        this._hasPublishedContract = true;
-        // The new committed baseline has no diff against itself — recompute so a
-        // stale breaking-changes list doesn't re-trigger the confirmation dialog
-        // on the next save (e.g. an examples-only save right after this one).
-        this._updateBreakingChanges();
+        // The stored contract is now this one, so nothing is left to warn about until the
+        // next schema edit (an examples-only save right after goes straight through).
+        this._clearBreakingChanges();
         this._revalidate();
         if (schemaResult.warnings) {
           this._schemaWarnings = Object.values(schemaResult.warnings).flat();
@@ -1420,6 +1466,7 @@ export class EpistolaDataContractEditor extends LitElement {
     this._closeImportDialog();
     this._clearSaveStatus();
     this._revalidate();
+    this._updateBreakingChanges();
   }
 
   // ---------------------------------------------------------------------------

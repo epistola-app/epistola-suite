@@ -172,6 +172,44 @@ describe('DataContractState', () => {
   // Save schema
   // -------------------------------------------------------------------------
 
+  describe('checkBreakingChanges', () => {
+    const narrowed = [
+      { type: 'MADE_REQUIRED', path: 'name', description: '"name" is now required' },
+    ];
+
+    it('asks the host about the schema a save would store', async () => {
+      const onCheckBreakingChanges = vi.fn().mockResolvedValue(narrowed);
+      const state = createState(testSchema, [], { onCheckBreakingChanges });
+      const draft: JsonSchema = { ...testSchema, required: ['name'] };
+      state.setDraftSchema(draft);
+
+      expect(await state.checkBreakingChanges()).toEqual(narrowed);
+      expect(onCheckBreakingChanges).toHaveBeenCalledWith(draft);
+    });
+
+    it('asks about the raw JSON in JSON-only mode', async () => {
+      const onCheckBreakingChanges = vi.fn().mockResolvedValue([]);
+      const state = createState(testSchema, [], { onCheckBreakingChanges });
+      const raw = { type: 'object', oneOf: [{ required: ['a'] }, { required: ['b'] }] };
+      state.setRawJsonSchema(raw, 'json-only');
+
+      await state.checkBreakingChanges();
+      expect(onCheckBreakingChanges).toHaveBeenCalledWith(raw);
+    });
+
+    it('asks nothing while the schema is unchanged, or when the host offers no check', async () => {
+      const onCheckBreakingChanges = vi.fn().mockResolvedValue(narrowed);
+      expect(
+        await createState(testSchema, [], { onCheckBreakingChanges }).checkBreakingChanges(),
+      ).toEqual([]);
+      expect(onCheckBreakingChanges).not.toHaveBeenCalled();
+
+      const withoutCheck = createState(testSchema);
+      withoutCheck.setDraftSchema({ type: 'object', properties: {} });
+      expect(await withoutCheck.checkBreakingChanges()).toEqual([]);
+    });
+  });
+
   describe('saveSchema', () => {
     it('calls onSaveSchema callback and commits on success', async () => {
       const onSaveSchema = vi.fn().mockResolvedValue({ success: true });

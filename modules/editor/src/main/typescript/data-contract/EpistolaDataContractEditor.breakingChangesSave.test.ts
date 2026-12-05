@@ -4,8 +4,11 @@
 
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EpistolaDataContractEditor } from './EpistolaDataContractEditor.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  BREAKING_CHANGES_CHECK_DELAY_MS,
+  EpistolaDataContractEditor,
+} from './EpistolaDataContractEditor.js';
 import type { JsonSchema, SaveCallbacks } from './types.js';
 
 const schema: JsonSchema = {
@@ -32,30 +35,42 @@ async function mountEditor(callbacks: SaveCallbacks): Promise<{
   return { editor, saveControls };
 }
 
-async function settle(editor: EpistolaDataContractEditor): Promise<void> {
+async function settle(editor: EpistolaDataContractEditor, ms = 0): Promise<void> {
   await editor.updateComplete;
-  // Saving is async; flush the microtask queue.
-  await new Promise((r) => setTimeout(r, 0));
+  // Saving is async; run the timers due and flush the microtask queue.
+  await vi.advanceTimersByTimeAsync(ms);
   await editor.updateComplete;
 }
 
-afterEach(() => document.body.replaceChildren());
+beforeEach(() => vi.useFakeTimers());
+
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
 
 describe('breaking changes after a confirmed save', () => {
   it('does not ask again on the next save once the breaking change is committed', async () => {
     const onSaveSchema = vi.fn().mockResolvedValue({ success: true });
     const onSaveDataExamples = vi.fn().mockResolvedValue({ success: true });
-    const { editor, saveControls } = await mountEditor({ onSaveSchema, onSaveDataExamples });
+    // The host answers that removing a field breaks the contract.
+    const onCheckBreakingChanges = vi
+      .fn()
+      .mockResolvedValue([{ type: 'FIELD_REMOVED', path: 'note', description: '"note" removed' }]);
+    const { editor, saveControls } = await mountEditor({
+      onSaveSchema,
+      onSaveDataExamples,
+      onCheckBreakingChanges,
+    });
 
-    // Removing a field is a breaking change.
     editor.querySelector<HTMLElement>('[data-field-id="field:note"]')!.click();
     await editor.updateComplete;
     editor.querySelector<HTMLButtonElement>('.dc-detail-delete-btn')!.click();
-    await editor.updateComplete;
+    await settle(editor, BREAKING_CHANGES_CHECK_DELAY_MS);
     expect(editor.querySelector('.dc-breaking-changes-banner')).not.toBeNull();
 
     saveControls.querySelector<HTMLButtonElement>('.dc-save-btn')!.click();
-    await editor.updateComplete;
+    await settle(editor);
     expect(editor.querySelector('dialog.dc-dialog')?.textContent).toContain('Breaking Changes');
 
     editor.querySelector<HTMLButtonElement>('.dc-dialog-actions .ep-btn-primary')!.click();
@@ -71,5 +86,7 @@ describe('breaking changes after a confirmed save', () => {
 
     expect(editor.querySelector('dialog.dc-dialog')).toBeNull();
     expect(onSaveDataExamples).toHaveBeenCalledOnce();
+    // Once on the pause after the edit, once on the first save; the examples-only save asks nothing.
+    expect(onCheckBreakingChanges).toHaveBeenCalledTimes(2);
   });
 });

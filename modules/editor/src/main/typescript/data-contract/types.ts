@@ -295,7 +295,24 @@ export interface SaveExamplesResult {
   error?: string;
 }
 
+/**
+ * A change that data callers send now would no longer satisfy, as the server measures it: the
+ * rule a catalog release's number follows, so the editor's warning and the release agree.
+ */
+export interface BreakingChange {
+  /** The kind of change: FIELD_REMOVED, TYPE_CHANGED, REQUIRED_ADDED, MADE_REQUIRED or CONSTRAINT_NARROWED. */
+  type: string;
+  /** Where in the data, such as `address.city` or `lines[]`; empty for the data as a whole. */
+  path: string;
+  description: string;
+}
+
 export interface SaveCallbacks {
+  /**
+   * What saving [schema] would break, measured against the contract as stored. Without it the
+   * editor warns about nothing; a rejected promise counts as nothing to warn about too.
+   */
+  onCheckBreakingChanges?: (schema: JsonSchema | null) => Promise<BreakingChange[]>;
   onSaveSchema?: (
     schema: JsonSchema | null,
     forceUpdate?: boolean,

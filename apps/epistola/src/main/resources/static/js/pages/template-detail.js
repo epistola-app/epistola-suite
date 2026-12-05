@@ -161,6 +161,16 @@
       callbacks: readonly
         ? {}
         : {
+            // What saving the schema would break, by the rule a release's number follows.
+            onCheckBreakingChanges: async (schema) => {
+              const response = await fetch(`${contractUrl}/breaking-changes`, {
+                method: 'POST',
+                headers: jsonHeaders,
+                body: JSON.stringify({ dataModel: schema }),
+              });
+              if (!response.ok) throw new Error(`Breaking-change check failed: ${response.status}`);
+              return (await response.json()).breakingChanges;
+            },
             onSaveSchema: async (schema, forceUpdate, dataExamples) => {
               try {
                 const body = { dataModel: schema, forceUpdate, expectedRevision: revision };
