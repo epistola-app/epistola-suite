@@ -231,6 +231,49 @@ class EditorStencilPreviewUiTest : BasePlaywrightTest() {
         Assertions.assertThat(pdfText(preview)).contains("Tekst in de nieuwe stencil")
     }
 
+    /**
+     * The steps of #1545: a stencil whose parameter `naam` is required, saved without a default, so
+     * the preview refuses it ("requires parameter 'naam', but it has no binding or default"). A
+     * default added while editing the stencil in place lifts the refusal at once, since the check
+     * reads the parameters as the editor has them; but the preview renders the stencil as stored, so
+     * the default shows only once the stencil is saved. Before #1544 the preview did not fetch again
+     * on that save, and kept showing the stencil without its default until it was reloaded.
+     */
+    @Test
+    fun `a default given to a required parameter takes the preview's refusal away`() {
+        val tenant = setUp("Stencil Preview Required")
+        val schema = ObjectMapper().readTree("""{"type":"object","properties":{"naam":{"type":"string"}},"required":["naam"]}""")
+        withMediator {
+            CreateStencil(id = StencilId(StencilKey.of("kop"), testCatalog(tenant, letters)), name = "Kop", content = headerWithExpression(), parameterSchema = schema, catalogVersion = null).execute()
+            UpdateVariantContent(variantId = variant(tenant), templateModel = content(instance("k", "kop", emptyMap())), catalogVersion = null).execute()
+        }
+        gotoAndReady("/tenants/${tenant.value}/catalogs/${testCatalog(tenant, letters).address}/templates/brief/variants/initial/editor")
+        page.waitForSelector("epistola-editor")
+
+        val refused = page.waitForResponse({ it.request().method() == "POST" && it.url().endsWith("/preview") }) {
+            page.locator("epistola-toolbar").getByTitle("Show preview").click()
+        }
+        Assertions.assertThat(refused.status()).isNotEqualTo(200)
+        Assertions.assertThat(refused.text()).contains("naam")
+        assertThat(page.locator(".preview-error-message")).containsText("naam")
+
+        page.locator(".canvas-block-header").first().click()
+        page.getByTestId("stencil-start-editing").click()
+        page.getByTestId("stencil-define-parameters").click()
+        val panel = page.locator("stencil-parameter-definitions-panel")
+        val default = panel.getByText("Default", com.microsoft.playwright.Locator.GetByTextOptions().setExact(true)).locator("xpath=..").locator("input[type=text]")
+        default.fill("Jan")
+        // No longer refused: the check reads the default from the editor. Rendered from the stored
+        // stencil, which has no default yet.
+        val defaulted = previewAfter { page.locator(".stencil-picker-btn.save").click() }
+        Assertions.assertThat(pdfText(defaulted)).doesNotContain("Kop voor Jan")
+
+        val preview = previewAfter { page.getByTestId("stencil-save").click() }
+
+        Assertions.assertThat(pdfText(preview)).contains("Kop voor Jan")
+        assertThat(page.locator(".preview-error-message")).hasCount(0)
+    }
+
     // ── Helpers ──
 
     private fun setUp(name: String): TenantKey {
