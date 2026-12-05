@@ -361,6 +361,11 @@
     min-height: 60px;
   }
 
+  /* A regular expression reads as code. */
+  .dc-detail-input-code {
+    font-family: var(--ep-font-mono);
+  }
+
   .dc-detail-section-label {
     font-size: 10px;
     font-weight: 600;
@@ -376,6 +381,51 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--ep-space-3);
+  }
+
+  .dc-kept-keywords {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-2);
+  }
+
+  .dc-detail-hint {
+    margin: 0;
+    font-size: var(--ep-text-xs);
+    color: var(--ep-stone-600);
+  }
+
+  .dc-kept-keyword-scope {
+    font-size: var(--ep-text-xs);
+    font-weight: 600;
+    color: var(--ep-stone-500);
+  }
+
+  .dc-kept-keyword-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-1);
+    margin: 0;
+  }
+
+  .dc-kept-keyword {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--ep-space-2);
+    font-size: var(--ep-text-xs);
+
+    dt,
+    dd {
+      margin: 0;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    dd code {
+      color: var(--ep-stone-700);
+    }
   }
 
   .dc-detail-actions {
@@ -1369,6 +1419,16 @@
     line-height: 1.3;
   }
 
+  /* "null" choice under a field whose type allows null. */
+  .dc-null-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    font-family: var(--ep-font-mono);
+    color: var(--ep-stone-600);
+  }
+
   /* Red dot on collapsed groups with child errors */
   .dc-tree-group-error-dot {
     display: inline-block;
@@ -1662,14 +1722,9 @@
     white-space: nowrap;
   }
 
-  .dc-breaking-change-chip-removed {
+  .dc-breaking-change-chip-field_removed {
     background: var(--ep-red-100);
     color: var(--ep-red-700);
-  }
-
-  .dc-breaking-change-chip-renamed {
-    background: var(--ep-amber-100);
-    color: var(--ep-amber-700);
   }
 
   .dc-breaking-change-chip-type_changed {
@@ -1678,7 +1733,8 @@
   }
 
   .dc-breaking-change-chip-required_added,
-  .dc-breaking-change-chip-made_required {
+  .dc-breaking-change-chip-made_required,
+  .dc-breaking-change-chip-constraint_narrowed {
     background: var(--ep-amber-100);
     color: var(--ep-amber-700);
   }
@@ -1718,14 +1774,9 @@
     white-space: nowrap;
   }
 
-  .dc-breaking-change-removed .dc-breaking-change-badge {
+  .dc-breaking-change-field_removed .dc-breaking-change-badge {
     background: var(--ep-red-100);
     color: var(--ep-red-700);
-  }
-
-  .dc-breaking-change-renamed .dc-breaking-change-badge {
-    background: var(--ep-amber-100);
-    color: var(--ep-amber-700);
   }
 
   .dc-breaking-change-type_changed .dc-breaking-change-badge {
@@ -1734,9 +1785,15 @@
   }
 
   .dc-breaking-change-required_added .dc-breaking-change-badge,
-  .dc-breaking-change-made_required .dc-breaking-change-badge {
+  .dc-breaking-change-made_required .dc-breaking-change-badge,
+  .dc-breaking-change-constraint_narrowed .dc-breaking-change-badge {
     background: var(--ep-amber-100);
     color: var(--ep-amber-700);
+  }
+
+  .dc-breaking-change-uncertain {
+    color: var(--ep-stone-500);
+    font-style: italic;
   }
 
   /* --------------------------------------------------------------------------

@@ -30,7 +30,10 @@ import {
 import { findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { scalarFromJsonSchema } from '../field-types.js';
 import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
+import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
+import { schemaAllowsNull } from '../schema/validation.js';
+import { selectValue } from './select-value.js';
 import { fieldIdFromPath, hasChildErrors, pathToErrorId } from '../validation-display.js';
 import './EpistolaRichTextInput.js';
 
@@ -262,6 +265,91 @@ function formatDefault(value: JsonValue): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
+/** Field types whose value is one scalar, and so can be offered as a choice. */
+const CHOOSABLE_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'date', 'datetime']);
+
+/**
+ * The values a field may take when its schema lists them — `enum`, or `const`
+ * as the only one — without null, which the null toggle offers instead.
+ */
+function allowedChoices(schema: JsonSchemaProperty | null | undefined): JsonValue[] | null {
+  if (!schema) return null;
+  if (Array.isArray(schema.enum)) {
+    const choices = schema.enum.filter((value) => value !== null);
+    return choices.length > 0 ? choices : null;
+  }
+  if (schema.const !== undefined && schema.const !== null) return [schema.const];
+  return null;
+}
+
+/** Select value for a stored value that is not among the choices. */
+const STRAY_CHOICE = '__stray__';
+
+/**
+ * A select over the allowed values. A stored value that is not allowed stays
+ * visible and selected, marked as such, rather than silently showing nothing.
+ * `—` means no value; `onPick` receives `undefined` for it.
+ */
+function renderChoiceSelect(options: {
+  id?: string;
+  className: string;
+  value: JsonValue | undefined;
+  choices: JsonValue[];
+  emptyLabel: string;
+  disabled: boolean;
+  ariaLabel?: string;
+  describedBy?: string;
+  onPick: (value: JsonValue | undefined) => void;
+}): unknown {
+  const { value, choices } = options;
+  const selected = choices.findIndex((choice) => sameJson(choice, value));
+  const stray = selected < 0 && value !== undefined && value !== null && value !== '';
+  const current = selected >= 0 ? String(selected) : stray ? STRAY_CHOICE : '';
+  return html`
+    <select
+      id=${options.id ?? nothing}
+      class="ep-select ${options.className}"
+      ?disabled=${options.disabled}
+      aria-label=${options.ariaLabel ?? nothing}
+      aria-describedby=${options.describedBy ?? nothing}
+      @change=${(e: Event) => {
+        const picked = (e.target as HTMLSelectElement).value;
+        if (picked === STRAY_CHOICE) return;
+        options.onPick(picked === '' ? undefined : choices[Number(picked)]);
+      }}
+    >
+      <option value="">${options.emptyLabel}</option>
+      ${choices.map(
+        (choice, index) => html`<option value=${String(index)}>${formatDefault(choice)}</option>`,
+      )}
+      ${
+        stray
+          ? html`<option value=${STRAY_CHOICE}>${formatDefault(value)} (not allowed)</option>`
+          : nothing
+      }
+      ${selectValue(current)}
+    </select>
+  `;
+}
+
+/**
+ * The rules a value must meet that the form does not check itself. A `pattern`
+ * is author-supplied and the browser has no work budget for it, so the backend
+ * checks it on save; the form says what it is.
+ */
+function renderFieldRules(path: string, schema: JsonSchemaProperty): unknown {
+  if (typeof schema.pattern !== 'string') return nothing;
+  return html`<span class="dc-field-default-hint" data-field-rules=${path}
+    >Must match ${schema.pattern}</span
+  >`;
+}
+
+/** The label's hint: the field's title and description, when it has them. */
+function labelHint(schema: JsonSchemaProperty): string | undefined {
+  const hint = [schema.title, schema.description].filter(Boolean).join(' — ');
+  return hint === '' ? undefined : hint;
+}
+
 // ---------------------------------------------------------------------------
 // Render helpers
 // ---------------------------------------------------------------------------
@@ -452,15 +540,65 @@ function renderFormField(
     fallback !== undefined
       ? html`<span class="dc-field-default-hint">Default: ${formatDefault(fallback)}</span>`
       : nothing;
-  const cleared = (empty: JsonValue) => clearedValue(rootSchema, rootData, path, empty);
+  // Clearing an optional field leaves it out; a required one keeps the
+  // control's empty value, which is reported as missing.
+  const cleared = (empty: JsonValue) =>
+    isRequired ? clearedValue(rootSchema, rootData, path, empty) : undefined;
 
   const label = html`
-    <label class="dc-tree-label" for=${fieldId}>
+    <label class="dc-tree-label" for=${fieldId} title=${labelHint(effectiveSchema) ?? nothing}>
       ${name}${
         isRequired ? html`<span class="dc-required-mark" aria-hidden="true">*</span>` : nothing
       }
     </label>
   `;
+
+  // Null, where the schema allows it, is a choice of its own: the input is
+  // disabled while the value is null.
+  const choosable = CHOOSABLE_TYPES.has(type);
+  const nullable = choosable && schemaAllowsNull(propSchema, rootSchema);
+  const inputDisabled = readOnly || (nullable && value === null);
+  const nullToggle = nullable
+    ? html`
+        <label class="dc-null-toggle">
+          <input
+            type="checkbox"
+            class="ep-checkbox"
+            data-null-toggle=${path}
+            .checked=${value === null}
+            ?disabled=${readOnly}
+            @change=${(e: Event) =>
+              onChange(path, (e.target as HTMLInputElement).checked ? null : undefined)}
+          />
+          null
+        </label>
+      `
+    : nothing;
+  const fieldErrorText = fieldError
+    ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
+    : nothing;
+
+  const choices = choosable ? allowedChoices(effectiveSchema) : null;
+  if (choices) {
+    return html`
+      <div class="dc-tree-row">
+        ${label}
+        <div class="dc-tree-input-wrapper">
+          ${renderChoiceSelect({
+            id: fieldId,
+            className: `dc-tree-input ${fieldError ? 'dc-input-error' : ''}`,
+            value: value ?? undefined,
+            choices,
+            emptyLabel: fallback !== undefined ? `— (default: ${formatDefault(fallback)})` : '—',
+            disabled: inputDisabled,
+            describedBy: errorId,
+            onPick: (picked) => onChange(path, picked === undefined ? cleared(null) : picked),
+          })}
+          ${nullToggle} ${fieldErrorText}
+        </div>
+      </div>
+    `;
+  }
 
   switch (type) {
     case 'string':
@@ -474,18 +612,14 @@ function renderFormField(
               id=${fieldId}
               .value=${String(value ?? '')}
               placeholder=${placeholder}
-              ?disabled=${readOnly}
+              ?disabled=${inputDisabled}
               aria-describedby=${fieldError ? errorId : nothing}
               @change=${(e: Event) => {
                 const val = (e.target as HTMLInputElement).value;
                 onChange(path, val === '' ? cleared('') : val);
               }}
             />
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${renderFieldRules(path, effectiveSchema)} ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -502,18 +636,14 @@ function renderFormField(
               id=${fieldId}
               .value=${value != null ? String(value) : ''}
               placeholder=${placeholder}
-              ?disabled=${readOnly}
+              ?disabled=${inputDisabled}
               aria-describedby=${fieldError ? errorId : nothing}
               @change=${(e: Event) => {
                 const raw = (e.target as HTMLInputElement).value;
                 onChange(path, raw === '' ? cleared(null) : parseFloat(raw));
               }}
             />
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -530,18 +660,14 @@ function renderFormField(
               id=${fieldId}
               .value=${value != null ? String(value) : ''}
               placeholder=${placeholder}
-              ?disabled=${readOnly}
+              ?disabled=${inputDisabled}
               aria-describedby=${fieldError ? errorId : nothing}
               @change=${(e: Event) => {
                 const raw = (e.target as HTMLInputElement).value;
                 onChange(path, raw === '' ? cleared(null) : parseInt(raw, 10));
               }}
             />
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -557,18 +683,13 @@ function renderFormField(
                 class="ep-checkbox"
                 id=${fieldId}
                 .checked=${value === true}
-                ?disabled=${readOnly}
+                ?disabled=${inputDisabled}
                 aria-label="${name}"
                 aria-describedby=${fieldError ? errorId : nothing}
                 @change=${(e: Event) => onChange(path, (e.target as HTMLInputElement).checked)}
               />
             </label>
-            ${defaultHint}
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${defaultHint} ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -583,19 +704,14 @@ function renderFormField(
               class="ep-input dc-tree-input ${fieldError ? 'dc-input-error' : ''}"
               id=${fieldId}
               .value=${String(value ?? '')}
-              ?disabled=${readOnly}
+              ?disabled=${inputDisabled}
               aria-describedby=${fieldError ? errorId : nothing}
               @change=${(e: Event) => {
                 const val = (e.target as HTMLInputElement).value;
                 onChange(path, val === '' ? cleared('') : val);
               }}
             />
-            ${defaultHint}
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${defaultHint} ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -612,7 +728,7 @@ function renderFormField(
                 class="ep-input dc-tree-input ${fieldError ? 'dc-input-error' : ''}"
                 id=${fieldId}
                 .value=${toDateTimeLocal(value)}
-                ?disabled=${readOnly}
+                ?disabled=${inputDisabled}
                 aria-describedby=${fieldError ? errorId : nothing}
                 @change=${(e: Event) => {
                   const next = combineDateTime(
@@ -625,7 +741,7 @@ function renderFormField(
               <select
                 class="ep-input dc-datetime-offset"
                 aria-label="Timezone"
-                ?disabled=${readOnly}
+                ?disabled=${inputDisabled}
                 .value=${dateTimeOffset(value)}
                 @change=${(e: Event) =>
                   onChange(
@@ -641,12 +757,7 @@ function renderFormField(
                 )}
               </select>
             </div>
-            ${defaultHint}
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${defaultHint} ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -725,18 +836,14 @@ function renderFormField(
               id=${fieldId}
               .value=${String(value ?? '')}
               placeholder=${placeholder}
-              ?disabled=${readOnly}
+              ?disabled=${inputDisabled}
               aria-describedby=${fieldError ? errorId : nothing}
               @change=${(e: Event) => {
                 const val = (e.target as HTMLInputElement).value;
                 onChange(path, val === '' ? cleared('') : val);
               }}
             />
-            ${
-              fieldError
-                ? html`<span class="dc-field-error" id=${errorId}>${fieldError}</span>`
-                : nothing
-            }
+            ${renderFieldRules(path, effectiveSchema)} ${nullToggle} ${fieldErrorText}
           </div>
         </div>
       `;
@@ -926,6 +1033,7 @@ function renderArrayField(
                       },
                       itemError,
                       readOnly,
+                      CHOOSABLE_TYPES.has(itemType) ? allowedChoices(effectiveItemSchema) : null,
                     )}
                   </div>
                   ${itemError ? html`<span class="dc-field-error">${itemError}</span>` : nothing}
@@ -1211,8 +1319,21 @@ function renderPrimitiveInput(
   onChange: (value: JsonValue) => void,
   error?: string,
   readOnly = false,
+  choices: JsonValue[] | null = null,
 ): unknown {
   const errorClass = error ? 'dc-input-error' : '';
+
+  if (choices) {
+    return renderChoiceSelect({
+      className: `dc-array-item-input ${errorClass}`,
+      value,
+      choices,
+      emptyLabel: '—',
+      disabled: readOnly,
+      ariaLabel: label,
+      onPick: (picked) => onChange(picked ?? getDefaultValueForType(type)),
+    });
+  }
 
   switch (type) {
     case 'number':
@@ -1341,6 +1462,10 @@ function getDefaultValueForType(
   schema?: JsonSchemaProperty | null,
   rootSchema?: JsonSchema,
 ): JsonValue {
+  // A value from the allowed ones is valid from the start.
+  const choices = CHOOSABLE_TYPES.has(type) ? allowedChoices(schema) : null;
+  if (choices) return choices[0];
+
   switch (type) {
     case 'string':
       return '';

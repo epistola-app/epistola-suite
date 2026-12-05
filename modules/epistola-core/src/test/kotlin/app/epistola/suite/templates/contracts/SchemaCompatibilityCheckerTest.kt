@@ -34,17 +34,15 @@ class SchemaCompatibilityCheckerTest {
         }
 
         @Test
-        fun `adding schema where there was none is compatible`() {
+        fun `adding a schema where there was none is breaking, as a release reads it`() {
             val result = checker.checkCompatibility(null, schema("""{"type":"object","properties":{"name":{"type":"string"}}}"""))
-            assertThat(result.compatible).isTrue()
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("A data contract was added, which rejects input accepted before")
         }
 
         @Test
-        fun `removing schema entirely is breaking`() {
+        fun `removing the schema entirely accepts any input, as a release reads it`() {
             val result = checker.checkCompatibility(schema("""{"type":"object","properties":{"name":{"type":"string"}}}"""), null)
-            assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).hasSize(1)
-            assertThat(result.breakingChanges[0].type).isEqualTo(BreakingChangeType.FIELD_REMOVED)
+            assertThat(result.compatible).isTrue()
         }
     }
 
@@ -189,7 +187,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"status":{"type":"string","enum":["a","b"]}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("enum values removed") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"status\" no longer accepts: c")
         }
 
         @Test
@@ -206,7 +204,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"age":{"type":"integer","minimum":18}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("minimum") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"age\" must now be at least 18")
         }
 
         @Test
@@ -239,7 +237,7 @@ class SchemaCompatibilityCheckerTest {
             val new = schema("""{"type":"object","properties":{"code":{"type":"string","pattern":"^[A-Z]+$"}}}""")
             val result = checker.checkCompatibility(old, new)
             assertThat(result.compatible).isFalse()
-            assertThat(result.breakingChanges).anyMatch { it.description.contains("pattern") }
+            assertThat(result.breakingChanges.map { it.description }).containsExactly("\"code\" must now match ^[A-Z]+$")
         }
     }
 
@@ -300,6 +298,257 @@ class SchemaCompatibilityCheckerTest {
                 BreakingChangeType.FIELD_REMOVED,
                 BreakingChangeType.MADE_REQUIRED,
             )
+        }
+    }
+
+    /** The keywords the visual contract editor edits, and how a change to each one counts. */
+    @Nested
+    inner class EditedKeywords {
+        private fun changes(oldField: String, newField: String): List<String> = checker.checkCompatibility(
+            schema("""{"type":"object","properties":{"f":$oldField}}"""),
+            schema("""{"type":"object","properties":{"f":$newField}}"""),
+        ).breakingChanges.map { "${it.type}: ${it.description}" }
+
+        @Test
+        fun `allowing null as well is compatible, whichever way round the type lists it`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":["string","null"]}""")).isEmpty()
+            assertThat(changes("""{"type":"integer"}""", """{"type":["null","integer"]}""")).isEmpty()
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":["null","string"]}""")).isEmpty()
+        }
+
+        @Test
+        fun `no longer allowing null is breaking, and not a change of type`() {
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":"string"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts null")
+        }
+
+        @Test
+        fun `a type that no longer includes the old one is still a change of type`() {
+            assertThat(changes("""{"type":["string","null"]}""", """{"type":["integer","null"]}"""))
+                .containsExactly("TYPE_CHANGED: \"f\" type changed from string to integer")
+        }
+
+        @Test
+        fun `null on list items counts the same`() {
+            assertThat(
+                changes(
+                    """{"type":"array","items":{"type":["string","null"]}}""",
+                    """{"type":"array","items":{"type":"string"}}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: each item of \"f\" no longer accepts null")
+        }
+
+        @Test
+        fun `requiring unique items is breaking, dropping the requirement is not`() {
+            val list = """{"type":"array","items":{"type":"string"}}"""
+            val unique = """{"type":"array","items":{"type":"string"},"uniqueItems":true}"""
+            assertThat(changes(list, unique)).containsExactly("CONSTRAINT_NARROWED: \"f\" must now hold unique items")
+            assertThat(changes(unique, list)).isEmpty()
+        }
+
+        @Test
+        fun `rejecting fields the contract does not name is breaking, at every level`() {
+            assertThat(
+                changes(
+                    """{"type":"object","properties":{}}""",
+                    """{"type":"object","properties":{},"additionalProperties":false}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts fields the contract does not name")
+            assertThat(
+                changes(
+                    """{"type":"array","items":{"type":"object","properties":{}}}""",
+                    """{"type":"array","items":{"type":"object","properties":{},"additionalProperties":false}}""",
+                ),
+            ).containsExactly(
+                "CONSTRAINT_NARROWED: each item of \"f\" no longer accepts fields the contract does not name",
+            )
+            val root = checker.checkCompatibility(
+                schema("""{"type":"object","properties":{}}"""),
+                schema("""{"type":"object","properties":{},"additionalProperties":false}"""),
+            )
+            assertThat(root.breakingChanges.map { it.description })
+                .containsExactly("The data no longer accepts fields the contract does not name")
+            assertThat(
+                changes(
+                    """{"type":"object","properties":{},"additionalProperties":false}""",
+                    """{"type":"object","properties":{}}""",
+                ),
+            ).isEmpty()
+        }
+
+        @Test
+        fun `a new or changed format is breaking, a removed one is not`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","format":"uuid"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be formatted as uuid")
+            assertThat(changes("""{"type":"string","format":"email"}""", """{"type":"string","format":"uri"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be formatted as uri")
+            assertThat(changes("""{"type":"string","format":"email"}""", """{"type":"string"}""")).isEmpty()
+        }
+
+        @Test
+        fun `a new or changed fixed value is breaking`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","const":"v2"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be v2")
+        }
+
+        @Test
+        fun `allowed values compare as JSON values, null and numbers included`() {
+            assertThat(changes("""{"type":"integer","enum":[1,2]}""", """{"type":"integer","enum":[1]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts: 2")
+            assertThat(
+                changes(
+                    """{"type":["string","null"],"enum":["yes",null]}""",
+                    """{"type":["string","null"],"enum":["yes","null"]}""",
+                ),
+            ).containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts null")
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","enum":["a","b"]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" now accepts only: a, b")
+        }
+
+        @Test
+        fun `bounds are named as written`() {
+            assertThat(changes("""{"type":"string"}""", """{"type":"string","minLength":3,"maxLength":40}"""))
+                .containsExactly(
+                    "CONSTRAINT_NARROWED: \"f\" must now be at least 3 characters",
+                    "CONSTRAINT_NARROWED: \"f\" must now be at most 40 characters",
+                )
+            assertThat(changes("""{"type":"number","exclusiveMinimum":0}""", """{"type":"number","exclusiveMinimum":0.5}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be more than 0.5")
+            assertThat(changes("""{"type":"array","items":{"type":"string"}}""", """{"type":"array","items":{"type":"string"},"minItems":1}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now hold at least 1 item")
+        }
+    }
+
+    /**
+     * Rules beyond the keywords the editor edits, one example each. `SchemaCompatibilityOracleTest`
+     * holds the whole behaviour to the validator; these name what it found.
+     */
+    @Nested
+    inner class MeasuredRules {
+        private fun changes(oldField: String, newField: String, defs: String = "{}"): List<String> = checker.checkCompatibility(
+            schema("""{"type":"object","properties":{"f":$oldField},"${'$'}defs":$defs}"""),
+            schema("""{"type":"object","properties":{"f":$newField},"${'$'}defs":$defs}"""),
+        ).breakingChanges.map { "${it.type}: ${it.description}${if (it.certain) "" else " (not certain)"}" }
+
+        @Test
+        fun `an integer field becoming a number field accepts more`() {
+            assertThat(changes("""{"type":"integer"}""", """{"type":"number"}""")).isEmpty()
+            assertThat(changes("""{"type":"integer","minimum":0}""", """{"type":"number","multipleOf":0.5}""")).isEmpty()
+        }
+
+        @Test
+        fun `bounds compare as bounds, on whole numbers for an integer field`() {
+            assertThat(changes("""{"type":"number","minimum":1}""", """{"type":"number","exclusiveMinimum":0}""")).isEmpty()
+            assertThat(changes("""{"type":"integer","exclusiveMaximum":101}""", """{"type":"integer","maximum":100}""")).isEmpty()
+            assertThat(changes("""{"type":"number","minimum":0}""", """{"type":"number","exclusiveMinimum":0}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be more than 0")
+        }
+
+        @Test
+        fun `a step is breaking unless the old one was a multiple of it`() {
+            assertThat(changes("""{"type":"integer","multipleOf":4}""", """{"type":"integer","multipleOf":2}""")).isEmpty()
+            assertThat(changes("""{"type":"integer"}""", """{"type":"integer","multipleOf":2}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be a multiple of 2")
+        }
+
+        @Test
+        fun `a rule for one kind of value narrows only a field that took that kind`() {
+            assertThat(changes("""{"type":"string"}""", """{"minimum":0}""")).isEmpty()
+            assertThat(changes("""{}""", """{"minimum":0}""")).containsExactly("CONSTRAINT_NARROWED: \"f\" must now be at least 0")
+            assertThat(changes("""{}""", """{"type":"string"}""")).containsExactly("CONSTRAINT_NARROWED: \"f\" must now be of type string")
+        }
+
+        @Test
+        fun `a field with few values has each one judged`() {
+            assertThat(changes("""{"type":"string","enum":["red"]}""", """{"const":"red"}""")).isEmpty()
+            assertThat(changes("""{"type":"integer","enum":[1,2]}""", """{"type":"number","maximum":100}""")).isEmpty()
+            assertThat(changes("""{"type":"boolean"}""", """{"type":"boolean","enum":[true]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" no longer accepts: false")
+        }
+
+        @Test
+        fun `a reference is followed, also when only its definition changes`() {
+            assertThat(changes("""{"${'$'}ref":"#/${'$'}defs/code"}""", """{"type":"string"}""", """{"code":{"type":"string"}}""")).isEmpty()
+            assertThat(
+                checker.checkCompatibility(
+                    schema("""{"type":"object","properties":{"f":{"${'$'}ref":"#/${'$'}defs/code"}},"${'$'}defs":{"code":{"type":"string"}}}"""),
+                    schema("""{"type":"object","properties":{"f":{"${'$'}ref":"#/${'$'}defs/code"}},"${'$'}defs":{"code":{"type":"string","maxLength":3}}}"""),
+                ).breakingChanges.map { it.description },
+            ).containsExactly("\"f\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a recursive definition is compared once, and a change within it still shows`() {
+            val open = """{"node":{"type":"object","properties":{"child":{"${'$'}ref":"#/${'$'}defs/node"},"name":{"type":"string"}}}}"""
+            val closed = """{"node":{"type":"object","properties":{"child":{"${'$'}ref":"#/${'$'}defs/node"},"name":{"type":"string","maxLength":3}}}}"""
+            val node = """{"${'$'}ref":"#/${'$'}defs/node"}"""
+            assertThat(changes(node, node, open)).isEmpty()
+            assertThat(
+                checker.checkCompatibility(
+                    schema("""{"type":"object","properties":{"f":$node},"${'$'}defs":$open}"""),
+                    schema("""{"type":"object","properties":{"f":$node},"${'$'}defs":$closed}"""),
+                ).breakingChanges.map { it.path },
+            ).containsExactly("f.name")
+        }
+
+        @Test
+        fun `an allOf that merges is compared as one schema`() {
+            assertThat(changes("""{"allOf":[{"type":"string"},{"maxLength":3}]}""", """{"type":"string","maxLength":3}""")).isEmpty()
+            assertThat(changes("""{"type":"string"}""", """{"allOf":[{"type":"string"},{"maxLength":3}]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a keyword this check does not compare counts as breaking, not certain`() {
+            assertThat(changes("""{"type":"string"}""", """{"anyOf":[{"type":"string"},{"type":"integer"}]}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" has a new or changed anyOf, which this check does not compare (not certain)")
+            assertThat(changes("""{"anyOf":[{"type":"string"},{"type":"integer"}]}""", """{"type":"string"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be of type string (not certain)")
+        }
+
+        @Test
+        fun `a pattern or format counts as breaking, not certain`() {
+            assertThat(changes("""{"type":"string","pattern":"^[A-Z]+$"}""", """{"type":"string","pattern":"^[A-Za-z]+$"}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now match ^[A-Za-z]+$ (not certain)")
+            assertThat(changes("""{"type":"string","pattern":"^[A-Z]+$"}""", """{"type":"string","pattern":"^[A-Z]+$","minLength":1}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now be at least 1 character (not certain)")
+        }
+
+        @Test
+        fun `a field count compares with what the old object could hold`() {
+            assertThat(changes("""{"type":"object","properties":{"a":{"type":"string"}},"additionalProperties":false}""", """{"type":"object","properties":{"a":{"type":"string"}},"maxProperties":1}""")).isEmpty()
+            assertThat(changes("""{"type":"object","properties":{"a":{"type":"string"}},"required":["a"]}""", """{"type":"object","properties":{"a":{"type":"string"}},"required":["a"],"minProperties":1}""")).isEmpty()
+            assertThat(changes("""{"type":"object"}""", """{"type":"object","maxProperties":1}"""))
+                .containsExactly("CONSTRAINT_NARROWED: \"f\" must now have at most 1 field")
+        }
+
+        @Test
+        fun `what fields the contract does not name may hold is compared as a schema`() {
+            assertThat(changes("""{"type":"object","additionalProperties":{"type":"integer"}}""", """{"type":"object","additionalProperties":{"type":"number"}}""")).isEmpty()
+            assertThat(changes("""{"type":"object","additionalProperties":{"type":"string"}}""", """{"type":"object","additionalProperties":{"type":"boolean"}}"""))
+                .containsExactly("TYPE_CHANGED: a field of \"f\" the contract does not name type changed from string to boolean")
+            assertThat(changes("""{"type":"object","additionalProperties":{"type":"boolean"}}""", """{"type":"object","properties":{"a":{"type":"string"}}}"""))
+                .containsExactly("TYPE_CHANGED: \"a\" type changed from boolean to string")
+        }
+
+        @Test
+        fun `a field newly named is not breaking where the contract said nothing about other fields`() {
+            assertThat(changes("""{"type":"object"}""", """{"type":"object","properties":{"a":{"type":"integer"}}}""")).isEmpty()
+        }
+
+        @Test
+        fun `a default excuses a missing field only where generation fills it in`() {
+            val withDefault = """{"type":"object","properties":{"a":{"type":"string","default":"x"}},"required":["a"]}"""
+            assertThat(changes("""{"type":"object","properties":{"a":{"type":"string"}}}""", withDefault)).isEmpty()
+            assertThat(changes("""{"type":"array","items":{"type":"object","properties":{"a":{"type":"string"}}}}""", """{"type":"array","items":$withDefault}"""))
+                .containsExactly("MADE_REQUIRED: \"a\" is now required")
+        }
+
+        @Test
+        fun `the data as a whole is an object, so only the object the old contract accepted counts`() {
+            assertThat(checker.checkCompatibility(schema("""{"type":["object","string"]}"""), schema("""{"type":"object"}""")).breakingChanges).isEmpty()
+            assertThat(checker.checkCompatibility(schema("""{}"""), schema("""{"type":"string"}""")).breakingChanges.map { it.description })
+                .containsExactly("The data type changed from object to string")
         }
     }
 

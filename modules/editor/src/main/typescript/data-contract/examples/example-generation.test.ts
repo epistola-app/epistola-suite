@@ -333,6 +333,61 @@ describe('completeExampleFromSchema', () => {
     expect(validateDataAgainstSchema(generated, schema).valid).toBe(true);
   });
 
+  it('generates distinct items where a list must not repeat one', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        colours: {
+          type: 'array',
+          uniqueItems: true,
+          minItems: 3,
+          items: { type: 'string', enum: ['red', 'green', 'blue'] },
+        },
+        codes: { type: 'array', uniqueItems: true, minItems: 3, items: { type: 'integer' } },
+        steps: {
+          type: 'array',
+          uniqueItems: true,
+          minItems: 3,
+          items: { type: 'number', minimum: 1, multipleOf: 0.5 },
+        },
+        dates: {
+          type: 'array',
+          uniqueItems: true,
+          minItems: 2,
+          items: { type: 'string', format: 'date' },
+        },
+        labels: { type: 'array', uniqueItems: true, minItems: 3, items: { type: 'string' } },
+      },
+    };
+
+    const generated = completeExampleFromSchema(schema, {});
+
+    for (const name of ['colours', 'codes', 'steps', 'dates', 'labels']) {
+      const items = generated[name] as JsonValue[];
+      expect(new Set(items).size, name).toBe(items.length);
+    }
+    expect(validateDataAgainstSchema(generated, schema).errors).toEqual([]);
+  });
+
+  it('stops a list that must not repeat an item once its allowed values run out', () => {
+    const schema: JsonSchema = {
+      type: 'object',
+      properties: {
+        answers: { type: 'array', uniqueItems: true, items: { enum: ['yes', 'no'] } },
+      },
+    };
+    const wantsFour = {
+      string: () => undefined,
+      number: () => undefined,
+      boolean: () => undefined,
+      arrayLength: () => 4,
+    };
+
+    const generated = completeExampleFromSchema(schema, {}, wantsFour);
+
+    expect(generated.answers).toEqual(['yes', 'no']);
+  });
+
   it('generates distinct formatted values for primitive array items', () => {
     const schema: JsonSchema = {
       type: 'object',

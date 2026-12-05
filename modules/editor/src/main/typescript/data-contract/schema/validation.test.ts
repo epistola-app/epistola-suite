@@ -242,18 +242,19 @@ describe('validateDataAgainstSchema', () => {
     );
   });
 
-  it('allows null values for non-required fields', () => {
+  it('allows null on a non-required field only where its type allows null, as the backend does', () => {
     const schema: JsonSchema = {
       type: 'object',
       properties: {
         optional: { type: 'string' },
+        nullable: { type: ['string', 'null'] },
       },
     };
-    const data: JsonObject = { optional: null };
 
-    const result = validateDataAgainstSchema(data, schema);
-
-    expect(result.valid).toBe(true);
+    expect(validateDataAgainstSchema({ nullable: null }, schema).valid).toBe(true);
+    expect(validateDataAgainstSchema({ optional: null }, schema).errors).toEqual([
+      { path: '$.optional', message: 'must not be null; leave the field out instead' },
+    ]);
   });
 
   it('flags null on a required field as missing', () => {

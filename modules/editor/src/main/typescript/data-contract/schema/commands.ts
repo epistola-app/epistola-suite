@@ -37,12 +37,18 @@ export function executeSchemaCommand(schema: VisualSchema, command: SchemaComman
       const newField = createEmptyField(
         command.name ?? nextAvailableFieldName(schema.fields, command.parentFieldId),
       );
-      return { fields: addFieldToTree(schema.fields, command.parentFieldId, newField) };
+      return {
+        ...schema,
+        fields: addFieldToTree(schema.fields, command.parentFieldId, newField),
+      };
     }
     case 'deleteField':
-      return { fields: deleteFieldFromTree(schema.fields, command.fieldId) };
+      return { ...schema, fields: deleteFieldFromTree(schema.fields, command.fieldId) };
     case 'updateField':
-      return { fields: updateFieldInTree(schema.fields, command.fieldId, command.updates) };
+      return {
+        ...schema,
+        fields: updateFieldInTree(schema.fields, command.fieldId, command.updates),
+      };
   }
 }
 

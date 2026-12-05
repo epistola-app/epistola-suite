@@ -16,6 +16,7 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.CheckDataContractChange
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
@@ -131,7 +132,38 @@ class DataContractTabHandler(
             .contentType(MediaType.APPLICATION_JSON)
             .body(objectMapper.writeValueAsString(response))
     }
+
+    /**
+     * `POST /{catalogId}/{id}/contract/compatibility` — what saving the posted `next` schema (null
+     * for none) would break for callers, measured against the contract in the draft's base release
+     * ([CheckDataContractChange]): the contract editor's check. `base` names that release, null when
+     * there is none; each change says whether the stored contract already makes it (`alreadySaved`).
+     */
+    fun compatibility(request: ServerRequest): ServerResponse {
+        val tenantId = request.tenantId()
+        val templateId = request.templateId(tenantId)
+            ?: return ServerResponse.badRequest().build()
+        val check = objectMapper.readValue(request.body(String::class.java), CompatibilityRequest::class.java)
+
+        val result = CheckDataContractChange(templateId, check.next, request.catalogVersion()).query()
+        val changes = result.breakingChanges.map { change ->
+            mapOf(
+                "type" to change.type,
+                "path" to change.path,
+                "description" to change.description,
+                "certain" to change.certain,
+                "alreadySaved" to (change !in result.added),
+            )
+        }
+        return ServerResponse.ok()
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(objectMapper.writeValueAsString(mapOf("base" to result.base, "breakingChanges" to changes)))
+    }
 }
+
+private data class CompatibilityRequest(
+    val next: ObjectNode? = null,
+)
 
 private data class ContractUpdateRequest(
     val dataModel: ObjectNode? = null,

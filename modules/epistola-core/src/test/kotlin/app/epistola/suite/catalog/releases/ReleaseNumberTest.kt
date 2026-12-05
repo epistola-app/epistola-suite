@@ -162,6 +162,22 @@ class ReleaseNumberTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a data contract field that may now be null widens it, and a new format narrows it, to be safe`() {
+        val tenant = released("change-kind-contract-null")
+        fun contract(name: String) = withMediator {
+            UpdateDataContract(invoice(tenant), dataModel = schema("""{"type":"object","properties":{"name":$name}}"""), catalogVersion = null).execute()
+        }
+
+        contract("""{"type":["string","null"]}""")
+        assertThat(assess(tenant).reasons).containsExactly("template 'invoice': its data contract accepts more input")
+        assertThat(assess(tenant).suggested).isEqualTo("1.1.0")
+
+        contract("""{"type":["string","null"],"format":"email"}""")
+        assertThat(assess(tenant).reasons).containsExactly("template 'invoice': data contract: \"name\" must now be formatted as email, counted to be safe")
+        assertThat(assess(tenant).suggested).isEqualTo("2.0.0")
+    }
+
+    @Test
     fun `a narrowed data contract is breaking`() {
         val tenant = released("change-kind-contract-narrowed")
         withMediator {

@@ -12,6 +12,7 @@
  */
 
 import type {
+  CompatibilityResult,
   DataExample,
   JsonObject,
   JsonSchema,
@@ -145,16 +146,35 @@ export class DataContractState extends EventTarget {
   // Save operations
   // ---------------------------------------------------------------------------
 
+  /** The schema a save stores: the raw JSON in JSON-only mode, else the draft. */
+  get schemaToSave(): JsonSchema | null {
+    return this._schemaEditMode === 'json-only'
+      ? (this._rawJsonSchema as unknown as JsonSchema | null)
+      : this._draftSchema;
+  }
+
+  /** Whether the host measures schemas: without a check the editor warns about nothing. */
+  get canCheckCompatibility(): boolean {
+    return this._callbacks.checkCompatibility !== undefined;
+  }
+
+  /**
+   * What the schema a save would store breaks: the host's check, which keeps the baseline too.
+   * Asked unsaved or not, since a saved schema can still break what the baseline accepts. Nothing
+   * when the host offers no check.
+   */
+  async checkBreakingChanges(): Promise<CompatibilityResult> {
+    if (!this._callbacks.checkCompatibility) return { breakingChanges: [] };
+    return this._callbacks.checkCompatibility(this.schemaToSave);
+  }
+
   async saveSchema(forceUpdate = false, includeExamples = false): Promise<SaveSchemaResult> {
     if (!this._callbacks.onSaveSchema) {
       return { success: false, error: 'Failed to save schema' };
     }
 
     try {
-      const schemaToSave =
-        this._schemaEditMode === 'json-only'
-          ? (this._rawJsonSchema as unknown as JsonSchema | null)
-          : this._draftSchema;
+      const schemaToSave = this.schemaToSave;
       const examples = includeExamples ? this._draftExamples : undefined;
       const result = await this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples);
       if (result.success) {

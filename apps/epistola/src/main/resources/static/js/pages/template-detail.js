@@ -161,6 +161,21 @@
       callbacks: readonly
         ? {}
         : {
+            // The editor leaves the check to its host: here the server's, measured against the
+            // draft's base release, by the rule the release's number follows.
+            checkCompatibility: async (next) => {
+              const response = await fetch(`${contractUrl}/compatibility`, {
+                method: 'POST',
+                headers: jsonHeaders,
+                body: JSON.stringify({ next }),
+              });
+              if (!response.ok) throw new Error(`Compatibility check failed: ${response.status}`);
+              const result = await response.json();
+              return {
+                breakingChanges: result.breakingChanges,
+                baseline: result.base ? `release ${result.base}` : undefined,
+              };
+            },
             onSaveSchema: async (schema, forceUpdate, dataExamples) => {
               try {
                 const body = { dataModel: schema, forceUpdate, expectedRevision: revision };

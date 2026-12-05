@@ -10,7 +10,7 @@
  * before any save round-trip.
  */
 
-import type { JsonSchema, SchemaField, ValidationError } from '../types.js';
+import type { JsonSchema, PrimitiveField, SchemaField, ValidationError } from '../types.js';
 import { fieldToJsonSchemaProperty } from './conversion.js';
 import { validateProperty } from './validation.js';
 
@@ -59,6 +59,8 @@ export function validateSchemaFields(fields: readonly SchemaField[]): Validation
       }
     } else if (field.type === 'object' && field.nestedFields) {
       errors.push(...validateSchemaFields(field.nestedFields));
+    } else if (field.type === 'string') {
+      errors.push(...validateLengths(field));
     }
 
     if (field.default !== undefined) {
@@ -66,6 +68,25 @@ export function validateSchemaFields(fields: readonly SchemaField[]): Validation
     }
   }
 
+  return errors;
+}
+
+/** Text lengths: not negative, and the maximum not below the minimum. */
+function validateLengths(field: PrimitiveField): ValidationError[] {
+  const errors: ValidationError[] = [];
+  const { minLength, maxLength } = field;
+  if (minLength !== undefined && minLength < 0) {
+    errors.push({ path: field.id, message: `"Min length" (${minLength}) must not be negative` });
+  }
+  if (maxLength !== undefined && maxLength < 0) {
+    errors.push({ path: field.id, message: `"Max length" (${maxLength}) must not be negative` });
+  }
+  if (minLength !== undefined && maxLength !== undefined && maxLength < minLength) {
+    errors.push({
+      path: field.id,
+      message: `"Max length" (${maxLength}) must not be less than "Min length" (${minLength})`,
+    });
+  }
   return errors;
 }
 

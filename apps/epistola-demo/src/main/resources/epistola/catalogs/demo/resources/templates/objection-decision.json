@@ -4,7 +4,7 @@
     "type": "template",
     "key": "objection-decision",
     "name": "Objection Decision",
-    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group.",
+    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
     "pdfaEnabled": false,
     "themeKey": "corporate",
     "dataModel": {
@@ -77,6 +77,59 @@
           "type": "boolean",
           "title": "The applicant can appeal",
           "description": "Leave unticked when this decision is final"
+        },
+        "previousCaseReference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "title": "Earlier case",
+          "description": "The reference of an earlier objection about the same assessment; null when there was none",
+          "pattern": "^[A-Z]{2}-\\d{4}-\\d{4}$",
+          "maxLength": 12
+        },
+        "hearingHeldOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "title": "Hearing held on",
+          "description": "Null when the applicant did not want a hearing"
+        },
+        "committee": {
+          "type": "object",
+          "title": "Committee",
+          "description": "Who decided; the letter is refused if it names anyone else",
+          "properties": {
+            "chair": {
+              "type": "string",
+              "title": "Chair",
+              "minLength": 2,
+              "maxLength": 120
+            },
+            "secretary": {
+              "type": "string",
+              "title": "Secretary",
+              "minLength": 2,
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "chair"
+          ],
+          "additionalProperties": false
+        },
+        "enclosures": {
+          "type": "array",
+          "title": "Enclosures",
+          "description": "Documents sent with the decision, each named once",
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "maxItems": 5,
+          "uniqueItems": true
         }
       },
       "required": [
@@ -106,7 +159,17 @@
           ],
           "motivation": "The floor area was measured again and found to be 12 square metres smaller, so the assessment is lowered. The notice was sent on time, so that ground does not change the decision.",
           "decisionDate": "2026-11-20",
-          "appealPossible": true
+          "appealPossible": true,
+          "previousCaseReference": null,
+          "hearingHeldOn": "2026-11-04",
+          "committee": {
+            "chair": "R. de Vries",
+            "secretary": "M. Bakker"
+          },
+          "enclosures": [
+            "Measurement report",
+            "Original assessment"
+          ]
         }
       }
     ],

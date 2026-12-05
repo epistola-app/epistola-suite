@@ -75,6 +75,55 @@ Decided and closed:
 
 ## Touched
 
+### Data contract editor: more keywords, and breaking changes measured (5 December; branch `feat/data-contract-keyword-controls`, #1552)
+
+The visual contract editor keeps keywords it cannot edit instead of dropping to JSON-only, edits
+titles, allowed values, patterns, lengths, null, unique items and closed objects, and its example
+form follows them. Breaking changes have one rule, `SchemaCompatibilityChecker`, now comparing whole
+schemas. The editor keeps no rules and no baseline: it takes an injected `checkCompatibility(next)`.
+The suite answers through `CheckDataContractChange` (`POST …/contract/compatibility`), measuring
+against the contract in the draft's base release, as the release number does (user decision, 5
+December); `SchemaChangeCheck` holds that part apart from templates, for shared data types later.
+
+| Change                                                                                                                           | Coverage                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Checker held to the JSON Schema validator: 90 field schemas × 6 places, sound and exact                                          | ✅ `SchemaCompatibilityOracleTest` (old checker: 8,658 missed, 1,859 over-reported; three mutations each caught)              |
+| `$ref` (cycles once), `allOf` merged, bounds as bounds, `multipleOf`, field counts, few-valued fields, defaults where filled     | ✅ `SchemaCompatibilityCheckerTest` `MeasuredRules` (15; 14 fail on the old checker)                                          |
+| Pattern, format and uncompared keywords count as breaking, `certain: false`; editor and release reasons say "counted to be safe" | ✅ `MeasuredRules`, `ReleaseNumberTest`, `DocumentTemplateRoutesTest`, `EpistolaDataContractEditor.breakingChanges.test.ts`   |
+| No contract → contract is breaking, contract → none is not, as the release reads it                                              | ✅ `SchemaCompatibilityCheckerTest`, `CheckDataContractChangeTest`, `ChangeKindEvaluatorTest`                                 |
+| Warning measured against the base release: fields added since it break nobody; a saved break stays but is not "added"            | ✅ `CheckDataContractChangeTest` (7; two fail against the stored-draft baseline), `DocumentTemplateRoutesTest`                |
+| Editor neutral about the check and its baseline: shows it on open and after saves, confirms only added changes                   | ✅ `DataContractState.test.ts`, `EpistolaDataContractEditor.breakingChanges*.test.ts` (fail on the old flow), both UI tests   |
+| A type list (`["string","null"]`) no longer crashes save, the contract tab, migrations or release assessment                     | ✅ `UpdateDataContractTest`, `SchemaPathNavigatorTest`, `SchemaCompatibilityTest`, `SchemaFieldViewTest`, `ReleaseNumberTest` |
+
+Noticed, not touched:
+
+- Formats are checked only for contracts declaring Draft 7 or earlier (what the visual editor
+  writes); 2020-12 and contracts without `$schema` treat them as labels (`date-time` aside, which
+  the suite always checks). The checker does not read `$schema`: a format change counts as breaking,
+  uncertain, either way, adding `$schema: draft-07` to a contract with formats is not seen, and
+  Draft 7's rule that a `$ref` ignores its sibling keywords is not followed. The referee measures
+  2020-12 only. The example form checks formats on every contract. Follow-up PR.
+- A removed field is breaking by policy although validation refuses nothing; the release and the
+  editor agree on it, but the rule predates 2.0's "a template reads what it reads".
+- Adding a contract counts as breaking even when the new one accepts every object (only optional
+  fields): the release's policy, now shared by the editor's warning.
+- `const`, item-level enums and the root `additionalProperties` are kept, not editable, in the
+  visual editor.
+- Monkey test through the UI (5 December, demo at 539c5baff; Playwright, seeded random edits,
+  saves, reloads; 15 runs, 3,860 steps, 305 saves, 27 reloads compared). No page errors, no 5xx, no drop to JSON-only, no type
+  change leaving rules of the old type behind, saved contracts round-trip through a reload, and the
+  banner matched the Publish dialog's reasons and number. A fixed walk (no release → release →
+  addition → change to a field added since → break → saved break shown again → undo) passed 19/19.
+  Found: an invalid regex in the new Pattern field was not marked and Save stayed enabled; saving
+  asked to confirm `"name" must now match ([` as breaking, then the server refused with the raw
+  `Invalid JSON Schema: java.util.regex.PatternSyntaxException: …` (message predates #1559, the
+  field does not). Fixed: the panel marks it (browser `RegExp`, no `u` flag, not blocking), and the
+  server names the field (`findInvalidPattern`, compiling as `BoundedRegularExpressionFactory`).
+  Covered by `SchemaSection.keywords.test.ts` (3), `DataContractSchemaValidationTest` (3; 2 fail on
+  the raw message) and `DocumentTemplateRoutesTest`. Java-only syntax (`(?i)`, `(?>…)`, `a++`) is
+  marked though the server saves it, because ECMA-262 validators cannot read it. Defaults, examples
+  and allowed values are not checked against a pattern until save (#1560, host-injected check).
+
 ### Interactive generation, contract 2.1.0 (19 November; branch `feat/data-collection-form`)
 
 Plan: `docs/plans/interactive-generation.md`. Contract 2.1.0 (ADR 0011, alpha) behind the

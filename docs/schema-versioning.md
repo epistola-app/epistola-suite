@@ -52,21 +52,70 @@ The 2.0 upgrade gave each template its draft contract, else its latest published
    expressions reference, computed from the model.
 
 `ChangeKindEvaluator` uses `SchemaCompatibilityChecker` alone to compare a draft with its base
-release. 1.x also cross-referenced a variant's paths against the old and new schema when a contract
-version was published; 2.0 has no contract versions, so that check was removed.
+release. The contract editor keeps no rules of its own: its host gives it an asynchronous check of
+the schema a save would store. The suite's check measures it against the contract in the same base
+release, with the same checker, through the query `CheckDataContractChange` and the UI route
+`POST …/contract/compatibility`, so the warning and the release agree. 1.x also cross-referenced a variant's paths against the old and
+new schema when a contract version was published; 2.0 has no contract versions, so that check was
+removed.
 
 ### Breaking change rules (schema level)
 
-| Change                                      | Breaking? |
-| ------------------------------------------- | --------- |
-| Add optional field                          | No        |
-| Remove field                                | **Yes**   |
-| Change field type                           | **Yes**   |
-| Make optional field required                | **Yes**   |
-| Add new required field                      | **Yes**   |
-| Narrow constraints (enum, min/max, pattern) | **Yes**   |
-| Widen constraints                           | No        |
-| Change description                          | No        |
+A change is breaking when some data the old schema accepts, defaults filled in as generation fills
+them, is refused by the new one. Two policies add to that: removing a field is breaking although no
+data is refused (the template no longer reads it), and naming a new optional field is not, although
+data could hold it before with any value (a field the contract did not name was never promised,
+unless the contract said what such fields may hold).
+
+| Change                                                                       | Breaking?          |
+| ---------------------------------------------------------------------------- | ------------------ |
+| Add optional field                                                           | No                 |
+| Remove field                                                                 | **Yes**            |
+| Change field type (`integer` → `number` accepts more, so it is not)          | **Yes**            |
+| Allow `null` as well (`"string"` → `["string", "null"]`)                     | No                 |
+| No longer allow `null`                                                       | **Yes**            |
+| Make optional field required, or drop the `default` of a required one        | **Yes**            |
+| Add new required field without a `default`                                   | **Yes**            |
+| Narrow constraints (enum, const, bounds, `multipleOf`, lengths, counts)      | **Yes**            |
+| Require unique items (`uniqueItems: true`)                                   | **Yes**            |
+| Reject or check fields the contract does not name (`additionalProperties`)   | **Yes**            |
+| Add or change a `pattern` or `format`                                        | **Yes**, uncertain |
+| Add or change a keyword the check does not compare (`anyOf`, `if`, `not`, …) | **Yes**, uncertain |
+| Widen constraints                                                            | No                 |
+| Change description or title                                                  | No                 |
+
+How it compares:
+
+- **Kinds of value.** A type is read as a list of types, so a field typed `["string", "null"]` has
+  the type `string` when it is there. A rule for one kind of value narrows only a field that took
+  that kind: a new `minimum` on a text field changes nothing.
+- **Few values.** A field with an `enum`, a `const`, or the type `boolean` or `null` has each value
+  judged against the new rules, so `enum: ["red"]` → `const: "red"` breaks nothing.
+- **Bounds as bounds.** `minimum: 1` → `exclusiveMinimum: 0` widens; on an integer field the bounds
+  compare as whole numbers. A new `multipleOf` breaks unless the old step was a multiple of it.
+- **Field counts.** A new `maxProperties` or `minProperties` compares with what the old object could
+  hold: its fields when it took no others, its required fields.
+- **References.** Local `$ref`s are followed, so a change in a definition shows where it is used; a
+  recursive definition is compared once. An `allOf` whose parts do not conflict is compared as one
+  schema.
+- **Defaults.** A `default` excuses a missing field only where generation fills it in: along
+  `properties`, not inside list items, fields the contract does not name, or a `$ref`.
+- **The data as a whole** is always an object, so only the object an old root schema accepted counts.
+
+A change marked uncertain counts as breaking to be safe, and says so (`certain: false`; the editor
+adds "counted to be safe"): a pattern may accept what the old one did, and whether a `format` refuses
+anything depends on the contract's declared version. Draft 7 and earlier check formats (the visual
+editor declares Draft 7); 2019-09, 2020-12 and a contract without `$schema` treat them as labels,
+except `date-time`, which the suite always checks. The check does not read `$schema` yet, so it
+counts a format change as breaking either way. A rule the check cannot judge in an old schema, such
+as an `anyOf`, makes every change within it uncertain too.
+
+`SchemaCompatibilityOracleTest` holds all of this to the JSON Schema validator itself: every pair
+of some 90 field schemas, in six places in a contract, against a set of values. Its schemas declare
+no `$schema`, so it measures the 2020-12 rules; Draft 7 differs in formats and in a `$ref` ignoring
+the keywords beside it, which it does not measure yet. Data the old schema
+accepts and the new one refuses must be reported, and a change reported as certain must refuse some
+of that data.
 
 ### Template-level incompatibility
 

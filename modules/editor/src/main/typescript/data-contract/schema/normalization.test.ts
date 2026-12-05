@@ -262,4 +262,70 @@ describe('normalizeSchemaForVisualEditor', () => {
       ]),
     );
   });
+
+  it('does not merge a member that forbids the fields another member adds', () => {
+    // The first member rejects `b`; merged into one object, `b` would be allowed.
+    const result = normalizeSchemaForVisualEditor({
+      type: 'object',
+      allOf: [
+        { type: 'object', properties: { a: { type: 'string' } }, additionalProperties: false },
+        { type: 'object', properties: { b: { type: 'string' } } },
+      ],
+    });
+
+    expect(result.schema).toBeNull();
+    expect(result.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: '$', feature: 'composition-additional-properties' }),
+      ]),
+    );
+  });
+
+  it('merges a member that restricts extra fields when the others add none', () => {
+    const result = normalizeSchemaForVisualEditor({
+      type: 'object',
+      allOf: [
+        {
+          type: 'object',
+          properties: { a: { type: 'string' }, b: { type: 'string' } },
+          additionalProperties: false,
+        },
+        { type: 'object', required: ['b'] },
+      ],
+    });
+
+    expect(result.issues).toEqual([]);
+    expect(result.schema).toEqual({
+      type: 'object',
+      properties: { a: { type: 'string' }, b: { type: 'string' } },
+      additionalProperties: false,
+      required: ['b'],
+    });
+  });
+
+  it('merges text and number bounds by narrowing, and keeps one title', () => {
+    const result = normalizeSchemaForVisualEditor({
+      type: 'object',
+      properties: {
+        code: {
+          allOf: [
+            { type: 'string', title: 'Code', minLength: 2, maxLength: 10 },
+            { type: 'string', title: 'Postal code', minLength: 4, maxLength: 6 },
+          ],
+        },
+        amount: {
+          allOf: [
+            { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100 },
+            { type: 'number', exclusiveMinimum: 5, exclusiveMaximum: 50 },
+          ],
+        },
+      },
+    });
+
+    expect(result.issues).toEqual([]);
+    expect(result.schema?.properties).toEqual({
+      code: { type: 'string', title: 'Postal code', minLength: 4, maxLength: 6 },
+      amount: { type: 'number', exclusiveMinimum: 5, exclusiveMaximum: 50 },
+    });
+  });
 });

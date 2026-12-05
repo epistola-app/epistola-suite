@@ -90,6 +90,16 @@ class SchemaCompatibilityTest {
         }
 
         @Test
+        fun `offers a migration for a field that may be null`() {
+            val schema = createSchema("""{"type": "object", "properties": {"age": {"type": ["integer", "null"]}}}""")
+            val examples = listOf(createExample("1", "Old", """{"age": "42"}"""), createExample("2", "Empty", """{"age": null}"""))
+
+            val result = validator.analyzeCompatibility(schema, examples)
+
+            assertThat(result.migrations.map { it.exampleName to it.expectedType }).containsExactly("Old" to "integer")
+        }
+
+        @Test
         fun `detects type mismatch when number expected but string provided`() {
             val schema = createSchema("""{"type": "object", "properties": {"count": {"type": "integer"}}}""")
             val examples = listOf(

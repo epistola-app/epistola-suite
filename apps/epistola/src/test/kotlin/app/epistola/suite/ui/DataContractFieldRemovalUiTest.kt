@@ -17,6 +17,7 @@ import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.releaseNext
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.AriaRole
@@ -50,6 +51,7 @@ class DataContractFieldRemovalUiTest : BasePlaywrightTest() {
                 ),
                 catalogVersion = null,
             ).execute()
+            mediator.releaseNext(templateId.catalogId)
             tenant.id to templateId
         }
 
@@ -57,7 +59,7 @@ class DataContractFieldRemovalUiTest : BasePlaywrightTest() {
         page.locator("[data-field-id='field:note']").click()
         page.locator(".dc-detail-delete-btn").click()
         page.locator("#contract-save-controls .dc-save-btn").click()
-        // Removing a field is a breaking change, so the save asks to confirm it first.
+        // Removing a field the release has is a breaking change, so the save asks to confirm it first.
         page.locator("dialog.dc-dialog").getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Save Anyway")).click()
         assertThat(page.locator("#contract-status-bar .dc-status-success")).hasText("Saved")
 
