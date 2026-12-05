@@ -18,6 +18,8 @@ import type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/typ
 export type { DataExample, JsonSchema, SaveCallbacks } from './schema-editor/types.js';
 import type { SchemaRules } from './schema-editor/SchemaEditorState.js';
 export type { SchemaRules } from './schema-editor/SchemaEditorState.js';
+export type { RootTypes } from './schema-editor/schema/value-root.js';
+export { ANY_ROOT } from './schema-editor/schema/value-root.js';
 
 // ---------------------------------------------------------------------------
 // Public mount API
@@ -42,6 +44,8 @@ export interface SchemaEditorOptions {
   validationAlertContainer: HTMLElement | null;
   /** The rules the schema follows; by default a template data contract's */
   rules?: SchemaRules;
+  /** How the editor's text names what holds the schema; "data contract" by default. */
+  subject?: string;
 }
 
 export interface SchemaEditorInstance {
@@ -62,12 +66,13 @@ export function mountSchemaEditor(options: SchemaEditorOptions): SchemaEditorIns
     saveControlsContainer,
     validationAlertContainer,
     rules,
+    subject,
   } = options;
 
   const editorEl = document.createElement('epistola-schema-editor');
   editorEl.style.display = 'block';
 
-  editorEl.init(initialSchema, initialExamples, callbacks, readonly, rules);
+  editorEl.init(initialSchema, initialExamples, callbacks, readonly, rules, subject);
   editorEl.setSaveControlsContainer(saveControlsContainer);
   editorEl.setValidationAlertContainer(validationAlertContainer);
 

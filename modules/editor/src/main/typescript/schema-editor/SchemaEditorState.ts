@@ -22,6 +22,7 @@ import type {
   SchemaEditMode,
   UpdateDataExampleResult,
 } from './types.js';
+import { OBJECT_ROOT, type RootTypes } from './schema/value-root.js';
 
 /**
  * The rules the schema being edited follows, which differ by what holds it: a template's data
@@ -30,6 +31,11 @@ import type {
 export interface SchemaRules {
   /** Whether at least one example is required, so the last cannot be deleted. Default true. */
   examplesRequired?: boolean;
+  /**
+   * What the schema's root may be, a filter on the root type: only an object, the default, which
+   * a data contract needs; or other field types too, which a data type allows.
+   */
+  rootTypes?: RootTypes;
 }
 
 export class SchemaEditorState extends EventTarget {
@@ -45,6 +51,7 @@ export class SchemaEditorState extends EventTarget {
 
   private _callbacks: SaveCallbacks;
   private readonly _examplesRequired: boolean;
+  private readonly _rootTypes: RootTypes;
 
   constructor(
     initialSchema: JsonSchema | null,
@@ -54,6 +61,7 @@ export class SchemaEditorState extends EventTarget {
   ) {
     super();
     this._examplesRequired = rules.examplesRequired ?? true;
+    this._rootTypes = rules.rootTypes ?? OBJECT_ROOT;
     this._committedSchema = structuredClone(initialSchema);
     this._draftSchema = structuredClone(initialSchema);
     this._committedExamples = structuredClone(initialExamples);
@@ -80,6 +88,11 @@ export class SchemaEditorState extends EventTarget {
   /** Whether at least one example is required ([SchemaRules.examplesRequired]). */
   get examplesRequired(): boolean {
     return this._examplesRequired;
+  }
+
+  /** What the schema's root may be; see {@link SchemaRules.rootTypes}. */
+  get rootTypes(): RootTypes {
+    return this._rootTypes;
   }
 
   canDeleteExample(exampleId: string): boolean {

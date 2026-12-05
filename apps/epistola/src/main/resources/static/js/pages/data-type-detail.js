@@ -8,7 +8,8 @@
 //
 // Hooks (declared by templates/data-types/detail.html):
 //   [data-type-schema-editor]   mounts the schema editor for the data type's schema and examples,
-//                               with a data type's rules: no example required (contract ADR 0009).
+//                               with a data type's rules (contract ADR 0009): no example required,
+//                               and a root of any type, such as a postcode that is a plain string.
 (function () {
   'use strict';
 
@@ -33,7 +34,7 @@
     if (!tenantId || !catalogId || !dataTypeKey) return;
     container.dataset.editorMounted = 'true';
 
-    const { mountSchemaEditor } = await import('/editor/schema-editor.js');
+    const { mountSchemaEditor, ANY_ROOT } = await import('/editor/schema-editor.js');
     const saveUrl = `/tenants/${tenantId}/catalogs/${catalogId}/data-types/${dataTypeKey}/schema`;
     // The data type's revision as last read or saved here: every save names it, so a save over
     // someone else's is refused (412) instead of replacing their work.
@@ -47,9 +48,13 @@
       dataExamples: parseJsonScript('data-type-examples', []),
     };
 
+    // The editor saves an object without fields as no schema; a data type keeps it as one.
+    const EMPTY_OBJECT = { type: 'object', properties: {} };
+
     // A data type is saved whole: the schema and the examples together.
     async function save(changes) {
       const body = { ...current, ...changes, expectedRevision: revision };
+      if (body.schema === null) body.schema = EMPTY_OBJECT;
       try {
         const response = await fetch(saveUrl, {
           method: 'PATCH',
@@ -75,7 +80,8 @@
       initialSchema: current.schema,
       initialExamples: current.dataExamples,
       readonly: readonly,
-      rules: { examplesRequired: false },
+      rules: { examplesRequired: false, rootTypes: ANY_ROOT },
+      subject: 'data type',
       saveControlsContainer: document.getElementById('data-type-save-controls'),
       validationAlertContainer: document.getElementById('data-type-validation-alert'),
       callbacks: readonly

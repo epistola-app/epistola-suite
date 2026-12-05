@@ -38,6 +38,7 @@ import { pathToErrorId } from '../validation-display.js';
 import { NULLABLE_FIELD_TYPES } from '../schema/schema-keywords.js';
 import { selectValue } from './select-value.js';
 import { renderKeptKeywords, renderTypeConstraints } from './FieldConstraints.js';
+import { allowsValueRoot, type RootTypes, VALUE_FIELD_ID } from '../schema/value-root.js';
 
 export interface SchemaUiState {
   /** Client-computed schema-field constraint errors, keyed by field id. */
@@ -47,6 +48,12 @@ export interface SchemaUiState {
   selectedFieldId: string | null;
   readOnly: boolean;
   jsonPanelOpen: boolean;
+  /** What the schema's root may be; a choice of root type shows when that is more than an object. */
+  rootTypes?: RootTypes;
+  /** The root is a value, held by the one field {@link VALUE_FIELD_ID}, which cannot go or be renamed. */
+  valueRoot?: boolean;
+  /** How the text names what holds the schema, such as "data contract" or "data type". */
+  subject?: string;
 }
 
 export interface SchemaSectionCallbacks {
@@ -59,6 +66,8 @@ export interface SchemaSectionCallbacks {
   onRequestFieldNameFocus: (fieldId: string, selectAll: boolean) => void;
   onImport: () => void;
   onToggleJson: () => void;
+  /** Make the root an object's fields, or a value of the type. */
+  onChangeRootType?: (type: SchemaFieldType) => void;
 }
 
 // =============================================================================
@@ -73,6 +82,7 @@ export function renderSchemaSection(
 ): unknown {
   const fields = visualSchema.fields;
   const hasFields = fields.length > 0;
+  const subject = uiState.subject ?? 'data contract';
   const selectedField = uiState.selectedFieldId
     ? findFieldLocation(fields, uiState.selectedFieldId)
     : null;
@@ -87,14 +97,19 @@ export function renderSchemaSection(
 
       <!-- Toolbar -->
       <div class="dc-toolbar">
-        <button
-          class="ep-btn ep-btn-outline ep-btn-sm dc-add-field-btn"
-          @click=${() => callbacks.onAddField(null)}
-          ?disabled=${uiState.readOnly}
-          aria-label="Add field to data contract"
-        >
-          + Add field to data contract
-        </button>
+        ${renderRootTypeSelect(visualSchema, uiState, callbacks)}
+        ${
+          uiState.valueRoot
+            ? nothing
+            : html`<button
+                class="ep-btn ep-btn-outline ep-btn-sm dc-add-field-btn"
+                @click=${() => callbacks.onAddField(null)}
+                ?disabled=${uiState.readOnly}
+                aria-label="Add field to ${subject}"
+              >
+                + Add field to ${subject}
+              </button>`
+        }
 
         <button
           class="ep-btn ep-btn-outline ep-btn-sm dc-btn-icon"
@@ -167,10 +182,46 @@ export function renderSchemaSection(
               </div>
             `
           : html`<div class="dc-empty-state">
-              No fields defined yet. Use Add field to data contract above.
+              No fields defined yet. Use Add field to ${subject} above.
             </div>`
       }
     </section>
+  `;
+}
+
+/**
+ * The choice of what the root is — an object's fields, or a value of one of the other types the
+ * rules allow — shown only when they allow more than an object.
+ */
+function renderRootTypeSelect(
+  visualSchema: VisualSchema,
+  uiState: SchemaUiState,
+  callbacks: SchemaSectionCallbacks,
+): unknown {
+  const rootTypes = uiState.rootTypes;
+  if (!rootTypes || !allowsValueRoot(rootTypes)) return nothing;
+  const current: SchemaFieldType = uiState.valueRoot
+    ? (visualSchema.fields[0]?.type ?? 'string')
+    : 'object';
+  return html`
+    <label class="dc-detail-label" for="dc-root-type-select">Holds</label>
+    <select
+      class="ep-select ep-select-sm dc-root-type-select"
+      id="dc-root-type-select"
+      data-testid="dc-root-type-select"
+      ?disabled=${uiState.readOnly}
+      @change=${(e: Event) => {
+        callbacks.onChangeRootType?.((e.target as HTMLSelectElement).value as SchemaFieldType);
+      }}
+    >
+      ${rootTypes.map(
+        (t) =>
+          html`<option value=${t} ?selected=${current === t}>
+            ${t === 'object' ? 'Fields' : FIELD_TYPE_LABELS[t]}
+          </option>`,
+      )}
+      ${selectValue(current)}
+    </select>
   `;
 }
 
@@ -227,14 +278,19 @@ function renderDetailPanel(
   }
 
   const field = location.field;
+  // The value root's field: its name, its being required and its being there are the root's.
+  const isValueField = uiState.valueRoot === true && field.id === VALUE_FIELD_ID;
+  const subject = uiState.subject ?? 'data contract';
 
   const emitUpdate = (updates: SchemaFieldUpdate) => {
     callbacks.onCommand({ type: 'updateField', fieldId: field.id, updates });
   };
 
   const canHaveNested = supportsNestedFields(field);
-  const childTarget = canHaveNested ? fieldTargetLabel(fields, field.id) : null;
-  const siblingTarget = fieldTargetLabel(fields, location.parentFieldId);
+  const childTarget = canHaveNested ? fieldTargetLabel(fields, field.id, subject) : null;
+  const siblingTarget = isValueField
+    ? null
+    : fieldTargetLabel(fields, location.parentFieldId, subject);
 
   const commitName = (input: HTMLInputElement): void => {
     const value = input.value.trim();
@@ -247,11 +303,11 @@ function renderDetailPanel(
 
   return html`
     <div class="dc-detail-panel">
-      <h4 class="dc-detail-title">${field.name}</h4>
+      <h4 class="dc-detail-title">${isValueField ? 'The value' : field.name}</h4>
 
       <div class="dc-detail-form">
         <!-- Name -->
-        <div class="dc-detail-row">
+        <div class="dc-detail-row" ?hidden=${isValueField}>
           <label class="dc-detail-label">Name</label>
           <input
             type="text"
@@ -289,8 +345,8 @@ function renderDetailPanel(
           />
         </div>
 
-        <!-- Type -->
-        <div class="dc-detail-row">
+        <!-- Type: a value root's is the root type's choice -->
+        <div class="dc-detail-row" ?hidden=${isValueField}>
           <label class="dc-detail-label">Type</label>
           <select
             class="ep-select dc-detail-select"
@@ -354,7 +410,7 @@ function renderDetailPanel(
         }
 
         <!-- Required -->
-        <div class="dc-detail-row dc-detail-row-inline">
+        <div class="dc-detail-row dc-detail-row-inline" ?hidden=${isValueField}>
           <input
             type="checkbox"
             class="ep-checkbox"
@@ -440,24 +496,32 @@ function renderDetailPanel(
                 ? renderAddFieldAction(field.id, childTarget, true, uiState.readOnly, callbacks)
                 : nothing
             }
-            ${renderAddFieldAction(
-              location.parentFieldId,
-              siblingTarget,
-              !childTarget,
-              uiState.readOnly,
-              callbacks,
-            )}
+            ${
+              siblingTarget
+                ? renderAddFieldAction(
+                    location.parentFieldId,
+                    siblingTarget,
+                    !childTarget,
+                    uiState.readOnly,
+                    callbacks,
+                  )
+                : nothing
+            }
           </div>
 
           <div class="dc-toolbar-spacer"></div>
 
-          <button
-            class="dc-detail-delete-btn"
-            @click=${() => callbacks.onCommand({ type: 'deleteField', fieldId: field.id })}
-            ?disabled=${uiState.readOnly}
-          >
-            Delete Field
-          </button>
+          ${
+            isValueField
+              ? nothing
+              : html`<button
+                  class="dc-detail-delete-btn"
+                  @click=${() => callbacks.onCommand({ type: 'deleteField', fieldId: field.id })}
+                  ?disabled=${uiState.readOnly}
+                >
+                  Delete Field
+                </button>`
+          }
         </div>
       </div>
     </div>

@@ -61,4 +61,34 @@ class DataTypeSchemaEditorUiTest : BasePlaywrightTest() {
         org.assertj.core.api.Assertions.assertThat(stored.dataExamples).isEmpty()
         org.assertj.core.api.Assertions.assertThat((stored.schema["properties"] as Map<*, *>).keys).containsExactly("city")
     }
+
+    @Test
+    fun `a data type whose root is a string is edited as its value and saved as a string schema`() {
+        val id = withMediator {
+            val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-value-ui-${System.nanoTime()}"), "Data Type Value UI").execute()
+            val id = DataTypeId(DataTypeKey.of("postcode"), CatalogId.default(TenantId(tenant.id)))
+            CreateDataType(
+                id,
+                "Postcode",
+                schema = mapOf("type" to "string"),
+                dataExamples = listOf(DataTypeExampleEntry("utrecht", "Utrecht", "3511 AB")),
+                catalogVersion = null,
+            ).execute()
+            id
+        }
+
+        gotoAndReady("/tenants/${id.tenantKey.value}/catalogs/default/data-types/postcode")
+
+        assertThat(page.getByTestId("dc-root-type-select")).hasValue("string")
+        assertThat(page.locator(".dc-add-field-btn")).hasCount(0)
+        val pattern = page.getByTestId("dc-pattern-input")
+        pattern.fill("^[1-9][0-9]{3} ?[A-Z]{2}$")
+        pattern.press("Tab")
+        page.locator("#data-type-save-controls .dc-save-btn").click()
+        assertThat(page.locator("#data-type-save-controls .dc-status-success")).hasText("Saved")
+
+        val stored = withMediator { GetDataType(id, catalogVersion = null).query() }!!
+        org.assertj.core.api.Assertions.assertThat(stored.schema).isEqualTo(mapOf("type" to "string", "pattern" to "^[1-9][0-9]{3} ?[A-Z]{2}$"))
+        org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data).isEqualTo("3511 AB")
+    }
 }

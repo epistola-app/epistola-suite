@@ -198,6 +198,11 @@ export interface VisualSchema {
    * Draft 7 and `additionalProperties: true`.
    */
   rootKeywords?: JsonObject;
+  /**
+   * The schema's root is not an object but the one field `value` holds it (see
+   * `schema/value-root.ts`): what is saved is that field's schema.
+   */
+  valueRoot?: boolean;
 }
 
 // =============================================================================

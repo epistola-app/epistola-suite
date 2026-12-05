@@ -23,6 +23,22 @@ import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
 import { SchemaEditorState, type SchemaRules } from './SchemaEditorState.js';
+import {
+  allowsValueRoot,
+  isValueRoot,
+  OBJECT_ROOT,
+  type RootTypes,
+  toObjectRoot,
+  toValueRoot,
+  unwrapData,
+  unwrapExamples,
+  unwrapSchema,
+  VALUE_FIELD_ID,
+  wrapData,
+  wrapDataPath,
+  wrapExamples,
+  wrapSchema,
+} from './schema/value-root.js';
 import type {
   BreakingChange,
   CompatibilityResult,
@@ -32,6 +48,8 @@ import type {
   JsonValue,
   SaveCallbacks,
   SchemaField,
+  SchemaFieldType,
+  SchemaFieldUpdate,
   ValidationError,
   VisualSchema,
 } from './types.js';
@@ -112,6 +130,8 @@ export class EpistolaSchemaEditor extends LitElement {
   // ---------------------------------------------------------------------------
 
   @state() private _visualSchema: VisualSchema = { fields: [] };
+  /** How the text names what holds the schema, such as "data contract" or "data type". */
+  private _subject = 'data contract';
   private _commandHistory = new SchemaCommandHistory();
   /**
    * What each schema command did to the examples, in step with [_commandHistory]: a rename moves
@@ -200,10 +220,26 @@ export class EpistolaSchemaEditor extends LitElement {
     callbacks: SaveCallbacks,
     readOnly = false,
     rules: SchemaRules = {},
+    subject = 'data contract',
   ): void {
     this._readOnly = readOnly;
+    this._subject = subject;
     this._normalizationChanges = [];
-    this.contractState = new SchemaEditorState(initialSchema, initialExamples, callbacks, rules);
+    const rootTypes = rules.rootTypes ?? OBJECT_ROOT;
+    // A root other than an object, where the rules allow one, is edited as the one field that
+    // holds it, when the visual editor can show that field; the examples are wrapped to match.
+    const valueRoot =
+      initialSchema !== null &&
+      allowsValueRoot(rootTypes) &&
+      isValueRoot(initialSchema) &&
+      normalizeSchemaForVisualEditor(wrapSchema(initialSchema)).schema !== null;
+    const loadedSchema = valueRoot ? wrapSchema(initialSchema) : initialSchema;
+    this.contractState = new SchemaEditorState(
+      loadedSchema,
+      valueRoot ? wrapExamples(initialExamples) : initialExamples,
+      this._hostCallbacks(callbacks, rootTypes),
+      rules,
+    );
 
     this.contractState.addEventListener('change', () => {
       this.requestUpdate();
@@ -213,21 +249,22 @@ export class EpistolaSchemaEditor extends LitElement {
     // would show it, but stays stored as it is until the author saves a change.
     // A schema that cannot be shown as fields uses JSON-only schema mode while
     // its examples stay editable.
-    let editableSchema: JsonSchema | null = initialSchema;
+    let editableSchema: JsonSchema | null = loadedSchema;
     this._normalizationSource = 'load';
-    if (initialSchema) {
-      const normalization = normalizeSchemaForVisualEditor(initialSchema);
+    if (loadedSchema) {
+      const normalization = normalizeSchemaForVisualEditor(loadedSchema);
       this._compatibilityIssues = normalization.issues;
       if (normalization.schema) {
         editableSchema = normalization.schema;
         this._normalizationChanges = normalization.changes;
       } else {
-        this.contractState.setRawJsonSchema(initialSchema, 'json-only', true);
+        this.contractState.setRawJsonSchema(loadedSchema, 'json-only', true);
       }
     }
 
     // Convert initial JSON Schema to VisualSchema once — this is now the primary editing state
     this._visualSchema = jsonSchemaToVisualSchema(editableSchema);
+    if (valueRoot) this._visualSchema.valueRoot = true;
     this._commandHistory.clear();
     this._exampleEffects.clear();
     this._clearBreakingChanges();
@@ -246,6 +283,103 @@ export class EpistolaSchemaEditor extends LitElement {
 
     // Validate all examples on init
     this._revalidate();
+  }
+
+  /** Whether the schema's root is a value the one field {@link VALUE_FIELD_ID} holds. */
+  private get _valueRoot(): boolean {
+    return this._visualSchema.valueRoot === true;
+  }
+
+  /**
+   * The host's callbacks as the editor calls them: under a value root the host is given the
+   * value's schema and data, and what it returns is wrapped again. Unchanged where the rules
+   * allow only an object root.
+   */
+  private _hostCallbacks(callbacks: SaveCallbacks, rootTypes: RootTypes): SaveCallbacks {
+    if (!allowsValueRoot(rootTypes)) return callbacks;
+    const schemaOut = (schema: JsonSchema | null) =>
+      this._valueRoot ? unwrapSchema(schema) : schema;
+    const examplesOut = (examples: DataExample[]) =>
+      this._valueRoot ? unwrapExamples(examples) : examples;
+    const examplesIn = (examples: DataExample[] | undefined) =>
+      examples && this._valueRoot ? wrapExamples(examples) : examples;
+    const wrapped: SaveCallbacks = { ...callbacks };
+    const { checkCompatibility, onSaveSchema, onSaveDataExamples, onUpdateDataExample } = callbacks;
+    if (checkCompatibility) {
+      wrapped.checkCompatibility = async (next) => {
+        const valueRoot = this._valueRoot;
+        const result = await checkCompatibility(schemaOut(next));
+        if (!valueRoot) return result;
+        return {
+          ...result,
+          breakingChanges: result.breakingChanges.map((change) => ({
+            ...change,
+            path: wrapDataPath(change.path),
+          })),
+        };
+      };
+    }
+    if (onSaveSchema) {
+      wrapped.onSaveSchema = async (schema, forceUpdate, dataExamples) => {
+        const result = await onSaveSchema(
+          schemaOut(schema),
+          forceUpdate,
+          dataExamples && examplesOut(dataExamples),
+        );
+        return { ...result, dataExamples: examplesIn(result.dataExamples) };
+      };
+    }
+    if (onSaveDataExamples) {
+      wrapped.onSaveDataExamples = async (examples) => {
+        const result = await onSaveDataExamples(examplesOut(examples));
+        return { ...result, dataExamples: examplesIn(result.dataExamples) };
+      };
+    }
+    if (onUpdateDataExample) {
+      wrapped.onUpdateDataExample = async (exampleId, updates, forceUpdate) => {
+        const valueRoot = this._valueRoot;
+        const data =
+          valueRoot && updates.data !== undefined
+            ? (unwrapData(updates.data) as unknown as JsonObject)
+            : updates.data;
+        const result = await onUpdateDataExample(exampleId, { ...updates, data }, forceUpdate);
+        if (!valueRoot || !result.example) return result;
+        return {
+          ...result,
+          example: { ...result.example, data: wrapData(result.example.data as JsonValue) },
+        };
+      };
+    }
+    return wrapped;
+  }
+
+  /** The schema as stored, to show or copy: a value root's own schema. */
+  private _storedForm(schema: JsonSchema | null): JsonSchema | null {
+    return this._valueRoot ? unwrapSchema(schema) : schema;
+  }
+
+  /**
+   * Changes what the schema's root is: an object's fields, or a value of [type], the one field
+   * holding it. The examples stay as they are, so what no longer fits shows as an error, and an
+   * undo brings the schema back.
+   */
+  private _changeRootType(type: SchemaFieldType): void {
+    if (type === 'object' && !this._valueRoot) return;
+    if (type !== 'object' && this._valueRoot) {
+      const updates: SchemaFieldUpdate = { type };
+      if (type === 'array') updates.arrayItemType = 'string';
+      this._executeCommand({ type: 'updateField', fieldId: VALUE_FIELD_ID, updates });
+      return;
+    }
+    this._commandHistory.snapshotForImport(this._visualSchema);
+    this._exampleEffects.push(null);
+    this._visualSchema =
+      type === 'object' ? toObjectRoot(this._visualSchema) : toValueRoot(this._visualSchema, type);
+    this._selectedFieldId = this._visualSchema.fields[0]?.id ?? null;
+    this._syncVisualSchemaToState();
+    this._clearSaveStatus();
+    this._revalidate();
+    this._updateBreakingChanges();
   }
 
   // ---------------------------------------------------------------------------
@@ -585,6 +719,9 @@ export class EpistolaSchemaEditor extends LitElement {
       selectedFieldId: this._selectedFieldId,
       readOnly: this._readOnly,
       jsonPanelOpen: this._jsonPanelOpen,
+      rootTypes: state.rootTypes,
+      valueRoot: this._valueRoot,
+      subject: this._subject,
     };
 
     const callbacks: SchemaSectionCallbacks = {
@@ -600,6 +737,7 @@ export class EpistolaSchemaEditor extends LitElement {
       onToggleJson: () => {
         this._jsonPanelOpen = !this._jsonPanelOpen;
       },
+      onChangeRootType: (type) => this._changeRootType(type),
     };
 
     return html`
@@ -610,7 +748,7 @@ export class EpistolaSchemaEditor extends LitElement {
               <div class="dc-json-panel">
                 ${renderJsonSchemaView(
                   // The schema a save stores: the stored one until an edit rewrites it.
-                  state.schema,
+                  this._storedForm(state.schema),
                   [],
                   this._copySuccess,
                   jsonSchemaViewCallbacks,
@@ -1460,7 +1598,16 @@ export class EpistolaSchemaEditor extends LitElement {
     }
   }
 
-  private _importSchema(schema: Record<string, unknown>): void {
+  private _importSchema(imported: Record<string, unknown>): void {
+    const state = this.contractState!;
+    // A root other than an object, where the rules allow one, is imported as the field holding it.
+    const valueRoot =
+      allowsValueRoot(state.rootTypes) &&
+      isValueRoot(imported as JsonObject) &&
+      normalizeSchemaForVisualEditor(wrapSchema(imported as JsonObject)).schema !== null;
+    const schema = valueRoot
+      ? (wrapSchema(imported as JsonObject) as unknown as Record<string, unknown>)
+      : imported;
     const validation = validateDataContractSchema(schema);
     if (!validation.valid) {
       this._importParseError = validation.error ?? 'Invalid data contract JSON Schema';
@@ -1472,8 +1619,6 @@ export class EpistolaSchemaEditor extends LitElement {
     this._normalizationChanges = normalization.schema ? normalization.changes : [];
     this._normalizationSource = 'import';
 
-    const state = this.contractState!;
-
     // Snapshot current state for undo before applying import
     this._commandHistory.snapshotForImport(this._visualSchema);
     this._exampleEffects.push(null);
@@ -1481,6 +1626,7 @@ export class EpistolaSchemaEditor extends LitElement {
     if (normalization.schema) {
       // Convert the normalized schema to the canonical visual representation.
       const visualSchema = jsonSchemaToVisualSchema(normalization.schema);
+      if (valueRoot) visualSchema.valueRoot = true;
       this._visualSchema = visualSchema;
       state.setRawJsonSchema(null, 'visual');
       this._syncVisualSchemaToState();
@@ -1488,7 +1634,7 @@ export class EpistolaSchemaEditor extends LitElement {
     } else {
       // Preserve advanced schemas that cannot be normalized without changing
       // their semantics. Their examples remain editable in JSON-only mode.
-      state.setRawJsonSchema(schema, 'json-only');
+      state.setRawJsonSchema(imported, 'json-only');
     }
 
     this._closeImportDialog();
@@ -1504,7 +1650,8 @@ export class EpistolaSchemaEditor extends LitElement {
   private async _copyJsonSchemaToClipboard(): Promise<void> {
     const state = this.contractState!;
     // Copy what the panel shows: the schema a save stores.
-    const schema = state.schemaEditMode === 'json-only' ? state.rawJsonSchema : state.schema;
+    const schema =
+      state.schemaEditMode === 'json-only' ? state.rawJsonSchema : this._storedForm(state.schema);
 
     if (schema) {
       await navigator.clipboard.writeText(JSON.stringify(schema, null, 2));

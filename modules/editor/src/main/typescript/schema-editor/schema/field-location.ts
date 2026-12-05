@@ -58,14 +58,15 @@ export function findFieldPath(
 export function fieldTargetLabel(
   fields: readonly SchemaField[],
   parentFieldId: string | null,
+  subject = 'data contract',
 ): FieldTargetLabel {
   if (parentFieldId === null) {
-    return { visible: 'data contract', accessible: 'data contract' };
+    return { visible: subject, accessible: subject };
   }
 
   const location = findFieldLocation(fields, parentFieldId);
   if (!location) {
-    return { visible: 'data contract', accessible: 'data contract' };
+    return { visible: subject, accessible: subject };
   }
 
   const segments = [...location.ancestors, location.field].map(fieldTargetSegment);
