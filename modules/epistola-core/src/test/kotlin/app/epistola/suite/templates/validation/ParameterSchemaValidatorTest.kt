@@ -216,15 +216,21 @@ class ParameterSchemaValidatorTest {
         }
 
         @Test
-        fun `unsupported string format is rejected`() {
+        fun `any string format is accepted, as the contract's subset allows from wire v9`() {
+            validator.validate(schema("""{"type":"object","properties":{"x":{"type":"string","format":"email"}}}"""))
+        }
+
+        @Test
+        fun `a type may allow null, and a null default then too`() {
+            validator.validate(schema("""{"type":"object","properties":{"x":{"type":["string","null"],"default":null}}}"""))
+        }
+
+        @Test
+        fun `a null default is refused where the type does not allow null`() {
             assertThatThrownBy {
-                validator.validate(
-                    schema("""{"type":"object","properties":{"x":{"type":"string","format":"email"}}}"""),
-                )
+                validator.validate(schema("""{"type":"object","properties":{"x":{"type":"string","default":null}}}"""))
             }
                 .isInstanceOf(ValidationException::class.java)
-                .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-                .hasMessageContaining("format 'email'")
         }
 
         @Test
