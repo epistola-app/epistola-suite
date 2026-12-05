@@ -232,11 +232,15 @@ not a breaking change. Removing the default from a required field is.
 ## Breaking changes
 
 While a schema is edited, the editor says which changes would reject data callers send now: a
-banner shows them once edits pause, and saving asks to confirm them. The server measures the draft
-against the contract as stored, by the same rule a catalog release's number follows
+banner shows them once edits pause, and saving asks to confirm them. The editor keeps no rules of
+its own: its host gives it an asynchronous check, `checkCompatibility(previous, next)`, of the
+stored schema against the one a save would store, which may ask a server or decide in the page. The
+suite asks its server, which measures by the same rule a catalog release's number follows
 (`SchemaCompatibilityChecker`, see [schema versioning](schema-versioning.md#breaking-change-rules-schema-level)),
-so the warning and the release agree. A renamed field shows as the old name removed, which is what
-it is to a caller. Saving a draft reaches no caller; the release is where the change takes effect.
+so the warning and the release agree. A change the check cannot be certain of, such as a changed
+pattern, is shown as "counted to be safe". A renamed field shows as the old name removed, which is
+what it is to a caller. Saving a draft reaches no caller; the release is where the change takes
+effect.
 
 ## Validation
 

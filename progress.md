@@ -75,6 +75,34 @@ Decided and closed:
 
 ## Touched
 
+### Data contract editor: more keywords, and breaking changes measured (5 December; branch `feat/data-contract-keyword-controls`, #1552)
+
+The visual contract editor keeps keywords it cannot edit instead of dropping to JSON-only, edits
+titles, allowed values, patterns, lengths, null, unique items and closed objects, and its example
+form follows them. Breaking changes have one rule, `SchemaCompatibilityChecker`, now comparing whole
+schemas; the editor keeps none and takes an injected `checkCompatibility(previous, next)`, which the
+suite answers through `CheckSchemaCompatibility` (`POST …/contract/compatibility`).
+
+| Change                                                                                                                           | Coverage                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Checker held to the JSON Schema validator: 90 field schemas × 6 places, sound and exact                                          | ✅ `SchemaCompatibilityOracleTest` (old checker: 8,658 missed, 1,859 over-reported; three mutations each caught)              |
+| `$ref` (cycles once), `allOf` merged, bounds as bounds, `multipleOf`, field counts, few-valued fields, defaults where filled     | ✅ `SchemaCompatibilityCheckerTest` `MeasuredRules` (15; 14 fail on the old checker)                                          |
+| Pattern, format and uncompared keywords count as breaking, `certain: false`; editor and release reasons say "counted to be safe" | ✅ `MeasuredRules`, `ReleaseNumberTest`, `DocumentTemplateRoutesTest`, `EpistolaDataContractEditor.breakingChanges.test.ts`   |
+| No contract → contract is breaking, contract → none is not, as the release reads it                                              | ✅ `SchemaCompatibilityCheckerTest`, `CheckSchemaCompatibilityTest`, `ChangeKindEvaluatorTest`                                |
+| Editor neutral about the check: stored schema and the one to save, the stored one moving on with each save                       | ✅ `DataContractState.test.ts`, `EpistolaDataContractEditor.breakingChanges*.test.ts`, `DataContractBreakingChangesUiTest`    |
+| A type list (`["string","null"]`) no longer crashes save, the contract tab, migrations or release assessment                     | ✅ `UpdateDataContractTest`, `SchemaPathNavigatorTest`, `SchemaCompatibilityTest`, `SchemaFieldViewTest`, `ReleaseNumberTest` |
+
+Noticed, not touched:
+
+- The validator does not enforce `format` (only `date-time`, through its relaxation), so a new
+  format never refuses data; it is reported as uncertain rather than dropped.
+- A removed field is breaking by policy although validation refuses nothing; the release and the
+  editor agree on it, but the rule predates 2.0's "a template reads what it reads".
+- Adding a contract counts as breaking even when the new one accepts every object (only optional
+  fields): the release's policy, now shared by the editor's warning.
+- `const`, item-level enums and the root `additionalProperties` are kept, not editable, in the
+  visual editor.
+
 ### Interactive generation, contract 2.1.0 (19 November; branch `feat/data-collection-form`)
 
 Plan: `docs/plans/interactive-generation.md`. Contract 2.1.0 (ADR 0011, alpha) behind the
