@@ -108,6 +108,45 @@ class StencilPlaceholderPlaywrightUiTest : BasePlaywrightTest() {
     }
 
     /**
+     * What an author changes while editing a stencil in place is saved with the template (#1548):
+     * saving the template saves the stencil being edited too, so a reload shows the change even
+     * though "Save stencil" was never pressed. Before, the template saved only its reference and the
+     * change was lost.
+     */
+    @Test
+    fun `saving the template also saves the stencil being edited in place`() {
+        val setup = withMediator { setupTemplateAndStencil() }
+
+        gotoAndReady(setup.editorUrl)
+        page.getByTestId("editor-container").waitFor()
+        page.waitForSelector("epistola-editor")
+
+        page.getByTestId("palette-item-stencil").click()
+        page.locator("[data-testid='stencil-picker-card'][data-stencil-key='${setup.stencilKey}']").click()
+        page.getByTestId("stencil-picker-insert").click()
+        assertThat(page.getByText("v1 default")).isVisible()
+
+        page.getByTestId("stencil-start-editing").click()
+        page.getByText("v1 default").click()
+        page.keyboard().press("End")
+        page.keyboard().type(" edited in place")
+
+        // Only the template is saved, never "Save stencil".
+        page.keyboard().press("ControlOrMeta+s")
+        assertThat(page.locator(".toolbar-btn.saved")).isVisible()
+
+        val stencil = withMediator {
+            GetStencil(StencilId(StencilKey.of(setup.stencilKey), CatalogId.default(setup.tenantId)), catalogVersion = null).query()
+        }!!
+        Assertions.assertThat(stencil.content.nodes.values.map { it.props.toString() })
+            .anySatisfy { Assertions.assertThat(it).contains("v1 default edited in place") }
+
+        page.reload()
+        page.waitForSelector("epistola-editor")
+        assertThat(page.getByText("v1 default edited in place")).isVisible()
+    }
+
+    /**
      * The picker's Create New makes the stencil in the template's own catalog. The editor posted it
      * to the tenant-wide `/tenants/{t}/stencils` after creates moved into their catalog, which
      * answered "Resource not found" and created nothing.

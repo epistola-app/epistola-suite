@@ -82,9 +82,11 @@ inserts stencils by reference too:
 - **Editing a stencil in place.** **Edit Stencil** (offered when the stencil's catalog can be changed here;
   otherwise the inspector says why not) unlocks the instance's content. **Save Stencil** writes the
   working copy — without the template's fills, with the stencils it uses stored by reference — and
-  refreshes every other instance of the stencil in the document. **Save and Mark Ready** also marks it
-  ready; **Stop Editing** shows the saved working copy again, dropping what was not saved. Editing is
-  a state of the editor session, never stored with the template.
+  refreshes every other instance of the stencil in the document. Every save of the template, the
+  autosave included, does the same for each stencil being edited whose content or parameters changed
+  since it was last saved, so a reload never loses work on a stencil (#1548). **Save and Mark Ready**
+  also marks it ready; **Stop Editing** shows the saved working copy again, dropping what was not
+  saved yet. Editing is a state of the editor session, never stored with the template.
 - **Recursion.** The editor refuses, before it happens, an insert or a move that would make a stencil
   contain itself: the picker disables the stencils the insertion point is already the content of, and
   refuses a picked stencil that uses one of them further down, saying which. The check is lexical, as
