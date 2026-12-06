@@ -4,10 +4,11 @@
 -- JSON is (ADR 0033): its content in resource_contents, the version's row in release_resources. The
 -- type is a row, not a constraint: the trigger on catalog_resource_types makes it a storage type too.
 --
--- rollback-compatible: false
--- reason: the previous release refuses a catalog version holding a resource type it does not know
--- (VersionResourceReader), so once a data type is created every read of its catalog version fails
--- there. Rolling back after data types were created is not supported (ADR 0061, section 8).
+-- rollback-compatible: true
+-- reason: Adds two lookup rows and a view, which code predating them never reads. What the previous
+-- release cannot read is data, not schema: a catalog version holding a data type, which it refuses
+-- (VersionResourceReader), so after data types are created a rollback leaves those versions
+-- unreadable there (ADR 0061, section 8).
 
 INSERT INTO catalog_resource_types (resource_type) VALUES ('dataType');
 INSERT INTO resource_content_kinds (kind) VALUES ('dataType');

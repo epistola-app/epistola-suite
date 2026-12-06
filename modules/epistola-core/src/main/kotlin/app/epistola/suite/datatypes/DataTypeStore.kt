@@ -11,8 +11,10 @@ import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.catalog.revisions.ResourceContentStore
 import app.epistola.suite.catalog.revisions.ResourceMetadata
 import app.epistola.suite.catalog.revisions.StoredContent
+import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TenantKey
 import org.jdbi.v3.core.Handle
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
@@ -84,7 +86,7 @@ class DataTypeStore(
         .list()
 
     /** Every data type version [versionId] of a catalog holds, in their released form, by key. */
-    fun resources(handle: Handle, tenantKey: app.epistola.suite.common.ids.TenantKey, versionId: UUID): Map<String, DataTypeResource> = handle
+    fun resources(handle: Handle, tenantKey: TenantKey, versionId: UUID): Map<String, DataTypeResource> = handle
         .createQuery("SELECT t.payload::text FROM version_data_types t WHERE t.tenant_key = :t AND t.version_id = :v")
         .bind("t", tenantKey)
         .bindVersion("v", versionId)
@@ -93,7 +95,7 @@ class DataTypeStore(
         .map(::resourceOf)
         .associateBy { it.key }
 
-    private fun row(rs: ResultSet, catalog: app.epistola.suite.common.ids.CatalogId): DataType = DataType(
+    private fun row(rs: ResultSet, catalog: CatalogId): DataType = DataType(
         id = DataTypeId(DataTypeKey.of(rs.getString("id")), catalog),
         resource = resourceOf(rs.getString("payload")),
         revision = rs.getLong("revision"),

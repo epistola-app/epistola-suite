@@ -6,6 +6,7 @@ package app.epistola.suite.datatypes
 
 import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.catalog.protocol.DataTypeResource
+import app.epistola.suite.catalog.revisions.ProducerMetadata
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import java.time.OffsetDateTime
@@ -38,7 +39,7 @@ data class DataTypeFields(
     val schema: Map<String, Any?>,
     val dataExamples: List<DataTypeExampleEntry> = emptyList(),
     /** Producer metadata to store (contract `CatalogResource.metadata`); null keeps what the draft holds, empty clears it. */
-    val metadata: app.epistola.suite.catalog.revisions.ProducerMetadata? = null,
+    val metadata: ProducerMetadata? = null,
 ) {
     /** Data type [key] as it is released. */
     fun resource(key: String): DataTypeResource = DataTypeResource(

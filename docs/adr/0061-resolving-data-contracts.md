@@ -195,8 +195,9 @@ place.
 
 Data types need no migration, but a version that predates them fails on any catalog version holding
 one (`VersionResourceReader` refuses an unknown resource type). The window of a rolling upgrade is
-accepted: data types exist only once authors create them. Rolling back after data types were
-created is not supported, and the upgrade notes say so. Holding generation jobs for workers that can
+accepted: data types exist only once authors create them. The migration is rollback-compatible,
+since the previous version runs on its schema; after data types were created, a rollback leaves
+every catalog version holding one unreadable there, and the changelog says so. Holding generation jobs for workers that can
 process them would only protect later upgrades, since the claim query of a running version takes
 every pending job; it is left for when it is needed.
 
