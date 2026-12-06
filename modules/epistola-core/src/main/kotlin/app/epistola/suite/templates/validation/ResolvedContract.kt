@@ -10,10 +10,13 @@ import tools.jackson.databind.node.ObjectNode
  * A data contract resolved, self-contained: every data type it includes copied in and each reference
  * rewritten to it (contract ADR 0009 part 8). What validation takes, so that validating against a
  * stored contract, whose `epistola:dataType` references a validator cannot follow, does not compile
- * (ADR 0061 section 1).
+ * (ADR 0061 section 1). [checkFormats] says whether values must match each `format`: so where a data
+ * type is involved (part 2), and a contract without one is judged as before.
  */
-@JvmInline
-value class BundledSchema internal constructor(val node: ObjectNode)
+class BundledSchema internal constructor(
+    val node: ObjectNode,
+    val checkFormats: Boolean = false,
+)
 
 /**
  * A data contract's fields as contract ADR 0009 part 3b reads them: references followed, the

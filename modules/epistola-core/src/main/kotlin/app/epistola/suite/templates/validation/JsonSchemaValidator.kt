@@ -36,13 +36,20 @@ import java.util.regex.PatternSyntaxException
 class JsonSchemaValidator(
     private val objectMapper: ObjectMapper,
 ) {
-    private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
-        builder.schemas(loadPreloadedSchemas())
-            .schemaRegistryConfig(
-                // Contract regexes are author-supplied: evaluate them with a step budget.
-                SchemaRegistryConfig.builder().regularExpressionFactory(BoundedRegularExpressionFactory()).build(),
-            )
+    private val schemaRegistry = registry(formatAssertions = null)
+
+    /** The same, asserting formats: for a contract that includes a data type (contract ADR 0009 part 2). */
+    private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** [formatAssertions] null leaves formats as each dialect has them: a note in 2020-12. */
+    private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
+        // Contract regexes are author-supplied: evaluate them with a step budget.
+        val config = SchemaRegistryConfig.builder().regularExpressionFactory(BoundedRegularExpressionFactory())
+        if (formatAssertions != null) config.formatAssertionsEnabled(formatAssertions)
+        builder.schemas(loadPreloadedSchemas()).schemaRegistryConfig(config.build())
     }
+
+    private fun registryFor(schema: BundledSchema) = if (schema.checkFormats) formatCheckingRegistry else schemaRegistry
 
     private fun loadPreloadedSchemas(): Map<String, String> = RefTypeRegistry.preloadedSchemaResources()
         .associate { (iri, resourcePath) ->
@@ -403,7 +410,7 @@ class JsonSchemaValidator(
         val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
         val dataJson = objectMapper.writeValueAsString(data)
 
-        val jsonSchema = schemaRegistry.getSchema(schemaJson)
+        val jsonSchema = registryFor(schema).getSchema(schemaJson)
         val errors = try {
             RegexBudget.run { jsonSchema.validate(dataJson, InputFormat.JSON) }
         } catch (e: RegexBudgetExceededException) {
@@ -419,7 +426,7 @@ class JsonSchemaValidator(
      */
     fun validateDetailed(schema: BundledSchema, data: ObjectNode): List<SchemaViolation> {
         val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
-        val jsonSchema = schemaRegistry.getSchema(schemaJson)
+        val jsonSchema = registryFor(schema).getSchema(schemaJson)
         val errors = try {
             RegexBudget.run { jsonSchema.validate(objectMapper.writeValueAsString(data), InputFormat.JSON) }
         } catch (e: RegexBudgetExceededException) {

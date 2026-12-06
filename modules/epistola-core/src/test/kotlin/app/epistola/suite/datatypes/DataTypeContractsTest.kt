@@ -252,6 +252,31 @@ class DataTypeContractsTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a contract including a data type is 2020-12 and its formats are checked, one without keeps its dialect`() {
+        val tenant = tenant("datatype-contract-dialect")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+
+        val draft7 = assertThrows<ValidationException> {
+            template(catalog, mapOf("\$schema" to "http://json-schema.org/draft-07/schema#", "type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"))), mapOf("to" to mapOf("city" to "Utrecht")))
+        }
+        assertThat(draft7.code).isEqualTo(ValidationCode.SCHEMA_DIALECT_UNSUPPORTED)
+        assertThat(draft7.field).isEqualTo("dataModel/\$schema")
+
+        val dated = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"), "on" to mapOf("type" to "string", "format" to "date")))
+        val badExample = assertThrows<DataModelValidationException> { template(catalog, dated, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "31-02-2026")) }
+        assertThat(badExample.validationErrors.values.flatten().map { it.path }).containsExactly("\$.on")
+        template(catalog, dated, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "2026-02-28"))
+        assertThat(previewAccepts(catalog, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "2026-02-28"))).isTrue()
+        assertThat(previewAccepts(catalog, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "31-02-2026"))).`as`("a date that is none").isFalse()
+
+        // Without a data type a contract is judged as before: 2020-12 leaves a format a note.
+        val plainCatalog = testCatalog(tenant, shared)
+        template(plainCatalog, mapOf("type" to "object", "properties" to mapOf("on" to mapOf("type" to "string", "format" to "date"))), mapOf("on" to "31-02-2026"))
+        assertThat(previewAccepts(plainCatalog, mapOf("on" to "31-02-2026"))).isTrue()
+    }
+
+    @Test
     fun `a release validates with the data type as it released it, while the draft moves on`() {
         val tenant = tenant("datatype-contract-release")
         val catalog = testCatalog(tenant, letters)

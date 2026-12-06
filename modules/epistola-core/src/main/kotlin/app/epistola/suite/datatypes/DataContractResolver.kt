@@ -147,7 +147,8 @@ class DataContractResolver(
         val result = bundled.schema ?: return ContractResolution.Unresolved(bundled.findings, bundled.unavailable)
         return ContractResolution.Resolved(
             ResolvedContract(
-                BundledSchema(objectMapper.valueToTree(result)),
+                // A data type is checked with its formats (contract ADR 0009 part 2).
+                BundledSchema(objectMapper.valueToTree(result), checkFormats = true),
                 FieldView(objectMapper.valueToTree(DataContracts.fieldView(schema, scope))),
             ),
         )
