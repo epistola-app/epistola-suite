@@ -112,6 +112,8 @@ export interface SchemaSectionCallbacks {
   onToggleJson: () => void;
   /** Make the root an object's fields, or a value of the type. */
   onChangeRootType?: (type: SchemaFieldType) => void;
+  /** Base the schema on the data type [ref], or on none. */
+  onChangeBasedOn?: (ref: string | null) => void;
 }
 
 // =============================================================================
@@ -127,6 +129,10 @@ export function renderSchemaSection(
   const fields = visualSchema.fields;
   const hasFields = fields.length > 0;
   const subject = uiState.subject ?? 'data contract';
+  // A data type that rejects the fields it does not name leaves no room for fields of the schema's own.
+  const closedBase =
+    visualSchema.basedOn !== undefined &&
+    (uiState.dataTypes?.isClosed(visualSchema.basedOn) ?? false);
   const selectedField = uiState.selectedFieldId
     ? findFieldLocation(fields, uiState.selectedFieldId)
     : null;
@@ -148,7 +154,7 @@ export function renderSchemaSection(
             : html`<button
                 class="ep-btn ep-btn-outline ep-btn-sm dc-add-field-btn"
                 @click=${() => callbacks.onAddField(null)}
-                ?disabled=${uiState.readOnly}
+                ?disabled=${uiState.readOnly || closedBase}
                 aria-label="Add field to ${subject}"
               >
                 + Add field to ${subject}
@@ -216,6 +222,8 @@ export function renderSchemaSection(
         </button>
       </div>
 
+      ${renderBasedOn(visualSchema, uiState, callbacks, closedBase)}
+
       <!-- Two-panel layout -->
       ${
         hasFields
@@ -225,11 +233,82 @@ export function renderSchemaSection(
                 ${renderDetailPanel(selectedField, fields, uiState, callbacks)}
               </div>
             `
-          : html`<div class="dc-empty-state">
-              No fields defined yet. Use Add field to ${subject} above.
-            </div>`
+          : visualSchema.basedOn !== undefined
+            ? closedBase
+              ? nothing
+              : html`<div class="dc-empty-state">
+                  No fields of its own: the data type's fields are the ${subject}'s. Use Add field
+                  to ${subject} above to add more beside them.
+                </div>`
+            : html`<div class="dc-empty-state">
+                No fields defined yet. Use Add field to ${subject} above.
+              </div>`
       }
     </section>
+  `;
+}
+
+/**
+ * The data type the schema is based on (ADR 0061 section 5): a choice of the object data types it can
+ * name, and the chosen one's fields, read-only with a link to it. Shown where the root holds fields
+ * and there is a data type to choose, or one is chosen.
+ */
+function renderBasedOn(
+  visualSchema: VisualSchema,
+  uiState: SchemaUiState,
+  callbacks: SchemaSectionCallbacks,
+  closedBase: boolean,
+): unknown {
+  const dataTypes = uiState.dataTypes;
+  const current = visualSchema.basedOn;
+  if (uiState.valueRoot) return nothing;
+  const choices = (dataTypes?.choices() ?? []).filter((c) => dataTypes?.isObject(c.reference));
+  if (choices.length === 0 && current === undefined) return nothing;
+  const subject = uiState.subject ?? 'data contract';
+  const hasOwnFields = visualSchema.fields.length > 0;
+  const missing = current !== undefined && !choices.some((c) => c.reference === current);
+  const currentName = current !== undefined ? (dataTypes?.describe(current)?.name ?? current) : '';
+  return html`
+    <div class="dc-based-on" data-testid="dc-based-on">
+      <div class="dc-detail-row">
+        <label class="dc-detail-label" for="dc-based-on-select">Based on</label>
+        <select
+          class="ep-select ep-select-sm"
+          id="dc-based-on-select"
+          data-testid="dc-based-on-select"
+          ?disabled=${uiState.readOnly}
+          @change=${(e: Event) => {
+            const value = (e.target as HTMLSelectElement).value;
+            callbacks.onChangeBasedOn?.(value === '' ? null : value);
+          }}
+        >
+          <option value="" ?selected=${current === undefined}>No data type</option>
+          ${choices.map((choice) => {
+            // Its fields leave no room for the ones the schema already has of its own.
+            const closed = hasOwnFields && (dataTypes?.isClosed(choice.reference) ?? false);
+            return html`<option
+              value=${choice.reference}
+              ?selected=${current === choice.reference}
+              ?disabled=${closed && current !== choice.reference}
+              title=${closed ? `${choice.name} rejects fields it does not name` : ''}
+            >
+              ${choice.catalogName ? `${choice.name} (${choice.catalogName})` : choice.name}
+            </option>`;
+          })}
+          ${missing ? html`<option value=${current} selected>${current}</option>` : nothing}
+          ${selectValue(current ?? '')}
+        </select>
+      </div>
+      ${current !== undefined ? renderDataTypeFieldsOf(current, dataTypes) : nothing}
+      ${
+        closedBase
+          ? html`<p class="dc-tree-hint" data-testid="dc-based-on-closed">
+              ${currentName} rejects fields it does not name, so the ${subject} cannot add fields of
+              its own.
+            </p>`
+          : nothing
+      }
+    </div>
   `;
 }
 
@@ -833,6 +912,11 @@ function renderDataTypeFields(
         ? field.itemRef
         : undefined;
   if (ref === undefined) return nothing;
+  return renderDataTypeFieldsOf(ref, dataTypes);
+}
+
+/** The fields of the data type [ref] names, read-only, with a link to it. */
+function renderDataTypeFieldsOf(ref: string, dataTypes: DataTypeResolver | undefined): unknown {
   const choice = dataTypes?.describe(ref) ?? null;
   if (!dataTypes || !choice) {
     return html`<div class="dc-detail-row dc-data-type-missing" data-testid="dc-data-type-missing">

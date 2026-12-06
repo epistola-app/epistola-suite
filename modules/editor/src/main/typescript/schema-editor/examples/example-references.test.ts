@@ -6,7 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { DataTypeResolver } from '../data-types.js';
 import { REACH } from '../data-types.fixture.js';
 import type { JsonObject, JsonSchema } from '../types.js';
-import { exampleReferences, keepExampleReferences } from './example-references.js';
+import {
+  exampleReferences,
+  insideTakenValue,
+  keepExampleReferences,
+} from './example-references.js';
 
 const letter = {
   type: 'object',
@@ -60,5 +64,16 @@ describe('values an example takes from a data type example', () => {
       copies: [taken, { city: 'Den Haag', postcode: '2511 AA' }],
       name: 'Filled',
     });
+  });
+
+  it('knows a path inside a taken value, in a field, a list item or the whole example', () => {
+    const taken = { $epistolaExample: 'epistola:dataType/shared/address#utrecht' };
+    const data = { to: taken, lines: [{ at: taken }], name: 'x' } as unknown as JsonObject;
+    expect(insideTakenValue(data, '$.to.city')).toBe(true);
+    expect(insideTakenValue(data, '$.to')).toBe(true);
+    expect(insideTakenValue(data, '$.lines[0].at.city')).toBe(true);
+    expect(insideTakenValue(data, '$.name')).toBe(false);
+    expect(insideTakenValue(data, '$.lines[0].other')).toBe(false);
+    expect(insideTakenValue(taken as unknown as JsonObject, '$.city')).toBe(true);
   });
 });

@@ -401,6 +401,29 @@ function renderExampleFormFields(
   errors: Map<string, string>,
   readOnly: boolean,
 ): unknown {
+  // A schema based on a data type may take one of its examples as the whole example.
+  const wholeSource = activeReferences?.at('') ?? null;
+  let wholeOffer: unknown = nothing;
+  if (wholeSource && activeReferences) {
+    const taken = activeReferences.taken(data);
+    if (taken) {
+      return renderTakenExample(
+        'Whole example',
+        '',
+        false,
+        wholeSource,
+        taken,
+        activeReferences,
+        data,
+        onChange,
+        readOnly,
+      );
+    }
+    if (!readOnly && wholeSource.examples.length > 0) {
+      wholeOffer = renderTakeExample('Whole example', '', wholeSource, activeReferences, onChange);
+    }
+  }
+
   const effectiveSchema = resolveSchemaForValue(schema, schema, data);
   const unknownValues = renderUnknownValues(
     findUnknownValues(data, effectiveSchema),
@@ -417,6 +440,7 @@ function renderExampleFormFields(
   const requiredSet = new Set(effectiveSchema.required ?? []);
 
   return html`
+    ${wholeOffer}
     <div class="dc-tree">
       ${Object.entries(effectiveSchema.properties).map(([name, propSchema]) =>
         renderFormField(

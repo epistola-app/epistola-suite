@@ -221,22 +221,30 @@ other data types and stencil parameter schemas include by reference (contract AD
 `{ "$ref": "epistola:dataType/postal-address" }` for its own catalog, or
 `epistola:dataType/{alias}/{key}` for a catalog it declares. A data type's root may be any type.
 
-- **Resolving.** Validation, defaults, field discovery and the breaking-change check use the
-  contract with every data type it includes resolved at the catalog version being read: the own
-  draft, or the release each declaration pins. A reference that does not resolve refuses the save.
+- **Resolving.** Validation, defaults, field discovery and the example checks use the contract with
+  every data type it includes resolved at the catalog version being read: the own draft, or the
+  release each declaration pins. A reference that does not resolve refuses the save. The
+  breaking-change check still compares contracts as stored: a change it cannot judge through a
+  data type is counted as breaking, to be safe (ADR 0061 section 7, not built yet).
 - **Pages.** A catalog's data types have a list, which also shows its declared catalogs' data types,
   and a page each, edited in the same schema editor as contracts. A data type whose root is not an
   object is edited as one field, `value`.
 - **In the editor.** The type list offers the catalog's own and its declared catalogs' data types by
   name. A field that is a data type shows its fields read-only, with a link to the data type's page,
   where they are changed. Examples are checked against those fields as you edit.
+- **Based on a data type.** A contract can be based on an object data type: _Based on_ at the top
+  of the fields shows the data type's fields read-only, and the contract's own fields go beside
+  them. It is stored as `{ "allOf": [{ "$ref": "epistola:dataType/postal-address" }], "type":
+  "object", "properties": { … } }` in Draft 7: Draft 7 judges no keyword beside a `$ref`, and it
+  checks formats, which Draft 2020-12 here does not. Such a contract does not reject fields it does
+  not name (the data type's would count), and a data type that does leaves no room for fields of
+  the contract's own. The example form then offers the data type's examples as whole examples.
 - **Examples.** In an example, `{ "$epistolaExample": "epistola:dataType/postal-address#amsterdam-office" }`
   stands for that data type example's data. The example form offers a data type's examples on a
   field that is one, shows a taken value by name with the others to choose from, and **Detach**
   copies the data in to edit as the example's own. Autofill leaves a taken value as it is.
 
-Not built yet: a contract that is exactly one data type (a root `$ref`) still opens read-only as
-JSON, and a list item of a data type gets no example offer. The demo catalog's _Simple Letter_
+Not built yet: a list item of a data type gets no example offer. The demo catalog's _Simple Letter_
 shows a data type in use.
 
 ## Template expressions

@@ -176,6 +176,27 @@ export class DataTypeResolver {
     return fieldView(schema as unknown as SchemaObject, this.scope) as unknown as T;
   }
 
+  /** The data type [ref] names as the field view sees it, or null when it names none reached. */
+  private viewOf(ref: string): JsonObject | null {
+    if (!this.describe(ref)) return null;
+    const view = this.resolveSchema({ $ref: ref } as JsonObject);
+    return view.$ref === undefined ? view : null;
+  }
+
+  /** Whether [ref] names an object data type: one a contract can be based on. */
+  isObject(ref: string): boolean {
+    const view = this.viewOf(ref);
+    return (
+      view !== null &&
+      (view.type === 'object' || (view.type === undefined && view.properties !== undefined))
+    );
+  }
+
+  /** Whether [ref] names a data type that rejects the fields it does not name. */
+  isClosed(ref: string): boolean {
+    return this.viewOf(ref)?.additionalProperties === false;
+  }
+
   /** [data] with each value taken from a data type's example replaced by that example's data. */
   resolveData<T extends JsonValue>(data: T): T {
     if (!this.scope || !takesExample(data)) return data;

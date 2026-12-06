@@ -16,6 +16,7 @@ import {
 } from '@epistola.app/epistola-catalog';
 import { type DataTypeChoice, type DataTypeResolver, isDataTypeReference } from '../data-types.js';
 import type { JsonObject, JsonSchema, JsonValue } from '../types.js';
+import { basedOnOf } from '../schema/based-on.js';
 
 /** One example a field can take, by the reference that names it. */
 export interface ExampleChoice {
@@ -31,7 +32,10 @@ export interface ExampleSource {
 
 /** What the example form asks about values from data type examples. */
 export interface ExampleReferences {
-  /** The data type the schema names at form path [path] (`to`, `lines.0`), or null. */
+  /**
+   * The data type the schema names at form path [path] (`to`, `lines.0`), or null. The empty path
+   * is the whole example, of a schema based on a data type.
+   */
   at(path: string): ExampleSource | null;
   /** The example [value] takes, or null when it takes none. */
   taken(value: JsonValue | undefined): ExampleChoice | null;
@@ -53,13 +57,8 @@ export function exampleReferences(
   dataTypes: DataTypeResolver,
 ): ExampleReferences {
   const at = (path: string): ExampleSource | null => {
-    let node: Node | undefined = (schema as Node | null) ?? undefined;
-    for (const segment of path.split('.')) {
-      if (!node || isDataTypeReference(node.$ref)) return null;
-      node = /^\d+$/.test(segment) ? node.items : node.properties?.[segment];
-    }
-    if (!node || !isDataTypeReference(node.$ref)) return null;
-    const ref = node.$ref;
+    const ref = path === '' ? basedOnOf(schema) : referenceAt(path);
+    if (ref === null) return null;
     const dataType = dataTypes.describe(ref);
     if (!dataType) return null;
     return {
@@ -70,6 +69,15 @@ export function exampleReferences(
       })),
     };
   };
+
+  function referenceAt(path: string): string | null {
+    let node: Node | undefined = (schema as Node | null) ?? undefined;
+    for (const segment of path.split('.')) {
+      if (!node || isDataTypeReference(node.$ref)) return null;
+      node = /^\d+$/.test(segment) ? node.items : node.properties?.[segment];
+    }
+    return node && isDataTypeReference(node.$ref) ? node.$ref : null;
+  }
 
   return {
     at,
@@ -110,4 +118,23 @@ export function keepExampleReferences(
 
 function isObject(value: JsonValue | undefined): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether the value at [path] (`$.to.city`, `$.lines[0].sku`) of [data] lies inside one [data] takes
+ * from a data type's example: changing it there would replace the reference, so it is changed by
+ * detaching the value first.
+ */
+export function insideTakenValue(data: JsonValue | undefined, path: string): boolean {
+  const segments = path
+    .replace(/^\$/, '')
+    .split(/\.|\[(\d+)\]/)
+    .filter((segment) => segment !== undefined && segment !== '');
+  let node: JsonValue | undefined = data;
+  for (const segment of [...segments, null]) {
+    if (exampleReferenceOf(node) !== null) return true;
+    if (segment === null || node === null || typeof node !== 'object') return false;
+    node = Array.isArray(node) ? node[Number(segment)] : node[segment];
+  }
+  return false;
 }

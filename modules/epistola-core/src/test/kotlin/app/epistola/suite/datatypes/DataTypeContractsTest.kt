@@ -114,6 +114,53 @@ class DataTypeContractsTest : IntegrationTestBase() {
     private fun previewAccepts(catalog: CatalogId, data: Map<String, Any?>) = withMediator { generation.validatePreviewData(catalog, TemplateKey.of("letter"), data).valid }
 
     @Test
+    fun `a contract based on a data type as the editor writes it judges the data type's fields and its own, formats too`() {
+        val tenant = tenant("datatype-contract-based-on")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters, address + mapOf("properties" to (address["properties"] as Map<*, *>) + mapOf("email" to mapOf("type" to "string", "format" to "email"))))
+        // Draft 7, the version the editor writes, checks formats; an allOf is judged whole in it.
+        val based = mapOf(
+            "\$schema" to "http://json-schema.org/draft-07/schema#",
+            "allOf" to listOf(mapOf("\$ref" to "epistola:dataType/address")),
+            "type" to "object",
+            "properties" to mapOf("reference" to mapOf("type" to "string"), "sent" to mapOf("type" to "string", "format" to "date")),
+            "required" to listOf("reference"),
+        )
+
+        assertThrows<DataModelValidationException>("an example without the contract's own required field") {
+            template(catalog, based, mapOf("city" to "Utrecht"))
+        }
+        assertThrows<DataModelValidationException>("an example without the data type's required field") {
+            template(catalog, based, mapOf("reference" to "A-1"))
+        }
+        template(catalog, based, mapOf("city" to "Utrecht", "reference" to "A-1"))
+
+        val good = mapOf("city" to "Utrecht", "reference" to "A-1")
+        assertThat(previewAccepts(catalog, good)).isTrue()
+        assertThat(previewAccepts(catalog, good + ("email" to "nope"))).`as`("a format in the data type").isFalse()
+        assertThat(previewAccepts(catalog, good + ("sent" to "yesterday"))).`as`("a format of the contract's own").isFalse()
+        val fields = withMediator { GetDataContractFields(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.fields!! }
+        assertThat(fields.node.get("properties").propertyNames()).contains("street", "city", "email", "reference", "sent")
+    }
+
+    @Test
+    fun `in draft 7 fields beside a data type reference are not judged, which is why the editor writes an allOf`() {
+        val tenant = tenant("datatype-contract-draft-7")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+        val based = mapOf(
+            "\$schema" to "http://json-schema.org/draft-07/schema#",
+            "\$ref" to "epistola:dataType/address",
+            "properties" to mapOf("reference" to mapOf("type" to "string")),
+            "required" to listOf("reference"),
+        )
+
+        template(catalog, based, mapOf("city" to "Utrecht"))
+
+        assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).isTrue()
+    }
+
+    @Test
     fun `a contract that is one data type is saved, its examples and data judged and its defaults filled by the data type`() {
         val tenant = tenant("datatype-contract-root")
         val catalog = testCatalog(tenant, letters)

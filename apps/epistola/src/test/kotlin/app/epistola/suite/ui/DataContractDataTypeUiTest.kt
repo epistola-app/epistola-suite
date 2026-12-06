@@ -106,4 +106,46 @@ class DataContractDataTypeUiTest : BasePlaywrightTest() {
         val stored = withMediator { app.epistola.suite.templates.contracts.queries.GetDataContract(template.id.let { TemplateId(it, CatalogId.default(TenantId(tenant.id))) }, catalogVersion = null).query() }!!
         org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data.toString()).isEqualTo("""{"to":{"city":"Utrecht"}}""")
     }
+
+    @Test
+    fun `a contract based on a data type is chosen, saved as an allOf beside its own fields, and takes a whole example`() {
+        val (tenant, template) = withMediator {
+            val tenant = TestNamespaces.createTenant(TenantKey.of("contract-based-on-ui-${System.nanoTime()}"), "Contract Based On UI").execute()
+            val catalog = CatalogId.default(TenantId(tenant.id))
+            CreateDataType(
+                DataTypeId(DataTypeKey.of("address"), catalog),
+                "Address",
+                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string")), "required" to listOf("city")),
+                dataExamples = listOf(app.epistola.catalog.protocol.DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
+                catalogVersion = null,
+            ).execute()
+            val template = CreateDocumentTemplate(
+                id = TemplateId(TestIdHelpers.nextTemplateId(), catalog),
+                name = "Letter",
+                catalogVersion = null,
+                dataModel = json.readTree("""{"${'$'}schema":"http://json-schema.org/draft-07/schema#","type":"object","properties":{"reference":{"type":"string"}}}""") as ObjectNode,
+                dataExamples = listOf(DataExample(id = "one", name = "One", data = json.readTree("""{"reference":"A-1"}""") as ObjectNode)),
+            ).execute()
+            tenant to template
+        }
+
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/templates/${template.id}/data-contract?edit=true")
+
+        page.getByTestId("dc-based-on-select").selectOption("epistola:dataType/address")
+        assertThat(page.getByTestId("dc-based-on").getByTestId("dc-data-type-fields").locator("code")).hasText("city")
+        // The example has no city, which the data type requires.
+        assertThat(page.locator(".dc-examples-section")).containsText("city")
+        page.getByTestId("dc-example-take-select").selectOption("epistola:dataType/address#utrecht")
+        assertThat(page.getByTestId("dc-example-taken-select").locator("option:checked")).hasText("Utrecht · example of Address")
+
+        val saveButton = page.locator("#contract-save-controls .dc-save-btn")
+        assertThat(saveButton).isEnabled()
+        saveButton.click()
+        assertThat(page.locator("#contract-status-bar .dc-status-success")).hasText("Saved")
+
+        val stored = withMediator { app.epistola.suite.templates.contracts.queries.GetDataContract(TemplateId(template.id, CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query() }!!
+        org.assertj.core.api.Assertions.assertThat(stored.dataModel!!.path("allOf").toString()).isEqualTo("""[{"${'$'}ref":"epistola:dataType/address"}]""")
+        org.assertj.core.api.Assertions.assertThat(stored.dataModel!!.path("${'$'}schema").asString()).isEqualTo("http://json-schema.org/draft-07/schema#")
+        org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data.toString()).isEqualTo("""{"${'$'}epistolaExample":"epistola:dataType/address#utrecht"}""")
+    }
 }

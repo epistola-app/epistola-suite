@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { basedOn, basedOnOf, ownPart } from './based-on.js';
 import { nanoid } from 'nanoid';
 import {
   type JsonObject,
@@ -64,6 +65,12 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
   schema.type = 'object';
   schema.properties = properties;
   if (required.length > 0) schema.required = required;
+  if (visual.basedOn) {
+    // Rejecting the fields it does not name would reject the data type's: they are named only in it.
+    const { additionalProperties, ...kept } = rootKeywords;
+    appendExtraKeywords(schema, additionalProperties === false ? kept : rootKeywords);
+    return basedOn(visual.basedOn, schema as JsonObject) as unknown as JsonSchema;
+  }
   appendExtraKeywords(schema, rootKeywords);
   return schema as unknown as JsonSchema;
 }
@@ -222,8 +229,18 @@ export function jsonSchemaToVisualSchema(schema: JsonSchema | JsonObject | null)
     return { fields: [] };
   }
 
-  const jsonSchema = schema as JsonSchema;
+  // A schema based on a data type: the data type, and an object of its own fields.
+  const base = basedOnOf(schema);
+  const own = base === null ? null : ownPart(schema);
+  const jsonSchema = (own ?? schema) as JsonSchema;
   const rootKeywords = extraKeywordsOf(jsonSchema, ROOT_KEYWORDS) ?? {};
+  if (base !== null) {
+    const ownVisual = jsonSchemaToVisualSchema({
+      ...jsonSchema,
+      properties: jsonSchema.properties ?? {},
+    });
+    return { ...ownVisual, basedOn: base };
+  }
   if (jsonSchema.type !== 'object' || !jsonSchema.properties) {
     return { fields: [], rootKeywords };
   }

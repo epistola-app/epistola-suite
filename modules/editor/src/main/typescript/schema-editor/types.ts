@@ -220,6 +220,11 @@ export interface VisualSchema {
    * `schema/value-root.ts`): what is saved is that field's schema.
    */
   valueRoot?: boolean;
+  /**
+   * The data type the schema is based on (see `schema/based-on.ts`): its fields are the schema's,
+   * with [fields] beside them.
+   */
+  basedOn?: string;
 }
 
 // =============================================================================

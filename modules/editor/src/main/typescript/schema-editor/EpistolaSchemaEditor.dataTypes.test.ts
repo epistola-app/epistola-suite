@@ -4,7 +4,7 @@
 
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import { REACH } from './data-types.fixture.js';
 import type { ReachableDataTypes } from './data-types.js';
@@ -145,9 +145,13 @@ describe('a data contract that names data types', () => {
 
   it("shows a value taken from a data type's example, offers the others and detaches it", async () => {
     const taken = { $epistolaExample: 'epistola:dataType/shared/address#utrecht' };
-    const editor = await mount(letter, [{ id: 'one', name: 'One', data: { to: taken } as unknown as JsonObject }]);
+    const editor = await mount(letter, [
+      { id: 'one', name: 'One', data: { to: taken } as unknown as JsonObject },
+    ]);
 
-    const select = editor.querySelector<HTMLSelectElement>('[data-testid="dc-example-taken-select"]')!;
+    const select = editor.querySelector<HTMLSelectElement>(
+      '[data-testid="dc-example-taken-select"]',
+    )!;
     expect(select.selectedOptions[0].textContent?.trim()).toBe('Utrecht · example of Address');
     // It is not a value the contract does not describe.
     expect(editor.querySelector('.dc-unknown-values')).toBeNull();
@@ -155,11 +159,13 @@ describe('a data contract that names data types', () => {
     editor.querySelector<HTMLButtonElement>('[data-testid="dc-example-detach"]')!.click();
     await editor.updateComplete;
 
-    expect(editor.contractState!.dataExamples[0].data).toEqual({ to: { city: 'Utrecht', postcode: '3511 AB' } });
+    expect(editor.contractState!.dataExamples[0].data).toEqual({
+      to: { city: 'Utrecht', postcode: '3511 AB' },
+    });
     expect(editor.querySelector('[data-testid="dc-example-taken-select"]')).toBeNull();
   });
 
-  it("offers a field that is a data type one of its examples, in place of its own value", async () => {
+  it('offers a field that is a data type one of its examples, in place of its own value', async () => {
     const editor = await mount(letter, [{ id: 'one', name: 'One', data: {} }]);
 
     const take = editor.querySelector<HTMLSelectElement>('[data-testid="dc-example-take-select"]')!;
@@ -172,5 +178,37 @@ describe('a data contract that names data types', () => {
     });
     expect(errorsOf(editor, 'one')).toEqual([]);
     expect(editor.querySelector('[data-testid="dc-example-taken-select"]')).not.toBeNull();
+  });
+
+  it("saves a schema change without asking to fix a value taken from a data type's example", async () => {
+    const onSaveSchema = vi.fn(async () => ({ success: true }));
+    const editor = new EpistolaSchemaEditor();
+    const taken = { $epistolaExample: 'epistola:dataType/shared/address#utrecht' };
+    editor.init(
+      letter,
+      [{ id: 'one', name: 'One', data: { to: taken } as unknown as JsonObject }],
+      { onSaveSchema },
+      false,
+      {},
+      'data contract',
+      { dataTypes: REACH },
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+    const internals = editor as unknown as {
+      _executeCommand(command: unknown): void;
+      _saveAll(): Promise<void>;
+      _showMigrationDialog: boolean;
+    };
+
+    internals._executeCommand({
+      type: 'updateField',
+      fieldId: 'field:name',
+      updates: { description: 'Who writes' },
+    });
+    await internals._saveAll();
+
+    expect(internals._showMigrationDialog).toBe(false);
+    expect(onSaveSchema).toHaveBeenCalledOnce();
   });
 });

@@ -166,9 +166,11 @@ What the contract editor shows:
 - **A field of a data type** shows the data type's fields read-only, with a link to open the data
   type; keywords beside the reference are kept, as other keywords the editor does not edit are.
 - **A contract that is exactly one data type** shows the data type's fields the same way at the
-  root, and lets the author add fields of the contract's own beside it, stored as siblings of the
-  reference. Today a reference at the root opens the contract read-only as JSON
-  (`compatibility.ts`).
+  root, and lets the author add fields of the contract's own beside it. The editor stores it as an
+  `allOf` of the reference beside those fields, in Draft 7, the version it writes: Draft 7 judges no
+  keyword beside a `$ref`, and checks formats where 2020-12 here does not. A reference at the root,
+  alone or with keywords beside it, is read the same way. Such a contract cannot reject the fields
+  it does not name, which would reject the data type's.
 - **In the example form**, a value taken from a data type's example shows which one ("Utrecht ·
   example of address"), offers that data type's other examples, and offers to detach it: its
   resolved data is copied into its place, to be edited as the template's own. For a contract that

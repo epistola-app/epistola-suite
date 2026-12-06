@@ -20,6 +20,7 @@
  * they mean, so such a schema is shown read-only as JSON instead.
  */
 
+import { ownPart } from './based-on.js';
 import { findRefType } from '../ref-types.js';
 import { isDataTypeReference } from '../data-types.js';
 
@@ -92,6 +93,20 @@ export function checkSchemaCompatibility(schema: unknown): CompatibilityResult {
       description: 'Schema must be a JSON object',
     });
     return { compatible: false, issues };
+  }
+
+  // A schema based on a data type: its own part is an object of its own fields, judged as one.
+  const own = ownPart(schema as Parameters<typeof ownPart>[0]);
+  if (own !== null) {
+    if (own.additionalProperties === false) {
+      issues.push({
+        path: '$.additionalProperties',
+        feature: 'closed-based-on',
+        description: 'A schema based on a data type rejects the fields only the data type names',
+      });
+    }
+    issues.push(...checkSchemaCompatibility(own).issues);
+    return { compatible: issues.length === 0, issues };
   }
 
   if (schema.type !== 'object') {

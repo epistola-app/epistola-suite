@@ -61,3 +61,28 @@ export const REACH: ReachableDataTypes = {
     },
   },
 };
+
+/** [REACH], with a data type in letters that rejects the fields it does not name. */
+export const REACH_WITH_CLOSED: ReachableDataTypes = {
+  ...REACH,
+  catalogs: {
+    ...REACH.catalogs,
+    'letters-draft': {
+      ...REACH.catalogs['letters-draft'],
+      dataTypes: [
+        ...REACH.catalogs['letters-draft'].dataTypes,
+        {
+          key: 'person',
+          name: 'Person',
+          schema: {
+            type: 'object',
+            properties: { name: { type: 'string' } },
+            additionalProperties: false,
+          },
+          dataExamples: [],
+          href: '/tenants/t/catalogs/acme/letters/data-types/person',
+        },
+      ],
+    },
+  },
+};

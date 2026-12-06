@@ -24,7 +24,7 @@ import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
 import { SchemaEditorState, type SchemaRules } from './SchemaEditorState.js';
 import { DataTypeResolver, type ReachableDataTypes } from './data-types.js';
-import { keepExampleReferences } from './examples/example-references.js';
+import { insideTakenValue, keepExampleReferences } from './examples/example-references.js';
 
 /** What the schema's references are read in (ADR 0061 section 5). */
 export interface SchemaReferences {
@@ -387,9 +387,30 @@ export class EpistolaSchemaEditor extends LitElement {
     }
     this._commandHistory.snapshotForImport(this._visualSchema);
     this._exampleEffects.push(null);
-    this._visualSchema =
-      type === 'object' ? toObjectRoot(this._visualSchema) : toValueRoot(this._visualSchema, type);
+    if (type === 'object') {
+      this._visualSchema = toObjectRoot(this._visualSchema);
+    } else {
+      // A value is not based on a data type: the value's field may be one.
+      const { basedOn: _basedOn, ...unbased } = this._visualSchema;
+      this._visualSchema = toValueRoot(unbased, type);
+    }
     this._selectedFieldId = this._visualSchema.fields[0]?.id ?? null;
+    this._syncVisualSchemaToState();
+    this._clearSaveStatus();
+    this._revalidate();
+    this._updateBreakingChanges();
+  }
+
+  /**
+   * Bases the schema on the data type [ref], or on none: its own fields stay as they are, and the
+   * examples too, so what no longer fits shows as an error, and an undo brings the schema back.
+   */
+  private _changeBasedOn(ref: string | null): void {
+    if ((this._visualSchema.basedOn ?? null) === ref) return;
+    this._commandHistory.snapshotForImport(this._visualSchema);
+    this._exampleEffects.push(null);
+    const { basedOn: _previous, ...rest } = this._visualSchema;
+    this._visualSchema = ref === null ? rest : { ...rest, basedOn: ref };
     this._syncVisualSchemaToState();
     this._clearSaveStatus();
     this._revalidate();
@@ -753,6 +774,7 @@ export class EpistolaSchemaEditor extends LitElement {
         this._jsonPanelOpen = !this._jsonPanelOpen;
       },
       onChangeRootType: (type) => this._changeRootType(type),
+      onChangeBasedOn: (ref) => this._changeBasedOn(ref),
     };
 
     return html`
@@ -1050,7 +1072,7 @@ export class EpistolaSchemaEditor extends LitElement {
     const state = this.contractState!;
     if (state.schemaEditMode === 'json-only') return;
 
-    if (this._visualSchema.fields.length > 0) {
+    if (this._visualSchema.fields.length > 0 || this._visualSchema.basedOn !== undefined) {
       state.setDraftSchema(visualSchemaToJsonSchema(this._visualSchema));
     } else {
       state.setDraftSchema(null);
@@ -1118,14 +1140,26 @@ export class EpistolaSchemaEditor extends LitElement {
         state.schemaEditMode === 'json-only'
           ? (state.rawJsonSchema as unknown as JsonSchema | null)
           : state.examplesSchema;
-      // As in _revalidate: a required field with a default needs no migration when omitted.
+      // As in _revalidate: a required field with a default needs no migration when omitted, and a
+      // value taken from a data type's example is the data it stands for.
       const examples = schemaForMigration
         ? state.dataExamples.map((example) => ({
             ...example,
-            data: applySchemaDefaults(schemaForMigration, example.data),
+            data: applySchemaDefaults(
+              schemaForMigration,
+              state.dataTypes.resolveData(example.data),
+            ),
           }))
         : state.dataExamples;
-      const migrations = detectMigrations(schemaForMigration, examples);
+      const detected = detectMigrations(schemaForMigration, examples);
+      // A fix inside a taken value would replace the reference: that value is detached to change it.
+      const stored = new Map(state.dataExamples.map((example) => [example.id, example.data]));
+      const migrations = {
+        ...detected,
+        migrations: detected.migrations.map((m) =>
+          insideTakenValue(stored.get(m.exampleId), m.path) ? { ...m, autoMigratable: false } : m,
+        ),
+      };
       if (!migrations.compatible) {
         this._pendingMigrations = migrations.migrations;
         this._selectedMigrations = new Set(
@@ -1397,7 +1431,13 @@ export class EpistolaSchemaEditor extends LitElement {
     // Push current data to undo history before mutation
     this._getExampleHistory(id).push(example.data);
 
-    const updatedData = setNestedValue(example.data, path, value);
+    // The empty path is the whole example: one taken from a data type's example, or detached.
+    const updatedData =
+      path === ''
+        ? value !== null && typeof value === 'object' && !Array.isArray(value)
+          ? value
+          : example.data
+        : setNestedValue(example.data, path, value);
     state.updateDraftExample(id, { data: updatedData });
     this._clearSaveStatus();
     this._revalidate();
