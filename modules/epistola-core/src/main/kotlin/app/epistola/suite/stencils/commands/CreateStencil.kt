@@ -25,11 +25,11 @@ import app.epistola.suite.security.currentUserIdOrNull
 import app.epistola.suite.stencils.STENCIL_COLUMNS
 import app.epistola.suite.stencils.Stencil
 import app.epistola.suite.stencils.StencilFields
+import app.epistola.suite.stencils.StencilParameterSchemaCheck
 import app.epistola.suite.stencils.StencilStore
 import app.epistola.suite.stencils.declaresNoParameters
 import app.epistola.suite.stencils.stencilAtAddress
 import app.epistola.suite.stencils.withAbsentSchemaAsNull
-import app.epistola.suite.templates.validation.ParameterSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDocumentValidator
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.executeOrThrowDuplicate
@@ -91,7 +91,7 @@ class CreateStencilHandler(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val templateDocumentValidator: TemplateDocumentValidator,
-    private val parameterSchemaValidator: ParameterSchemaValidator,
+    private val parameterSchemas: StencilParameterSchemaCheck,
     private val stencils: StencilStore,
 ) : CommandHandler<CreateStencil, Stencil> {
     override fun handle(command: CreateStencil): Stencil {
@@ -107,7 +107,7 @@ class CreateStencilHandler(
             PresetUse.requireAvailable(command.id.catalogId, command.content, catalogVersion = command.catalogVersion)
         }
         val parameterSchema = command.parameterSchema?.takeUnless(::declaresNoParameters)
-        parameterSchemaValidator.validate(parameterSchema)
+        jdbi.useHandle<Exception> { parameterSchemas.requireValid(it, at, parameterSchema) }
         val auditUser = currentUserIdOrNull()?.value
         return executeOrThrowDuplicate("stencil", command.id.key.value) {
             jdbi.withHandle<Stencil, Exception> { handle ->

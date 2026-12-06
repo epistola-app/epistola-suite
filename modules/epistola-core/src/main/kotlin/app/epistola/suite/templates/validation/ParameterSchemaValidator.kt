@@ -25,9 +25,14 @@ import app.epistola.catalog.validation.ParameterSchemaValidator as PortableParam
 class ParameterSchemaValidator {
     private val objectMapper = ObjectMapper()
 
+    /**
+     * @param dataTypeOf the data type a parameter comes from, by its name, or null when the schema
+     *   declares it itself; a finding about a parameter's name then says which data type to change.
+     */
     fun validate(
         schema: JsonNode?,
         fieldPrefix: String = "parameterSchema",
+        dataTypeOf: (String) -> String? = { null },
     ) {
         if (schema == null || schema.isNull) return
         if (!schema.isObject) {
@@ -44,14 +49,15 @@ class ParameterSchemaValidator {
             .findings
             .filter { it.severity == ValidationSeverity.ERROR && it.code in PARAMETER_CODES }
             .minWithOrNull(compareBy({ PARAMETER_CODE_PRIORITY.indexOf(it.code) }, { it.path }))
-        if (finding != null) throw finding.asSuiteException(fieldPrefix)
+        if (finding != null) throw finding.asSuiteException(fieldPrefix, dataTypeOf)
     }
 
-    private fun TemplateValidationFinding.asSuiteException(fieldPrefix: String): ValidationException {
+    private fun TemplateValidationFinding.asSuiteException(fieldPrefix: String, dataTypeOf: (String) -> String?): ValidationException {
         val relative = path.removePrefix("$SCHEMA_PATH.")
+        val dataType = if (code in NAME_CODES) NAMED.find(message)?.groupValues?.get(1)?.let(dataTypeOf) else null
         return ValidationException(
             field = if (relative == path) fieldPrefix else "$fieldPrefix.$relative",
-            message = legacyMessage(relative),
+            message = legacyMessage(relative) + (dataType?.let { ": it is a property of data type '$it'" } ?: ""),
             code = ValidationCode.entries.firstOrNull { it.wire == code } ?: ValidationCode.GENERIC,
         )
     }
@@ -77,5 +83,9 @@ class ParameterSchemaValidator {
             TemplateValidationCodes.PARAMETER_DEFAULT_TYPE_MISMATCH,
         )
         private val PARAMETER_CODES = PARAMETER_CODE_PRIORITY.toSet()
+        private val NAME_CODES = setOf(TemplateValidationCodes.PARAMETER_NAME_INVALID, TemplateValidationCodes.PARAMETER_NAME_RESERVED)
+
+        /** The parameter a name finding is about, as the portable validator quotes it. */
+        private val NAMED = Regex("^parameter name '([^']*)'")
     }
 }

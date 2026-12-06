@@ -51,6 +51,8 @@ data class Stencil(
  */
 fun declaresNoParameters(schema: JsonNode?): Boolean {
     if (schema == null || !schema.isObject) return false
+    // A data type at the root brings its parameters (ADR 0062).
+    if (schema.has("\$ref")) return false
     val properties = schema.get("properties")
     val required = schema.get("required")
     return (properties == null || (properties.isObject && properties.size() == 0)) &&

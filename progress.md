@@ -3871,3 +3871,24 @@ never reached it, and writing the data type's fields out by hand read as a new c
   (before side as stored, after side as stored, no data type named, the draft judged as stored)
   each fail 1–3. Core integration over catalog, templates, data types and stencils: 848 green.
 - Changelog: one sentence in the data types fragment (unreleased feature, so no fragment of its own).
+
+### Stencil parameters from a data type (6 December, feat/data-types-stencils)
+
+Branch `feat/data-types-stencils`, on `feat/data-types-api` (worktree `data-types-stencils`), for
+ADR 0062. Already in place from the resource branch: the stencil type indexes and repoints data type
+references in `parameterSchema` (section 6). The contract (local `2.2.0-local.0c71fcd`) widens the
+subset and validates a parameter schema on its field view. Plan: 1 saving, 2 expansion (snapshot =
+resolved parameters, in the editor/draft path, the release check and rendering; null = absent),
+3 change judgment on resolved parameters, 4 editor working copy, 5 editor picker, 6 bind from a
+field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
+
+- Slice 1, saving ✅: `StencilParameterSchemaCheck` runs in `CreateStencil`/`UpdateStencil` in the
+  stencil's own version: `DataContractResolver.requireValid` (field `parameterSchema/…`), then the
+  parameter subset on the field view; a name finding about a property the root data type brings
+  says "it is a property of data type 'x'". Bug found on the way: `declaresNoParameters` read
+  `{"$ref": "epistola:dataType/address"}` as "no parameters", so the root reference was stored as
+  null; it now keeps any schema with `$ref`. `StencilParametersFromDataTypeTest` (core IT, 5): all 5
+  failed before; mutations (no `$ref` guard, no contract check, no data type in the message,
+  validating as written) each fail 1–4 of them. Stencil + data type ITs 81, unit 61 green.
+  - Not covered by the commands: a catalog import stores a stencil's schema without them, judged by
+    the contract's validator (field view) only.

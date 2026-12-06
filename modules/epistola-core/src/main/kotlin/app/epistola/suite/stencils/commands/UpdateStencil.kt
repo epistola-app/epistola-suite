@@ -25,12 +25,12 @@ import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.security.currentUserIdOrNull
 import app.epistola.suite.stencils.STENCIL_COLUMNS
 import app.epistola.suite.stencils.Stencil
+import app.epistola.suite.stencils.StencilParameterSchemaCheck
 import app.epistola.suite.stencils.StencilStore
 import app.epistola.suite.stencils.declaresNoParameters
 import app.epistola.suite.stencils.fields
 import app.epistola.suite.stencils.withAbsentSchemaAsNull
 import app.epistola.suite.templates.model.TemplateDocument
-import app.epistola.suite.templates.validation.ParameterSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDocumentValidator
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.validate
@@ -95,7 +95,7 @@ class UpdateStencilHandler(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val templateDocumentValidator: TemplateDocumentValidator,
-    private val parameterSchemaValidator: ParameterSchemaValidator,
+    private val parameterSchemas: StencilParameterSchemaCheck,
     private val stencils: StencilStore,
 ) : CommandHandler<UpdateStencil, Stencil?> {
     override fun handle(command: UpdateStencil): Stencil? {
@@ -109,7 +109,7 @@ class UpdateStencilHandler(
         command.content?.let { templateDocumentValidator.validateStencil(it, command.id.key.value, command.id.catalogKey.value) }
         command.content?.let { PresetUse.requireAvailable(command.id.catalogId, it, catalogVersion = command.catalogVersion) }
         val clearsParameterSchema = command.clearParameterSchema || declaresNoParameters(command.parameterSchema)
-        if (!clearsParameterSchema) parameterSchemaValidator.validate(command.parameterSchema)
+        if (!clearsParameterSchema) jdbi.useHandle<Exception> { parameterSchemas.requireValid(it, at, command.parameterSchema) }
         return jdbi.withHandle<Stencil?, Exception> { handle ->
             // Locked, so the change is applied to what is there, and two writers do not race.
             val revision = DraftResources.lockRevision(handle, at, StencilStore.STENCIL, command.id.key.value) ?: return@withHandle null
