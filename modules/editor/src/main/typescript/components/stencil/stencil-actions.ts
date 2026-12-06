@@ -43,6 +43,8 @@ import {
   type FetchedStencils,
 } from './instances.js';
 import { missingRequiredParameters } from './parameter-requirements.js';
+import { DataTypeResolver } from '../../schema-editor/data-types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 
 export interface StencilActionContext {
   engine: EditorEngine;
@@ -73,6 +75,11 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   }
   refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
   ctx.editing.start(ctx.stencilNodeId, ctx.engine);
+  // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
+  const resolver = new DataTypeResolver(copy.dataTypes ?? null);
+  ctx.editing.holdSchema(ctx.stencilNodeId, copy.parameterSchema ?? null, (schema) =>
+    resolver.resolveSchema(schema),
+  );
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
 }
@@ -99,10 +106,12 @@ function stencilPayload(ctx: StencilActionContext): {
   content: TemplateDocument;
   parameterSchema: NonNullable<ReturnType<typeof parameterSchemaOf>> | null;
 } {
-  const schema = parameterSchemaOf(stencilNode(ctx));
+  // The schema as stored while it is edited, else (a stencil created in place) what the instance holds.
+  const held = ctx.editing.heldSchema(ctx.stencilNodeId);
+  const schema = held !== undefined ? held : parameterSchemaOf(stencilNode(ctx));
   return {
     content: extractStencilContent(ctx.engine.doc, ctx.stencilNodeId),
-    parameterSchema: schema && Object.keys(schema.properties ?? {}).length > 0 ? schema : null,
+    parameterSchema: schema && declaresParameters(schema) ? schema : null,
   };
 }
 
@@ -119,6 +128,34 @@ function payloadSnapshot(payload: ReturnType<typeof stencilPayload>): string {
   const rootChildren = rootSlotId ? (content.slots[rootSlotId]?.children ?? []) : [];
   if (rootSlotId) delete slots[rootSlotId];
   return JSON.stringify({ rootChildren, nodes, slots, parameterSchema });
+}
+
+/**
+ * What Define parameters wrote, [result], applied to the stencil of [nodeId] whose schema was
+ * [initial] (ADR 0062 section 2): a data type at the root of [initial] stays, the dialog having edited
+ * the parameters of the stencil's own beside it, and the schema held while the stencil is edited
+ * becomes that. Returns the parameters an instance now binds, resolved; undefined when it declares none.
+ */
+export function defineParameters(
+  editing: StencilEditingState,
+  nodeId: NodeId,
+  initial: JsonSchema | undefined,
+  result: JsonSchema,
+): JsonSchema | undefined {
+  const ref = (initial as { $ref?: unknown } | undefined)?.$ref;
+  const stored: JsonSchema = typeof ref === 'string' ? { ...result, $ref: ref } : result;
+  const declares = declaresParameters(stored);
+  if (editing.heldSchema(nodeId) !== undefined)
+    editing.holdSchema(nodeId, declares ? stored : null);
+  return declares ? editing.parametersOf(nodeId, stored) : undefined;
+}
+
+/** Whether [schema] declares any parameter: properties of its own, or a data type that brings them. */
+export function declaresParameters(schema: JsonSchema): boolean {
+  return (
+    typeof (schema as { $ref?: unknown }).$ref === 'string' ||
+    Object.keys(schema.properties ?? {}).length > 0
+  );
 }
 
 function parameterSchemaOf(node: Node) {

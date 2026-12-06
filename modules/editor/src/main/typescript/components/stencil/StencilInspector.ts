@@ -349,15 +349,19 @@ export class StencilInspector extends LitElement {
 
   private _handleEditDefinitions = async () => {
     if (!isStencil(this.node)) return;
-    const result = await openParameterDefinitionsDialog(this.node.props.parameterSchemaSnapshot);
+    // The schema as stored is what is edited (ADR 0062 section 2); a stencil created in place holds it on the instance.
+    const held = this.editing.heldSchema(this.node.id);
+    const initial =
+      held !== undefined ? (held ?? undefined) : this.node.props.parameterSchemaSnapshot;
+    const result = await openParameterDefinitionsDialog(initial);
     if (!result) return;
-    // Empty-properties schemas drop the schema entirely so the stencil reads as "no parameters".
-    const hasProps = result.properties && Object.keys(result.properties).length > 0;
+    const parameters = stencilActions.defineParameters(this.editing, this.node.id, initial, result);
+    const hasProps = !!parameters && Object.keys(parameters.properties ?? {}).length > 0;
     const next = { ...this.node.props } as Record<string, unknown>;
-    if (hasProps) next.parameterSchemaSnapshot = result;
+    if (hasProps) next.parameterSchemaSnapshot = parameters;
     else delete next.parameterSchemaSnapshot;
     const retainedBindings = bindingsDeclaredBySchema(
-      hasProps ? result : undefined,
+      hasProps ? parameters : undefined,
       this.node.props.parameterBindings ?? {},
     );
     if (Object.keys(retainedBindings).length > 0) next.parameterBindings = retainedBindings;

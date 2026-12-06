@@ -549,7 +549,8 @@ export function resolverOver(fetched: FetchedStencils): StencilResolver {
     return copy
       ? {
           document: copy.content,
-          parameterSchema: copy.parameterSchema ?? null,
+          // What an instance binds: the schema with its data types resolved (ADR 0062 section 2).
+          parameterSchema: copy.parameters ?? copy.parameterSchema ?? null,
           readsTemplateData: copy.readsTemplateData,
         }
       : null;

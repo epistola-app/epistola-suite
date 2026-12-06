@@ -17,6 +17,7 @@
 
 import type { TemplateDocument } from '../../types/index.js';
 import type { JsonSchema } from '../../schema-editor/types.js';
+import type { ReachableDataTypes } from '../../schema-editor/data-types.js';
 
 /** Names a stencil within a tenant. */
 export interface StencilRef {
@@ -51,8 +52,15 @@ export interface StencilWorkingCopy {
    * name their stencil and carry their fills; the editor expands them.
    */
   content: TemplateDocument;
-  /** The parameters an instance binds; absent when the stencil takes none. */
+  /**
+   * The parameter schema as stored, which Define parameters edits and saving writes; it may name
+   * data types (ADR 0062). Absent when the stencil takes no parameters.
+   */
   parameterSchema?: JsonSchema;
+  /** The parameters an instance binds: [parameterSchema] with its data types resolved. Absent: [parameterSchema] itself. */
+  parameters?: JsonSchema;
+  /** The data types the stencil's own catalog version reaches, to resolve its schema while it is edited. */
+  dataTypes?: ReachableDataTypes | null;
   /** The stencil's content also sees the using template's data (ADR 0006 part 5). */
   readsTemplateData: boolean;
 }

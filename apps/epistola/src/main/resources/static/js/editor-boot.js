@@ -212,6 +212,8 @@ async function mount(container) {
             editable: data.editable === true,
             content: data.content,
             parameterSchema: data.parameterSchema ?? undefined,
+            parameters: data.parameters ?? undefined,
+            dataTypes: data.dataTypes ?? null,
             readsTemplateData: data.readsTemplateData === true,
           };
         },

@@ -3931,3 +3931,16 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   `parameterSchema` (stored). `StencilParametersFromDataTypeTest` +1, `StencilHandlerHtmxTest` +1;
   returning the stored schema as the parameters, leaving out the data types, or the query not
   resolving each fail their test. `StencilHandlerHtmxTest` 16 green.
+- Slice 4b, the editor working copy ✅: `StencilWorkingCopy` carries `parameters` (resolved) and
+  `dataTypes` beside `parameterSchema` (stored); `resolverOver` gives an instance the resolved
+  parameters as its snapshot; `startEditing` holds the stored schema in `StencilEditingState`
+  (`holdSchema`/`heldSchema`/`parametersOf`, with a `DataTypeResolver` over the stencil's reach);
+  "Save stencil" writes the held schema (a stencil created in place, with nothing held, still
+  saves the instance's); Define parameters goes through `defineParameters`, which keeps a root data
+  type, holds the result and resolves the snapshot. The old "sends the parameters defined on the
+  instance" test wrote the snapshot directly, the behaviour ADR 0062 replaces; it now defines
+  through `defineParameters`. `stencil-actions.test.ts` +3: mutations (resolver on the stored
+  schema, payload from the snapshot, dropping the root `$ref`, holding nothing) each fail 1–3.
+  Editor vitest 2580, `tsc -p tsconfig.app.json`, lint (no new warnings), stencil uiTest 16 green.
+  - Open for slice 5: the dialog shows only the stencil's own parameters; a root data type's are
+    not listed yet, and there is no picker.

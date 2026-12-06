@@ -24,6 +24,9 @@ import {
 } from './stencil-test-helpers.js';
 import type { StencilWorkingCopy } from './types.js';
 
+import { REACH } from '../../schema-editor/data-types.fixture.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
+
 const letter = (header = 'Header') =>
   workingCopy('letter', [
     text('hdr', header),
@@ -135,15 +138,12 @@ describe('saveStencil', () => {
     expect(content.slots['frame-inst:fill:inside:fill' as SlotId].children).toEqual(['page-fill']);
   });
 
-  it('sends the parameters defined on the instance', async () => {
-    const { ctx, callbacks, engine } = setup();
+  it('sends the parameters defined while editing', async () => {
+    const { ctx, callbacks } = setup();
     await actions.startEditing(ctx);
-    const schema = { type: 'object', properties: { who: { type: 'string' } } };
-    engine.dispatch({
-      type: 'UpdateNodeProps',
-      nodeId: 'inst' as NodeId,
-      props: { ...engine.doc.nodes['inst' as NodeId].props, parameterSchemaSnapshot: schema },
-    });
+    const schema = { type: 'object', properties: { who: { type: 'string' } } } as JsonSchema;
+    // As Define parameters applies what its dialog wrote.
+    actions.defineParameters(ctx.editing, 'inst' as NodeId, undefined, schema);
 
     await actions.saveStencil(ctx);
 
@@ -352,5 +352,71 @@ describe('saving the template saves the stencils being edited (onBeforeSave)', (
     // Not marked as saved: the next save tries again.
     await beforeSave(env);
     expect(saveCalls(env.callbacks)).toHaveLength(2);
+  });
+});
+
+/** What the first "Save stencil" sent. */
+function savedPayload(callbacks: ReturnType<typeof setup>['callbacks']): unknown {
+  return (callbacks.saveStencil as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][1];
+}
+
+describe('parameters from a data type (ADR 0062)', () => {
+  const stored = { $ref: 'epistola:dataType/shared/address' } as JsonSchema;
+  const resolved = {
+    type: 'object',
+    properties: { city: { type: 'string' } },
+    required: ['city'],
+  } as JsonSchema;
+  const fromDataType = (): StencilWorkingCopy => ({
+    ...letter(),
+    parameterSchema: stored,
+    parameters: resolved,
+    dataTypes: REACH,
+  });
+
+  it('an instance binds the parameters resolved, and saving writes the schema as stored', async () => {
+    const { ctx, callbacks, engine } = setup([fromDataType()]);
+    expect(engine.doc.nodes['inst' as NodeId].props.parameterSchemaSnapshot).toEqual(resolved);
+
+    await actions.startEditing(ctx);
+    expect(engine.doc.nodes['inst' as NodeId].props.parameterSchemaSnapshot).toEqual(resolved);
+    await actions.saveStencil(ctx);
+
+    // Before, the snapshot was saved: the data type's parameters written out, the reference lost.
+    expect(savedPayload(callbacks)).toMatchObject({ parameterSchema: stored });
+  });
+
+  it('defining parameters keeps the data type at the root, and the instance binds both', async () => {
+    const { ctx, callbacks } = setup([fromDataType()]);
+    await actions.startEditing(ctx);
+
+    const own: JsonSchema = { type: 'object', properties: { attention: { type: 'string' } } };
+    const parameters = actions.defineParameters(ctx.editing, 'inst' as NodeId, stored, own);
+
+    expect(ctx.editing.heldSchema('inst')).toEqual({
+      type: 'object',
+      properties: { attention: { type: 'string' } },
+      $ref: 'epistola:dataType/shared/address',
+    });
+    expect(Object.keys(parameters?.properties ?? {}).toSorted()).toEqual([
+      'attention',
+      'city',
+      'postcode',
+    ]);
+    await actions.saveStencil(ctx);
+    expect(savedPayload(callbacks)).toMatchObject({
+      parameterSchema: ctx.editing.heldSchema('inst'),
+    });
+  });
+
+  it('a stencil without data types binds and saves its schema as before', async () => {
+    const own = { type: 'object', properties: { code: { type: 'number' } } } as JsonSchema;
+    const { ctx, callbacks, engine } = setup([{ ...letter(), parameterSchema: own }]);
+
+    await actions.startEditing(ctx);
+    await actions.saveStencil(ctx);
+
+    expect(engine.doc.nodes['inst' as NodeId].props.parameterSchemaSnapshot).toEqual(own);
+    expect(savedPayload(callbacks)).toMatchObject({ parameterSchema: own });
   });
 });
