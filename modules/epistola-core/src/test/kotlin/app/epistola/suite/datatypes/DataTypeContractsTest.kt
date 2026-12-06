@@ -158,7 +158,7 @@ class DataTypeContractsTest : IntegrationTestBase() {
         val refused = assertThrows<DataModelValidationException> {
             template(catalog, contract, mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#nowhere")))
         }
-        assertThat(refused.validationErrors.values.flatten().map { it.path }).contains("$.to")
+        assertThat(refused.validationErrors.values.flatten().map { it.path }).contains("/to")
 
         // Before examples resolved, the reference itself was judged as data, and has no city.
         template(catalog, contract, mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))
@@ -265,7 +265,7 @@ class DataTypeContractsTest : IntegrationTestBase() {
 
         val dated = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"), "on" to mapOf("type" to "string", "format" to "date")))
         val badExample = assertThrows<DataModelValidationException> { template(catalog, dated, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "31-02-2026")) }
-        assertThat(badExample.validationErrors.values.flatten().map { it.path }).containsExactly("\$.on")
+        assertThat(badExample.validationErrors.values.flatten().map { it.path }).containsExactly("/on")
         template(catalog, dated, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "2026-02-28"))
         assertThat(previewAccepts(catalog, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "2026-02-28"))).isTrue()
         assertThat(previewAccepts(catalog, mapOf("to" to mapOf("city" to "Utrecht"), "on" to "31-02-2026"))).`as`("a date that is none").isFalse()
@@ -342,12 +342,20 @@ class DataTypeContractsTest : IntegrationTestBase() {
         dataType(tenant, letters)
         template(catalog, mapOf("type" to "object"), emptyMap())
         val contract = json(mapOf("type" to "object", "properties" to mapOf("lines" to mapOf("type" to "array", "items" to mapOf("\$ref" to "epistola:dataType/address")))))
-        val example = json(mapOf("lines" to listOf(mapOf("\$epistolaExample" to "epistola:dataType/address#missing"))))
+        val unresolved = json(mapOf("lines" to listOf(mapOf("\$epistolaExample" to "epistola:dataType/address#missing"))))
+        val noCity = json(mapOf("lines" to listOf(mapOf("street" to "Neude 1"))))
 
         val checked = withMediator {
-            AnalyzeSchemaCompatibility(TemplateId(TemplateKey.of("letter"), catalog), contract, listOf(DataExample(id = "x", name = "X", data = example)), catalogVersion = null).query()
+            AnalyzeSchemaCompatibility(
+                TemplateId(TemplateKey.of("letter"), catalog),
+                contract,
+                listOf(DataExample(id = "x", name = "X", data = unresolved), DataExample(id = "y", name = "Y", data = noCity)),
+                catalogVersion = null,
+            ).query()
         }
-        assertThat(checked.errors.map { it.path }).contains("\$.lines[0]")
+        // The validator writes a JSON Pointer (Y's migration); a reference that does not resolve (X) is located alike.
+        assertThat(checked.migrations.map { it.exampleId to it.path }).containsExactly("y" to "/lines/0")
+        assertThat(checked.errors.map { it.path }).containsExactly("/lines/0")
     }
 
     @Test
