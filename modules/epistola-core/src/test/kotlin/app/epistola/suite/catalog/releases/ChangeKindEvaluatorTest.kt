@@ -41,6 +41,7 @@ class ChangeKindEvaluatorTest {
                 app.epistola.suite.themes.ThemeResourceType(),
                 app.epistola.suite.fonts.FontResourceType(),
                 app.epistola.suite.assets.ImageResourceType(),
+                app.epistola.suite.datatypes.DataTypeResourceType(objectMapper),
             ),
         )
     }
