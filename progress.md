@@ -3674,6 +3674,15 @@ anything is pushed.
 
 Noticed, not touched:
 
+- Review of `feat/data-types-resource` (6 December): a changed data type was released as a patch
+  (no `changes` of its own) — fixed, `DataTypeReleaseNumberTest`; installing a catalog using another
+  catalog's data type always failed as an unmet dependency — fixed, `DataTypeCommandsTest`; the
+  migration is rollback-compatible (the old build runs; only versions holding a data type are
+  unreadable there). A changed example's data is a fix, by the user's call. Not touched: deleting a
+  resource races a concurrent write that starts using it (no version lock; `DraftReferenceGuard`
+  checks at commit and cannot see the other transaction) — for every type, not only data types.
+- MCP shows template contracts as stored (`DataContractInfo`, `TemplateContentInfo`): an AI author
+  sees `$ref: epistola:dataType/…`, not the fields. For the API branch.
 - `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
 - Importing a template does not run that check: the catalog validator judges the archive, and an
   archive older than v9 may carry an external `$ref` as a warning. Such a contract still fails
