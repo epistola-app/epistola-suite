@@ -14,4 +14,6 @@ Schema, `application/schema+json`, each data type it reaches copied into `$defs`
 and code generators. Templates carry `checkFormats` on create, update and read. MCP has the same:
 `list_data_types`, `get_data_type`, `list_data_type_usages`, `create_data_type`,
 `update_data_type`, `mark_data_type_ready` and `get_bundled_data_contract`, and
-`update_data_contract` takes `checkFormats`. Needs contract 2.2.
+`update_data_contract` takes `checkFormats`. On every surface a data type's description holds at
+most 1000 characters and its tags at most 20 of 50, and its name and tags refuse `<`, `>` and
+control characters, as a stencil's do. Needs contract 2.2.

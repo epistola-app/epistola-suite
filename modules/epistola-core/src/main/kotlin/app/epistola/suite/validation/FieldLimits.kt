@@ -92,6 +92,11 @@ object FieldLimits {
     const val MAX_DATA_EXAMPLES = 100
     const val MAX_DATA_EXAMPLE_NAME_LENGTH = 255
 
+    /** A data type's description, and its tags and each one's length: a stencil's limits (contract 2.2). */
+    const val MAX_DATA_TYPE_DESCRIPTION_LENGTH = 1000
+    const val MAX_DATA_TYPE_TAGS = 20
+    const val MAX_DATA_TYPE_TAG_LENGTH = 50
+
     /** Block style presets of a theme. */
     const val MAX_BLOCK_STYLE_PRESETS = 100
 

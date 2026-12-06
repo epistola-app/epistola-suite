@@ -19,9 +19,7 @@ import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.security.currentUserIdOrNull
-import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.executeOrThrowDuplicate
-import app.epistola.suite.validation.validate
 import app.epistola.suite.validation.validateResourceKey
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
@@ -44,8 +42,7 @@ data class CreateDataType(
 
     init {
         validateResourceKey("Data type", id.key)
-        validate("name", name.isNotBlank()) { "Name is required" }
-        validate("name", name.length <= MAX_NAME_LENGTH) { "Name must be $MAX_NAME_LENGTH characters or less" }
+        validateDataTypeFields(name, description, tags)
     }
 }
 

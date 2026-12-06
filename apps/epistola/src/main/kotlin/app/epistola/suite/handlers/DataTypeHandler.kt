@@ -128,7 +128,7 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
                 required()
                 maxLength(FieldLimits.MAX_NAME_LENGTH)
             }
-            field("description", label = "ep.common.form.description") { maxLength(MAX_DESCRIPTION_LENGTH) }
+            field("description", label = "ep.common.form.description") { maxLength(FieldLimits.MAX_DATA_TYPE_DESCRIPTION_LENGTH) }
         }
         if (form.hasErrors()) return renderCreateError(request, form, tenantId)
 
@@ -278,9 +278,6 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
 
     private companion object {
         val MAP = object : TypeReference<Map<String, Any?>>() {}
-
-        /** As a code list's: the contract sets no limit on a data type's description. */
-        const val MAX_DESCRIPTION_LENGTH = 2000
     }
 }
 
