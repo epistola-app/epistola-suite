@@ -23,6 +23,8 @@ const based = {
   required: ['reference'],
 } as unknown as JsonSchema;
 
+const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
+
 const plain = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   type: 'object',
@@ -79,7 +81,7 @@ describe('a data contract based on a data type', () => {
     expect(editor.querySelector('[data-field-id="field:reference"]')).not.toBeNull();
   });
 
-  it('is based on an object data type chosen from the list, written as an allOf in draft 7, and undone', async () => {
+  it('is based on an object data type chosen from the list, written as an allOf in 2020-12, and undone', async () => {
     const editor = await mount(plain, []);
     const select = baseSelect(editor);
     // A text data type cannot be what a contract's fields are based on.
@@ -90,8 +92,9 @@ describe('a data contract based on a data type', () => {
 
     await choose(select, ADDRESS, editor);
 
+    // A schema including a data type is 2020-12 (contract ADR 0009 part 2).
     expect(editor.contractState!.schema).toEqual({
-      $schema: 'http://json-schema.org/draft-07/schema#',
+      $schema: DRAFT_2020_12,
       allOf: [{ $ref: ADDRESS }],
       type: 'object',
       properties: { reference: { type: 'string' } },
@@ -211,5 +214,52 @@ describe('review findings on based on', () => {
 
     expect(editor.contractState?.schemaEditMode).toBe('visual');
     expect(baseSelect(editor).value).toBe(ADDRESS);
+  });
+});
+
+describe('the dialect where data types are involved (contract ADR 0009 part 2)', () => {
+  it('a contract no longer based on a data type is written in the dialect it declared', async () => {
+    const editor = await mount(plain, []);
+    await choose(baseSelect(editor), ADDRESS, editor);
+    await choose(baseSelect(editor), '', editor);
+
+    expect(editor.contractState!.schema).toEqual(plain);
+  });
+
+  it('a contract with a field that is a data type is written in 2020-12 once edited', async () => {
+    const withField = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: { to: { $ref: ADDRESS } },
+    } as unknown as JsonSchema;
+    const editor = await mount(withField, []);
+
+    editor.querySelector<HTMLButtonElement>('.dc-add-field-btn')!.click();
+    await editor.updateComplete;
+
+    expect(editor.contractState!.schema!.$schema).toBe(DRAFT_2020_12);
+  });
+
+  it('a new data type is written in 2020-12, as an object and as a value', async () => {
+    const editor = new EpistolaSchemaEditor();
+    editor.init(
+      null,
+      [],
+      {},
+      false,
+      { examplesRequired: false, rootTypes: ANY_ROOT },
+      'data type',
+      { dataTypes: REACH, self: 'postcode' },
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+
+    editor.querySelector<HTMLButtonElement>('.dc-add-field-btn')!.click();
+    await editor.updateComplete;
+    expect(editor.contractState!.schema!.$schema).toBe(DRAFT_2020_12);
+
+    (editor as unknown as { _changeRootType(type: string): void })._changeRootType('string');
+    await editor.updateComplete;
+    expect(editor.contractState!.schema!.$schema).toBe(DRAFT_2020_12);
   });
 });

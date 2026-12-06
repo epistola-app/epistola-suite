@@ -118,9 +118,9 @@ class DataTypeContractsTest : IntegrationTestBase() {
         val tenant = tenant("datatype-contract-based-on")
         val catalog = testCatalog(tenant, letters)
         dataType(tenant, letters, address + mapOf("properties" to (address["properties"] as Map<*, *>) + mapOf("email" to mapOf("type" to "string", "format" to "email"))))
-        // Draft 7, the version the editor writes, checks formats; an allOf is judged whole in it.
+        // 2020-12, the version the editor writes once a data type is involved, with formats checked there.
         val based = mapOf(
-            "\$schema" to "http://json-schema.org/draft-07/schema#",
+            "\$schema" to "https://json-schema.org/draft/2020-12/schema",
             "allOf" to listOf(mapOf("\$ref" to "epistola:dataType/address")),
             "type" to "object",
             "properties" to mapOf("reference" to mapOf("type" to "string"), "sent" to mapOf("type" to "string", "format" to "date")),
@@ -144,20 +144,22 @@ class DataTypeContractsTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `in draft 7 fields beside a data type reference are not judged, which is why the editor writes an allOf`() {
-        val tenant = tenant("datatype-contract-draft-7")
+    fun `fields beside a root data type reference are judged, since a contract including a data type is 2020-12`() {
+        val tenant = tenant("datatype-contract-siblings")
         val catalog = testCatalog(tenant, letters)
         dataType(tenant, letters)
         val based = mapOf(
-            "\$schema" to "http://json-schema.org/draft-07/schema#",
             "\$ref" to "epistola:dataType/address",
             "properties" to mapOf("reference" to mapOf("type" to "string")),
             "required" to listOf("reference"),
         )
 
-        template(catalog, based, mapOf("city" to "Utrecht"))
-
-        assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).isTrue()
+        // In draft 7 the sibling keywords would be ignored, so that dialect is refused here.
+        assertThrows<DataModelValidationException>("the contract's own required field is judged") {
+            template(catalog, based, mapOf("city" to "Utrecht"))
+        }
+        template(catalog, based, mapOf("city" to "Utrecht", "reference" to "A-1"))
+        assertThat(previewAccepts(catalog, mapOf("city" to "Utrecht"))).isFalse()
     }
 
     @Test

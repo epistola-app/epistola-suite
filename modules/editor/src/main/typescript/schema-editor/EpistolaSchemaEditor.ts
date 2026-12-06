@@ -20,6 +20,7 @@
  */
 
 import { basedOnOf } from './schema/based-on.js';
+import { inWrittenDialect } from './schema/dialect.js';
 import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
@@ -143,6 +144,9 @@ export class EpistolaSchemaEditor extends LitElement {
   @state() private _visualSchema: VisualSchema = { fields: [] };
   /** How the text names what holds the schema, such as "data contract" or "data type". */
   private _subject = 'data contract';
+
+  /** Whether the schema edited is a data type's, which is always 2020-12 (contract ADR 0009 part 2). */
+  private _dataType = false;
   private _commandHistory = new SchemaCommandHistory();
   /**
    * What each schema command did to the examples, in step with [_commandHistory]: a rename moves
@@ -236,6 +240,7 @@ export class EpistolaSchemaEditor extends LitElement {
   ): void {
     this._readOnly = readOnly;
     this._subject = subject;
+    this._dataType = (references.self ?? null) !== null;
     this._normalizationChanges = [];
     const rootTypes = rules.rootTypes ?? OBJECT_ROOT;
     const dataTypes = new DataTypeResolver(references.dataTypes ?? null, references.self ?? null);
@@ -1083,7 +1088,9 @@ export class EpistolaSchemaEditor extends LitElement {
     if (state.schemaEditMode === 'json-only') return;
 
     if (this._visualSchema.fields.length > 0 || this._visualSchema.basedOn !== undefined) {
-      state.setDraftSchema(visualSchemaToJsonSchema(this._visualSchema));
+      state.setDraftSchema(
+        inWrittenDialect(visualSchemaToJsonSchema(this._visualSchema), this._dataType),
+      );
     } else {
       state.setDraftSchema(null);
     }

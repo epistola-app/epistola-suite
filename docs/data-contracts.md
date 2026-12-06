@@ -30,7 +30,7 @@ Property names must be expression-safe identifiers: they start with an ASCII let
 and contain only ASCII letters, digits, and underscores.
 
 Epistola uses the dialect declared by `$schema`. Schemas created by the visual editor declare JSON
-Schema Draft 7. When `$schema` is omitted, the backend uses Draft 2020-12. This distinction matters
+Schema Draft 7, until they include a data type (below). When `$schema` is omitted, the backend uses Draft 2020-12. This distinction matters
 for keywords whose meaning changed between drafts, such as siblings of `$ref` and
 `unevaluatedProperties`.
 
@@ -38,7 +38,8 @@ A data type, and a contract or parameter schema that includes one, is JSON Schem
 ADR 0009 part 2): a `$schema` naming another dialect there is refused
 (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and values are checked against each `format` (`email`,
 `date`, `uuid`, …), which 2020-12 otherwise treats as a note. A contract without data types keeps
-the dialect it declares.
+the dialect it declares. The visual editor writes such a schema in
+2020-12: a contract once it is based on a data type or a field becomes one, and a data type always.
 
 Whether a contract's formats are checked is the template's `checkFormats` (contract ADR 0009 part
 2), stored with the template and carried by its releases: `true` checks them in any dialect,
@@ -235,8 +236,8 @@ other data types and stencil parameter schemas include by reference (contract AD
 - **Based on a data type.** A contract can be based on an object data type: _Based on_ at the top
   of the fields shows the data type's fields read-only, and the contract's own fields go beside
   them. It is stored as `{ "allOf": [{ "$ref": "epistola:dataType/postal-address" }], "type":
-  "object", "properties": { … } }` in Draft 7: Draft 7 judges no keyword beside a `$ref`, and it
-  checks formats, which Draft 2020-12 here does not. Such a contract does not reject fields it does
+  "object", "properties": { … } }` in 2020-12, as every schema including a data type is; the `allOf`
+  is judged whole in any version, and formats are checked on both sides. Such a contract does not reject fields it does
   not name (the data type's would count), and a data type that does leaves no room for fields of
   the contract's own. The example form then offers the data type's examples as whole examples.
 - **Examples.** In an example, `{ "$epistolaExample": "epistola:dataType/postal-address#amsterdam-office" }`

@@ -130,9 +130,10 @@ describe('a root other than an object, where the rules allow one', () => {
 
     await chooseRootType(editor, 'array');
     await editor.contractState!.saveSchema();
+    // A data type is 2020-12 (contract ADR 0009 part 2).
     expect(onSaveSchema).toHaveBeenLastCalledWith(
       {
-        $schema: 'http://json-schema.org/draft-07/schema#',
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
         type: 'array',
         items: { type: 'string' },
       },
@@ -144,7 +145,7 @@ describe('a root other than an object, where the rules allow one', () => {
     await chooseRootType(editor, 'integer');
     await editor.contractState!.saveSchema();
     expect(onSaveSchema).toHaveBeenLastCalledWith(
-      { $schema: 'http://json-schema.org/draft-07/schema#', type: 'integer' },
+      { $schema: 'https://json-schema.org/draft/2020-12/schema', type: 'integer' },
       false,
       undefined,
     );

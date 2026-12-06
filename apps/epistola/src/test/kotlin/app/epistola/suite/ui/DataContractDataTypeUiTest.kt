@@ -145,7 +145,8 @@ class DataContractDataTypeUiTest : BasePlaywrightTest() {
 
         val stored = withMediator { app.epistola.suite.templates.contracts.queries.GetDataContract(TemplateId(template.id, CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query() }!!
         org.assertj.core.api.Assertions.assertThat(stored.dataModel!!.path("allOf").toString()).isEqualTo("""[{"${'$'}ref":"epistola:dataType/address"}]""")
-        org.assertj.core.api.Assertions.assertThat(stored.dataModel!!.path("${'$'}schema").asString()).isEqualTo("http://json-schema.org/draft-07/schema#")
+        // Based on a data type, the contract is written in 2020-12 (contract ADR 0009 part 2).
+        org.assertj.core.api.Assertions.assertThat(stored.dataModel!!.path("${'$'}schema").asString()).isEqualTo("https://json-schema.org/draft/2020-12/schema")
         org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data.toString()).isEqualTo("""{"${'$'}epistolaExample":"epistola:dataType/address#utrecht"}""")
     }
 }

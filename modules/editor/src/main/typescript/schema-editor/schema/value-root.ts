@@ -27,6 +27,7 @@ import {
   visualSchemaToJsonSchema,
 } from './conversion.js';
 import { CONTRACT_FIELD_TYPES } from '../field-types.js';
+import { DRAFT_2020_12 } from './dialect.js';
 
 /** The one field that holds a value root inside the editor. */
 export const VALUE_FIELD = 'value';
@@ -131,8 +132,6 @@ export function valueRootVisualSchema(schema: JsonSchema | JsonObject): VisualSc
   return { ...jsonSchemaToVisualSchema(wrapSchema(schema)), valueRoot: true };
 }
 
-const DRAFT_7 = 'http://json-schema.org/draft-07/schema#';
-
 /**
  * [visual], an object root, made a value root of [type]: its fields go, which an undo brings
  * back. A value root of another type changes its value field's type instead, by command.
@@ -141,7 +140,8 @@ export function toValueRoot(visual: VisualSchema, type: SchemaFieldType): Visual
   const updates: SchemaFieldUpdate = { type, required: true };
   if (type === 'array') updates.arrayItemType = 'string';
   const field = applyFieldUpdate(createEmptyField(VALUE_FIELD), updates);
-  const schema: JsonObject = { $schema: visual.rootKeywords?.$schema ?? DRAFT_7 };
+  // Only a data type has a value root, and a data type is 2020-12.
+  const schema: JsonObject = { $schema: visual.rootKeywords?.$schema ?? DRAFT_2020_12 };
   Object.assign(schema, fieldToJsonSchemaProperty(field));
   return valueRootVisualSchema(schema);
 }
@@ -153,5 +153,5 @@ export function toValueRoot(visual: VisualSchema, type: SchemaFieldType): Visual
 export function toObjectRoot(visual: VisualSchema): VisualSchema {
   const value = unwrapSchema(visualSchemaToJsonSchema(visual));
   if (value && value.type === 'object') return jsonSchemaToVisualSchema(value);
-  return { fields: [], rootKeywords: { $schema: visual.rootKeywords?.$schema ?? DRAFT_7 } };
+  return { fields: [], rootKeywords: { $schema: visual.rootKeywords?.$schema ?? DRAFT_2020_12 } };
 }

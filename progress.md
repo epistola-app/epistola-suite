@@ -3725,10 +3725,15 @@ Noticed, not touched:
   contracts as stored, not resolved (ADR 0061 §7 not built): basing a contract on a data type, or
   making a field one, is reported as an uncertain "constraint narrowed", counted to be safe (probed
   2026-12-06). Errs safe, but says nothing useful.
-- Formats are asserted only in Draft 7: in 2020-12, and with no `$schema` (data types, API-written
-  contracts), `email`/`date`/`uuid` are not checked by the server (probed 2026-12-06; networknt
-  treats format as an annotation there). Issue draft written; long-run idea is one Epistola dialect
-  (2020-12 with format assertion), translating other versions on save, rolled out warn-first.
+- ~~Formats are asserted only in Draft 7~~ resolved 2026-12-06 for data types: contract `e26748f`
+  refuses another dialect where a data type is involved (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`) and
+  asserts formats there; the suite asserts them for a contract including a data type
+  (`BundledSchema.checkFormats`), and the editor writes 2020-12 there (`schema/dialect.ts`).
+  Contracts without data types are unchanged (draft 7 asserts, 2020-12 does not); one Epistola
+  dialect for all, warn-first, stays a long-run idea. Issue draft superseded.
+- Example error paths: the validator writes JSON Pointers (`/lines/0`); example reference errors
+  now do too (`033df1679`, was `$.lines[0]`). Client-side editor errors use `$.x`; they are not
+  compared with the server's, which the handler shows as text.
 - The example form's "Not in the contract" text and the import error still say "data contract" on a
   data type's page; only the schema section takes the editor's subject. The editor checks no
   `pattern` itself (the server does), so a value root's pattern errors show on save only.

@@ -167,8 +167,9 @@ What the contract editor shows:
   type; keywords beside the reference are kept, as other keywords the editor does not edit are.
 - **A contract that is exactly one data type** shows the data type's fields the same way at the
   root, and lets the author add fields of the contract's own beside it. The editor stores it as an
-  `allOf` of the reference beside those fields, in Draft 7, the version it writes: Draft 7 judges no
-  keyword beside a `$ref`, and checks formats where 2020-12 here does not. A reference at the root,
+  `allOf` of the reference beside those fields, in 2020-12 as contract ADR 0009 part 2 requires of
+  a schema including a data type, formats checked there; an `allOf` is judged whole in any version.
+  A reference at the root,
   alone or with keywords beside it, is read the same way. Such a contract cannot reject the fields
   it does not name, which would reject the data type's.
 - **In the example form**, a value taken from a data type's example shows which one ("Utrecht ·

@@ -6,10 +6,9 @@
  * A schema based on a data type (ADR 0061 section 5): the data type's fields, and fields of the
  * schema's own beside them. The editor writes it as
  * `{ "allOf": [{ "$ref": "epistola:dataType/address" }], "type": "object", "properties": {…} }`,
- * which every JSON Schema version judges whole: a `$ref` with keywords beside it is judged without
- * them in draft 7, the version the editor writes, which checks formats where 2020-12 does not. It
- * also reads the reference at the root, alone or with keywords beside it, as an import or the API
- * may store it.
+ * which every JSON Schema version judges whole, though the editor writes it in 2020-12, as a schema
+ * including a data type is (`dialect.ts`). It also reads the reference at the root, alone or with
+ * keywords beside it, as an import or the API may store it.
  */
 
 import { isDataTypeReference } from '../data-types.js';
