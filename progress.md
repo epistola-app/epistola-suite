@@ -3683,6 +3683,15 @@ Noticed, not touched:
   checks at commit and cannot see the other transaction) — for every type, not only data types.
 - MCP shows template contracts as stored (`DataContractInfo`, `TemplateContentInfo`): an AI author
   sees `$ref: epistola:dataType/…`, not the fields. For the API branch.
+- Review of `feat/data-types-contracts` (6 December): the Generate dialog and the load test offered
+  examples as stored (raw `$epistolaExample`) — fixed with `ResolveDataExamples`; MCP
+  `get_template_content` had begun returning the contract resolved, losing references on a save
+  back — returned as stored again; checking an unsaved contract naming a missing data type gave a
+  400 — now an incompatible result; list indices in example reference errors are bracketed. Not
+  touched: the release check resolves a template's field view once per variant, and a release
+  preview resolves its first example uncached (only when it holds a reference; not measured).
+  Saving examples on a contract that already dangles is refused (noted above; no command makes
+  that state).
 - `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
 - Importing a template does not run that check: the catalog validator judges the archive, and an
   archive older than v9 may carry an external `$ref` as a warning. Such a contract still fails
