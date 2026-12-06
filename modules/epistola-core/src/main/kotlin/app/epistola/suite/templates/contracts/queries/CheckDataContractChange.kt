@@ -33,6 +33,8 @@ data class CheckDataContractChange(
     val templateId: TemplateId,
     /** The schema about to be saved; null to save none. */
     val dataModel: ObjectNode?,
+    /** Whether its formats would be checked (contract ADR 0009 part 2); null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
     /** The draft being edited; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef? = null,
 ) : Query<SchemaChangeCheck>,
@@ -55,6 +57,14 @@ class CheckDataContractChangeHandler(
         val released = GetDataContract(query.templateId, CatalogReleaseRef(catalog, DraftRef.Released(base))).query()
             ?: return SchemaChangeCheck.unmeasured(base)
         val stored = GetDataContract(query.templateId, query.catalogVersion).query()
-        return SchemaChangeCheck.measure(base, released.dataModel, stored?.dataModel, query.dataModel)
+        return SchemaChangeCheck.measure(
+            base,
+            released.dataModel,
+            stored?.dataModel,
+            query.dataModel,
+            releasedChecks = released.checkFormats,
+            storedChecks = stored?.checkFormats,
+            nextChecks = query.checkFormats ?: stored?.checkFormats,
+        )
     }
 }

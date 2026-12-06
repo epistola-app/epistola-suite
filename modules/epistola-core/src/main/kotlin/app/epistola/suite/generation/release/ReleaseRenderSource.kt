@@ -165,7 +165,7 @@ class ReleaseRenderSource(
             pdfaEnabled = template.pdfaEnabled,
             resolvedTheme = resolvedTheme(theme, model),
             renderingDefaults = renderingDefaultsVersion?.let(RenderingDefaults::forVersion) ?: RenderingDefaults.CURRENT,
-            dataModel = template.dataModel?.let { resolvedContract(release, templateKey, objectMapper.valueToTree(it)) },
+            dataModel = template.dataModel?.let { resolvedContract(release, templateKey, objectMapper.valueToTree(it), template.checkFormats) },
             firstDataExample = template.dataExamples?.firstOrNull()?.let { firstExample(release, it) },
             assetResolver = assetResolver(scope),
             fontFamilyResolver = fontResolver(scope, owning = themeCatalog ?: release),
@@ -341,9 +341,9 @@ class ReleaseRenderSource(
             ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
     )
 
-    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode): ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
+    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode, checkFormats: Boolean?): ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
         jdbi.withHandle<ResolvedContract, Exception> { handle ->
-            contracts.resolve(handle, releaseVersion(handle, release), stored).orThrow()
+            contracts.resolve(handle, releaseVersion(handle, release), stored, checkFormats).orThrow()
         }
     }
 

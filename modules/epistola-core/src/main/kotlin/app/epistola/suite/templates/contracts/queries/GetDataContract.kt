@@ -59,7 +59,9 @@ internal fun readDataContract(handle: Handle, objectMapper: ObjectMapper, at: Co
     return handle
         .createQuery(
             """
-            SELECT data_model::text AS data_model, data_examples::text AS data_examples, revision FROM version_templates
+            SELECT data_model::text AS data_model, data_examples::text AS data_examples, revision,
+                   CAST(payload -> 'resource' ->> 'checkFormats' AS BOOLEAN) AS check_formats
+            FROM version_templates
             WHERE tenant_key = :t AND version_id = :v AND id = :k
             """,
         )
@@ -71,6 +73,7 @@ internal fun readDataContract(handle: Handle, objectMapper: ObjectMapper, at: Co
                 dataModel = rs.getString("data_model")?.let { objectMapper.readValue(it, ObjectNode::class.java) },
                 dataExamples = assignDataExampleKeys(objectMapper.readValue<List<DataExample>>(rs.getString("data_examples"))),
                 revision = rs.getLong("revision"),
+                checkFormats = rs.getObject("check_formats") as Boolean?,
             )
         }
         .findOne()

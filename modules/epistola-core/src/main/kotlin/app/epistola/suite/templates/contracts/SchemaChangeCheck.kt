@@ -5,6 +5,7 @@
 package app.epistola.suite.templates.contracts
 
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker.BreakingChange
+import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker.BreakingChangeType
 import tools.jackson.databind.node.ObjectNode
 
 /**
@@ -34,13 +35,34 @@ data class SchemaChangeCheck(
 
         /**
          * [next] measured against [released], the schema in release [base] (null for none, which a
-         * release counts as accepting anything); [stored] is the draft's schema as saved now.
+         * release counts as accepting anything); [stored] is the draft's schema as saved now. Each
+         * `…Checks` is that contract's `checkFormats`: formats checked in [next] that [released]
+         * did not check break too ([FormatCheckChange]).
          */
-        fun measure(base: String, released: ObjectNode?, stored: ObjectNode?, next: ObjectNode?): SchemaChangeCheck {
-            val breaking = checker.checkCompatibility(released, next).breakingChanges
+        fun measure(
+            base: String,
+            released: ObjectNode?,
+            stored: ObjectNode?,
+            next: ObjectNode?,
+            releasedChecks: Boolean? = null,
+            storedChecks: Boolean? = null,
+            nextChecks: Boolean? = null,
+        ): SchemaChangeCheck {
+            val breaking = checker.checkCompatibility(released, next).breakingChanges + formatChange(released, releasedChecks, next, nextChecks)
             if (breaking.isEmpty()) return SchemaChangeCheck(base, breaking, emptyList())
-            val saved = checker.checkCompatibility(released, stored).breakingChanges.map { it.type to it.path }.toSet()
+            val saved = (checker.checkCompatibility(released, stored).breakingChanges + formatChange(released, releasedChecks, stored, storedChecks))
+                .map { it.type to it.path }.toSet()
             return SchemaChangeCheck(base, breaking, breaking.filter { (it.type to it.path) !in saved })
         }
+
+        private fun formatChange(old: ObjectNode?, oldChecks: Boolean?, new: ObjectNode?, newChecks: Boolean?): List<BreakingChange> {
+            val change = FormatCheckChange.of(old?.let(::asMap), oldChecks, new?.let(::asMap), newChecks)
+            return if (change == FormatCheckChange.TURNED_ON) listOf(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", change.description)) else emptyList()
+        }
+
+        private val mapper = tools.jackson.databind.json.JsonMapper()
+
+        @Suppress("UNCHECKED_CAST")
+        private fun asMap(node: ObjectNode): Map<String, Any?> = mapper.convertValue(node, Map::class.java) as Map<String, Any?>
     }
 }

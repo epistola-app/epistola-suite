@@ -25,6 +25,7 @@ import app.epistola.suite.templates.commands.ImportTemplateInput
 import app.epistola.suite.templates.commands.ImportTemplates
 import app.epistola.suite.templates.commands.ImportVariantInput
 import app.epistola.suite.templates.commands.MarkTemplateReady
+import app.epistola.suite.templates.contracts.FormatCheckChange
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker
 import app.epistola.suite.templates.model.DataExample
 import org.springframework.stereotype.Component
@@ -66,7 +67,7 @@ class TemplateResourceType(
     /**
      * Its data contract: one that rejects input it accepted before is breaking
      * ([SchemaCompatibilityChecker], which reads no contract the same way), one that accepts more
-     * additive. A change the checker is not certain of says it is counted to be safe. A variant removed, or its
+     * additive; so is checking its formats, or no longer checking them ([FormatCheckChange]). A change the checker is not certain of says it is counted to be safe. A variant removed, or its
      * attributes changed, is breaking (a caller selects by them); a variant added is additive.
      */
     override fun changes(old: TemplateResource, new: TemplateResource): List<ResourceChange> = buildList {
@@ -91,6 +92,9 @@ class TemplateResourceType(
                     }
                 }
             }
+        }
+        FormatCheckChange.of(old.dataModel, old.checkFormats, new.dataModel, new.checkFormats)?.let { change ->
+            reason(if (change == FormatCheckChange.TURNED_ON) ChangeKind.BREAKING else ChangeKind.ADDITIVE, change.description)
         }
         val oldVariants = old.variants.orEmpty().associateBy { it.key }
         val newVariants = new.variants.orEmpty().associateBy { it.key }
@@ -165,6 +169,7 @@ class TemplateResourceType(
         themeId = resource.themeKey,
         themeCatalog = if (resource.themeKey != null) arrival.resolve(resource.themeCatalogKey) else null,
         pdfaEnabled = resource.pdfaEnabled,
+        checkFormats = resource.checkFormats,
         dataModel = protocolMapper.toObjectNode(resource.dataModel),
         dataExamples = resource.dataExamples?.map {
             DataExample(id = java.util.UUID.randomUUID().toString(), name = it.name, data = protocolMapper.toObjectNode(it.data)!!, key = it.key)

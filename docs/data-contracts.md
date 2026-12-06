@@ -38,7 +38,17 @@ A data type, and a contract or parameter schema that includes one, is JSON Schem
 ADR 0009 part 2): a `$schema` naming another dialect there is refused
 (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and values are checked against each `format` (`email`,
 `date`, `uuid`, …), which 2020-12 otherwise treats as a note. A contract without data types keeps
-the dialect it declares and is judged as before.
+the dialect it declares.
+
+Whether a contract's formats are checked is the template's `checkFormats` (contract ADR 0009 part
+2), stored with the template and carried by its releases: `true` checks them in any dialect,
+`false` leaves them notes, draft 7 included. A template without the setting is judged as its
+dialect has it, as before the setting existed: drafts 4, 6 and 7 check formats, 2019-09 and
+2020-12 do not. A contract that includes a data type is checked either way. `UpdateDataContract`,
+`CreateDocumentTemplate` and `ImportTemplates` take it; a release judges data with the setting it
+released. Checking formats that were not checked, in a contract that has one, is a breaking change
+for a release and the contract editor's warning (`FormatCheckChange`); no longer checking them
+accepts more.
 
 The backend performs the authoritative schema and data validation. The browser-side editor
 supports a deliberately smaller projection of JSON Schema so it never silently changes the

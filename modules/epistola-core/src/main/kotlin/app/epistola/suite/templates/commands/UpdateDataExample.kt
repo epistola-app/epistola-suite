@@ -96,7 +96,7 @@ class UpdateDataExampleHandler(
             val schema = draftContract.dataModel
 
             if (schema != null) {
-                val errors = contracts.resolveExamples(handle, at, listOf(updatedExample)).validate(jsonSchemaValidator, contracts.resolve(handle, at, schema).orThrow())
+                val errors = contracts.resolveExamples(handle, at, listOf(updatedExample)).validate(jsonSchemaValidator, contracts.resolve(handle, at, schema, draftContract.checkFormats).orThrow())
                 if (errors.isNotEmpty()) {
                     if (command.forceUpdate) {
                         warnings.putAll(errors)

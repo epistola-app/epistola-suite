@@ -66,6 +66,8 @@ data class CreateDocumentTemplate(
      * one example, each satisfying [dataModel].
      */
     val dataExamples: List<DataExample>? = null,
+    /** Whether [dataModel]'s formats are checked (contract ADR 0009 part 2); null leaves it to its dialect. */
+    val checkFormats: Boolean? = null,
 ) : CatalogReleaseScoped,
     Command<DocumentTemplate>,
     RequiresPermission {
@@ -98,7 +100,7 @@ class CreateDocumentTemplateHandler(
                 jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
                     val at = handle.versionOf(command.id.catalogId, command)
                     contracts.requireValid(handle, at, model)
-                    contracts.resolve(handle, at, model).orThrow()
+                    contracts.resolve(handle, at, model, command.checkFormats).orThrow()
                 }
             }
             resolved?.let { jsonSchemaValidator.requireStorableDataModel(it) }
@@ -130,6 +132,7 @@ class CreateDocumentTemplateHandler(
                     description = command.description?.takeIf { it.isNotBlank() },
                     dataModel = command.dataModel?.let { objectMapper.convertValue(it, object : TypeReference<Map<String, Any?>>() {}) },
                     dataExamples = TemplateStore.entriesOf(examples, objectMapper),
+                    checkFormats = command.checkFormats,
                     variants = listOf(
                         StoredVariant(
                             key = variantId.value,

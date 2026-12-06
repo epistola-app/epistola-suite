@@ -34,8 +34,8 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 
 /**
- * Updates a template's data contract: its schema ([dataModel], or none with [clearDataModel]) and its
- * examples. What is not given is kept. The examples must satisfy the schema; with [forceUpdate] the
+ * Updates a template's data contract: its schema ([dataModel], or none with [clearDataModel]), its
+ * examples and whether its formats are checked ([checkFormats]). What is not given is kept. The examples must satisfy the schema; with [forceUpdate] the
  * update goes through and the failures come back as warnings. An edit makes the variants' ready
  * marks stale, since a variant's readiness covers its contract.
  */
@@ -45,6 +45,8 @@ data class UpdateDataContract(
     val dataExamples: List<DataExample>? = null,
     val clearDataModel: Boolean = false,
     val forceUpdate: Boolean = false,
+    /** Whether the contract's formats are checked (contract ADR 0009 part 2); null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
     /** The template's revision the change was made against; null to write whatever it is at now. */
@@ -86,9 +88,10 @@ class UpdateDataContractHandler(
             // The row is locked now, so its revision holds until this transaction ends.
             Revisions.refuse("Template '${template.key.value}'", command.expectedRevision, templateRevision(handle, at, template))
 
+            val checkFormats = command.checkFormats ?: current.checkFormats
             command.dataModel?.let {
                 contracts.requireValid(handle, at, it)
-                jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it).orThrow())
+                jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it, checkFormats).orThrow())
             }
             val dataModel = if (command.clearDataModel) null else command.dataModel ?: current.dataModel
             val examples = command.dataExamples ?: current.dataExamples
@@ -96,18 +99,18 @@ class UpdateDataContractHandler(
 
             val warnings = mutableMapOf<String, List<String>>()
             if (dataModel != null && examples.isNotEmpty()) {
-                val errors = contracts.resolveExamples(handle, at, examples).validate(jsonSchemaValidator, contracts.resolve(handle, at, dataModel).orThrow())
+                val errors = contracts.resolveExamples(handle, at, examples).validate(jsonSchemaValidator, contracts.resolve(handle, at, dataModel, checkFormats).orThrow())
                 if (errors.isNotEmpty()) {
                     if (!command.forceUpdate) throw DataModelValidationException(errors)
                     warnings.putAll(errors.mapValues { (_, list) -> list.map { it.message } })
                 }
             }
 
-            val revision = writeContract(handle, templates, objectMapper, at, template, dataModel, examples)
+            val revision = writeContract(handle, templates, objectMapper, at, template, dataModel, examples, checkFormats)
 
             // As stored: each example by its key, which is its id from now on.
             val stored = TemplateStore.examplesOf(TemplateStore.entriesOf(examples, objectMapper), objectMapper)
-            UpdateDataContractResult(DataContract(dataModel, stored, revision), warnings, revision)
+            UpdateDataContractResult(DataContract(dataModel, stored, revision, checkFormats), warnings, revision)
         }
     }
 }
@@ -126,7 +129,8 @@ internal fun JsonSchemaValidator.requireStorableDataModel(model: app.epistola.su
 
 /**
  * Saves [template]'s data contract in draft [at]: [dataModel] and [examples], each example by its key (derived
- * when it has none) as the wire form keeps it. The template's revision after the write.
+ * when it has none) as the wire form keeps it, and [checkFormats] unless it is null, which keeps the
+ * template's setting. The template's revision after the write.
  */
 internal fun writeContract(
     handle: org.jdbi.v3.core.Handle,
@@ -136,11 +140,13 @@ internal fun writeContract(
     template: app.epistola.suite.common.ids.TemplateId,
     dataModel: tools.jackson.databind.node.ObjectNode?,
     examples: List<app.epistola.suite.templates.model.DataExample>,
+    checkFormats: Boolean? = null,
 ): Long = checkNotNull(
     templates.modify(handle, at, template, app.epistola.suite.security.currentUserIdOrNull()?.value, null, "Template '${template.key.value}'") { stored ->
         stored.copy(
             dataModel = dataModel?.let { objectMapper.convertValue(it, object : tools.jackson.core.type.TypeReference<Map<String, Any?>>() {}) },
             dataExamples = TemplateStore.entriesOf(examples, objectMapper),
+            checkFormats = checkFormats ?: stored.checkFormats,
         )
     },
 ) { "Template ${template.key.value} was locked" }.second.revision

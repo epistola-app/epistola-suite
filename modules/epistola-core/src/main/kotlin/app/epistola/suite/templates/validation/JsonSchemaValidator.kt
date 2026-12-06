@@ -30,7 +30,8 @@ import java.util.regex.PatternSyntaxException
  * 2020-12 is the *default* dialect — it applies only to a schema that omits `$schema`. Contracts
  * authored in the data-contract editor declare `$schema: draft-07` (see `schemaUtils.ts`) and are
  * therefore evaluated as draft-07, so keyword support differs from 2020-12 for those: notably
- * `unevaluatedProperties` does not exist, and `$ref` siblings are ignored.
+ * `unevaluatedProperties` does not exist, and `$ref` siblings are ignored. Formats are the
+ * exception: whether they are checked is [BundledSchema.checkFormats], never the dialect.
  */
 @Component
 class JsonSchemaValidator(
@@ -38,8 +39,11 @@ class JsonSchemaValidator(
 ) {
     private val schemaRegistry = registry(formatAssertions = null)
 
-    /** The same, asserting formats: for a contract that includes a data type (contract ADR 0009 part 2). */
+    /** The same, asserting formats: where a contract's formats are checked (contract ADR 0009 part 2). */
     private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** The same, formats as notes in every dialect, draft 7 included: where they are not. */
+    private val formatIgnoringRegistry = registry(formatAssertions = false)
 
     /** [formatAssertions] null leaves formats as each dialect has them: a note in 2020-12. */
     private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
@@ -49,7 +53,7 @@ class JsonSchemaValidator(
         builder.schemas(loadPreloadedSchemas()).schemaRegistryConfig(config.build())
     }
 
-    private fun registryFor(schema: BundledSchema) = if (schema.checkFormats) formatCheckingRegistry else schemaRegistry
+    private fun registryFor(schema: BundledSchema) = if (schema.checkFormats) formatCheckingRegistry else formatIgnoringRegistry
 
     private fun loadPreloadedSchemas(): Map<String, String> = RefTypeRegistry.preloadedSchemaResources()
         .associate { (iri, resourcePath) ->

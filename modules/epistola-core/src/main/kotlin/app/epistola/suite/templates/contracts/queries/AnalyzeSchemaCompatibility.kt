@@ -39,6 +39,8 @@ data class AnalyzeSchemaCompatibility(
     val schema: ObjectNode,
     val examples: List<DataExample>,
     override val catalogVersion: CatalogReleaseRef?,
+    /** Whether [schema]'s formats are checked, as it would be saved (contract ADR 0009 part 2); null leaves it to its dialect. */
+    val checkFormats: Boolean? = null,
 ) : ReleaseReadable,
     Query<SchemaCompatibilityResult>,
     RequiresPermission {
@@ -55,7 +57,7 @@ class AnalyzeSchemaCompatibilityHandler(
     override fun handle(query: AnalyzeSchemaCompatibility): SchemaCompatibilityResult {
         val (resolution, examples) = jdbi.withHandle<Pair<ContractResolution, ResolvedExamples>, Exception> { handle ->
             val at = handle.versionOf(query.templateId.catalogId, query)
-            resolver.resolve(handle, at, query.schema) to resolver.resolveExamples(handle, at, query.examples)
+            resolver.resolve(handle, at, query.schema, query.checkFormats) to resolver.resolveExamples(handle, at, query.examples)
         }
         // A schema naming what cannot be resolved is reported, not thrown: the editor shows why.
         val contract = try {

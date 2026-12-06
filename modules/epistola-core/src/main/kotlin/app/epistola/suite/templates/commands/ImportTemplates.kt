@@ -90,6 +90,8 @@ data class ImportTemplateInput(
     val themeCatalog: app.epistola.suite.common.ids.CatalogId? = null,
     val pdfaEnabled: Boolean = true,
     val dataModel: ObjectNode?,
+    /** Whether [dataModel]'s formats are checked (contract ADR 0009 part 2); null leaves it to its dialect. */
+    val checkFormats: Boolean? = null,
     val dataExamples: List<DataExample>,
     val templateModel: TemplateDocument,
     val variants: List<ImportVariantInput>,
@@ -179,7 +181,7 @@ class ImportTemplatesHandler(
         // Judged as the contract resolves, its data types installed before it (ResourceTypes.installOrder).
         // One that does not resolve is left to the catalog validator and DraftReferenceGuard, which
         // name the reference.
-        val resolved = input.dataModel?.let { contracts.resolve(handle, at, it) as? app.epistola.suite.datatypes.ContractResolution.Resolved }?.contract
+        val resolved = input.dataModel?.let { contracts.resolve(handle, at, it, input.checkFormats) as? app.epistola.suite.datatypes.ContractResolution.Resolved }?.contract
         if (resolved != null) {
             jsonSchemaValidator.requireValidDataContractSchema(resolved.schema.node)
             val invalidNames = jsonSchemaValidator.validatePropertyNames(resolved.fields.node)
@@ -205,6 +207,7 @@ class ImportTemplatesHandler(
             // By alias (ADR 0034): a theme of the template's own catalog is named without one.
             themeCatalogKey = input.themeCatalog?.takeUnless { it == catalog }?.key?.value.takeIf { input.themeId != null },
             pdfaEnabled = input.pdfaEnabled,
+            checkFormats = input.checkFormats,
             dataModel = input.dataModel?.let { objectMapper.convertValue(it, MAP) },
             dataExamples = TemplateStore.entriesOf(input.dataExamples, objectMapper),
             // Empty metadata is no metadata: the wire forbids `{}`.

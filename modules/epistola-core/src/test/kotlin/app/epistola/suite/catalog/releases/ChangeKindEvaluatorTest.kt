@@ -59,10 +59,11 @@ class ChangeKindEvaluatorTest {
         assetContents = emptyMap(),
     )
 
-    private fun template(dataModel: Map<String, Any?>? = null, vararg variants: Pair<String, Map<String, String>>) = TemplateResource(
+    private fun template(dataModel: Map<String, Any?>? = null, vararg variants: Pair<String, Map<String, String>>, checkFormats: Boolean? = null) = TemplateResource(
         key = "invoice",
         name = "Invoice",
         dataModel = dataModel,
+        checkFormats = checkFormats,
         templateModel = document,
         variants = variants.map { (key, attributes) -> VariantEntry(key = key, name = key, attributes = attributes, templateModel = document) },
     )
@@ -88,6 +89,21 @@ class ChangeKindEvaluatorTest {
             .containsExactly(ChangeKind.BREAKING to "template 'invoice': a data contract was added, which rejects input accepted before")
         assertThat(evaluate(content(template(nameSchema)), content(template())))
             .containsExactly(ChangeKind.ADDITIVE to "template 'invoice': its data contract was removed, so any input is accepted")
+    }
+
+    @Test
+    fun `checking a contract's formats narrows it and no longer checking them widens it, where it has a format`() {
+        val email = mapOf("\$schema" to "https://json-schema.org/draft/2020-12/schema", "type" to "object", "properties" to mapOf("email" to mapOf("type" to "string", "format" to "email")))
+        assertThat(evaluate(content(template(email)), content(template(email, checkFormats = true))))
+            .containsExactly(ChangeKind.BREAKING to "template 'invoice': its data contract's formats are checked now, which rejects values that do not match them")
+        assertThat(evaluate(content(template(email, checkFormats = true)), content(template(email, checkFormats = false))))
+            .containsExactly(ChangeKind.ADDITIVE to "template 'invoice': its data contract's formats are no longer checked, so values need not match them")
+        // Draft 7 checks formats without the setting, so setting it on changes nothing.
+        val draft7 = email + ("\$schema" to "http://json-schema.org/draft-07/schema#")
+        assertThat(evaluate(content(template(draft7)), content(template(draft7, checkFormats = true)))).isEmpty()
+        // A property called format is a name, not a format.
+        val named = mapOf("type" to "object", "properties" to mapOf("format" to mapOf("type" to "string")))
+        assertThat(evaluate(content(template(named)), content(template(named, checkFormats = true)))).isEmpty()
     }
 
     @Test

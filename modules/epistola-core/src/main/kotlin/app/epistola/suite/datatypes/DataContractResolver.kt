@@ -39,19 +39,20 @@ class DataContractResolver(
     private val scopes: DataTypeScopes,
     private val objectMapper: ObjectMapper,
 ) {
-    /** [stored] resolved in version [at]. */
-    fun resolve(at: ContentVersion, stored: ObjectNode): ContractResolution = if (includesDataType(stored)) {
-        jdbi.withHandle<ContractResolution, Exception> { handle -> bundle(handle, at, stored) }
-    } else {
-        ContractResolution.Resolved(ResolvedContract(BundledSchema(stored), FieldView(stored)))
-    }
-
-    /** [stored] resolved in version [at], reading on [handle]. */
-    fun resolve(handle: Handle, at: ContentVersion, stored: ObjectNode): ContractResolution = if (includesDataType(stored)) {
+    /**
+     * [stored] resolved in version [at], reading on [handle]. [checkFormats] is its template's setting
+     * (null when it has none): whether values must match each `format` follows from it, from the
+     * contract's dialect when it is null, and always holds where a data type is involved
+     * (contract ADR 0009 part 2, `DataContracts.checksFormats`).
+     */
+    fun resolve(handle: Handle, at: ContentVersion, stored: ObjectNode, checkFormats: Boolean?): ContractResolution = if (includesDataType(stored)) {
         bundle(handle, at, stored)
     } else {
-        ContractResolution.Resolved(ResolvedContract(BundledSchema(stored), FieldView(stored)))
+        ContractResolution.Resolved(ResolvedContract(BundledSchema(stored, checkFormats = DataContracts.checksFormats(checkFormats, asMap(stored))), FieldView(stored)))
     }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun asMap(stored: ObjectNode) = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
 
     /**
      * [stored]'s fields in version [at] (contract ADR 0009 part 3b): what lists or types its fields.

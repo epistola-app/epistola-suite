@@ -59,7 +59,7 @@ class ResolveDataContractHandler(
         val at = handle.versionOf(query.templateId.catalogId, query)
         val stored = readDataContract(handle, objectMapper, at, query.templateId) ?: return@withHandle null
         ResolvedDataContract(
-            contract = stored.dataModel?.let { resolver.resolve(handle, at, it).orThrow() },
+            contract = stored.dataModel?.let { resolver.resolve(handle, at, it, stored.checkFormats).orThrow() },
             dataExamples = resolver.resolveExamples(handle, at, stored.dataExamples).examples,
         )
     }
