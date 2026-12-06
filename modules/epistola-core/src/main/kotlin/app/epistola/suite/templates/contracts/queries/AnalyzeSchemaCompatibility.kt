@@ -9,7 +9,9 @@ import app.epistola.suite.catalog.releases.ReleaseReadable
 import app.epistola.suite.catalog.releases.versionOf
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.ContractResolution
 import app.epistola.suite.datatypes.DataContractResolver
+import app.epistola.suite.datatypes.ResolvedExamples
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.Permission
@@ -17,6 +19,8 @@ import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.SchemaCompatibilityResult
+import app.epistola.suite.templates.validation.ValidationError
+import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import tools.jackson.databind.node.ObjectNode
@@ -28,9 +32,7 @@ import tools.jackson.databind.node.ObjectNode
  *
  * TEMPLATE_EDIT, not view: it is part of editing a contract, and it evaluates author-supplied regular
  * expressions.
- *
- * @throws app.epistola.suite.validation.ValidationException when the schema names a data type that
- *   cannot be resolved
+ * A schema naming a data type that cannot be resolved is not compatible, the reason its error.
  */
 data class AnalyzeSchemaCompatibility(
     val templateId: TemplateId,
@@ -51,9 +53,15 @@ class AnalyzeSchemaCompatibilityHandler(
     private val validator: JsonSchemaValidator,
 ) : QueryHandler<AnalyzeSchemaCompatibility, SchemaCompatibilityResult> {
     override fun handle(query: AnalyzeSchemaCompatibility): SchemaCompatibilityResult {
-        val (contract, examples) = jdbi.withHandle<Pair<app.epistola.suite.templates.validation.ResolvedContract, app.epistola.suite.datatypes.ResolvedExamples>, Exception> { handle ->
+        val (resolution, examples) = jdbi.withHandle<Pair<ContractResolution, ResolvedExamples>, Exception> { handle ->
             val at = handle.versionOf(query.templateId.catalogId, query)
-            resolver.resolve(handle, at, query.schema).orThrow() to resolver.resolveExamples(handle, at, query.examples)
+            resolver.resolve(handle, at, query.schema) to resolver.resolveExamples(handle, at, query.examples)
+        }
+        // A schema naming what cannot be resolved is reported, not thrown: the editor shows why.
+        val contract = try {
+            resolution.orThrow()
+        } catch (e: ValidationException) {
+            return SchemaCompatibilityResult(compatible = false, errors = listOf(ValidationError(e.message, e.field)), migrations = emptyList())
         }
         val result = validator.analyzeCompatibility(contract, examples.examples.filter { it.key !in examples.errors })
         if (examples.errors.isEmpty()) return result

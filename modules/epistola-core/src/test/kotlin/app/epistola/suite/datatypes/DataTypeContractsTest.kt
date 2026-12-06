@@ -30,11 +30,15 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.stencils.stencilDocument
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.ImportTemplateInput
+import app.epistola.suite.templates.commands.ImportTemplates
+import app.epistola.suite.templates.commands.ImportVariantInput
 import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.contracts.queries.AnalyzeSchemaCompatibility
 import app.epistola.suite.templates.contracts.queries.GetDataContractFields
 import app.epistola.suite.templates.contracts.queries.ResolveDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataExamples
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.Node
 import app.epistola.suite.templates.model.Slot
@@ -45,6 +49,7 @@ import app.epistola.suite.templates.validation.DataModelValidationException
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.TestTemplateBuilder
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -220,6 +225,15 @@ class DataTypeContractsTest : IntegrationTestBase() {
             template(testCatalog(tenant, letters), mapOf("\$ref" to "epistola:dataType/nothing"), mapOf("city" to "Utrecht"))
         }
         assertThat(refused.code).isEqualTo(ValidationCode.DATA_TYPE_MISSING)
+
+        // While the author edits it, the check reports it rather than failing: the editor shows why.
+        val catalog = testCatalog(tenant, letters)
+        template(catalog, mapOf("type" to "object"), emptyMap())
+        val checked = withMediator {
+            AnalyzeSchemaCompatibility(TemplateId(TemplateKey.of("letter"), catalog), json(mapOf("\$ref" to "epistola:dataType/nothing")), emptyList(), catalogVersion = null).query()
+        }
+        assertThat(checked.compatible).isFalse()
+        assertThat(checked.errors.single().message).startsWith("The data contract cannot be resolved")
     }
 
     @Test
@@ -269,4 +283,58 @@ class DataTypeContractsTest : IntegrationTestBase() {
         slots = mapOf("children" to Slot(id = "children", nodeId = "root", name = "children", children = listOf("text"))),
         themeRef = ThemeRef.Inherit,
     )
+
+    @Test
+    fun `an imported contract naming a data type that is not there is refused`() {
+        val tenant = tenant("datatype-import-unresolved")
+        val contract = json(mapOf("type" to "object", "properties" to mapOf("bad name" to mapOf("\$ref" to "epistola:dataType/missing"))))
+        val refusal = assertThrows<ValidationException> {
+            withMediator {
+                ImportTemplates(
+                    catalog = testCatalog(tenant, letters),
+                    templates = listOf(
+                        ImportTemplateInput(
+                            slug = "letter",
+                            name = "Letter",
+                            version = "1.0.0",
+                            dataModel = contract,
+                            dataExamples = emptyList(),
+                            templateModel = TestTemplateBuilder.buildMinimal(),
+                            variants = listOf(ImportVariantInput(id = "letter-default", title = "Default", attributes = emptyMap(), templateModel = null, isDefault = true)),
+                        ),
+                    ),
+                    catalogVersion = null,
+                ).execute()
+            }
+        }
+        assertThat(refusal.code).isEqualTo(ValidationCode.CATALOG_REFERENCE_UNRESOLVED)
+    }
+
+    @Test
+    fun `an example reference that does not resolve inside a list is located as the validator locates it`() {
+        val tenant = tenant("datatype-example-path")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+        template(catalog, mapOf("type" to "object"), emptyMap())
+        val contract = json(mapOf("type" to "object", "properties" to mapOf("lines" to mapOf("type" to "array", "items" to mapOf("\$ref" to "epistola:dataType/address")))))
+        val example = json(mapOf("lines" to listOf(mapOf("\$epistolaExample" to "epistola:dataType/address#missing"))))
+
+        val checked = withMediator {
+            AnalyzeSchemaCompatibility(TemplateId(TemplateKey.of("letter"), catalog), contract, listOf(DataExample(id = "x", name = "X", data = example)), catalogVersion = null).query()
+        }
+        assertThat(checked.errors.map { it.path }).contains("\$.lines[0]")
+    }
+
+    @Test
+    fun `a template's examples are read as they are sent, a data type's example taken in`() {
+        val tenant = tenant("datatype-examples-resolved")
+        val catalog = testCatalog(tenant, letters)
+        dataType(tenant, letters)
+        template(catalog, mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address"))), mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))
+
+        val examples = withMediator { ResolveDataExamples(TemplateId(TemplateKey.of("letter"), catalog), catalogVersion = null).query()!!.examples }
+
+        assertThat(examples.single().data).isEqualTo(json(mapOf("to" to utrecht.data)))
+        assertThat(withMediator { ResolveDataExamples(TemplateId(TemplateKey.of("none"), catalog), catalogVersion = null).query() }).isNull()
+    }
 }

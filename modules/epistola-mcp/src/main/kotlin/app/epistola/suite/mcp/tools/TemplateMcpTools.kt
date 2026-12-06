@@ -36,6 +36,7 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.UpdateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.CreateVariant
 import app.epistola.suite.templates.commands.variants.UpdateVariant
+import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.GetEditorContext
 import app.epistola.suite.templates.queries.ListTemplateSummaries
@@ -167,9 +168,13 @@ class TemplateMcpTools(
         @McpToolParam(description = CATALOG_VERSION_DESCRIPTION, required = false)
         catalogVersion: String? = null,
     ): TemplateContentInfo? = mcpOperation(this::getTemplateContent) {
-        mediator
-            .query(GetEditorContext(variantId(catalogId, templateId, variantId), catalogVersion = catalogVersionRef(catalogId, catalogVersion)))
-            ?.let { TemplateContentInfo.from(it) }
+        val variant = variantId(catalogId, templateId, variantId)
+        val version = catalogVersionRef(catalogId, catalogVersion)
+        GetEditorContext(variant, catalogVersion = version).query()?.let { context ->
+            // The contract and examples as stored, data type references kept: what `update_data_contract`
+            // takes back. The editor context holds them resolved, for previewing and completing expressions.
+            TemplateContentInfo.from(context, GetDataContract(variant.templateId, catalogVersion = version).query())
+        }
     }
 
     @McpTool(

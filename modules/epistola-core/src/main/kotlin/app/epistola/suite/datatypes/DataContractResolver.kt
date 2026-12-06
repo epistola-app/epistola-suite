@@ -100,7 +100,7 @@ class DataContractResolver(
             if (!includesExampleReference(example.data)) return@map example
             val key = checkNotNull(example.key)
             val resolution = DataContracts.resolveExample(objectMapper.convertValue(example.data, Any::class.java), scope)
-            val reasons = resolution.findings.map { ValidationError(it.message, path(it.pointer)) } +
+            val reasons = resolution.findings.map { ValidationError(it.message, path(it.pointer, example.data)) } +
                 resolution.unavailable.map { ValidationError("the content of $it is not at hand", "$") }
             val data = objectMapper.valueToTree<JsonNode>(resolution.data) as? ObjectNode
             when {
@@ -118,8 +118,19 @@ class DataContractResolver(
         return ResolvedExamples(resolved, errors)
     }
 
-    /** A JSON Pointer as the validator writes an instance location (`/to/city` is `$.to.city`). */
-    private fun path(pointer: String): String = "$" + pointer.split('/').drop(1).joinToString("") { ".${it.replace("~1", "/").replace("~0", "~")}" }
+    /**
+     * A JSON Pointer into [data] as the validator writes an instance location: `/to/city` is
+     * `$.to.city`, and an index into a list is bracketed, `/lines/0` is `$.lines[0]`.
+     */
+    private fun path(pointer: String, data: JsonNode): String {
+        var node: JsonNode? = data
+        return "$" + pointer.split('/').drop(1).joinToString("") { raw ->
+            val segment = raw.replace("~1", "/").replace("~0", "~")
+            val inList = node?.isArray == true
+            node = if (inList) node?.get(segment.toIntOrNull() ?: -1) else node?.get(segment)
+            if (inList) "[$segment]" else ".$segment"
+        }
+    }
 
     /** Whether [node], a data example's data, takes a value from a data type's example anywhere. */
     fun includesExampleReference(node: JsonNode): Boolean = when {

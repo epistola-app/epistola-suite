@@ -31,8 +31,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.requirePermission
-import app.epistola.suite.templates.contracts.queries.GetDataContract
-import app.epistola.suite.templates.model.DataExamples
+import app.epistola.suite.templates.contracts.queries.ResolveDataExamples
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.ListDocumentTemplates
 import app.epistola.suite.templates.queries.variants.ListVariants
@@ -103,8 +102,8 @@ class LoadTestHandler(
 
         // Template selected - prepare cascade data
         val variants = ListVariants(templateId = templateId, catalogVersion = null).query()
-        val dataContract = GetDataContract(templateId = templateId, catalogVersion = null).query()
-        val dataExamples = dataContract?.dataExamples ?: DataExamples.EMPTY
+        // As an application sends them: references to a data type's examples taken in.
+        val dataExamples = ResolveDataExamples(templateId, catalogVersion = null).query()?.examples.orEmpty()
         val environments = ListEnvironments(tenantId = tenantId).query()
 
         val triggerName = request.htmxTriggerName

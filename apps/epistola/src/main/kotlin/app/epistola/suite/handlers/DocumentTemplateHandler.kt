@@ -860,13 +860,8 @@ class DocumentTemplateHandler(
         val ctx = detailHelper.loadContext(request) ?: return ServerResponse.notFound().build()
         val catalogId = request.catalog(request.tenantId())
         val catalog = GetCatalog(catalogId).query() ?: return ServerResponse.notFound().build()
-        // The example as an application sends it, references to a data type's examples resolved; as
-        // stored when the contract does not resolve, which this page only shows.
-        val example = try {
-            app.epistola.suite.templates.contracts.queries.ResolveDataContract(ctx.templateId, ctx.catalogVersion).query()?.dataExamples?.firstOrNull()
-        } catch (_: app.epistola.suite.validation.ValidationException) {
-            GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()?.dataExamples?.firstOrNull()
-        }
+        // The example as an application sends it, references to a data type's examples resolved.
+        val example = app.epistola.suite.templates.contracts.queries.ResolveDataExamples(ctx.templateId, ctx.catalogVersion).query()?.examples?.firstOrNull()
         val view = ApplicationRequestView.of(
             tenantKey = ctx.tenantId,
             registry = catalog.registry,
