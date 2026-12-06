@@ -19,6 +19,8 @@ import app.epistola.suite.common.ids.AttributeKey
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.EnvironmentId
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.StencilId
@@ -29,6 +31,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.security.Permission
@@ -181,6 +184,14 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "updateStencilContent" to put({ "${it.draft}/stencils/header/content" }, { """{"content": $stencilContent}""" }),
         "markStencilReady" to post({ "${it.draft}/stencils/header/mark-ready" }),
         "listStencilUsage" to get({ "${it.draft}/stencils/header/usage" }),
+        "listDataTypes" to get({ "${it.draft}/data-types" }),
+        "createDataType" to post({ "${it.draft}/data-types" }, { """{"key": "fresh", "name": "Fresh", "schema": {"type": "string"}}""" }),
+        "getDataType" to get({ "${it.draft}/data-types/address" }),
+        "updateDataType" to patch({ "${it.draft}/data-types/address" }),
+        "deleteDataType" to delete({ "${it.draft}/data-types/address" }),
+        "markDataTypeReady" to post({ "${it.draft}/data-types/address/mark-ready" }),
+        "listDataTypeUsage" to get({ "${it.draft}/data-types/address/usage" }),
+        "getTemplateDataContract" to get({ "${it.draft}/templates/letter/data-contract" }),
         "listCatalogs" to get({ "${it.api}/catalogs" }),
         "listCatalogReleases" to get({ "${it.catalog}/releases" }),
         "createCatalogRelease" to post({ "${it.catalog}/releases" }, { """{"name": "Parallel work"}""" }),
@@ -239,14 +250,6 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "updateQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "deleteQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "searchTenant" to "answers 501 (NotImplementedOperationsApiIT)",
-        "listDataTypes" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "createDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "getDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "updateDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "deleteDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "markDataTypeReady" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "listDataTypeUsage" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
-        "getTemplateDataContract" to "answers 501 (NotImplementedOperationsApiIT)",
     )
 
     @Test
@@ -322,6 +325,7 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         val catalog = CatalogId.default(TenantId(tenantKey))
         CreateTheme(id = ThemeId(ThemeKey.of("brand"), catalog), name = "Brand", catalogVersion = null).execute()
         CreateStencil(StencilId(StencilKey.of("header"), catalog), "Header", catalogVersion = null).execute()
+        CreateDataType(DataTypeId(DataTypeKey.of("address"), catalog), "Address", schema = mapOf("type" to "object"), catalogVersion = null).execute()
         CreateCodeList(CodeListId(CodeListKey.of("languages"), catalog), "Languages", sourceType = CodeListSource.INLINE, entries = listOf(CodeListEntry("nl", "Nederlands")), catalogVersion = null).execute()
         CreateAttributeDefinition(AttributeId(AttributeKey.of("tone"), catalog), "Tone", allowedValues = listOf("formal", "plain"), catalogVersion = null).execute()
         CreateDocumentTemplate(id = TemplateId(TemplateKey.of("letter"), catalog), name = "Letter", catalogVersion = null).execute()

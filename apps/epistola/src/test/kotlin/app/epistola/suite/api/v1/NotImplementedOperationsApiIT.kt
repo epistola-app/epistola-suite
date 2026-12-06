@@ -34,9 +34,7 @@ import java.util.UUID
  * Operations contract 2.0.0-alpha.6 added that the suite does not support yet answer
  * `501 operation-not-implemented`, as the contract asks, rather than 404 (an unmapped route) or a
  * request accepted with part of it dropped: tenant search (ADR 0043), quality profiles (ADR 0046),
- * a `quality` binding in a template request, and the consumers API; and from contract 2.2 the data
- * types API, a template's bundled contract and `checkFormats` in a template request (contract ADR
- * 0009), until the suite serves them.
+ * a `quality` binding in a template request, and the consumers API.
  */
 @Import(
     TestcontainersConfiguration::class,
@@ -88,54 +86,6 @@ class NotImplementedOperationsApiIT : IntegrationTestBase() {
         assertNotImplemented(response, "createTemplate with a quality binding")
         val get = restTemplate.exchange("$draft/templates/bound", HttpMethod.GET, HttpEntity<Void>(headers(key)), String::class.java)
         assertThat(get.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-    }
-
-    @Test
-    fun `the data types API and a template's bundled contract answer 501 until the suite serves them`() {
-        val (tenantKey, key) = seedTenantAndKey()
-        val draft = withMediator { CatalogApiPaths.version(tenantKey) }
-        val body = """{"key": "fresh", "name": "Fresh", "schema": {"type": "string"}}"""
-
-        for ((method, path, operation) in listOf(
-            Triple(HttpMethod.GET, "$draft/data-types", "listDataTypes"),
-            Triple(HttpMethod.POST, "$draft/data-types", "createDataType"),
-            Triple(HttpMethod.GET, "$draft/data-types/address", "getDataType"),
-            Triple(HttpMethod.PATCH, "$draft/data-types/address", "updateDataType"),
-            Triple(HttpMethod.DELETE, "$draft/data-types/address", "deleteDataType"),
-            Triple(HttpMethod.POST, "$draft/data-types/address/mark-ready", "markDataTypeReady"),
-            Triple(HttpMethod.GET, "$draft/data-types/address/usage", "listDataTypeUsage"),
-            Triple(HttpMethod.GET, "$draft/templates/letter/data-contract", "getTemplateDataContract"),
-        )) {
-            // The bundled contract is answered only as application/schema+json.
-            val headers = headers(key).apply { if (operation == "getTemplateDataContract") accept = listOf(MediaType.parseMediaType("application/schema+json")) }
-            val entity = if (method == HttpMethod.POST || method == HttpMethod.PATCH) HttpEntity(body, headers) else HttpEntity<Void>(headers)
-            val response = restTemplate.exchange(path, method, entity, String::class.java)
-            assertNotImplemented(response, operation)
-        }
-    }
-
-    @Test
-    fun `a template created or updated with checkFormats is refused with 501, and not created`() {
-        val (tenantKey, key) = seedTenantAndKey()
-        val draft = withMediator { CatalogApiPaths.version(tenantKey) }
-
-        val created = restTemplate.exchange(
-            "$draft/templates",
-            HttpMethod.POST,
-            HttpEntity("""{"key": "checked", "name": "Checked", "checkFormats": true}""", headers(key)),
-            String::class.java,
-        )
-        assertNotImplemented(created, "createTemplate with checkFormats")
-        val get = restTemplate.exchange("$draft/templates/checked", HttpMethod.GET, HttpEntity<Void>(headers(key)), String::class.java)
-        assertThat(get.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-
-        val updated = restTemplate.exchange(
-            "$draft/templates/checked",
-            HttpMethod.PATCH,
-            HttpEntity("""{"checkFormats": false}""", headers(key)),
-            String::class.java,
-        )
-        assertNotImplemented(updated, "updateTemplate with checkFormats")
     }
 
     @Test

@@ -57,6 +57,8 @@ import app.epistola.suite.catalog.releases.CatalogReleaseNotFoundException
 import app.epistola.suite.catalog.revisions.ReleaseInUseException
 import app.epistola.suite.catalog.sources.CatalogHasNoSourceException
 import app.epistola.suite.common.ResourceModifiedException
+import app.epistola.suite.datatypes.DataTypeInUseException
+import app.epistola.suite.datatypes.DataTypeNotFoundException
 import app.epistola.suite.documents.CatalogNotReleasedException
 import app.epistola.suite.documents.DefaultVariantNotFoundException
 import app.epistola.suite.documents.DocumentNotFoundException
@@ -79,6 +81,7 @@ import app.epistola.suite.stencils.StencilNotFoundException
 import app.epistola.suite.stencils.StencilVersionNotFoundException
 import app.epistola.suite.templates.TemplateNotFoundException
 import app.epistola.suite.templates.commands.variants.DefaultVariantDeletionException
+import app.epistola.suite.templates.contracts.DataContractUnresolvedException
 import app.epistola.suite.templates.services.AmbiguousVariantResolutionException
 import app.epistola.suite.templates.services.NoMatchingVariantException
 import app.epistola.suite.tenants.TenantNotFoundException
@@ -191,6 +194,13 @@ object ApiExceptionMappings {
                 )
             },
             logMessage = { "Stencil not found: tenant=${it.tenantId} stencil=${it.stencilId}" },
+        )
+
+        builder.register<DataTypeNotFoundException>(
+            problemType = ApiProblemTypes.NOT_FOUND,
+            defaultDetail = "Data type not found",
+            extensions = { mapOf("dataTypeKey" to it.dataTypeId.value) },
+            logMessage = { "Data type not found: ${it.dataTypeId}" },
         )
 
         builder.register<StencilVersionNotFoundException>(
@@ -573,6 +583,22 @@ object ApiExceptionMappings {
             problemType = ApiProblemTypes.CONFLICT,
             defaultDetail = "The stencil is in use and cannot be deleted",
             logMessage = { "Deleting a stencil refused: ${it.message}" },
+        )
+
+        // The contract's generic type, as for a stencil in use; the detail names what uses it.
+        builder.register<DataTypeInUseException>(
+            problemType = ApiProblemTypes.CONFLICT,
+            defaultDetail = "The data type is in use and cannot be deleted",
+            extensions = { mapOf("dataTypeKey" to it.dataTypeId.value) },
+            logMessage = { "Deleting a data type refused: ${it.message}" },
+        )
+
+        // Only a draft can name a data type it cannot resolve: releasing refuses it.
+        builder.register<DataContractUnresolvedException>(
+            problemType = ApiProblemTypes.CONFLICT,
+            defaultDetail = "The data contract names a data type this release cannot resolve",
+            extensions = { mapOf("templateKey" to it.templateKey) },
+            logMessage = { "Bundling a data contract refused: ${it.message}" },
         )
 
         // Both discard refusals are `catalog-draft-in-use`, each naming everything that relies on the draft.

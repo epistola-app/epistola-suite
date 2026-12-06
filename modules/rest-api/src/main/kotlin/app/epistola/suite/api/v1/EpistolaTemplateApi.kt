@@ -70,7 +70,10 @@ import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.commands.variants.SetDefaultVariant
 import app.epistola.suite.templates.commands.variants.UpdateVariant
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
+import app.epistola.suite.templates.contracts.DataContractUnresolvedException
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.BundleDataContract
+import app.epistola.suite.templates.contracts.queries.BundledDataContract
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.TemplateVariant
@@ -211,7 +214,6 @@ class EpistolaTemplateApi(
     ): ResponseEntity<TemplateDto> {
         authorizedOperation(TenantKey.of(tenantKey), Permission.TEMPLATE_EDIT) {
             refuseQualityBinding("createTemplate", createTemplateRequest.quality)
-            refuseCheckFormats("createTemplate", createTemplateRequest.checkFormats)
             val draft = draftAt(tenantKey, registry, namespace, catalogKey, release)
             val template = CreateDocumentTemplate(
                 id = TemplateId(TemplateKey.of(createTemplateRequest.key), draft.catalogId),
@@ -222,6 +224,7 @@ class EpistolaTemplateApi(
                 dataExamples = createTemplateRequest.dataExamples?.map { dto ->
                     DataExample(id = UUIDv7.generate().toString(), name = dto.name, data = dto.data, key = dto.key)
                 },
+                checkFormats = createTemplateRequest.checkFormats,
             ).execute()
             return workingCopyDto(draft, template).let { created(it.key, it) }
         }
@@ -257,7 +260,6 @@ class EpistolaTemplateApi(
     ): ResponseEntity<TemplateDto> {
         authorizedOperation(TenantKey.of(tenantKey), Permission.TEMPLATE_EDIT) {
             refuseQualityBinding("updateTemplate", updateTemplateRequest.quality)
-            refuseCheckFormats("updateTemplate", updateTemplateRequest.checkFormats)
             val draft = draftAt(tenantKey, registry, namespace, catalogKey, release)
             val id = draft.templateId(templateKey)
             val template = UpdateDocumentTemplate(
@@ -275,19 +277,32 @@ class EpistolaTemplateApi(
 
             val dataModel = updateTemplateRequest.dataModel
             val requestedExamples = updateTemplateRequest.dataExamples
-            if (dataModel != null || requestedExamples != null) {
+            // Omitted or null keeps whether formats are checked, as the contract says.
+            val checkFormats = updateTemplateRequest.checkFormats
+            if (dataModel != null || requestedExamples != null || checkFormats != null) {
                 // An example keeps its identity across updates by its key.
                 val current = GetDataContract(templateId = id, catalogVersion = draft.ref).query()?.dataExamples.orEmpty().associateBy { it.key }
                 val dataExamples = requestedExamples?.map { dto ->
                     DataExample(id = current[dto.key]?.id ?: UUIDv7.generate().toString(), name = dto.name, data = dto.data, key = dto.key)
                 }
-                revision = UpdateDataContract(templateId = id, dataModel = dataModel, dataExamples = dataExamples, catalogVersion = draft.ref, expectedRevision = revision).execute().revision
+                revision = UpdateDataContract(
+                    templateId = id,
+                    dataModel = dataModel,
+                    dataExamples = dataExamples,
+                    checkFormats = checkFormats,
+                    catalogVersion = draft.ref,
+                    expectedRevision = revision,
+                ).execute().revision
             }
             return okWithETag(revision, workingCopyDto(draft, workingCopy(draft, templateKey)))
         }
     }
 
-    /** Not answered until the suite bundles a contract's data types (contract ADR 0009): `501 operation-not-implemented`. */
+    /**
+     * The template's data contract as one self-contained JSON Schema, every data type it reaches in
+     * `$defs`, answered as `application/schema+json`. A contract naming a data type the version
+     * cannot resolve, which only a draft can hold, is refused with 409.
+     */
     override fun getTemplateDataContract(
         tenantKey: String,
         registry: String,
@@ -295,7 +310,15 @@ class EpistolaTemplateApi(
         catalogKey: String,
         release: String,
         templateKey: String,
-    ): ResponseEntity<ObjectNode> = throw ApiOperationNotImplementedException("getTemplateDataContract")
+    ): ResponseEntity<ObjectNode> {
+        val at = catalogVersionAt(tenantKey, registry, namespace, catalogKey, release)
+        val id = at.templateId(templateKey)
+        return when (val bundled = BundleDataContract(templateId = id, catalogVersion = at.readRef).query()) {
+            null -> throw TemplateNotFoundException(id.tenantKey, id.key)
+            is BundledDataContract.Unresolved -> throw DataContractUnresolvedException(id.key.value, bundled.reason)
+            is BundledDataContract.Bundled -> ResponseEntity.ok(bundled.schema)
+        }
+    }
 
     /** Checked against the release preview and generation would render for the same selection. */
     override fun validateTemplateData(
@@ -629,12 +652,4 @@ class EpistolaTemplateApi(
         const val TEMPLATE = "template"
         val SCHEMA_MAP = object : TypeReference<Map<String, Any>>() {}
     }
-}
-
-/**
- * Whether a template's contract formats are checked is not set over REST yet: a request that says so
- * is refused with `501 operation-not-implemented` rather than accepted with the setting dropped.
- */
-private fun refuseCheckFormats(operation: String, checkFormats: Boolean?) {
-    if (checkFormats != null) throw ApiOperationNotImplementedException("$operation with checkFormats")
 }
