@@ -11,11 +11,15 @@ import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.catalog.revisions.ResourceContentStore
 import app.epistola.suite.catalog.revisions.ResourceMetadata
 import app.epistola.suite.catalog.revisions.StoredContent
+import app.epistola.suite.common.PageRequest
+import app.epistola.suite.common.Paging
+import app.epistola.suite.common.ResultPage
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TenantKey
 import org.jdbi.v3.core.Handle
+import org.jdbi.v3.core.mapper.RowMapper
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -84,6 +88,25 @@ class DataTypeStore(
         .bindVersion("v", at.versionId)
         .map { rs, _ -> row(rs, at.catalog) }
         .list()
+
+    /**
+     * One [page] of the data types version [at] holds, by name, paged in SQL: those whose name or
+     * description contains [searchTerm] and that carry [tag], each when given.
+     */
+    fun page(handle: Handle, at: ContentVersion, searchTerm: String?, tag: String?, page: PageRequest): ResultPage<DataType> = Paging.read(page, RowMapper { rs, _ -> row(rs, at.catalog) }) {
+        val sql = buildString {
+            append("SELECT $COLUMNS, ${Paging.TOTAL} FROM version_data_types t WHERE t.tenant_key = :t AND t.version_id = :v")
+            if (!searchTerm.isNullOrBlank()) append(" AND (t.display_name ILIKE :search OR t.description ILIKE :search)")
+            // Bound as a value, so a tag with a quote is a tag, not broken JSON.
+            if (!tag.isNullOrBlank()) append(" AND COALESCE(t.resource -> 'tags', '[]'::jsonb) @> jsonb_build_array(CAST(:tag AS TEXT))")
+            append(" ORDER BY t.display_name, t.id ${Paging.LIMIT_OFFSET}")
+        }
+        handle.createQuery(sql)
+            .bind("t", at.tenantKey)
+            .bindVersion("v", at.versionId)
+            .also { q -> if (!searchTerm.isNullOrBlank()) q.bind("search", "%$searchTerm%") }
+            .also { q -> if (!tag.isNullOrBlank()) q.bind("tag", tag) }
+    }
 
     /** Every data type version [versionId] of a catalog holds, in their released form, by key. */
     fun resources(handle: Handle, tenantKey: TenantKey, versionId: UUID): Map<String, DataTypeResource> = handle
