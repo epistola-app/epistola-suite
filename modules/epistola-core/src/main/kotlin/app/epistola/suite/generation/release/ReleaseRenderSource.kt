@@ -21,15 +21,20 @@ import app.epistola.suite.catalog.bindCatalog
 import app.epistola.suite.catalog.catalogAt
 import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
 import app.epistola.suite.catalog.queries.LATEST_RELEASE_ORDER
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.catalog.revisions.ReleaseContentAssembler
 import app.epistola.suite.catalog.revisions.ReleaseResourceStore
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.DataContractResolver
 import app.epistola.suite.fonts.queries.pickNearestFace
 import app.epistola.suite.stencils.model.StencilInstances
 import app.epistola.suite.stencils.qualifiedIn
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.Tenant
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRefOverride
@@ -69,7 +74,7 @@ data class ReleaseRenderInputs(
     val resolvedTheme: ResolvedTheme,
     val renderingDefaults: RenderingDefaults,
     /** The template's data contract as the release holds it, resolved in it, or null when it has none. */
-    val dataModel: app.epistola.suite.templates.validation.ResolvedContract?,
+    val dataModel: ResolvedContract?,
     /** The template's first data example as the release holds it: what a preview without data renders. */
     val firstDataExample: ObjectNode?,
     val assetResolver: AssetResolver,
@@ -100,7 +105,7 @@ class ReleaseRenderSource(
     private val objectMapper: ObjectMapper,
     private val dependencyStore: CatalogDependencyStore,
     private val identity: app.epistola.suite.catalog.revisions.ReleaseIdentity,
-    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
+    private val contracts: DataContractResolver,
 ) {
     /**
      * Each template's contract as a release resolves it, by release and template. A release never
@@ -109,7 +114,7 @@ class ReleaseRenderSource(
     private val resolvedContracts = Caffeine.newBuilder()
         .maximumSize(MAX_RESOLVED_CONTRACTS)
         .expireAfterAccess(Duration.ofMinutes(10))
-        .build<String, app.epistola.suite.templates.validation.ResolvedContract>()
+        .build<String, ResolvedContract>()
 
     private val resources = Caffeine.newBuilder()
         .maximumSize(MAX_RESOURCES)
@@ -317,6 +322,31 @@ class ReleaseRenderSource(
         row.single()
     }
 
+    /** [example]'s data, its references resolved in [release] (contract ADR 0009 part 1a), as far as they resolve. */
+    private fun firstExample(release: ReleaseRef, example: app.epistola.catalog.protocol.DataExampleEntry): ObjectNode {
+        val data = objectMapper.valueToTree<ObjectNode>(example.data)
+        if (!contracts.includesExampleReference(data)) return data
+        val key = example.key ?: "first"
+        val stored = DataExample(id = key, name = example.name, data = data, key = key)
+        return jdbi.withHandle<ObjectNode, Exception> { handle ->
+            val at = releaseVersion(handle, release)
+            contracts.resolveExamples(handle, at, listOf(stored)).examples.single().data
+        }
+    }
+
+    /** [release] as a content version: never the draft, which a release that is not there would otherwise read. */
+    private fun releaseVersion(handle: Handle, release: ReleaseRef) = ContentVersion(
+        release.catalog,
+        ContentVersions.release(handle, release.catalog, release.version)
+            ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
+    )
+
+    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode): ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
+        jdbi.withHandle<ResolvedContract, Exception> { handle ->
+            contracts.resolve(handle, releaseVersion(handle, release), stored).orThrow()
+        }
+    }
+
     /**
      * Where a reference's resources come from while rendering one release (ADR 0034, section 9): a
      * reference resolves from the release of the content it is written in. Without an alias, or with
@@ -325,32 +355,6 @@ class ReleaseRenderSource(
      * its alias names the tenant's catalog with that key, whose release [environment] serves, else its
      * latest that kept its content. Each is looked up once per render.
      */
-
-    /** [example]'s data, its references resolved in [release] (contract ADR 0009 part 1a), as far as they resolve. */
-    private fun firstExample(release: ReleaseRef, example: app.epistola.catalog.protocol.DataExampleEntry): ObjectNode {
-        val data = objectMapper.valueToTree<ObjectNode>(example.data)
-        if (!contracts.includesExampleReference(data)) return data
-        val key = example.key ?: "first"
-        val stored = app.epistola.suite.templates.model.DataExample(id = key, name = example.name, data = data, key = key)
-        return jdbi.withHandle<ObjectNode, Exception> { handle ->
-            val at = releaseVersion(handle, release)
-            contracts.resolveExamples(handle, at, listOf(stored)).examples.single().data
-        }
-    }
-
-    /** [release] as a content version: never the draft, which a release that is not there would otherwise read. */
-    private fun releaseVersion(handle: Handle, release: ReleaseRef) = app.epistola.suite.catalog.releases.ContentVersion(
-        release.catalog,
-        app.epistola.suite.catalog.releases.ContentVersions.release(handle, release.catalog, release.version)
-            ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
-    )
-
-    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode): app.epistola.suite.templates.validation.ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
-        jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
-            contracts.resolve(handle, releaseVersion(handle, release), stored).orThrow()
-        }
-    }
-
     private inner class Scope(val tenantKey: TenantKey, val release: ReleaseRef, val environment: EnvironmentKey?) {
         private val resolved = mutableMapOf<Pair<ReleaseRef, String>, ReleaseRef>()
 
