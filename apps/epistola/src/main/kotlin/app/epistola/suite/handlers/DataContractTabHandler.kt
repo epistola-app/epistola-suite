@@ -71,6 +71,8 @@ class DataContractTabHandler(
                 "contractDataModel" to contract?.dataModel,
                 "contractDataExamples" to contract?.dataExamples,
                 "contractRevision" to contract?.revision,
+                // Whether its formats are checked; null when the template has no setting, which leaves it to the dialect.
+                "contractCheckFormats" to contract?.checkFormats,
                 // The data types the contract's references resolve in, for the editor (ADR 0061 section 5).
                 "contractDataTypes" to if (editMode) EditorDataTypes.of(TenantKey.of(ctx.tenantId), ctx.templateId.catalogId, ctx.catalogVersion, ctx.catalogSegment) else null,
                 "schemaFields" to schemaFields,
@@ -82,8 +84,9 @@ class DataContractTabHandler(
 
     /**
      * `PATCH /{catalogId}/{id}/contract` — updates the schema and/or examples (JSON, from the data
-     * contract editor). Examples that do not satisfy the schema refuse the save, unless
-     * `forceUpdate` is set: then it goes through and the failures come back as `warnings`.
+     * contract editor), and whether its formats are checked (`checkFormats`). Examples that do not
+     * satisfy the schema refuse the save, unless `forceUpdate` is set: then it goes through and the
+     * failures come back as `warnings`.
      */
     fun update(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -99,6 +102,7 @@ class DataContractTabHandler(
                 dataExamples = update.dataExamples,
                 clearDataModel = update.clearDataModel ?: false,
                 forceUpdate = update.forceUpdate ?: false,
+                checkFormats = update.checkFormats,
                 catalogVersion = request.catalogVersion(),
                 expectedRevision = update.expectedRevision,
             ).execute()
@@ -149,7 +153,7 @@ class DataContractTabHandler(
             ?: return ServerResponse.badRequest().build()
         val check = objectMapper.readValue(request.body(String::class.java), CompatibilityRequest::class.java)
 
-        val result = CheckDataContractChange(templateId, check.next, catalogVersion = request.catalogVersion()).query()
+        val result = CheckDataContractChange(templateId, check.next, check.checkFormats, request.catalogVersion()).query()
         val changes = result.breakingChanges.map { change ->
             mapOf(
                 "type" to change.type,
@@ -167,6 +171,8 @@ class DataContractTabHandler(
 
 private data class CompatibilityRequest(
     val next: ObjectNode? = null,
+    /** Whether the next contract's formats would be checked; null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
 )
 
 private data class ContractUpdateRequest(
@@ -174,6 +180,8 @@ private data class ContractUpdateRequest(
     val dataExamples: List<DataExample>? = null,
     val clearDataModel: Boolean? = null,
     val forceUpdate: Boolean? = null,
+    /** Whether the contract's formats are checked (contract ADR 0009 part 2); null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
     /** The template's revision as the editor last read or saved it; a save over someone else's is refused (412). */
     val expectedRevision: Long? = null,
 )

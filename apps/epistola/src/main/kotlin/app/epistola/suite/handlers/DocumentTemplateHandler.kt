@@ -93,6 +93,8 @@ import tools.jackson.databind.node.ObjectNode
 data class ValidateSchemaRequest(
     val schema: ObjectNode,
     val examples: List<DataExample>? = null,
+    /** Whether the schema's formats would be checked; null judges with the template's setting. */
+    val checkFormats: Boolean? = null,
 )
 
 /**
@@ -757,6 +759,7 @@ class DocumentTemplateHandler(
             templateId = templateId,
             schema = validateRequest.schema,
             examples = examplesToValidate,
+            checkFormats = validateRequest.checkFormats ?: dataContract?.checkFormats,
             catalogVersion = version,
         ).query()
 
