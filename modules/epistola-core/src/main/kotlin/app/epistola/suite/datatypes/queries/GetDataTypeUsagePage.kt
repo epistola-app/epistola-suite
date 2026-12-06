@@ -53,7 +53,7 @@ data class GetDataTypeUsagePage(
 data class DataTypeUsage(
     val resourceType: String,
     val resourceKey: String,
-    val name: String,
+    val resourceName: String,
     val narrowed: Boolean,
 )
 
@@ -69,7 +69,7 @@ class GetDataTypeUsagePageHandler(
             DataTypeUsage(
                 resourceType = rs.getString("resource_type"),
                 resourceKey = rs.getString("resource_key"),
-                name = rs.getString("name"),
+                resourceName = rs.getString("name"),
                 narrowed = narrowed(rs.getString("schema"), key, catalogKey),
             )
         }

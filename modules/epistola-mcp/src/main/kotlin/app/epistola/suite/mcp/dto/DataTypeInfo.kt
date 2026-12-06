@@ -55,10 +55,10 @@ data class DataTypeExampleInfo(
 data class DataTypeUsageInfo(
     val resourceType: String,
     val resourceId: String,
-    val name: String,
+    val resourceName: String,
     val narrowed: Boolean,
 ) {
     companion object {
-        fun from(usage: DataTypeUsage): DataTypeUsageInfo = DataTypeUsageInfo(usage.resourceType, usage.resourceKey, usage.name, usage.narrowed)
+        fun from(usage: DataTypeUsage): DataTypeUsageInfo = DataTypeUsageInfo(usage.resourceType, usage.resourceKey, usage.resourceName, usage.narrowed)
     }
 }

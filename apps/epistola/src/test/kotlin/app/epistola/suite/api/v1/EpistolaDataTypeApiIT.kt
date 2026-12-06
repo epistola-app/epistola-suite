@@ -145,6 +145,28 @@ class EpistolaDataTypeApiIT : IntegrationTestBase() {
         assertThat(send(HttpMethod.GET, "$version/templates/missing/data-contract", apiKey, accept = "application/schema+json").statusCode).isEqualTo(HttpStatus.NOT_FOUND)
     }
 
+    @Test
+    fun `a refused data type says why in a registered validation code`() {
+        val (tenantKey, apiKey) = seedTenantAndKey()
+        val types = "${draft(tenantKey)}/data-types"
+
+        val external = send(HttpMethod.POST, types, apiKey, """{"key":"party","name":"Party","schema":{"${'$'}ref":"https://example.com/party.json"}}""")
+        assertThat(external.statusCode).describedAs(external.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(JsonPath.read<List<String>>(external.body!!, "$.errors[*].code")).containsExactly("catalog-schema-reference-external")
+
+        // A data type that would include itself through another.
+        assertThat(send(HttpMethod.POST, types, apiKey, """{"key":"address","name":"Address","schema":{"type":"object"}}""").statusCode).isEqualTo(HttpStatus.CREATED)
+        assertThat(send(HttpMethod.POST, types, apiKey, """{"key":"party","name":"Party","schema":{"type":"object","properties":{"home":{"${'$'}ref":"epistola:dataType/address"}}}}""").statusCode).isEqualTo(HttpStatus.CREATED)
+        val cycle = send(HttpMethod.PATCH, "$types/address", apiKey, """{"schema":{"type":"object","properties":{"owner":{"${'$'}ref":"epistola:dataType/party"}}}}""")
+        assertThat(cycle.statusCode).describedAs(cycle.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(JsonPath.read<List<String>>(cycle.body!!, "$.errors[*].code")).containsExactly("catalog-data-type-cycle")
+
+        // A missing data type is the draft's reference guard's to report, as for every reference.
+        val dangling = send(HttpMethod.POST, types, apiKey, """{"key":"letter-to","name":"Letter to","schema":{"${'$'}ref":"epistola:dataType/missing"}}""")
+        assertThat(dangling.statusCode).describedAs(dangling.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(JsonPath.read<List<String>>(dangling.body!!, "$.errors[*].code")).containsExactly("catalog-reference-unresolved")
+    }
+
     private fun send(method: HttpMethod, path: String, apiKey: String, body: String? = null, ifMatch: String? = null, accept: String? = null) = restTemplate.exchange(
         path,
         method,

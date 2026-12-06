@@ -252,7 +252,7 @@ class EpistolaDataTypeApi(
         tags = resource.tags.orEmpty(),
     )
 
-    private fun DataTypeUsage.toDto() = DataTypeUsageDto(resourceType = resourceType, resourceKey = resourceKey, name = name, narrowed = narrowed)
+    private fun DataTypeUsage.toDto() = DataTypeUsageDto(resourceType = resourceType, resourceKey = resourceKey, resourceName = resourceName, narrowed = narrowed)
 
     private companion object {
         const val DATA_TYPE = DataTypeStore.DATA_TYPE
