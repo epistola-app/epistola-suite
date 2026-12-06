@@ -32,6 +32,7 @@ import app.epistola.suite.stencils.commands.CreateStencil
 import app.epistola.suite.stencils.commands.MarkStencilReady
 import app.epistola.suite.stencils.commands.UpdateStencil
 import app.epistola.suite.stencils.queries.GetStencil
+import app.epistola.suite.stencils.queries.GetStencilParameters
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
@@ -408,5 +409,20 @@ class StencilParametersFromDataTypeTest : IntegrationTestBase() {
         assertThat(assessment.needs).isEqualTo(app.epistola.suite.catalog.releases.ChangeKind.ADDITIVE)
         assertThat(assessment.reasons).anySatisfy { assertThat(it).isEqualTo("template 'letter': its data contract accepts more input (through data type 'address')") }
         assertThat(assessment.reasons).anySatisfy { assertThat(it).isEqualTo("stencil 'address-block': parameter 'postcode' added (through data type 'address')") }
+    }
+
+    @Test
+    fun `a stencil's parameters are read as its data type resolves them, beside the schema as stored`() {
+        val catalog = catalog("stencil-params-read")
+        dataType(catalog, "address", address)
+        val schema = mapOf("\$ref" to "epistola:dataType/address", "properties" to mapOf("attention" to mapOf("type" to "string")))
+        stencil(catalog, schema)
+
+        val read = withMediator { GetStencilParameters(StencilId(StencilKey.of("address-block"), catalog), catalogVersion = null).query() }!!
+
+        assertThat(read.stored).isEqualTo(json(schema))
+        assertThat(read.parameters!!.get("properties").propertyNames()).containsExactlyInAnyOrder("street", "city", "email", "attention")
+        assertThat(read.parameters.has("\$ref")).isFalse()
+        assertThat(withMediator { GetStencilParameters(StencilId(StencilKey.of("nothing"), catalog), catalogVersion = null).query() }).isNull()
     }
 }

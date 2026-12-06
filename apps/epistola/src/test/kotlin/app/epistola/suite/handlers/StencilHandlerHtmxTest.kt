@@ -8,12 +8,15 @@ import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.StencilId
 import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.commands.CreateStencil
@@ -52,6 +55,9 @@ class StencilHandlerHtmxTest : BaseIntegrationTest() {
     @Autowired
     private lateinit var restTemplate: TestHttpClient
 
+    @Autowired
+    private lateinit var objectMapper: tools.jackson.databind.ObjectMapper
+
     @Test
     fun `JSON GET content returns the working copy`() = fixture {
         lateinit var seeded: Seeded
@@ -74,6 +80,43 @@ class StencilHandlerHtmxTest : BaseIntegrationTest() {
             assertThat(response.body).contains("\"stencilId\":\"${seeded.stencilKey}\"")
             assertThat(response.body).contains("\"editable\":true")
             assertThat(response.body).contains("ph-body")
+        }
+    }
+
+    @Test
+    fun `JSON GET content carries a data type's parameters resolved, and the data types the stencil reaches`() = fixture {
+        lateinit var seeded: Seeded
+
+        given {
+            seeded = seedStencil("Content Data Type", content = stencilV1())
+            withMediator {
+                CreateDataType(
+                    DataTypeId(DataTypeKey.of("address"), seeded.stencilId.catalogId),
+                    "Address",
+                    schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string")), "required" to listOf("city")),
+                    catalogVersion = null,
+                ).execute()
+                UpdateStencil(seeded.stencilId, parameterSchema = objectMapper.valueToTree(mapOf("\$ref" to "epistola:dataType/address")), catalogVersion = null).execute()
+            }
+        }
+
+        whenever {
+            val headers = HttpHeaders().apply { accept = listOf(MediaType.APPLICATION_JSON) }
+            restTemplate.exchange(
+                "/tenants/${seeded.tenantId.key}/catalogs/${seeded.catalogKey}/stencils/${seeded.stencilKey}/content",
+                HttpMethod.GET,
+                HttpEntity<Void>(headers),
+                String::class.java,
+            )
+        }
+
+        then {
+            val body = objectMapper.readTree(result<org.springframework.http.ResponseEntity<String>>().body)
+            // The schema as stored, which the editor edits and saves, and what an instance binds.
+            assertThat(body.get("parameterSchema").get("\$ref").asString()).isEqualTo("epistola:dataType/address")
+            assertThat(body.get("parameters").get("properties").has("city")).isTrue()
+            val reach = body.get("dataTypes")
+            assertThat(reach.get("catalogs").get(reach.get("root").asString()).get("dataTypes").toList().map { it.get("key").asString() }).containsExactly("address")
         }
     }
 

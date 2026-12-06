@@ -3924,3 +3924,10 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   Core ITs for catalog, stencils, templates, data types and generation: 933 green; guards 84
   green; core unit (catalog, stencils, templates, data types) 627 green (the full core unitTest
   hits the known local OOM, line 3743).
+- Slice 4a, the stencil route ✅: `GetStencilParameters` (core query, `STENCIL_VIEW`) returns a
+  stencil's stored parameter schema and its resolved parameters in the version asked for; the
+  editor's `GET …/stencils/{key}/content` adds `parameters` (resolved) and `dataTypes`
+  (`EditorDataTypes` of the stencil's own catalog version, null without `REFERENCE_VIEW`) beside
+  `parameterSchema` (stored). `StencilParametersFromDataTypeTest` +1, `StencilHandlerHtmxTest` +1;
+  returning the stored schema as the parameters, leaving out the data types, or the query not
+  resolving each fail their test. `StencilHandlerHtmxTest` 16 green.
