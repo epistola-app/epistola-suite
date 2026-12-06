@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.13.0",
+    "version": "6.14.0",
     "releasedAt": "2026-12-06T00:00:00Z",
-    "fingerprint": "v6:e944624800c706b063647610291af6ea0eb63eaf06e34d15bd5c8168297d1411"
+    "fingerprint": "v6:81bede9cd0f09dff5fe4a786b440389d5c348ec5a9c76715dc0efe52153614d8"
   },
   "catalogDependencies": [
     {
@@ -171,7 +171,7 @@
       "type": "template",
       "key": "demo-invoice",
       "name": "Invoice Template",
-      "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern.",
+      "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern. Its data contract checks formats: dates, email addresses and the payment link must be real ones.",
       "updatedAt": "2026-05-17T00:00:00Z",
       "detailUrl": "./resources/templates/demo-invoice.json"
     },

@@ -29,7 +29,8 @@ import tools.jackson.databind.node.ObjectNode
  * template's 1.x columns exactly as the suite now stores it (ADR 0033, ADR 0035): each variant, its
  * model given as 1.x kept it (references into its own catalog named with it), converts to the content
  * its part names, with the references the suite indexed, and the template's content converts to its
- * row's content hash.
+ * row's content hash. A setting no 1.x template could hold (`checkFormats`) is added as the template
+ * has it.
  */
 object TemplateStorageConversion {
 
@@ -72,6 +73,8 @@ object TemplateStorageConversion {
                     dataExamples = DataExampleKeys.wireForm(examples),
                     variants = variants,
                 )
+                // What 2.0 added that no 1.x template held: whether its formats are checked (contract wire v9).
+                template.checkFormats?.let { (converted["resource"] as ObjectNode).put("checkFormats", it) }
                 softly.assertThat(CanonicalJson.contentHash(CanonicalJson.canonical(converted))).`as`("content of template $key").isEqualTo(loaded.contentHash)
             }
         }

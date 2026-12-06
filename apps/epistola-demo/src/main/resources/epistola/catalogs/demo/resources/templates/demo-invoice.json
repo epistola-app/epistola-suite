@@ -4,7 +4,7 @@
     "type": "template",
     "key": "demo-invoice",
     "name": "Invoice Template",
-    "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern.",
+    "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern. Its data contract checks formats: dates, email addresses and the payment link must be real ones.",
     "themeKey": "corporate",
     "dataModel": {
       "type": "object",
@@ -371,6 +371,7 @@
         }
       }
     ],
+    "checkFormats": true,
     "templateModel": {
       "modelVersion": 1,
       "root": "n-root",
