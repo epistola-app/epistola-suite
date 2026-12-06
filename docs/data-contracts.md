@@ -54,7 +54,11 @@ dialect has it, as before the setting existed: drafts 4, 6 and 7 check formats, 
 `CreateDocumentTemplate` and `ImportTemplates` take it; a release judges data with the setting it
 released. Checking formats that were not checked, in a contract that has one, is a breaking change
 for a release and the contract editor's warning (`FormatCheckChange`); no longer checking them
-accepts more.
+accepts more. The contract editor shows the setting as a "Check formats" switch: the stored value,
+or what the dialect does when there is none (sent only once changed), on for a contract started in
+the editor, and locked on, saying why, where the contract includes a data type. It checks the
+examples in the browser by the same setting. A data type's page offers no switch: data types are
+always checked.
 
 The backend performs the authoritative schema and data validation. The browser-side editor
 supports a deliberately smaller projection of JSON Schema so it never silently changes the

@@ -357,7 +357,11 @@ export interface CompatibilityResult {
  * The editor keeps no rules and no baseline of its own, so the host decides both: a server that
  * compares with the last release, or a check in the page. Null stands for no schema.
  */
-export type CompatibilityCheck = (next: JsonSchema | null) => Promise<CompatibilityResult>;
+export type CompatibilityCheck = (
+  next: JsonSchema | null,
+  /** Whether the next schema's formats would be checked; left out, the stored setting is kept. */
+  options?: { checkFormats?: boolean },
+) => Promise<CompatibilityResult>;
 
 export interface SaveCallbacks {
   /**
@@ -369,6 +373,8 @@ export interface SaveCallbacks {
     schema: JsonSchema | null,
     forceUpdate?: boolean,
     dataExamples?: DataExample[],
+    /** Whether the schema's formats are checked (contract ADR 0009 part 2); left out, kept. */
+    checkFormats?: boolean,
   ) => Promise<{
     success: boolean;
     warnings?: Record<string, ValidationError[]>;

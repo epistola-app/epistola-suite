@@ -41,6 +41,15 @@ export interface SchemaValidationResult {
   errors: ValidationError[];
 }
 
+/** How data is checked. */
+export interface ValidationOptions {
+  /**
+   * Whether values must match their `format` (contract ADR 0009 part 2): the contract's setting,
+   * as the server judges it. Default true.
+   */
+  checkFormats?: boolean;
+}
+
 /**
  * Validate data against a JSON Schema.
  * This is a simplified validator that handles the subset of JSON Schema
@@ -49,6 +58,7 @@ export interface SchemaValidationResult {
 export function validateDataAgainstSchema(
   data: JsonObject,
   schema: JsonSchema | JsonObject | null,
+  options: ValidationOptions = {},
 ): SchemaValidationResult {
   const errors: ValidationError[] = [];
 
@@ -65,7 +75,7 @@ export function validateDataAgainstSchema(
     return { valid: true, errors: [] };
   }
 
-  errors.push(...validateObjectMembers(data, jsonSchema, '$', jsonSchema));
+  errors.push(...validateObjectMembers(data, jsonSchema, '$', jsonSchema, options));
 
   return {
     valid: errors.length === 0,
@@ -83,6 +93,7 @@ function validateObjectMembers(
   schema: JsonSchemaProperty | JsonSchema,
   path: string,
   rootSchema: JsonSchema,
+  options: ValidationOptions,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
   const required = new Set(schema.required ?? []);
@@ -100,6 +111,7 @@ function validateObjectMembers(
     if (required.has(name) && isEmptyValue(value[name])) continue;
     errors.push(
       ...validateProperty(value[name], propSchema, `${path}.${name}`, rootSchema, {
+        ...options,
         objectMember: true,
       }),
     );
@@ -113,6 +125,7 @@ function validateObjectMembers(
     } else if (isSchemaObject(additional)) {
       errors.push(
         ...validateProperty(member, additional, `${path}.${name}`, rootSchema, {
+          ...options,
           objectMember: true,
         }),
       );
@@ -148,7 +161,7 @@ export function validateProperty(
   originalSchema: JsonSchemaProperty,
   path: string,
   rootSchema: JsonSchema,
-  options: { objectMember?: boolean } = {},
+  options: ValidationOptions & { objectMember?: boolean } = {},
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -206,7 +219,12 @@ export function validateProperty(
   const expectedType = expectedTypes.find((t) => typeMatches(actualType, t)) || expectedTypes[0];
 
   // Validate string formats
-  if (expectedType === 'string' && typeof value === 'string' && schema.format) {
+  if (
+    expectedType === 'string' &&
+    typeof value === 'string' &&
+    schema.format &&
+    options.checkFormats !== false
+  ) {
     if (schema.format === 'date' && !ISO_DATE_RE.test(value)) {
       errors.push({ path, message: 'must be a valid date (YYYY-MM-DD)' });
     }
@@ -271,7 +289,9 @@ export function validateProperty(
     }
     if (schema.items) {
       for (let i = 0; i < value.length; i++) {
-        const itemErrors = validateProperty(value[i], schema.items, `${path}[${i}]`, rootSchema);
+        const itemErrors = validateProperty(value[i], schema.items, `${path}[${i}]`, rootSchema, {
+          checkFormats: options.checkFormats,
+        });
         errors.push(...itemErrors);
       }
     }
@@ -279,7 +299,11 @@ export function validateProperty(
 
   // Validate object properties
   if (expectedType === 'object' && isSchemaObject(value)) {
-    errors.push(...validateObjectMembers(value, schema, path, rootSchema));
+    errors.push(
+      ...validateObjectMembers(value, schema, path, rootSchema, {
+        checkFormats: options.checkFormats,
+      }),
+    );
   }
 
   return errors;

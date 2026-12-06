@@ -22,6 +22,7 @@ import type {
   SchemaEditMode,
   UpdateDataExampleResult,
 } from './types.js';
+import { checksFormats, includesDataType, type SchemaObject } from '@epistola.app/epistola-catalog';
 import { OBJECT_ROOT, type RootTypes } from './schema/value-root.js';
 import { DataTypeResolver } from './data-types.js';
 
@@ -37,6 +38,12 @@ export interface SchemaRules {
    * a data contract needs; or other field types too, which a data type allows.
    */
   rootTypes?: RootTypes;
+  /**
+   * Whether the schema's formats are checked, as stored (contract ADR 0009 part 2): a template's
+   * `checkFormats`, null when it has none and its dialect decides. Left out, the editor offers no
+   * setting and checks formats, as it does for a data type.
+   */
+  checkFormats?: boolean | null;
 }
 
 export class SchemaEditorState extends EventTarget {
@@ -53,6 +60,11 @@ export class SchemaEditorState extends EventTarget {
   private _callbacks: SaveCallbacks;
   private readonly _examplesRequired: boolean;
   private readonly _rootTypes: RootTypes;
+  private readonly _offersFormatChecks: boolean;
+  /** A schema that did not exist yet when the editor opened checks formats from its first save. */
+  private readonly _newSchema: boolean;
+  private _committedCheckFormats: boolean | null;
+  private _draftCheckFormats: boolean | null;
 
   constructor(
     initialSchema: JsonSchema | null,
@@ -63,6 +75,10 @@ export class SchemaEditorState extends EventTarget {
     super();
     this._examplesRequired = rules.examplesRequired ?? true;
     this._rootTypes = rules.rootTypes ?? OBJECT_ROOT;
+    this._offersFormatChecks = rules.checkFormats !== undefined;
+    this._newSchema = initialSchema === null;
+    this._committedCheckFormats = rules.checkFormats ?? null;
+    this._draftCheckFormats = this._committedCheckFormats;
     this._committedSchema = structuredClone(initialSchema);
     this._draftSchema = structuredClone(initialSchema);
     this._committedExamples = structuredClone(initialExamples);
@@ -142,7 +158,45 @@ export class SchemaEditorState extends EventTarget {
     return this._rawJsonSchema;
   }
 
+  /** Whether the editor offers the setting; see {@link SchemaRules.checkFormats}. */
+  get offersFormatChecks(): boolean {
+    return this._offersFormatChecks;
+  }
+
+  /** Whether the schema includes a data type, which checks its formats whatever the setting. */
+  get formatChecksLocked(): boolean {
+    const schema = this.schemaToSave;
+    return schema !== null && includesDataType(schema as unknown as SchemaObject);
+  }
+
+  /**
+   * Whether the schema's formats are checked as it stands, the contract's rule
+   * (`checksFormats`): the setting, else what the dialect does, and always where a data type is
+   * included. Always where the editor offers no setting.
+   */
+  get checkFormats(): boolean {
+    if (!this._offersFormatChecks) return true;
+    const schema = (this.schemaToSave ?? {}) as unknown as SchemaObject;
+    return checksFormats(this._checkFormatsToSave ?? null, schema);
+  }
+
+  /** Sets whether the schema's formats are checked; part of the schema's unsaved changes. */
+  setCheckFormats(checkFormats: boolean): void {
+    this._draftCheckFormats = checkFormats;
+    this._fireChange();
+  }
+
+  /**
+   * The setting a save sends: as changed or stored, true for a schema new in this editor, and
+   * nothing (the stored setting is kept) for a template without one or where none is offered.
+   */
+  private get _checkFormatsToSave(): boolean | undefined {
+    if (!this._offersFormatChecks) return undefined;
+    return this._draftCheckFormats ?? (this._newSchema ? true : undefined);
+  }
+
   get isSchemaDirty(): boolean {
+    if (this._draftCheckFormats !== this._committedCheckFormats) return true;
     if (this._schemaEditMode === 'json-only') {
       return JSON.stringify(this._rawJsonSchema) !== JSON.stringify(this._committedRawJsonSchema);
     }
@@ -225,7 +279,10 @@ export class SchemaEditorState extends EventTarget {
    */
   async checkBreakingChanges(): Promise<CompatibilityResult> {
     if (!this._callbacks.checkCompatibility) return { breakingChanges: [] };
-    return this._callbacks.checkCompatibility(this.schemaToSave);
+    const checkFormats = this._checkFormatsToSave;
+    return checkFormats === undefined
+      ? this._callbacks.checkCompatibility(this.schemaToSave)
+      : this._callbacks.checkCompatibility(this.schemaToSave, { checkFormats });
   }
 
   async saveSchema(forceUpdate = false, includeExamples = false): Promise<SaveSchemaResult> {
@@ -236,8 +293,16 @@ export class SchemaEditorState extends EventTarget {
     try {
       const schemaToSave = this.schemaToSave;
       const examples = includeExamples ? this._draftExamples : undefined;
-      const result = await this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples);
+      const checkFormats = this._checkFormatsToSave;
+      // Where there is no setting to send, the host is called as it was before there was one.
+      const result = await (checkFormats === undefined
+        ? this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples)
+        : this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples, checkFormats));
       if (result.success) {
+        if (checkFormats !== undefined) {
+          this._committedCheckFormats = checkFormats;
+          this._draftCheckFormats = checkFormats;
+        }
         this._markSchemaCommitted();
         if (includeExamples) {
           this._adoptStoredExamples(result.dataExamples);
@@ -351,6 +416,7 @@ export class SchemaEditorState extends EventTarget {
   // ---------------------------------------------------------------------------
 
   discardDraft(): void {
+    this._draftCheckFormats = this._committedCheckFormats;
     this._draftSchema = structuredClone(this._committedSchema);
     this._draftExamples = structuredClone(this._committedExamples);
     this._fireChange();

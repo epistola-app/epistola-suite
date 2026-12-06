@@ -336,9 +336,11 @@ export class EpistolaSchemaEditor extends LitElement {
     const wrapped: SaveCallbacks = { ...callbacks };
     const { checkCompatibility, onSaveSchema, onSaveDataExamples, onUpdateDataExample } = callbacks;
     if (checkCompatibility) {
-      wrapped.checkCompatibility = async (next) => {
+      wrapped.checkCompatibility = async (next, options) => {
         const valueRoot = this._valueRoot;
-        const result = await checkCompatibility(schemaOut(next));
+        const result = await (options === undefined
+          ? checkCompatibility(schemaOut(next))
+          : checkCompatibility(schemaOut(next), options));
         if (!valueRoot) return result;
         return {
           ...result,
@@ -350,12 +352,15 @@ export class EpistolaSchemaEditor extends LitElement {
       };
     }
     if (onSaveSchema) {
-      wrapped.onSaveSchema = async (schema, forceUpdate, dataExamples) => {
-        const result = await onSaveSchema(
+      wrapped.onSaveSchema = async (schema, forceUpdate, dataExamples, checkFormats) => {
+        const args = [
           schemaOut(schema),
           forceUpdate,
           dataExamples && examplesOut(dataExamples),
-        );
+        ] as const;
+        const result = await (checkFormats === undefined
+          ? onSaveSchema(...args)
+          : onSaveSchema(...args, checkFormats));
         return { ...result, dataExamples: examplesIn(result.dataExamples) };
       };
     }
@@ -649,8 +654,8 @@ export class EpistolaSchemaEditor extends LitElement {
         }
         <!-- Page content: schema then examples -->
         <div class="dc-page-content">
-          ${this._renderNormalizationNotice()} ${this._renderSchemaSection()}
-          ${this._renderExamplesSection()}
+          ${this._renderNormalizationNotice()} ${this._renderFormatChecks()}
+          ${this._renderSchemaSection()} ${this._renderExamplesSection()}
         </div>
       </div>
 
@@ -772,6 +777,47 @@ export class EpistolaSchemaEditor extends LitElement {
         </details>
       </div>
     `;
+  }
+
+  /**
+   * The switch for whether the contract's formats are checked (contract ADR 0009 part 2), where
+   * the host offers the setting. Locked on, and saying why, where the contract includes a data type.
+   */
+  private _renderFormatChecks(): unknown {
+    const state = this.contractState!;
+    if (!state.offersFormatChecks) return nothing;
+    const locked = state.formatChecksLocked;
+    return html`
+      <div class="dc-format-checks">
+        <label class="ep-toggle">
+          <input
+            type="checkbox"
+            data-testid="check-formats"
+            aria-describedby="dc-format-checks-hint"
+            .checked=${state.checkFormats}
+            ?disabled=${this._readOnly || locked}
+            @change=${(e: Event) => this._changeCheckFormats((e.target as HTMLInputElement).checked)}
+          />
+          <span class="ep-toggle-slider"></span>
+        </label>
+        <div>
+          <div class="dc-format-checks-label">Check formats</div>
+          <div class="dc-format-checks-hint" id="dc-format-checks-hint">
+            ${
+              locked
+                ? 'Formats are always checked because the contract includes a data type.'
+                : 'Values must match the format a field names, such as an email address or a date.'
+            }
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  private _changeCheckFormats(checkFormats: boolean): void {
+    this.contractState!.setCheckFormats(checkFormats);
+    this._revalidate();
+    if (this.contractState!.canCheckCompatibility) this._updateBreakingChanges();
   }
 
   private _renderSchemaSection(): unknown {
@@ -1604,7 +1650,9 @@ export class EpistolaSchemaEditor extends LitElement {
         // preview. A missing optional field is never an error, so filling those is moot.
         // A value taken from a data type's example is checked as the data it stands for.
         const data = applySchemaDefaults(schema, state.dataTypes.resolveData(example.data));
-        const result = validateDataAgainstSchema(data, schema);
+        const result = validateDataAgainstSchema(data, schema, {
+          checkFormats: state.checkFormats,
+        });
         newErrors.set(example.id, result.errors);
       }
     }

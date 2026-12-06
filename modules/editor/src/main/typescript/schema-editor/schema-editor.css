@@ -1943,6 +1943,24 @@
    * Compatibility banner
    * ---------------------------------------------------------------------- */
 
+  /* Whether the contract's formats are checked (contract ADR 0009 part 2). */
+  .dc-format-checks {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ep-space-3);
+    margin-bottom: var(--ep-space-3);
+  }
+
+  .dc-format-checks-label {
+    font-size: var(--ep-text-sm);
+    font-weight: 600;
+  }
+
+  .dc-format-checks-hint {
+    font-size: var(--ep-text-xs);
+    color: var(--ep-muted-foreground);
+  }
+
   .dc-compat-banner {
     background: var(--ep-amber-50);
     border: 1px solid var(--ep-amber-200);
