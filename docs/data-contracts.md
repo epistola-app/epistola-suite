@@ -254,6 +254,17 @@ other data types and stencil parameter schemas include by reference (contract AD
   field that is one, shows a taken value by name with the others to choose from, and **Detach**
   copies the data in to edit as the example's own. Autofill leaves a taken value as it is.
 
+- **Over REST and MCP.** The REST API manages a release's data types (`listDataTypes`,
+  `createDataType`, `getDataType`, `updateDataType`, `deleteDataType`, `markDataTypeReady`,
+  `listDataTypeUsage`, with `REFERENCE_VIEW` and `REFERENCE_EDIT`); MCP has the same tools but
+  deleting. A usage listing names each template, stencil or data type that includes the data type,
+  and marks a use `narrowed` when its reference carries keywords beside it, which a change to the
+  data type must still meet. `getTemplateDataContract` (MCP `get_bundled_data_contract`) answers a
+  template's contract as one self-contained schema, `application/schema+json`, each data type it
+  reaches copied into `$defs`; a contract without data types comes back as stored, and a template
+  without one as `{}`. A template's `checkFormats` is read and written on the template (REST) and
+  with `update_data_contract` (MCP).
+
 Not built yet: a list item of a data type gets no example offer. The demo catalog's _Simple Letter_
 shows a data type in use.
 

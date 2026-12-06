@@ -22,9 +22,12 @@ import app.epistola.suite.mcp.support.notFound
 import app.epistola.suite.mcp.support.parseOptionalArgument
 import app.epistola.suite.mediator.Mediator
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.contracts.commands.UpdateDataContractResult
+import app.epistola.suite.templates.contracts.queries.BundleDataContract
+import app.epistola.suite.templates.contracts.queries.BundledDataContract
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.validation.DataModelValidationException
@@ -32,6 +35,7 @@ import app.epistola.suite.validation.ValidationException
 import org.springframework.ai.mcp.annotation.McpTool
 import org.springframework.ai.mcp.annotation.McpToolParam
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
@@ -60,6 +64,32 @@ class DataContractMcpTools(
         mcpOperation(this::getDataContract) {
             val id = TemplateId(TemplateKey.of(templateId), mcpCatalog(catalogId))
             return mediator.query(GetDataContract(id, catalogVersion = catalogVersionReadRef(catalogId, catalogVersion)))?.let { DataContractInfo.from(templateId, catalogId, it) }
+        }
+    }
+
+    @McpTool(
+        name = "get_bundled_data_contract",
+        description = "Fetch a template's data contract as one self-contained JSON Schema, for validating data " +
+            "or generating code: every data type it includes is copied into `\$defs` and its references point " +
+            "there. Read-only; `get_data_contract` gives the contract as stored, to edit.",
+        annotations = McpTool.McpAnnotations(readOnlyHint = true, idempotentHint = true),
+    )
+    @McpPermission(Permission.TEMPLATE_VIEW)
+    fun getBundledDataContract(
+        @McpToolParam(description = "Catalog key.")
+        catalogId: String,
+        @McpToolParam(description = "Template key.")
+        templateId: String,
+        @McpToolParam(description = CATALOG_VERSION_READ_DESCRIPTION, required = false)
+        catalogVersion: String? = null,
+    ): JsonNode? {
+        mcpOperation(this::getBundledDataContract) {
+            val id = TemplateId(TemplateKey.of(templateId), mcpCatalog(catalogId))
+            return when (val bundled = BundleDataContract(id, catalogVersion = catalogVersionReadRef(catalogId, catalogVersion)).query()) {
+                null -> null
+                is BundledDataContract.Bundled -> bundled.schema
+                is BundledDataContract.Unresolved -> throw ValidationException("dataModel", "The data contract cannot be bundled: ${bundled.reason}")
+            }
         }
     }
 
@@ -95,6 +125,12 @@ class DataContractMcpTools(
         catalogVersion: String? = null,
         @McpToolParam(description = EXPECTED_REVISION_DESCRIPTION, required = false)
         expectedRevision: Long? = null,
+        @McpToolParam(
+            description = "Whether data must match each field's `format` (`email`, `date`, …). Omit to keep the " +
+                "template's setting. A contract that includes a data type always has its formats checked.",
+            required = false,
+        )
+        checkFormats: Boolean? = null,
     ): DataContractInfo {
         mcpOperation(this::updateDataContract) {
             val id = TemplateId(TemplateKey.of(templateId), mcpCatalog(catalogId))
@@ -103,6 +139,7 @@ class DataContractMcpTools(
                 dataModel = objectMapper.parseOptionalArgument("dataModel", dataModel, ObjectNode::class.java),
                 dataExamples = objectMapper.parseOptionalArgument("dataExamples", dataExamples, ArrayNode::class.java)
                     ?.let(::toExamples),
+                checkFormats = checkFormats,
                 catalogVersion = catalogVersionRef(catalogId, catalogVersion),
                 expectedRevision = expectedRevision,
             )

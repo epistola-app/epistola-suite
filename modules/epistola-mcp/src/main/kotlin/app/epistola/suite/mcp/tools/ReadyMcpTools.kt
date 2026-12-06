@@ -8,12 +8,15 @@ import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.queries.GetCatalogResourceChanges
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.StencilId
 import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.datatypes.commands.MarkDataTypeReady
 import app.epistola.suite.mcp.dto.CatalogChangesInfo
 import app.epistola.suite.mcp.support.CATALOG_VERSION_DESCRIPTION
 import app.epistola.suite.mcp.support.McpPermission
@@ -131,6 +134,27 @@ class ReadyMcpTools {
     ): CatalogChangesInfo {
         mcpOperation(this::markStencilReady) {
             MarkStencilReady(StencilId(StencilKey.of(stencilId), mcpCatalog(catalogId)), catalogVersion = catalogVersionRef(catalogId, catalogVersion)).execute()
+            return changes(catalogId, catalogVersion)
+        }
+    }
+
+    @McpTool(
+        name = "mark_data_type_ready",
+        description = "Record that a data type's current content is reviewed and may be released. What includes " +
+            "it uses it by reference, so it sees the data type as it is. Requires the REFERENCE_EDIT permission.",
+        annotations = McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true),
+    )
+    @McpPermission(Permission.REFERENCE_EDIT)
+    fun markDataTypeReady(
+        @McpToolParam(description = "Catalog key.")
+        catalogId: String,
+        @McpToolParam(description = "Data type key.")
+        dataTypeId: String,
+        @McpToolParam(description = CATALOG_VERSION_DESCRIPTION, required = false)
+        catalogVersion: String? = null,
+    ): CatalogChangesInfo {
+        mcpOperation(this::markDataTypeReady) {
+            MarkDataTypeReady(DataTypeId(DataTypeKey.of(dataTypeId), mcpCatalog(catalogId)), catalogVersion = catalogVersionRef(catalogId, catalogVersion)).execute()
             return changes(catalogId, catalogVersion)
         }
     }

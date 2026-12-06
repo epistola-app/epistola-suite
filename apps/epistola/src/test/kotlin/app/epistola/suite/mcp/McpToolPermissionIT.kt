@@ -17,6 +17,8 @@ import app.epistola.suite.common.ids.AttributeKey
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.EnvironmentId
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.StencilId
@@ -27,6 +29,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.mcp.support.McpPermission
 import app.epistola.suite.mediator.execute
@@ -139,6 +142,13 @@ class McpToolPermissionIT : IntegrationTestBase() {
         "get_component_type" to { mapOf("type" to "text") },
         "get_data_contract" to { mapOf("catalogId" to "default", "templateId" to "letter") },
         "update_data_contract" to { mapOf("catalogId" to "default", "templateId" to "letter", "dataModel" to """{"type": "object"}""", "dataExamples" to """[{"key": "example", "name": "Example", "data": {}}]""") },
+        "get_bundled_data_contract" to { mapOf("catalogId" to "default", "templateId" to "letter") },
+        "list_data_types" to { mapOf("catalogId" to "default") },
+        "get_data_type" to { mapOf("catalogId" to "default", "dataTypeId" to "address") },
+        "list_data_type_usages" to { mapOf("catalogId" to "default", "dataTypeId" to "address") },
+        "create_data_type" to { mapOf("catalogId" to "default", "dataTypeId" to "money", "name" to "Money", "schema" to """{"type": "number"}""") },
+        "update_data_type" to { mapOf("catalogId" to "default", "dataTypeId" to "address", "name" to "Renamed") },
+        "mark_data_type_ready" to { mapOf("catalogId" to "default", "dataTypeId" to "address") },
         "list_environments" to { emptyMap() },
         "deploy_release" to { mapOf("environmentId" to "test", "catalogId" to "default", "version" to "1.0.0") },
         "undeploy_release" to { mapOf("environmentId" to "test", "catalogId" to "default", "version" to "1.0.0") },
@@ -250,6 +260,7 @@ class McpToolPermissionIT : IntegrationTestBase() {
         val catalog = CatalogId.default(TenantId(tenantKey))
         CreateTheme(id = ThemeId(ThemeKey.of("brand"), catalog), name = "Brand", catalogVersion = null).execute()
         CreateStencil(StencilId(StencilKey.of("header"), catalog), "Header", catalogVersion = null).execute()
+        CreateDataType(DataTypeId(DataTypeKey.of("address"), catalog), "Address", schema = mapOf("type" to "object"), catalogVersion = null).execute()
         CreateCodeList(CodeListId(CodeListKey.of("languages"), catalog), "Languages", sourceType = CodeListSource.INLINE, entries = listOf(CodeListEntry("nl", "Nederlands")), catalogVersion = null).execute()
         CreateAttributeDefinition(AttributeId(AttributeKey.of("tone"), catalog), "Tone", allowedValues = listOf("formal", "plain"), catalogVersion = null).execute()
         CreateDocumentTemplate(id = TemplateId(TemplateKey.of("letter"), catalog), name = "Letter", catalogVersion = null).execute()

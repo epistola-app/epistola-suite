@@ -3755,3 +3755,36 @@ Noticed, not touched:
   `pattern` itself (the server does), so a value root's pattern errors show on save only.
 - `ResolveDataContract` refuses a contract that does not resolve, so the application request page
   falls back to the stored example then. A read that never refuses for examples alone would be cleaner.
+
+### REST and MCP for data types (6 December, feat/data-types-api)
+
+- Contract branch `feat/data-types-api` (worktree `epistola-contract-wt/data-types-api`): `7af1e23`
+  the DataTypes group, `getTemplateDataContract` (`application/schema+json`) and `checkFormats`,
+  with nine conformance scenarios, all five clients 154/154; `7b0b3d6` wording (no contract → `{}`,
+  a contract without data types in its own dialect, `narrowed` = any sibling, as ADR 0009 says).
+  Not pushed.
+- Suite pinned to the local build `2.2.0-local.7af1e23` (`63b0d2e5a`, LOCAL ONLY: replace with a
+  released contract before pushing). `7b0b3d6` changes only descriptions, so it was not republished.
+- Core (`ef8e2692e`): `ListDataTypesPage`, `GetDataTypeUsagePage` (from `version_references`,
+  `narrowed` from siblings of `$ref` via `SchemaReferences.find`), `MarkDataTypeReady`,
+  `BundleDataContract` (`Bundled`/`Unresolved`). `DataTypeApiQueriesTest`, 4 tests; mutations
+  (narrowed forced false, tag filter dropped) both caught.
+- REST (`fb11ea34c`): `EpistolaDataTypeApi`, `getTemplateDataContract`, `checkFormats` on template
+  create/update/read; 404/409 mappings. `EpistolaDataTypeApiIT` 2 tests; `OperationPermissionContractIT`
+  drives the eight new operations; API ITs green (ApiErrorResponses, ContractNulls, CreateLocation,
+  EpistolaTemplateApi 45, ListPaging, NotImplemented, OptimisticLocking, UpdateSemantics). Mutations:
+  `checkFormats` dropped on update and the description merge broken, both caught. An explicit
+  `contentType(application/schema+json)` was removed: Spring negotiates it from the generated
+  `produces` (the mutation passed).
+- MCP: `DataTypeMcpTools` (list/get/usages/create/update), `mark_data_type_ready`,
+  `get_bundled_data_contract`, `checkFormats` on `update_data_contract`/`get_data_contract`; no
+  delete, as no MCP tool deletes. `DataTypeMcpToolsIntegrationTest` 2 tests, all 108 MCP ITs green,
+  `McpToolPermissionIT` green with docs/mcp.md rows. Mutation (`checkFormats` dropped) caught.
+- Not tested: `getTemplateDataContract`'s 409 for a contract that does not resolve. Saving refuses
+  a dangling reference and deleting a used data type is refused, so no command reaches the state;
+  it needs a draft whose dependency release content is not at hand.
+- `listDataTypeUsage` lists the version's own resources only; uses from other catalogs (which
+  deleting checks through `FindResourceUsages`) are not listed. Contract says "a resource of this
+  release", so this matches, but a client changing a shared data type sees no cross-catalog uses.
+- Demo: REST and MCP have nothing to show in a catalog; the demo catalog already has a data type
+  in use (_Simple Letter_).
