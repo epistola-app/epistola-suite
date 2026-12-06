@@ -40,6 +40,11 @@ ADR 0009 part 2): a `$schema` naming another dialect there is refused
 `date`, `uuid`, …), which 2020-12 otherwise treats as a note. A contract without data types keeps
 the dialect it declares. The visual editor writes such a schema in
 2020-12: a contract once it is based on a data type or a field becomes one, and a data type always.
+It relabels a schema written in another dialect only when no keyword in it means something else in
+2020-12 (the contract module's `relabelFindings`: `dependencies`, a list in `items`, constraints
+beside a `$ref` in draft 7, `unevaluatedProperties` and the like). Otherwise the schema keeps its
+dialect, the banner names each such keyword, and saving waits until they are rewritten; a schema
+edited as JSON is never relabelled, and the banner asks for the `$schema` instead.
 
 Whether a contract's formats are checked is the template's `checkFormats` (contract ADR 0009 part
 2), stored with the template and carried by its releases: `true` checks them in any dialect,

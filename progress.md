@@ -3731,6 +3731,14 @@ Noticed, not touched:
   (`BundledSchema.checkFormats`), and the editor writes 2020-12 there (`schema/dialect.ts`).
   Contracts without data types are unchanged (draft 7 asserts, 2020-12 does not); one Epistola
   dialect for all, warn-first, stays a long-run idea. Issue draft superseded.
+- Relabelling to 2020-12 is guarded (contract `1a5a4ca`, `relabelFindings`, 45 cases measured
+  against networknt, ajv probed): the editor relabels only when nothing changes meaning, else names
+  the keywords and blocks saving (`schema/dialect.ts`). Mixed dialects measured and rejected for
+  clients (ajv refuses or ignores a mixed bundle). Open: an Epistola format-assertion meta-schema
+  as an opt-in for 2020-12 contracts (works in networknt; a new GA schema id, needs an ADR line).
+  The `e26748f` local build was republished once from an uncommitted tree by mistake, then rebuilt
+  from its commit: jar without `SchemaDialects`, tarball byte-identical to the original (its
+  sha512 matches the lockfile).
 - `:modules:epistola-core:unitTest` runs out of its 512 MB heap locally: the architecture tests
   (`CatalogBoundaryTest`, `CatalogExchangeIndependenceTest`) do so even alone, and the engine then
   stops partway (87 of 190 suites). With `-Xmx2g`, a one-off local change, all 190 pass on the stack

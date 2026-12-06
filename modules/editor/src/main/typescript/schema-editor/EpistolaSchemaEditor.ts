@@ -20,7 +20,8 @@
  */
 
 import { basedOnOf } from './schema/based-on.js';
-import { inWrittenDialect } from './schema/dialect.js';
+import { dialectProblems, inWrittenDialect } from './schema/dialect.js';
+import { SCHEMA_FINDING_CODES } from '@epistola.app/epistola-catalog';
 import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
@@ -505,7 +506,20 @@ export class EpistolaSchemaEditor extends LitElement {
   }
 
   private get _saveBlocked(): boolean {
-    return !this._hasRequiredExample || this._hasSchemaFieldErrors || this._hasExampleErrors;
+    return (
+      !this._hasRequiredExample ||
+      this._hasSchemaFieldErrors ||
+      this._hasExampleErrors ||
+      this._dialectProblems.length > 0
+    );
+  }
+
+  /**
+   * What keeps the schema being saved out of 2020-12 while a data type is involved (contract ADR
+   * 0009 part 2): keywords that would mean something else there, or a `$schema` to set by hand.
+   */
+  private get _dialectProblems() {
+    return dialectProblems(this.contractState?.schemaToSave ?? null, this._dataType);
   }
 
   /**
@@ -519,6 +533,24 @@ export class EpistolaSchemaEditor extends LitElement {
     // Only once there is something to save: a contract just opened for editing has nothing to warn about.
     if (!this._hasRequiredExample && (this.contractState?.isDirty ?? false)) {
       messages.push('Add at least one test data example before saving.');
+    }
+    const dialect = this._dialectProblems;
+    if (dialect.length > 0) {
+      const keywords = dialect.filter(
+        (problem) => problem.code === SCHEMA_FINDING_CODES.KEYWORD_CHANGES_MEANING,
+      );
+      const other = dialect.filter(
+        (problem) => problem.code !== SCHEMA_FINDING_CODES.KEYWORD_CHANGES_MEANING,
+      );
+      const parts = [`With a data type this ${this._subject} must be JSON Schema 2020-12.`];
+      if (keywords.length > 0) {
+        const named = keywords.map((problem) => `${problem.pointer} (${problem.message})`);
+        parts.push(`Declaring it so would change what it accepts: rewrite ${named.join('; ')}.`);
+      }
+      other.forEach((problem) =>
+        parts.push(`${problem.message.charAt(0).toUpperCase()}${problem.message.slice(1)}.`),
+      );
+      messages.push(parts.join(' '));
     }
     const issueCount =
       countDistinctErrorPaths(this._schemaFieldErrors) + this._totalExampleErrorCount;

@@ -240,6 +240,31 @@ describe('the dialect where data types are involved (contract ADR 0009 part 2)',
     expect(editor.contractState!.schema!.$schema).toBe(DRAFT_2020_12);
   });
 
+  it('a contract whose keywords would mean something else in 2020-12 keeps its dialect, and saving waits', async () => {
+    // Draft 7 ignores unevaluatedProperties; in 2020-12, beside the base, it would refuse the data type's fields.
+    const closed = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: { reference: { type: 'string' } },
+      unevaluatedProperties: false,
+    } as unknown as JsonSchema;
+    const editor = await mount(closed, [{ id: 'one', name: 'One', data: {} }]);
+    await choose(baseSelect(editor), ADDRESS, editor);
+
+    expect(editor.contractState!.schema!.$schema).toBe('http://json-schema.org/draft-07/schema#');
+    const view = editor as unknown as {
+      _saveBlocked: boolean;
+      _clientValidationMessages: string[];
+    };
+    expect(view._saveBlocked).toBe(true);
+    expect(view._clientValidationMessages.join(' ')).toContain('unevaluatedProperties');
+
+    // Undone, nothing includes a data type: saving is no longer held back by the dialect.
+    editor.querySelector<HTMLButtonElement>('.dc-undo-btn')!.click();
+    await editor.updateComplete;
+    expect(view._clientValidationMessages.join(' ')).not.toContain('unevaluatedProperties');
+  });
+
   it('a new data type is written in 2020-12, as an object and as a value', async () => {
     const editor = new EpistolaSchemaEditor();
     editor.init(
