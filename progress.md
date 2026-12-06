@@ -3731,6 +3731,13 @@ Noticed, not touched:
   (`BundledSchema.checkFormats`), and the editor writes 2020-12 there (`schema/dialect.ts`).
   Contracts without data types are unchanged (draft 7 asserts, 2020-12 does not); one Epistola
   dialect for all, warn-first, stays a long-run idea. Issue draft superseded.
+- `:modules:epistola-core:unitTest` runs out of its 512 MB heap locally: the architecture tests
+  (`CatalogBoundaryTest`, `CatalogExchangeIndependenceTest`) do so even alone, and the engine then
+  stops partway (87 of 190 suites). With `-Xmx2g`, a one-off local change, all 190 pass on the stack
+  tip (2026-12-06). Recorded as pre-existing in the dependency review; not re-measured on `main`.
+- Two unit tests built the type registry by hand without `DataTypeResourceType` and failed all ten
+  tests since data types arrived; fixed on the resource branch (`3b68a8f4d`). Found only because
+  core `unitTest` had not been run on the stack before.
 - Example error paths: the validator writes JSON Pointers (`/lines/0`); example reference errors
   now do too (`033df1679`, was `$.lines[0]`). Client-side editor errors use `$.x`; they are not
   compared with the server's, which the handler shows as text.
