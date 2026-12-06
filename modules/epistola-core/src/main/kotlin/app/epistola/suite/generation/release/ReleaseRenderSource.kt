@@ -116,6 +116,12 @@ class ReleaseRenderSource(
         .expireAfterAccess(Duration.ofMinutes(10))
         .build<String, ResolvedContract>()
 
+    /** A released stencil's parameters as its release resolves them, by release and stencil: a release does not change. */
+    private val resolvedParameters = Caffeine.newBuilder()
+        .maximumSize(MAX_RESOLVED_CONTRACTS)
+        .expireAfterAccess(Duration.ofMinutes(10))
+        .build<String, Map<String, Any?>>()
+
     private val resources = Caffeine.newBuilder()
         .maximumSize(MAX_RESOURCES)
         .expireAfterAccess(Duration.ofMinutes(10))
@@ -188,7 +194,7 @@ class ReleaseRenderSource(
             (read(release, "stencil", stencilKey) as? StencilResource)?.let {
                 // Released with its own-catalog references relative; qualified with its catalog, so a
                 // font or theme it names is its catalog's wherever it is inlined.
-                StencilInstances.Content(it.content.qualifiedIn(release.catalog.key.value, objectMapper), it.parameterSchema, it.readsTemplateData, release.catalog.address)
+                StencilInstances.Content(it.content.qualifiedIn(release.catalog.key.value, objectMapper), resolvedParameters(release, stencilKey, it.parameterSchema), it.readsTemplateData, release.catalog.address)
             }
         }
         val expanded = StencilInstances.expand(model, scope.release.catalog.address, resolver)
@@ -340,6 +346,13 @@ class ReleaseRenderSource(
         ContentVersions.release(handle, release.catalog, release.version)
             ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
     )
+
+    /** [stored], stencil [stencilKey]'s parameter schema in [release], as its parameters (ADR 0062 section 2). */
+    private fun resolvedParameters(release: ReleaseRef, stencilKey: String, stored: Map<String, Any?>?): Map<String, Any?>? = stored?.let {
+        resolvedParameters.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$stencilKey") {
+            contracts.fieldsOf({ handle -> releaseVersion(handle, release) }, stored) ?: stored
+        }
+    }
 
     private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode, checkFormats: Boolean?): ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
         jdbi.withHandle<ResolvedContract, Exception> { handle ->

@@ -5,19 +5,37 @@
 package app.epistola.suite.stencils
 
 import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclaredCatalogDependency
+import app.epistola.suite.catalog.commands.MarkCatalogReady
+import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.commands.UpdateCatalogDependencies
+import app.epistola.suite.catalog.queries.GetCatalog
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.StencilId
 import app.epistola.suite.common.ids.StencilKey
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.VariantId
+import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.datatypes.commands.CreateDataType
+import app.epistola.suite.datatypes.commands.UpdateDataType
+import app.epistola.suite.generation.release.ReleaseRef
+import app.epistola.suite.generation.release.ReleaseRenderSource
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.commands.CreateStencil
+import app.epistola.suite.stencils.commands.MarkStencilReady
 import app.epistola.suite.stencils.commands.UpdateStencil
 import app.epistola.suite.stencils.queries.GetStencil
+import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.variants.MarkVariantReady
+import app.epistola.suite.templates.commands.variants.UpdateVariantContent
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.validation.ValidationCode
@@ -36,6 +54,8 @@ import tools.jackson.databind.node.ObjectNode
  */
 class StencilParametersFromDataTypeTest : IntegrationTestBase() {
     @Autowired private lateinit var mapper: ObjectMapper
+
+    @Autowired private lateinit var renderSource: ReleaseRenderSource
 
     private val letters = CatalogKey.of("letters")
 
@@ -153,5 +173,143 @@ class StencilParametersFromDataTypeTest : IntegrationTestBase() {
             stencil(catalog, mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "https://schemas.example.org/address.json"))))
         }
         assertThat(external.code).isEqualTo(ValidationCode.SCHEMA_REFERENCE_EXTERNAL)
+    }
+
+    /** A letter whose contract has an address, and whose variant holds one address block binding [bindings]. */
+    private fun letter(catalog: CatalogId, bindings: Map<String, Any?>): VariantId {
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
+        withMediator {
+            CreateDocumentTemplate(
+                variant.templateId,
+                "Letter",
+                catalogVersion = null,
+                dataModel = json(mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")))),
+                dataExamples = listOf(DataExample(id = "first", name = "First", data = json(mapOf("to" to mapOf("street" to "Neude 1", "city" to "Utrecht"))))),
+            ).execute()
+            UpdateVariantContent(
+                variant,
+                stencilDocument {
+                    stencil("block", "address-block", bindings = bindings)
+                    build("block")
+                },
+                catalogVersion = null,
+            ).execute()
+        }
+        return variant
+    }
+
+    @Test
+    fun `a parameter the data type requires must be bound before the variant is ready`() {
+        val catalog = catalog("stencil-params-ready")
+        dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val variant = letter(catalog, mapOf("street" to "to.street"))
+
+        // Before, the instance carried the reference as its parameters, which named none to bind.
+        val refused = assertThrows<ValidationException> { withMediator { MarkVariantReady(variant, catalogVersion = null).execute() } }
+        assertThat(refused.message).contains("city")
+    }
+
+    @Test
+    fun `a data type change that makes a parameter required blocks releasing a template that does not bind it`() {
+        val catalog = catalog("stencil-params-release")
+        val created = dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val variant = letter(catalog, mapOf("city" to "to.city"))
+        withMediator {
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            UpdateDataType(created.id, "address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute()
+        }
+
+        val refused = assertThrows<ValidationException> {
+            withMediator {
+                MarkStencilReady(StencilId(StencilKey.of("address-block"), catalog), catalogVersion = null).execute()
+                MarkCatalogReady(catalog, catalogVersion = null).execute()
+                ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+            }
+        }
+        assertThat(refused.message).contains("street")
+    }
+
+    @Test
+    fun `a release renders the stencil with the parameters its data type had when it was released`() {
+        val catalog = catalog("stencil-params-render")
+        val created = dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val variant = letter(catalog, mapOf("city" to "to.city"))
+        withMediator {
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+            UpdateDataType(created.id, "address", schema = mapOf("type" to "object", "properties" to mapOf("postcode" to mapOf("type" to "string"))), catalogVersion = null, expectedRevision = created.revision).execute()
+        }
+
+        val tenant = withMediator { GetTenant(catalog.tenantKey).query()!! }
+        val inputs = renderSource.resolve(tenant, ReleaseRef(catalog, "1.0.0"), "letter", VariantKey.INITIAL.value)
+        val snapshot = inputs.templateModel.nodes.values.single { it.type == StencilNodeKeys.NODE_TYPE }.props?.get(StencilNodeKeys.PROP_PARAMETER_SCHEMA_SNAPSHOT)
+
+        assertThat(snapshot).isEqualTo(address)
+    }
+
+    @Test
+    fun `a stencil of another catalog has the parameters of the release it is pinned to`() {
+        val tenant: TenantKey = createTenant("stencil-params-pinned").id
+        val shared = CatalogKey.of("shared")
+        withMediator { listOf(letters, shared).forEach { CreateCatalog(tenant, it, it.value).execute() } }
+        val sharedCatalog = testCatalog(tenant, shared)
+        val catalog = testCatalog(tenant, letters)
+        val created = dataType(sharedCatalog, "address", address)
+        stencil(sharedCatalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val target = withMediator { GetCatalog(sharedCatalog).query()!! }
+        fun release(version: String) = withMediator {
+            MarkStencilReady(StencilId(StencilKey.of("address-block"), sharedCatalog), catalogVersion = null).execute()
+            MarkCatalogReady(sharedCatalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(sharedCatalog, version, catalogVersion = null).execute()
+        }
+        fun pin(version: String) = withMediator {
+            UpdateCatalogDependencies(catalog, listOf(DeclaredCatalogDependency(target.registry, target.namespace, shared.value, version)), catalogVersion = null).execute()
+        }
+        release("1.0.0")
+        withMediator { UpdateDataType(created.id, "address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute() }
+        release("2.0.0")
+        pin("1.0.0")
+
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
+        fun binding(vararg names: String) = withMediator {
+            UpdateVariantContent(
+                variant,
+                stencilDocument {
+                    stencil("block", "address-block", catalogKey = shared.value, bindings = names.associateWith { "to.$it" })
+                    build("block")
+                },
+                catalogVersion = null,
+            ).execute()
+        }
+        withMediator {
+            CreateDocumentTemplate(
+                variant.templateId,
+                "Letter",
+                catalogVersion = null,
+                dataModel = json(mapOf("type" to "object", "properties" to mapOf("to" to address))),
+                dataExamples = listOf(DataExample(id = "first", name = "First", data = json(mapOf("to" to mapOf("street" to "Neude 1", "city" to "Utrecht"))))),
+            ).execute()
+        }
+
+        // The draft reads the stencil from release 1.0.0, where the address requires a city.
+        binding("street")
+        val unbound = assertThrows<ValidationException> { withMediator { MarkVariantReady(variant, catalogVersion = null).execute() } }
+        assertThat(unbound.message).contains("city")
+        binding("city")
+        withMediator { MarkVariantReady(variant, catalogVersion = null).execute() }
+
+        // Pinned to 2.0.0, where it requires a street too, the release is refused.
+        pin("2.0.0")
+        val refused = assertThrows<ValidationException> {
+            withMediator {
+                MarkCatalogReady(catalog, catalogVersion = null).execute()
+                ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+            }
+        }
+        assertThat(refused.message).contains("street")
     }
 }

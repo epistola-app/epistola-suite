@@ -71,9 +71,10 @@ class DataContractResolver(
 
     /**
      * A stored schema's fields (contract ADR 0009 part 3b) in the version [at] gives, a schema without
-     * data type references: what a change is judged on (ADR 0061 section 7). [stored] itself when it
-     * includes no data type, reading nothing; also when [at] finds no version, where nothing could be
-     * followed.
+     * data type references: what a change is judged on (ADR 0061 section 7), and for a stencil's
+     * parameter schema its parameters, which an expanded instance carries (ADR 0062 section 2).
+     * [stored] itself when it includes no data type, reading nothing; also when [at] finds no
+     * version, where nothing could be followed.
      */
     fun fieldsOf(at: (Handle) -> ContentVersion?, stored: Map<String, Any?>?): Map<String, Any?>? {
         if (stored == null || !DataContracts.includesDataType(stored)) return stored
@@ -81,6 +82,9 @@ class DataContractResolver(
             at(handle)?.let { DataContracts.fieldView(stored, scopes.of(handle, it)) } ?: stored
         }
     }
+
+    /** [fieldsOf] on an open [handle]. */
+    fun fieldsOf(handle: Handle, at: ContentVersion, stored: Map<String, Any?>?): Map<String, Any?>? = if (stored == null || !DataContracts.includesDataType(stored)) stored else DataContracts.fieldView(stored, scopes.of(handle, at))
 
     /**
      * Refuses [stored], a contract or parameter schema being saved in version [at], for what the

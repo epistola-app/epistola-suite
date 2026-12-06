@@ -8,6 +8,8 @@ import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.suite.catalog.CatalogContent
 import app.epistola.suite.catalog.CatalogReferences
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.catalog.releases.ReleaseCheck
 import app.epistola.suite.catalog.revisions.ReleaseContentAssembler
 import app.epistola.suite.common.ids.CatalogId
@@ -45,7 +47,8 @@ class ReleaseStencilCheck(
         val releases = mutableMapOf<String, Pair<CatalogId, String>>()
         val resolver = StencilInstances.Resolver { stencilKey, alias, from ->
             val (target, version) = if (from == catalog.address) {
-                if (CatalogReferences.own(catalog, alias)) return@Resolver own[stencilKey]?.let { StencilInstances.Content(it.content, it.parameterSchema, it.readsTemplateData, catalog.address) }
+                // Its parameters as the draft being released resolves them (ADR 0062 section 2).
+                if (CatalogReferences.own(catalog, alias)) return@Resolver own[stencilKey]?.let { StencilInstances.Content(it.content, contracts.fieldsOf({ at }, it.parameterSchema), it.readsTemplateData, catalog.address) }
                 val pin = declared.firstOrNull { it.alias == alias } ?: return@Resolver null
                 pin.catalogIn(catalog.tenantKey) to (pin.releaseVersion ?: return@Resolver null)
             } else {
@@ -60,7 +63,11 @@ class ReleaseStencilCheck(
             }
             releases.putIfAbsent(target.address, target to version)
             (assembler.readResource(target, version, "stencil", stencilKey) as? StencilResource)
-                ?.let { StencilInstances.Content(it.content, it.parameterSchema, it.readsTemplateData, target.address) }
+                ?.let {
+                    // Its parameters as the release it is read from resolves them.
+                    val parameters = contracts.fieldsOf({ handle -> ContentVersions.release(handle, target, version)?.let { id -> ContentVersion(target, id) } }, it.parameterSchema)
+                    StencilInstances.Content(it.content, parameters, it.readsTemplateData, target.address)
+                }
         }
 
         val documents = content.resourceDetails.values.flatMap { detail ->

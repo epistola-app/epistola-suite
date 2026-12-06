@@ -3892,3 +3892,17 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   validating as written) each fail 1–4 of them. Stencil + data type ITs 81, unit 61 green.
   - Not covered by the commands: a catalog import stores a stencil's schema without them, judged by
     the contract's validator (field view) only.
+- Slice 2, expansion ✅: `DataContractResolver.parameters` gives a stored parameter schema's field
+  view in a version (the schema itself, reading nothing, when it includes no data type). Every
+  server-side `StencilInstances.Content` now carries it: `StencilResolvers` (draft: the version it
+  reads; a pinned release: that release's version), `ReleaseStencilCheck` (own: the draft being
+  released; another catalog: its pinned release) and `ReleaseRenderSource` (the release, cached per
+  release and stencil in a bounded Caffeine cache like the contracts'). The null-is-absent rule
+  needed nothing: `ParameterScope` already leaves a null value out (rendering defaults V5+).
+  `StencilParametersFromDataTypeTest` +4 (ready refused for an unbound required data type field;
+  a data type change blocks the release; a release renders with the parameters it was released
+  with; a stencil of another catalog follows its pin, in ready and in release): all failed before
+  (the snapshot was `{"$ref": …}`); removing the resolution at each of the five sites fails exactly
+  the test for it. Core ITs for stencils, data types, generation, releases and templates: 340 green.
+  - Left for slice 3: `StencilResourceType`'s change judgment and `GetStencilUsagePage` still read
+    the stored schema; the editor still builds its snapshot from the stored schema (slice 4).
