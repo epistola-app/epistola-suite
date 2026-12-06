@@ -176,4 +176,25 @@ class DataTypeCommandsTest : IntegrationTestBase() {
             assertThat(installed.dataExamples).containsExactly(utrecht, again)
         }
     }
+
+    @Test
+    fun `a catalog including another catalog's data type installs where that catalog is`() {
+        val a = tenant("datatype-dependent-export")
+        val b = createTenant("datatype-dependent-install").id
+        create(a, "address", addressSchema, catalog = shared)
+        val zips = withMediator {
+            MarkCatalogReady(testCatalog(a, shared), catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = testCatalog(a, shared), version = "1.0.0", catalogVersion = null).execute()
+            DeclareCatalogDependency(testCatalog(a, letters), testCatalog(a, shared), catalogVersion = null).execute()
+            CreateDataType(id(a, "party"), "Party", schema = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/shared/address"))), catalogVersion = null).execute()
+            MarkCatalogReady(testCatalog(a, letters), catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = testCatalog(a, letters), version = "1.0.0", catalogVersion = null).execute()
+            listOf(shared, letters).map { ExportCatalogZip(testCatalog(a, it), "1.0.0").execute().zipBytes }
+        }
+
+        withMediator {
+            zips.forEach { ImportCatalogZip(tenantKey = b, zipBytes = it, provenance = ReleaseProvenance(ReleaseChannel.UPLOAD)).execute() }
+            assertThat(GetDataType(id(b, "party"), catalogVersion = null).query()).isNotNull
+        }
+    }
 }

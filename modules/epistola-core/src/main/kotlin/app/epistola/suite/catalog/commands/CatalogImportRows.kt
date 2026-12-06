@@ -220,6 +220,17 @@ class CatalogImportRows(
                     .list()
                     .let { found.addAll(it) }
             }
+
+            // Catalog-scoped: data types (ADR 0061). Same probe on the catalog's next version.
+            val dataTypeDeps = deps.filterIsInstance<app.epistola.catalog.protocol.DependencyRef.DataType>()
+            if (dataTypeDeps.isNotEmpty()) {
+                handle.createQuery("SELECT rc.catalog_key, dt.id AS slug FROM version_data_types dt JOIN catalogs rc ON rc.tenant_key = dt.tenant_key AND rc.catalog_id = dt.catalog_id AND rc.next_version_id = dt.version_id WHERE dt.tenant_key = :tenantKey AND dt.id IN (<slugs>)")
+                    .bind("tenantKey", tenantKey)
+                    .bindList("slugs", dataTypeDeps.map { it.key })
+                    .map { rs, _ -> "dataType:${rs.getString("catalog_key")}:${rs.getString("slug")}" }
+                    .list()
+                    .let { found.addAll(it) }
+            }
         }
 
         return deps.filter { dep ->
@@ -237,8 +248,7 @@ class CatalogImportRows(
                 // The suite stores no quality profiles yet, so one named in another catalog is never there.
                 is app.epistola.catalog.protocol.DependencyRef.QualityProfile -> true
 
-                // Not stored yet either (contract ADR 0009; suite ADR 0061 is being built).
-                is app.epistola.catalog.protocol.DependencyRef.DataType -> true
+                is app.epistola.catalog.protocol.DependencyRef.DataType -> "dataType:${dep.catalogKey}:${dep.key}" !in found
             }
         }
     }

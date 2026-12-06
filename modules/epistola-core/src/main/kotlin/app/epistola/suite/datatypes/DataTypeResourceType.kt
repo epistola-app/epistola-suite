@@ -49,8 +49,8 @@ class DataTypeResourceType(private val objectMapper: ObjectMapper) : ResourceTyp
      * Its schema, judged as a template's data contract is ([SchemaCompatibilityChecker]): one that
      * rejects data it accepted before is breaking, one that accepts more additive. Its examples by
      * key: another catalog's examples take values from them, so one removed is breaking, one added
-     * additive. Its schema is judged as stored: a data type it includes that changed is judged where
-     * that one is released.
+     * additive; its data is illustration, not a promise, so changing it is a fix. Its schema is
+     * judged as stored: a data type it includes that changed is judged where that one is released.
      */
     override fun changes(old: DataTypeResource, new: DataTypeResource): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))

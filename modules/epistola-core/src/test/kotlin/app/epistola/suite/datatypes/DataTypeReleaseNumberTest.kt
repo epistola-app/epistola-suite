@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test
  * The number a draft is released as when a data type changed (contract ADR 0002, ADR 0061): judged on
  * the data type itself, as a template's contract is, since other catalogs include it and take values
  * from its examples. A narrowed schema or a removed example needs a major, a widened schema or an
- * added example a minor.
+ * added example a minor; an example's data is illustration, so changing it is a fix.
  */
 class DataTypeReleaseNumberTest : IntegrationTestBase() {
     private val shared = CatalogKey.of("shared")
@@ -82,6 +82,15 @@ class DataTypeReleaseNumberTest : IntegrationTestBase() {
         val added = released("data-type-example-added")
         change(added, examples = listOf(utrecht, DataTypeExampleEntry("delft", "Delft", mapOf("city" to "Delft"))))
         assertThat(assess(added).suggested).isEqualTo("1.1.0")
+    }
+
+    @Test
+    fun `an example whose data changed is a fix`() {
+        val tenant = released("data-type-example-changed")
+        change(tenant, examples = listOf(DataTypeExampleEntry("utrecht", "Utrecht", mapOf("street" to "Domplein"))))
+
+        assertThat(assess(tenant).reasons).isEmpty()
+        assertThat(assess(tenant).suggested).isEqualTo("1.0.1")
     }
 
     @Test
