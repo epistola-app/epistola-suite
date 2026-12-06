@@ -98,6 +98,14 @@ class DataTypeCommandsTest : IntegrationTestBase() {
         assertThat(wrong.field).isEqualTo("dataExamples[0].data")
         assertThat(refused { create(tenant, "address", addressSchema, listOf(utrecht, utrecht.copy(name = "Again"))) }.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_KEY_DUPLICATE)
 
+        // A data type is JSON Schema 2020-12, its formats checked (contract ADR 0009 part 2).
+        val draft7 = refused { create(tenant, "older", mapOf("\$schema" to "http://json-schema.org/draft-07/schema#", "type" to "object")) }
+        assertThat(draft7.code).isEqualTo(ValidationCode.SCHEMA_DIALECT_UNSUPPORTED)
+        assertThat(draft7.field).isEqualTo("schema#/\$schema")
+        val contact = mapOf("type" to "object", "properties" to mapOf("email" to mapOf("type" to "string", "format" to "email")))
+        val badEmail = refused { create(tenant, "contact", contact, listOf(DataTypeExampleEntry("broken", "Broken", mapOf("email" to "not an address")))) }
+        assertThat(badEmail.code).isEqualTo(ValidationCode.DATA_TYPE_EXAMPLE_INVALID)
+
         // A cycle is judged with the data type as it will be: b includes a, so a may not include b.
         create(tenant, "loop-a", mapOf("type" to "object"))
         create(tenant, "loop-b", mapOf("type" to "object", "properties" to mapOf("a" to mapOf("\$ref" to "epistola:dataType/loop-a"))))

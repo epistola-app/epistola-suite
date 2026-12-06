@@ -34,6 +34,12 @@ Schema Draft 7. When `$schema` is omitted, the backend uses Draft 2020-12. This 
 for keywords whose meaning changed between drafts, such as siblings of `$ref` and
 `unevaluatedProperties`.
 
+A data type, and a contract or parameter schema that includes one, is JSON Schema 2020-12 (contract
+ADR 0009 part 2): a `$schema` naming another dialect there is refused
+(`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`), and values are checked against each `format` (`email`,
+`date`, `uuid`, …), which 2020-12 otherwise treats as a note. A contract without data types keeps
+the dialect it declares and is judged as before.
+
 The backend performs the authoritative schema and data validation. The browser-side editor
 supports a deliberately smaller projection of JSON Schema so it never silently changes the
 meaning of a schema it cannot represent.
