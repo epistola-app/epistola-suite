@@ -3788,3 +3788,67 @@ Noticed, not touched:
   release", so this matches, but a client changing a shared data type sees no cross-catalog uses.
 - Demo: REST and MCP have nothing to show in a catalog; the demo catalog already has a data type
   in use (_Simple Letter_).
+- Contract review (6 December), on the contract branch as `fc9af18` (codes), `c8e7b7d` (2020-12
+  reading, cycle keys), `104b2a4` (split), `4fa67a2` (`resourceName`, `$defs` note), `0c71fcd` (ADR
+  accepted); suite pinned to the local build `2.2.0-local.0c71fcd` (`f50ed19a2`, LOCAL ONLY), whose
+  classes and npm JS are byte-identical to the `-split` build the full run below tested:
+  - 17 data type codes registered in `x-validation-codes` (+ `error-types.md`); server-stub
+    `ValidationCodeRegistryTest` now holds the registry to `SchemaFindingCodes` and the
+    `CATALOG_DATA_TYPE_*` codes (failed against the old bundle with all 17 listed, passes now).
+    Suite: `EpistolaDataTypeApiIT` asserts `catalog-schema-reference-external` and
+    `catalog-data-type-cycle`; the previous contract jar's `KnownValidationCodes` has neither, so
+    those entries went out without a code. A missing data type and an undeclared alias stay the
+    draft reference guard's (`catalog-reference-unresolved`, `catalog-dependency-unresolved`), so
+    over this server `catalog-data-type-missing`/`catalog-dependency-catalog-undeclared` are
+    registered but not sent.
+  - One reading of which `$schema` is 2020-12: `check()` refused `http://…/2020-12/schema` while
+    relabelling took it as 2020-12. `DIALECTS`/`SCHEMA_DIALECTS` removed (unreleased); a shared case
+    failed in Kotlin and TS before, passes after (52/52). Editor `dialect.ts` uses `schemaDialectOf`;
+    its new test fails with the old list (it rewrote the `$schema` to https) and passes now.
+  - `DataTypeUsageDto.name` → `resourceName` (contract, five drivers, scenario 353; suite core
+    `DataTypeUsage`, REST, MCP `DataTypeUsageInfo`). `listDataTypes` `q` documented as name or
+    description (what the suite and `listStencils` do). `$defs` names: change only on a clash, a
+    client follows `$ref` (ADR 0009 keeps names stable for generated types on purpose).
+  - Cycle tracking in `DataContracts` keyed by data classes instead of `toString()` strings;
+    covered by the existing local-recursion and example-cycle cases. ADR 0009 Accepted.
+  - Contract: lint, append-only, license OK; breaking = the 12 pre-existing `templateModel` items;
+    `make build` all clients green; conformance 154/154 ×5; catalog 399 tests.
+  - Split per job (user): Kotlin `DataContracts` stays the public entry with checking; bundling,
+    the field view and examples moved to internal `SchemaBundle`, `FieldView`, `ExampleResolver`,
+    the findings to `SchemaFindings.kt`. TS `data-types.ts` re-exports by name from
+    `ts/data-types/{references,scope,findings,check,bundle,field-view,examples,dialects}.ts`. Public
+    surface unchanged: `javap -public` differs only by the new internal objects, and the TS export
+    names and types diff empty. Catalog 400 tests, shared cases 53/53 in both. A field-view
+    mutation (annotations no longer win) survived every case, so a case was added for it; it fails
+    under that mutation in Kotlin and TS and passes otherwise. Conformance README still said `names`
+    for scenario 353's report: now `resourceNames`.
+  - Consumer permission (user): `dataTypes`, as `consumer-registration.md` already says; no change.
+  - Limits: the wire format bounds no resource's name, description or tags (import caps at the
+    255 column); REST data type limits equal the stencils' (255/1000/20×50). The suite's
+    `CreateDataType`/`UpdateDataType` check only a non-blank name ≤ 100: no description or tag
+    limits and no `<`/`>`/control-character rule, which `CreateStencil` has (stencil-picker XSS
+    fix). The UI form caps the description and sets no tags, so MCP can store what REST refuses,
+    and no surface refuses `<`/`>` in a name or tag. Done (user agreed): the contract keeps its
+    limits; `validateDataTypeFields` (`datatypes/commands/DataTypeFieldRules.kt`) holds both
+    commands to description ≤ 1000 (`FieldLimits.MAX_DATA_TYPE_DESCRIPTION_LENGTH`), ≤ 20 tags of
+    ≤ 50, and no markup or control characters in name and tags. The UI form and `new.html` went
+    from 2000 to 1000 (data types are not on `main`, so nothing stored is longer). ✅
+    `DataTypeFieldValidationTest` (unit, 4): 3 failed before, all pass after; dropping the
+    description check and the tag markup check each fail one test. Imports keep taking any length
+    the column takes, as for every resource.
+  - Full pre-PR run (6 December) against the local build `2.2.0-local.7b0b3d6-split` (the split
+    contract before it was committed, the same content as `0c71fcd`; contract `make lint bundle append-only license-check build conformance`
+    green, conformance 154/154 ×5): `pnpm build`, editor `tsc -p tsconfig.app.json`, vitest 2577,
+    `./gradlew --continue test uiTest`: everything green but three `apps:epistola:test` cases
+    (1532 run, uiTest 190 green). The three fail the same on the branch's last commit `fb11ea34c`
+    and pass on `origin/main` `5a8f77146` (detached worktrees, same filter), so the data types
+    commits broke them, not the review work:
+    - `TwoZeroChainEquivalenceIT`: the `version_data_types` view and the `dataType` rows of
+      `catalog_resource_types`, `release_resource_types` and `resource_content_kinds`
+      (V20261205185136) were not in `migration-chain/intended.txt`; recorded there as an "Added after
+      the chain" block (schema diff was exactly that one view; the data diff exactly those rows).
+    - `CatalogListHandlerTest` (2): hand-built archives at wire v8 now get the v8 → v9 update prompt
+      before installing; written at v9, the current wire, as the tests mean a current archive (the
+      pre-v8 prompt has its own test). Both classes green after.
+  - Left open: Appendix A of `consumer-registration.md` misses attributes, code lists and stencils
+    (pre-existing); the `~N` bundle-name suffix has no shared case.
