@@ -171,3 +171,43 @@ describe("a data contract's root", () => {
     expect(editor.contractState?.schemaEditMode).toBe('json-only');
   });
 });
+
+const saving = () =>
+  vi.fn(async (_schema: JsonSchema | null, _force?: boolean, dataExamples?: DataExample[]) => ({
+    success: true,
+    dataExamples,
+  }));
+
+describe('review findings on a value root', () => {
+  it('an imported schema the visual editor cannot show is saved as imported, not as a value', async () => {
+    const onSaveSchema = saving();
+    const editor = await mount(postcode, [utrecht], { onSaveSchema });
+    const advanced = {
+      type: 'object',
+      oneOf: [{ required: ['a'] }, { required: ['b'] }],
+      properties: { a: { type: 'string' }, b: { type: 'string' } },
+    } as unknown as JsonSchema;
+
+    (editor as unknown as { _importSchema(s: unknown): void })._importSchema(advanced);
+    await editor.updateComplete;
+    await editor.contractState!.saveSchema(false, true);
+
+    expect(editor.contractState?.schemaEditMode).toBe('json-only');
+    expect(onSaveSchema.mock.calls.at(-1)?.[0]).toEqual(advanced);
+  });
+
+  it('an example that does not fit a new value root is sent as it was, for the server to refuse', async () => {
+    const onSaveSchema = saving();
+    const address = {
+      type: 'object',
+      properties: { city: { type: 'string' } },
+    } as unknown as JsonSchema;
+    const home = { id: 'home', name: 'Home', data: { city: 'Utrecht' } as unknown as JsonObject };
+    const editor = await mount(address, [home], { onSaveSchema });
+
+    await chooseRootType(editor, 'string');
+    await editor.contractState!.saveSchema(false, true);
+
+    expect(onSaveSchema.mock.calls.at(-1)?.[2]?.[0]?.data).toEqual({ city: 'Utrecht' });
+  });
+});

@@ -19,6 +19,7 @@
  * chip-level badges.
  */
 
+import { basedOnOf } from './schema/based-on.js';
 import { LitElement, html, nothing, render as renderLit } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { nanoid } from 'nanoid';
@@ -237,12 +238,13 @@ export class EpistolaSchemaEditor extends LitElement {
     this._subject = subject;
     this._normalizationChanges = [];
     const rootTypes = rules.rootTypes ?? OBJECT_ROOT;
+    const dataTypes = new DataTypeResolver(references.dataTypes ?? null, references.self ?? null);
     // A root other than an object, where the rules allow one, is edited as the one field that
     // holds it, when the visual editor can show that field; the examples are wrapped to match.
     const valueRoot =
       initialSchema !== null &&
       allowsValueRoot(rootTypes) &&
-      isValueRoot(initialSchema) &&
+      this._holdsValue(initialSchema, dataTypes) &&
       normalizeSchemaForVisualEditor(wrapSchema(initialSchema)).schema !== null;
     const loadedSchema = valueRoot ? wrapSchema(initialSchema) : initialSchema;
     this.contractState = new SchemaEditorState(
@@ -251,9 +253,7 @@ export class EpistolaSchemaEditor extends LitElement {
       this._hostCallbacks(callbacks, rootTypes),
       rules,
     );
-    this.contractState.setDataTypes(
-      new DataTypeResolver(references.dataTypes ?? null, references.self ?? null),
-    );
+    this.contractState.setDataTypes(dataTypes);
 
     this.contractState.addEventListener('change', () => {
       this.requestUpdate();
@@ -297,6 +297,16 @@ export class EpistolaSchemaEditor extends LitElement {
 
     // Validate all examples on init
     this._revalidate();
+  }
+
+  /**
+   * Whether [schema]'s root is a value: not an object, nor only an object data type, which is
+   * based on, as a contract's root can be.
+   */
+  private _holdsValue(schema: JsonSchema | JsonObject, dataTypes: DataTypeResolver): boolean {
+    if (!isValueRoot(schema)) return false;
+    const ref = basedOnOf(schema);
+    return ref === null || !dataTypes.isObject(ref);
   }
 
   /** Whether the schema's root is a value the one field {@link VALUE_FIELD_ID} holds. */
@@ -1661,7 +1671,7 @@ export class EpistolaSchemaEditor extends LitElement {
     // A root other than an object, where the rules allow one, is imported as the field holding it.
     const valueRoot =
       allowsValueRoot(state.rootTypes) &&
-      isValueRoot(imported as JsonObject) &&
+      this._holdsValue(imported as JsonObject, state.dataTypes) &&
       normalizeSchemaForVisualEditor(wrapSchema(imported as JsonObject)).schema !== null;
     const schema = valueRoot
       ? (wrapSchema(imported as JsonObject) as unknown as Record<string, unknown>)
@@ -1691,7 +1701,9 @@ export class EpistolaSchemaEditor extends LitElement {
       this._selectedFieldId = visualSchema.fields.length > 0 ? visualSchema.fields[0].id : null;
     } else {
       // Preserve advanced schemas that cannot be normalized without changing
-      // their semantics. Their examples remain editable in JSON-only mode.
+      // their semantics. Their examples remain editable in JSON-only mode. Whatever root the
+      // editor held before is gone, so a value root no longer unwraps what is saved.
+      this._visualSchema = { fields: [] };
       state.setRawJsonSchema(imported, 'json-only');
     }
 

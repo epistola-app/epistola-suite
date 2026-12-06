@@ -50,6 +50,7 @@ import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
+import tools.jackson.core.JacksonException
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -205,7 +206,12 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
     fun save(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
         val id = request.dataTypeId(tenantId) ?: return ServerResponse.badRequest().build()
-        val body = objectMapper.readValue(request.body(String::class.java), SaveRequest::class.java)
+        // Only a request the page did not build gets here malformed: refused, not failed.
+        val body = try {
+            objectMapper.readValue(request.body(String::class.java), SaveRequest::class.java)
+        } catch (_: JacksonException) {
+            return ServerResponse.badRequest().build()
+        }
         val version = request.catalogVersion()
         val current = GetDataType(id, catalogVersion = version).query() ?: return ServerResponse.notFound().build()
 

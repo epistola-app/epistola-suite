@@ -97,6 +97,9 @@ export function wrapData(data: JsonValue | undefined): JsonObject {
 
 /** An example's data as stored, from the editor's wrapped data; null when there is no value. */
 export function unwrapData(data: JsonObject | undefined): JsonValue {
+  // Data that never held the value (an example from before the root became one) is sent as it
+  // is, for the server to refuse, rather than dropped.
+  if (data && !(VALUE_FIELD in data) && Object.keys(data).length > 0) return data;
   return data?.[VALUE_FIELD] ?? null;
 }
 

@@ -3692,6 +3692,14 @@ Noticed, not touched:
   preview resolves its first example uncached (only when it holds a reference; not measured).
   Saving examples on a contract that already dangles is refused (noted above; no command makes
   that state).
+- Review of `feat/data-types-ui` (6 December): importing a schema the visual editor cannot show
+  onto a value root, then saving, saved null — fixed; examples that did not fit a new value root
+  were sent as null — now sent as they were, for the server to refuse; a data type that is only an
+  object data type's reference opened JSON-only with the wrong root — now based on it (a bare root
+  reference opened JSON-only on a contract too); a malformed save answered 500 — now 400. Not a
+  bug: a root reference beside other `allOf` members keeps them (normalization flattens them first;
+  pinned by a test). Not touched: no test that a read-only role cannot save or delete a data type
+  (the mediator enforces it and the page hides the controls).
 - `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
 - Importing a template does not run that check: the catalog validator judges the archive, and an
   archive older than v9 may carry an external `$ref` as a warning. Such a contract still fails

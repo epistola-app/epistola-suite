@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
 import { REACH, REACH_WITH_CLOSED } from './data-types.fixture.js';
 import type { ReachableDataTypes } from './data-types.js';
+import { ANY_ROOT } from './schema/value-root.js';
 import type { DataExample, JsonSchema } from './types.js';
 
 afterEach(() => document.body.replaceChildren());
@@ -62,6 +63,7 @@ describe('a data contract based on a data type', () => {
   it("opens in the visual editor, showing the data type's fields read-only beside its own", async () => {
     const editor = await mount(based, []);
 
+    expect(editor.contractState?.schemaEditMode).toBe('visual');
     expect(editor.contractState?.schemaEditMode).toBe('visual');
     expect(baseSelect(editor).value).toBe(ADDRESS);
     const baseFields = editor.querySelector(
@@ -160,5 +162,54 @@ describe('a data contract based on a data type', () => {
       (o) => o.value === 'epistola:dataType/person',
     )!;
     expect(person.disabled).toBe(true);
+  });
+});
+
+describe('review findings on based on', () => {
+  it('a root reference beside other allOf members keeps them when saved', async () => {
+    const mixed = {
+      $ref: ADDRESS,
+      allOf: [{ required: ['extra'] }],
+      type: 'object',
+      properties: { extra: { type: 'string' } },
+    } as unknown as JsonSchema;
+    const saved: unknown[] = [];
+    const editor = new EpistolaSchemaEditor();
+    editor.init(
+      mixed,
+      [],
+      { onSaveSchema: async (schema) => (saved.push(schema), { success: true }) },
+      false,
+      {},
+      'data contract',
+      { dataTypes: REACH },
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+
+    // Any edit: the schema is then written from the editor, not sent as stored.
+    editor.querySelector<HTMLButtonElement>('.dc-add-field-btn')!.click();
+    await editor.updateComplete;
+    await editor.contractState!.saveSchema(false, true);
+
+    expect(JSON.stringify(saved.at(-1))).toContain('"required":["extra"]');
+  });
+
+  it('a data type that is only another data type is shown as based on it', async () => {
+    const editor = new EpistolaSchemaEditor();
+    editor.init(
+      { $ref: ADDRESS } as unknown as JsonSchema,
+      [],
+      {},
+      false,
+      { examplesRequired: false, rootTypes: ANY_ROOT },
+      'data type',
+      { dataTypes: REACH },
+    );
+    document.body.append(editor);
+    await editor.updateComplete;
+
+    expect(editor.contractState?.schemaEditMode).toBe('visual');
+    expect(baseSelect(editor).value).toBe(ADDRESS);
   });
 });

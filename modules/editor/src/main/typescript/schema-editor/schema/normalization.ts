@@ -2,7 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { JsonSchema } from '../types.js';
+import { basedOnOf } from './based-on.js';
+import type { JsonObject, JsonSchema } from '../types.js';
 import { checkSchemaCompatibility, type CompatibilityIssue } from './compatibility.js';
 
 type SchemaNode = Record<string, unknown>;
@@ -326,6 +327,9 @@ function isSchemaNode(value: unknown): value is SchemaNode {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** An object schema, or one based on a data type (a bare root reference among them), whose own part is one. */
 function isJsonSchema(value: unknown): value is JsonSchema {
-  return isSchemaNode(value) && value.type === 'object';
+  return (
+    isSchemaNode(value) && (value.type === 'object' || basedOnOf(value as JsonObject) !== null)
+  );
 }

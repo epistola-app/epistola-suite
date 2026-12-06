@@ -170,6 +170,15 @@ class DataTypeHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `a save the page cannot have sent is refused as a bad request, not failed`() {
+        val tenant = createTenant("datatype-page-malformed").id
+        seed(tenant.value)
+
+        assertThat(save(tenant.value, """{"schema": {"type": """).statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(save(tenant.value, """{"dataExamples": [{"name": "x"}]}""").statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+    }
+
+    @Test
     fun `deleting swaps back to the list, and a data type in use stays`() {
         val tenant = createTenant("Data Type Delete")
         seed(tenant.id.value)
