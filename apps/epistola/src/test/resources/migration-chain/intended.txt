@@ -2859,3 +2859,63 @@ new document_generation_requests.is_interactive false
 new generation_results.cancel_reason
 new generation_results.data
 new generation_results.edited_fields
+
+# Added after the chain: data types, a catalog resource holding one reusable JSON Schema
+# (V20261205185136, contract ADR 0009, suite ADR 0061), read through a view of their own; the
+# resource type and content kind are rows, and the trigger on catalog_resource_types adds the third.
++ CREATE VIEW public.version_data_types AS
+ SELECT tenant_key,
+    catalog_id,
+    version_id,
+    version,
+    resource_id,
+    id,
+    name,
+    payload,
+    row_description,
+    created_at,
+    updated_at,
+    created_by,
+    updated_by,
+    revision,
+    resource,
+    name AS display_name,
+    row_description AS description,
+    COALESCE((resource -> 'schema'::text), '{}'::jsonb) AS schema,
+    COALESCE((resource -> 'dataExamples'::text), '[]'::jsonb) AS data_examples
+   FROM ( SELECT p.tenant_key,
+            p.catalog_id,
+            p.version_id,
+            p.version,
+            p.resource_id,
+            p.id,
+            p.name,
+            p.payload,
+            p.row_description,
+            p.created_at,
+            p.updated_at,
+            p.created_by,
+            p.updated_by,
+            p.revision,
+            (p.payload -> 'resource'::text) AS resource
+           FROM ( SELECT r.tenant_key,
+                    r.catalog_id,
+                    r.version_id,
+                    r.version,
+                    r.resource_id,
+                    r.resource_key AS id,
+                    (r.name)::text AS name,
+                    ( SELECT c.payload
+                           FROM public.resource_contents c
+                          WHERE (((c.tenant_key)::text = (r.tenant_key)::text) AND (c.content_hash = r.content_hash))) AS payload,
+                    r.description AS row_description,
+                    r.created_at,
+                    r.updated_at,
+                    r.created_by,
+                    r.updated_by,
+                    r.revision
+                   FROM public.release_wire_resources r
+                  WHERE ((r.resource_type)::text = 'dataType'::text)) p) u
++ row catalog_resource_types: {"resource_type":"dataType"}
++ row release_resource_types: {"resource_type":"dataType","wire_type":"dataType"}
++ row resource_content_kinds: {"kind":"dataType"}
