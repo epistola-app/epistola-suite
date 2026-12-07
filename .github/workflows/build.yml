@@ -708,6 +708,12 @@ jobs:
           if [ "$VERSION" != "$FILE_VER" ]; then
             echo "::error::tag ${TAG_NAME} (version ${VERSION}) != gradle.properties version ${FILE_VER}"; exit 1
           fi
+          # A stable release never rests on a pre-release contract (2.2.0-rc.1): main may carry
+          # one while the contract is in release candidate, but only a suite pre-release ships it.
+          CONTRACT="$(grep -E '^epistola-contract = ' gradle/libs.versions.toml | head -n1 | sed 's/.*"\(.*\)"/\1/')"
+          if [[ "$VERSION" != *-* && "$CONTRACT" == *-* ]]; then
+            echo "::error::stable release ${TAG_NAME} on pre-release epistola-contract ${CONTRACT}: move to a released contract first, or tag a pre-release"; exit 1
+          fi
           echo "new_version=${VERSION}" >> $GITHUB_OUTPUT
           echo "new_tag=${TAG_NAME}" >> $GITHUB_OUTPUT
           echo "Release version: ${VERSION}"
