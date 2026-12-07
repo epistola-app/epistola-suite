@@ -239,6 +239,14 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "updateQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "deleteQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "searchTenant" to "answers 501 (NotImplementedOperationsApiIT)",
+        "listDataTypes" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "createDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "getDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "updateDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "deleteDataType" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "markDataTypeReady" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "listDataTypeUsage" to "data types answer 501 over REST (NotImplementedOperationsApiIT)",
+        "getTemplateDataContract" to "answers 501 (NotImplementedOperationsApiIT)",
     )
 
     @Test

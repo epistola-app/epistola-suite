@@ -92,6 +92,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.core.type.TypeReference
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 
 /**
  * Templates and their variants in a catalog version. A template has one working model per variant
@@ -210,6 +211,7 @@ class EpistolaTemplateApi(
     ): ResponseEntity<TemplateDto> {
         authorizedOperation(TenantKey.of(tenantKey), Permission.TEMPLATE_EDIT) {
             refuseQualityBinding("createTemplate", createTemplateRequest.quality)
+            refuseCheckFormats("createTemplate", createTemplateRequest.checkFormats)
             val draft = draftAt(tenantKey, registry, namespace, catalogKey, release)
             val template = CreateDocumentTemplate(
                 id = TemplateId(TemplateKey.of(createTemplateRequest.key), draft.catalogId),
@@ -255,6 +257,7 @@ class EpistolaTemplateApi(
     ): ResponseEntity<TemplateDto> {
         authorizedOperation(TenantKey.of(tenantKey), Permission.TEMPLATE_EDIT) {
             refuseQualityBinding("updateTemplate", updateTemplateRequest.quality)
+            refuseCheckFormats("updateTemplate", updateTemplateRequest.checkFormats)
             val draft = draftAt(tenantKey, registry, namespace, catalogKey, release)
             val id = draft.templateId(templateKey)
             val template = UpdateDocumentTemplate(
@@ -283,6 +286,16 @@ class EpistolaTemplateApi(
             return okWithETag(revision, workingCopyDto(draft, workingCopy(draft, templateKey)))
         }
     }
+
+    /** Not answered until the suite bundles a contract's data types (contract ADR 0009): `501 operation-not-implemented`. */
+    override fun getTemplateDataContract(
+        tenantKey: String,
+        registry: String,
+        namespace: String,
+        catalogKey: String,
+        release: String,
+        templateKey: String,
+    ): ResponseEntity<ObjectNode> = throw ApiOperationNotImplementedException("getTemplateDataContract")
 
     /** Checked against the release preview and generation would render for the same selection. */
     override fun validateTemplateData(
@@ -616,4 +629,12 @@ class EpistolaTemplateApi(
         const val TEMPLATE = "template"
         val SCHEMA_MAP = object : TypeReference<Map<String, Any>>() {}
     }
+}
+
+/**
+ * Whether a template's contract formats are checked is not set over REST yet: a request that says so
+ * is refused with `501 operation-not-implemented` rather than accepted with the setting dropped.
+ */
+private fun refuseCheckFormats(operation: String, checkFormats: Boolean?) {
+    if (checkFormats != null) throw ApiOperationNotImplementedException("$operation with checkFormats")
 }
