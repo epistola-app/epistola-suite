@@ -132,24 +132,22 @@ class StencilParametersFromDataTypeTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `one parameter may have a primitive data type as its type, not an object one`() {
+    fun `one parameter may have a data type as its type, a primitive or an object one (contract ADR 0012)`() {
         val catalog = catalog("stencil-params-primitive")
         dataType(catalog, "amount", mapOf("type" to "number", "minimum" to 0))
         dataType(catalog, "address", address)
 
         stencil(catalog, mapOf("type" to "object", "properties" to mapOf("total" to mapOf("\$ref" to "epistola:dataType/amount"))))
-
-        val refused = assertThrows<ValidationException> {
-            withMediator {
-                UpdateStencil(
-                    StencilId(StencilKey.of("address-block"), catalog),
-                    parameterSchema = json(mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")))),
-                    catalogVersion = null,
-                ).execute()
-            }
+        val objectSchema = mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")))
+        withMediator {
+            UpdateStencil(
+                StencilId(StencilKey.of("address-block"), catalog),
+                parameterSchema = json(objectSchema),
+                catalogVersion = null,
+            ).execute()
         }
-        assertThat(refused.code).isEqualTo(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-        assertThat(refused.field).isEqualTo("parameterSchema.properties.to.type")
+
+        assertThat(stored(catalog)?.get("properties")?.get("to")?.get("\$ref")?.asString()).isEqualTo("epistola:dataType/address")
     }
 
     @Test
