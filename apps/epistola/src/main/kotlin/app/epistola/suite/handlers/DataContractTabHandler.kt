@@ -146,7 +146,7 @@ class DataContractTabHandler(
             ?: return ServerResponse.badRequest().build()
         val check = objectMapper.readValue(request.body(String::class.java), CompatibilityRequest::class.java)
 
-        val result = CheckDataContractChange(templateId, check.next, request.catalogVersion()).query()
+        val result = CheckDataContractChange(templateId, check.next, catalogVersion = request.catalogVersion()).query()
         val changes = result.breakingChanges.map { change ->
             mapOf(
                 "type" to change.type,
