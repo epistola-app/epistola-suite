@@ -3906,3 +3906,21 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   the test for it. Core ITs for stencils, data types, generation, releases and templates: 340 green.
   - Left for slice 3: `StencilResourceType`'s change judgment and `GetStencilUsagePage` still read
     the stored schema; the editor still builds its snapshot from the stored schema (slice 4).
+- Slice 3, change judgment ✅ (ADR 0061 section 7, which was decided but never built, so templates
+  were judged on their stored contract too): `ResourceType.changes(old, new, context)` gets a
+  `ChangeContext` (catalog-owned, with the `SchemaResolution` SPI the data types domain implements
+  in `DataContractResolver`, so catalog depends on no domain). `DraftChangeKinds` resolves the base
+  in its release's version and the draft in its own; `UseCompatibility` (a lock move) resolves each
+  release in its version. Stencils compare resolved parameters, templates resolved contracts, and a
+  reason whose stored schema did not change says "(through data type 'x')"
+  (`DataTypeReferences.through`). Data types themselves are still judged on themselves (contract
+  ADR 0009 part 6, both). `StencilParametersFromDataTypeTest` +4: a narrowed data type reaches the
+  stencil and the template, naming it; writing a data type's parameters out by hand is not
+  breaking (it was: the stored reference named no parameters); a lock move to a release whose data
+  type narrows breaks the used stencil (it fit before); a widened data type is a minor with the
+  template "accepts more input" and the stencil "parameter added". All failed before; mutations on
+  each side of the stencil and template judgment, the suffix, the draft context and the lock-move
+  context each fail at least one (the template's after-side survived until the widening test).
+  Core ITs for catalog, stencils, templates, data types and generation: 933 green; guards 84
+  green; core unit (catalog, stencils, templates, data types) 627 green (the full core unitTest
+  hits the known local OOM, line 3743).

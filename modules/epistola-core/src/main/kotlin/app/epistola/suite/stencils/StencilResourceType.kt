@@ -65,18 +65,22 @@ class StencilResourceType : ResourceType<StencilResource> {
         (oldPlaceholders - newPlaceholders).sorted().forEach { reason(ChangeKind.BREAKING, "placeholder '$it' removed") }
         (newPlaceholders - oldPlaceholders).sorted().forEach { reason(ChangeKind.ADDITIVE, "placeholder '$it' added") }
 
-        val oldParameters = properties(old.parameterSchema)
-        val newParameters = properties(new.parameterSchema)
-        val oldMustBind = StencilInstances.mustBind(old.parameterSchema)
-        val newMustBind = StencilInstances.mustBind(new.parameterSchema)
-        (newMustBind - oldMustBind).sorted().forEach { reason(ChangeKind.BREAKING, "parameter '$it' must now be bound") }
-        (oldMustBind - newMustBind).filter { it in newParameters }.sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' no longer has to be bound") }
-        (newParameters.keys - oldParameters.keys - newMustBind).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' added") }
-        (oldParameters.keys - newParameters.keys).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' removed; a binding of it is ignored") }
+        // Its parameters as each side resolves them (ADR 0062 section 5), so a data type's change reaches it.
+        val oldSchema = old.parameterSchema?.let(context.before)
+        val newSchema = new.parameterSchema?.let(context.after)
+        val through = app.epistola.suite.datatypes.DataTypeReferences.through(old.parameterSchema, new.parameterSchema)
+        val oldParameters = properties(oldSchema)
+        val newParameters = properties(newSchema)
+        val oldMustBind = StencilInstances.mustBind(oldSchema)
+        val newMustBind = StencilInstances.mustBind(newSchema)
+        (newMustBind - oldMustBind).sorted().forEach { reason(ChangeKind.BREAKING, "parameter '$it' must now be bound$through") }
+        (oldMustBind - newMustBind).filter { it in newParameters }.sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' no longer has to be bound$through") }
+        (newParameters.keys - oldParameters.keys - newMustBind).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' added$through") }
+        (oldParameters.keys - newParameters.keys).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' removed; a binding of it is ignored$through") }
         oldParameters.keys.intersect(newParameters.keys).sorted().forEach { name ->
             val was = typeOf(oldParameters[name])
             val now = typeOf(newParameters[name])
-            if (was != now) reason(ChangeKind.BREAKING, "parameter '$name' changed type from $was to $now")
+            if (was != now) reason(ChangeKind.BREAKING, "parameter '$name' changed type from $was to $now$through")
         }
     }
 

@@ -7,12 +7,18 @@ package app.epistola.suite.catalog.dependencies
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ChangeKindEvaluator
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.catalog.revisions.ReleaseContentAssembler
+import app.epistola.suite.catalog.types.ChangeContext
+import app.epistola.suite.catalog.types.SchemaResolution
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
+import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
+import java.util.UUID
 
 /**
  * Whether another version of a catalog fits what a catalog uses of it (contract ADR 0002, amendment
@@ -25,6 +31,8 @@ import tools.jackson.databind.ObjectMapper
 class UseCompatibility(
     private val releases: ReleaseContentAssembler,
     types: app.epistola.suite.catalog.types.ResourceTypes,
+    private val schemas: SchemaResolution,
+    private val jdbi: Jdbi,
 ) {
     private val changes = ChangeKindEvaluator(types)
 
@@ -36,12 +44,18 @@ class UseCompatibility(
         if (used.isEmpty() || from == to) return emptyList()
         val before = releases.assemble(catalog, from)?.content ?: return emptyList()
         val after = releases.assemble(catalog, to)?.content ?: return emptyList()
-        return changes.evaluate(before, after).reasons
+        // Schemas as each release resolves them, so a used stencil or template a data type's change reaches breaks (ADR 0061 section 7).
+        val context = ChangeContext(fieldsIn(catalog, from), fieldsIn(catalog, to))
+        return changes.evaluate(before, after, context).reasons
             .filter { it.kind == ChangeKind.BREAKING }
             .mapNotNull { reason ->
                 used.firstOrNull { it.type == reason.type && it.key == reason.key }?.let { UseBreak(it.type, it.key, it.name, reason.reason) }
             }
     }
+
+    private fun fieldsIn(catalog: CatalogId, version: String): (Map<String, Any?>) -> Map<String, Any?> = jdbi.withHandle<UUID?, Exception> { ContentVersions.release(it, catalog, version) }
+        ?.let { schemas.fieldsIn(ContentVersion(catalog, it)) }
+        ?: { it }
 
     companion object {
         /** What [refs] (a catalog's references into other catalogs) use of catalog [catalogKey]. */

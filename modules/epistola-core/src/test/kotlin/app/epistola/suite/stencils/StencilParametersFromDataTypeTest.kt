@@ -10,6 +10,7 @@ import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
 import app.epistola.suite.catalog.commands.UpdateCatalogDependencies
 import app.epistola.suite.catalog.queries.GetCatalog
+import app.epistola.suite.catalog.releases.AssessDraftNumber
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -311,5 +312,101 @@ class StencilParametersFromDataTypeTest : IntegrationTestBase() {
             }
         }
         assertThat(refused.message).contains("street")
+    }
+
+    private fun reasons(catalog: CatalogId) = withMediator { AssessDraftNumber(catalog).query()!! }.reasons
+
+    private fun release(catalog: CatalogId, version: String) = withMediator {
+        MarkStencilReady(StencilId(StencilKey.of("address-block"), catalog), catalogVersion = null).execute()
+        MarkCatalogReady(catalog, catalogVersion = null).execute()
+        ReleaseCatalogDraft(catalog = catalog, version = version, catalogVersion = null).execute()
+    }
+
+    @Test
+    fun `a data type change is judged on the stencils and contracts it reaches, naming the data type`() {
+        val catalog = catalog("stencil-params-judged")
+        val created = dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val variant = letter(catalog, mapOf("city" to "to.city", "street" to "to.street"))
+        withMediator { MarkVariantReady(variant, catalogVersion = null).execute() }
+        release(catalog, "1.0.0")
+
+        withMediator { UpdateDataType(created.id, "address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute() }
+
+        val reasons = reasons(catalog)
+        // Before, only the data type itself was judged: the stencil and the template stored nothing new.
+        assertThat(reasons).anySatisfy { assertThat(it).startsWith("stencil 'address-block'").contains("'street' must now be bound").contains("data type 'address'") }
+        assertThat(reasons).anySatisfy { assertThat(it).startsWith("template 'letter'").contains("data contract").contains("data type 'address'") }
+    }
+
+    @Test
+    fun `writing out a data type's parameters by hand changes nothing an instance relies on`() {
+        val catalog = catalog("stencil-params-written-out")
+        dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        release(catalog, "1.0.0")
+
+        withMediator { UpdateStencil(StencilId(StencilKey.of("address-block"), catalog), parameterSchema = json(address), catalogVersion = null).execute() }
+
+        // Before, the stored reference named no parameters, so 'city' read as one that must now be bound.
+        assertThat(withMediator { AssessDraftNumber(catalog).query()!! }.needs).isNotEqualTo(app.epistola.suite.catalog.releases.ChangeKind.BREAKING)
+        assertThat(reasons(catalog)).noneSatisfy { assertThat(it).startsWith("stencil 'address-block'") }
+    }
+
+    @Test
+    fun `moving a pin to a release whose data type narrows breaks the stencil used from it`() {
+        val tenant: TenantKey = createTenant("stencil-params-lock-move").id
+        val shared = CatalogKey.of("shared")
+        withMediator { listOf(letters, shared).forEach { CreateCatalog(tenant, it, it.value).execute() } }
+        val sharedCatalog = testCatalog(tenant, shared)
+        val catalog = testCatalog(tenant, letters)
+        val created = dataType(sharedCatalog, "address", address)
+        stencil(sharedCatalog, mapOf("\$ref" to "epistola:dataType/address"))
+        release(sharedCatalog, "1.0.0")
+        withMediator { UpdateDataType(created.id, "address", schema = address + ("required" to listOf("street", "city")), catalogVersion = null, expectedRevision = created.revision).execute() }
+        release(sharedCatalog, "2.0.0")
+        val target = withMediator { GetCatalog(sharedCatalog).query()!! }
+        fun pin(version: String) = withMediator {
+            UpdateCatalogDependencies(catalog, listOf(DeclaredCatalogDependency(target.registry, target.namespace, shared.value, version)), catalogVersion = null).execute()
+        }
+        pin("1.0.0")
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), catalog))
+        withMediator {
+            CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
+            UpdateVariantContent(
+                variant,
+                stencilDocument {
+                    stencil("block", "address-block", catalogKey = shared.value, bindings = mapOf("city" to "'Utrecht'", "street" to "'Neude 1'"))
+                    build("block")
+                },
+                catalogVersion = null,
+            ).execute()
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+        }
+
+        pin("2.0.0")
+
+        // Before, the stencil stored the same reference in both releases, so the move fit what was used.
+        assertThat(reasons(catalog)).anySatisfy { assertThat(it).contains("breaks what is used of it").contains("stencil 'address-block'").contains("'street' must now be bound") }
+    }
+
+    @Test
+    fun `a data type that accepts more makes the contracts and stencils including it a minor change`() {
+        val catalog = catalog("stencil-params-additive")
+        val created = dataType(catalog, "address", address)
+        stencil(catalog, mapOf("\$ref" to "epistola:dataType/address"))
+        val variant = letter(catalog, mapOf("city" to "to.city"))
+        withMediator { MarkVariantReady(variant, catalogVersion = null).execute() }
+        release(catalog, "1.0.0")
+
+        val wider = address + ("properties" to (address["properties"] as Map<*, *>) + ("postcode" to mapOf("type" to "string")))
+        withMediator { UpdateDataType(created.id, "address", schema = wider, catalogVersion = null, expectedRevision = created.revision).execute() }
+
+        val assessment = withMediator { AssessDraftNumber(catalog).query()!! }
+        assertThat(assessment.needs).isEqualTo(app.epistola.suite.catalog.releases.ChangeKind.ADDITIVE)
+        assertThat(assessment.reasons).anySatisfy { assertThat(it).isEqualTo("template 'letter': its data contract accepts more input (through data type 'address')") }
+        assertThat(assessment.reasons).anySatisfy { assertThat(it).isEqualTo("stencil 'address-block': parameter 'postcode' added (through data type 'address')") }
     }
 }
