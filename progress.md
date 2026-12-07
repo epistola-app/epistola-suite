@@ -3974,3 +3974,17 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   directly, so when the suite validator follows the contract (before contract 2.2.0 final) it must
   also run the schema check. That check compiles the schema; it is not a metaschema check (a
   negative `minLength` or a misspelt `type` passes, a bad `pattern` or an unresolved `$ref` fails).
+
+## Flaky pressure-monitor test (7 December, fix/pressure-monitor-test-race)
+
+- `JdbiConfigDatabasePressureIntegrationTest > successful statements feed the pressure monitor`
+  failed once on main (25218135c), and passed on the same commit in its pull request. It compared the
+  monitor's windowed sample count before and after one statement. The window mixes two clocks: a
+  test's statements carry its test clock (2026-06-10), background threads' carry system time, so the
+  first background statement once the oldest system-time sample is 10 s old prunes the test's
+  samples with it. Reproduced with a scratch test (not committed): 21 before, 1 after.
+- Now counted on the statement timer `epistola.database.statement.duration{outcome=success}`, which
+  only grows. ✅ three runs green; removing `recordSuccess` from `JdbiConfig` fails it (0 → 0).
+- Noticed, not touched: the monitor prunes from the head of an insertion-ordered queue, so a sample
+  with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
+  uses system time and samples arrive in order; only tests, with their own clocks, break that.
