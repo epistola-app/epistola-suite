@@ -13,8 +13,8 @@
 import {
   includesDataType,
   relabelFindings,
-  SCHEMA_DIALECTS,
   SCHEMA_FINDING_CODES,
+  schemaDialectOf,
   type SchemaFinding,
   type SchemaObject,
 } from '@epistola.app/epistola-catalog';
@@ -31,7 +31,7 @@ function asSchemaObject(schema: JsonSchema): SchemaObject {
 /** Whether [schema] must be 2020-12 and declares another dialect: it is a data type or includes one. */
 function needsRelabel(schema: JsonSchema, dataType: boolean): boolean {
   const declared = schema.$schema;
-  if (declared === undefined || SCHEMA_DIALECTS.includes(declared)) return false;
+  if (declared === undefined || schemaDialectOf(declared) === '2020-12') return false;
   return dataType || includesDataType(asSchemaObject(schema));
 }
 

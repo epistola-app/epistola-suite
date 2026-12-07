@@ -33,6 +33,16 @@ describe('the dialect where a data type is involved (contract ADR 0009 part 2)',
     expect(dialectProblems(alike, false).map((p) => p.pointer)).toEqual(['/$schema']);
   });
 
+  it('takes 2020-12 named over http as 2020-12, and leaves its $schema as written', () => {
+    const http = schema({
+      $schema: 'http://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { to: REF },
+    });
+    expect(inWrittenDialect(http, true)).toBe(http);
+    expect(dialectProblems(http, true)).toEqual([]);
+  });
+
   it('names a dialect it cannot compare', () => {
     const unknown = schema({
       $schema: 'https://example.com/mine',
