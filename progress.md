@@ -3964,3 +3964,13 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   and ADR 0002 (D2's v1 limit lifted by contract ADR 0012, PR epistola-contract#143).
 - Not built yet. Contract CI on #141/#142 fails on mise dropping the `ubi:` backend, fixed by
   epistola-contract#139 (green, unmerged); #143 gets no checks while it targets #141's branch.
+
+## Contract #143 review note (7 December)
+
+- Noticed, not touched: the contract's `ParameterSchemaValidator.validate()` skips the "is it a
+  readable JSON Schema" check, which only `CatalogValidator` runs
+  (`CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID`), and its default check passes silently on a schema it
+  cannot read. The suite's `templates/validation/ParameterSchemaValidator.kt` calls `validate()`
+  directly, so when the suite validator follows the contract (before contract 2.2.0 final) it must
+  also run the schema check. That check compiles the schema; it is not a metaschema check (a
+  negative `minLength` or a misspelt `type` passes, a bad `pattern` or an unresolved `$ref` fails).
