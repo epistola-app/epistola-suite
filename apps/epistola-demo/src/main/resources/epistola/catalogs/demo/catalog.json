@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.14.0",
-    "releasedAt": "2026-12-06T00:00:00Z",
-    "fingerprint": "v6:81bede9cd0f09dff5fe4a786b440389d5c348ec5a9c76715dc0efe52153614d8"
+    "version": "6.15.0",
+    "releasedAt": "2026-12-07T00:00:00Z",
+    "fingerprint": "v6:f9eacabbae98eef75db80eebd1373223c59abf9c931405f4eff85451f2e7ac07"
   },
   "catalogDependencies": [
     {
@@ -126,6 +126,14 @@
       "description": "Who a letter is from or for, and where: a name, a street and a city. Templates include it by reference, so every letter asks for an address the same way.",
       "updatedAt": "2026-12-06T00:00:00Z",
       "detailUrl": "./resources/data-types/postal-address.json"
+    },
+    {
+      "type": "stencil",
+      "key": "postal-address-block",
+      "name": "Postal Address Block",
+      "description": "An address block whose parameters are the Postal address data type: a name, a street and a city, bound once per letter. A change to the data type reaches every letter that uses the block.",
+      "updatedAt": "2026-12-07T00:00:00Z",
+      "detailUrl": "./resources/stencils/postal-address-block.json"
     },
     {
       "type": "template",

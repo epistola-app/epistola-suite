@@ -56,8 +56,10 @@ object StencilStorageConversion {
                     readsTemplateData = fields.readsTemplateData,
                 )
                 softly.assertThat(CanonicalJson.contentHash(CanonicalJson.canonical(converted))).`as`("content hash of stencil $key").isEqualTo(hash)
+                // A 1.x stencil cannot name a data type (contract ADR 0009, after 2.0), so the frozen walker
+                // knows none; a data type the suite indexed for one is left out of the comparison.
                 softly.assertThat(ReferenceWalker.references(converted).map { "${it.alias.orEmpty()}/${it.type}/${it.key}" }.sorted().joinToString(","))
-                    .`as`("references of stencil $key").isEqualTo(refs)
+                    .`as`("references of stencil $key").isEqualTo(refs.split(",").filter { it.isNotEmpty() && "/dataType/" !in it }.joinToString(","))
                 softly.assertThat(stencils.fieldsOf(objectMapper.readTree(objectMapper.writeValueAsString(converted)))).`as`("stencil $key read from what the migration stores").isEqualTo(fields)
             }
         }

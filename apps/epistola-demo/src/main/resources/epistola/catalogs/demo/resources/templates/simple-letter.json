@@ -207,47 +207,6 @@
             "height": 45
           }
         },
-        "n-address-text": {
-          "id": "n-address-text",
-          "type": "text",
-          "slots": [],
-          "props": {
-            "content": {
-              "type": "doc",
-              "content": [
-                {
-                  "type": "paragraph",
-                  "content": [
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.name"
-                      }
-                    },
-                    {
-                      "type": "hard_break"
-                    },
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.address"
-                      }
-                    },
-                    {
-                      "type": "hard_break"
-                    },
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.city"
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
-          }
-        },
         "n-aside-text": {
           "id": "n-aside-text",
           "type": "text",
@@ -650,6 +609,21 @@
               ]
             }
           }
+        },
+        "n-recipient": {
+          "id": "n-recipient",
+          "type": "stencil",
+          "slots": [
+            "n-recipient:children"
+          ],
+          "props": {
+            "stencilKey": "postal-address-block",
+            "parameterBindings": {
+              "name": "recipient.name",
+              "address": "recipient.address",
+              "city": "recipient.city"
+            }
+          }
         }
       },
       "slots": {
@@ -684,7 +658,7 @@
           "nodeId": "n-addressblock",
           "name": "address",
           "children": [
-            "n-address-text"
+            "n-recipient"
           ]
         },
         "s-aside": {
@@ -702,6 +676,12 @@
           "children": [
             "n-footer-text"
           ]
+        },
+        "n-recipient:children": {
+          "id": "n-recipient:children",
+          "nodeId": "n-recipient",
+          "name": "children",
+          "children": []
         }
       }
     },

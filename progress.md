@@ -3944,3 +3944,14 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   Editor vitest 2580, `tsc -p tsconfig.app.json`, lint (no new warnings), stencil uiTest 16 green.
   - Open for slice 5: the dialog shows only the stencil's own parameters; a root data type's are
     not listed yet, and there is no picker.
+- Split (7 December): the generic half of slice 3 moved to `feat/data-types-change-judgment`; this
+  work is now `feat/stencil-parameters-data-type` on top of it (slices 1–4b, imports tidied, the
+  `UseCompatibility` context and its pin-move test here, mutation re-checked). The picker (slice 5)
+  stays only on the old `feat/data-types-stencils`: the contract editor replaces it.
+- Demo ✅: stencil Postal Address Block (`parameterSchema: { $ref: postal-address }`) draws the
+  Simple Letter's recipient; demo 6.15.0, fingerprint regenerated. `DemoDataTypeIntegrationTest` +1
+  (parameters resolved from the installed catalog, recipient rendered). Found on the way:
+  `StencilStorageConversion` compared the frozen 1.x walker's references with the suite's index, and
+  a 1.x stencil cannot name a data type, so a demo stencil that does failed
+  `DemoStencilReadParityTest`; data type references are now left out of that comparison. Demo ITs
+  48, `StencilStorageTest` 4 green.
