@@ -137,10 +137,7 @@ public.
 - **Tag = `vX.Y.Z`**, disjoint from chart tags (`epistola-*`). CI reacts to the
   `v*` tag via `push: tags: ['v*']` — **not** the `release: published` event.
 - The three must agree: `gradle.properties version` == CHANGELOG `[X.Y.Z]` == the
-  tag. CI enforces `tag == gradle.properties`.
-- **A stable release needs a released contract.** `main` may build against a contract release
-  candidate (`epistola-contract = "2.2.0-rc.1"`), but CI refuses a stable `vX.Y.Z` tag while it does;
-  move the pin to the released contract first, or cut a suite pre-release.
+  tag. CI enforces `tag == gradle.properties`, and refuses a stable tag on a pre-release contract.
 - Never skip the CHANGELOG update or the release-summary prose.
 - Dev always carries `-SNAPSHOT`; a release is the strip → tag → re-open cycle.
 - **A pre-release** (`X.Y.Z-alpha.N`, `-RC.N`) of the next major, from `main`: create it with
