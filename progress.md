@@ -3955,3 +3955,12 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   a 1.x stencil cannot name a data type, so a demo stencil that does failed
   `DemoStencilReadParityTest`; data type references are now left out of that comparison. Demo ITs
   48, `StencilStorageTest` 4 green.
+
+## Editing a stencil's parameters on the stencil (7 December, feat/stencil-parameters-editor)
+
+- ADR 0063 written (Proposed): parameters edited on the stencil page in the contract editor's
+  parameters mode, saved alone with `UpdateStencil`; the template editor loads that fragment into a
+  dialog with htmx; Save Stencil saves content only. Addenda in ADR 0062 (sections 2 and 3 revised)
+  and ADR 0002 (D2's v1 limit lifted by contract ADR 0012, PR epistola-contract#143).
+- Not built yet. Contract CI on #141/#142 fails on mise dropping the `ubi:` backend, fixed by
+  epistola-contract#139 (green, unmerged); #143 gets no checks while it targets #141's branch.

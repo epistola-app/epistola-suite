@@ -1,6 +1,6 @@
 # ADR 0062: Stencil parameters from a data type
 
-- **Status:** Proposed
+- **Status:** Proposed; sections 2 and 3 revised (see the addendum)
 - **Date:** 2026-12-05
 - **Deciders:** Epistola team
 - **Tags:** stencils, parameters, data-contracts, editor
@@ -169,6 +169,25 @@ data type's catalog when the stencil moves out of it, and the dependency is decl
 - The parameter panel gets a data type picker; the binding dialog gets "Bind from a field".
 - `ParameterScope` treats a null value as absent for a parameter that may be null.
 - Built as its own pull request, after data types themselves.
+
+## Addendum (7 December 2026)
+
+Two decisions taken since revise this ADR without rewriting it:
+
+- **Section 3 is replaced by contract ADR 0012**: a stencil's parameter schema follows the data
+  contract rules, so a parameter may also be an object, a list of objects or a data type, and the
+  shape this section kept is gone. The parameter name rules still apply, to the parameters only, and
+  a default validates against its parameter's schema. As a result, a data type whose own property
+  names break the name rule can be one parameter, though not the root.
+- **Section 2's editing half is replaced by [ADR 0063](0063-editing-a-stencils-parameters-on-the-stencil.md)**:
+  a stencil's parameters are edited and saved on the stencil, in the contract editor, which the
+  template editor opens in a dialog. **Save Stencil** no longer writes the schema, and nothing holds
+  it in the editor's working copy. The snapshot half stands: `parameterSchemaSnapshot` holds the
+  resolved parameters.
+
+Section 1's picker becomes the contract editor's "based on a data type". Section 4's "Bind from a
+field" narrows to a data type at the root, since an object parameter is bound with one expression
+(ADR 0063 section 4).
 
 ## References
 
