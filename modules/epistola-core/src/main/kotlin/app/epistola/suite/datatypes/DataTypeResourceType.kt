@@ -10,6 +10,7 @@ import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.revisions.ContentReference
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.datatypes.commands.ImportDataType
@@ -52,7 +53,7 @@ class DataTypeResourceType(private val objectMapper: ObjectMapper) : ResourceTyp
      * additive; its data is illustration, not a promise, so changing it is a fix. Its schema is
      * judged as stored: a data type it includes that changed is judged where that one is released.
      */
-    override fun changes(old: DataTypeResource, new: DataTypeResource): List<ResourceChange> = buildList {
+    override fun changes(old: DataTypeResource, new: DataTypeResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
         val oldSchema = objectMapper.valueToTree<ObjectNode>(old.schema)
         val newSchema = objectMapper.valueToTree<ObjectNode>(new.schema)

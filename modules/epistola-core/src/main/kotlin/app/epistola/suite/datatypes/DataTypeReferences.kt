@@ -32,6 +32,22 @@ object DataTypeReferences {
         return SchemaReferences.find(map).mapNotNull { (it.reference as? SchemaReference.DataType)?.let { ref -> ContentReference(ref.alias, DataTypeStore.DATA_TYPE, ref.key) } }.toSet()
     }
 
+    /**
+     * Where a change came from, for its reasons (contract ADR 0009 part 6): " (through data type
+     * 'address')" when [old] and [new], a schema as stored before and after, are the same and name data
+     * types, so what changed is a data type they include; empty otherwise.
+     */
+    fun through(old: Map<String, Any?>?, new: Map<String, Any?>?): String {
+        if (old != new || new == null) return ""
+        val names = SchemaReferences.find(new).mapNotNull { it.reference as? SchemaReference.DataType }
+            .map { listOfNotNull(it.alias, it.key).joinToString("/") }.distinct()
+        return when (names.size) {
+            0 -> ""
+            1 -> " (through data type '${names.single()}')"
+            else -> names.joinToString("', '", " (through data types '", "')")
+        }
+    }
+
     /** The data types whose examples [data] (one data example's value) takes values from. */
     fun inExample(data: JsonNode?): Set<ContentReference> {
         if (data == null || data.isNull) return emptySet()

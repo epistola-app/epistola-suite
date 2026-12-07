@@ -8,6 +8,7 @@ import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.types.SchemaResolution
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.assignDataExampleKeys
 import app.epistola.suite.templates.validation.BundledSchema
@@ -38,7 +39,9 @@ class DataContractResolver(
     private val jdbi: Jdbi,
     private val scopes: DataTypeScopes,
     private val objectMapper: ObjectMapper,
-) {
+) : SchemaResolution {
+    override fun fieldsIn(at: ContentVersion): (Map<String, Any?>) -> Map<String, Any?> = { schema -> fieldsOf({ at }, schema) ?: schema }
+
     /**
      * [stored] resolved in version [at], reading on [handle]. [checkFormats] is its template's setting
      * (null when it has none): whether values must match each `format` follows from it, from the
@@ -64,6 +67,19 @@ class DataContractResolver(
         @Suppress("UNCHECKED_CAST")
         val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
         return FieldView(objectMapper.valueToTree(DataContracts.fieldView(schema, scopes.of(handle, at))))
+    }
+
+    /**
+     * A stored schema's fields (contract ADR 0009 part 3b) in the version [at] gives, a schema without
+     * data type references: what a change is judged on (ADR 0061 section 7). [stored] itself when it
+     * includes no data type, reading nothing; also when [at] finds no version, where nothing could be
+     * followed.
+     */
+    fun fieldsOf(at: (Handle) -> ContentVersion?, stored: Map<String, Any?>?): Map<String, Any?>? {
+        if (stored == null || !DataContracts.includesDataType(stored)) return stored
+        return jdbi.withHandle<Map<String, Any?>, Exception> { handle ->
+            at(handle)?.let { DataContracts.fieldView(stored, scopes.of(handle, it)) } ?: stored
+        }
     }
 
     /**

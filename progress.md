@@ -3852,3 +3852,22 @@ Noticed, not touched:
       pre-v8 prompt has its own test). Both classes green after.
   - Left open: Appendix A of `consumer-registration.md` misses attributes, code lists and stencils
     (pre-existing); the `~N` bundle-name suffix has no shared case.
+
+### Change judgment on resolved contracts (7 December, feat/data-types-change-judgment)
+
+Split out of the stencil work so it merges on its own, on top of `feat/data-types-api`. ADR 0061
+section 7 decided that `ResourceType.changes` judges schemas as they resolve; it was never built, so
+a template whose contract includes a data type was judged on the stored `$ref`: a data type's change
+never reached it, and writing the data type's fields out by hand read as a new contract.
+
+- `ChangeContext` (before/after resolution) and `SchemaResolution` (`DataContractResolver.fieldsIn`)
+  in `catalog/types`, so the catalog package still knows no domain. `ResourceTypes.changes` and
+  `ChangeKindEvaluator.evaluate` take a context, `AS_STORED` by default; `DraftChangeKinds` builds
+  one from the base release's version and the draft. `TemplateResourceType` judges both sides
+  resolved and names the data type in the reason (`DataTypeReferences.through`). The other resource
+  types take the context; the stencil uses it in its own branch, and so does `UseCompatibility`
+  (only stencils are judged across catalogs that way, so only their tests can prove it).
+- `ContractChangeJudgmentTest` (3): narrowed, widened, written out; all 3 fail before. Mutations
+  (before side as stored, after side as stored, no data type named, the draft judged as stored)
+  each fail 1–3. Core integration over catalog, templates, data types and stencils: 848 green.
+- Changelog: one sentence in the data types fragment (unreleased feature, so no fragment of its own).

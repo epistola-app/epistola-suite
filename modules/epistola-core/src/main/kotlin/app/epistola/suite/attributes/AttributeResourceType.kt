@@ -12,6 +12,7 @@ import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
@@ -39,7 +40,7 @@ class AttributeResourceType : ResourceType<AttributeResource> {
     ).execute()
 
     /** A value it no longer allows, or another code-list binding, is breaking; allowing more is additive. */
-    override fun changes(old: AttributeResource, new: AttributeResource): List<ResourceChange> = buildList {
+    override fun changes(old: AttributeResource, new: AttributeResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
         val was = old.allowedValues.orEmpty().toSet()
         val now = new.allowedValues.orEmpty().toSet()

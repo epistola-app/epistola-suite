@@ -9,6 +9,7 @@ import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
@@ -57,7 +58,7 @@ class StencilResourceType : ResourceType<StencilResource> {
      * parameters it must be bound ([StencilInstances.mustBind]). A placeholder removed, a parameter
      * that must now be bound, or one whose type changed, is breaking; the opposite is additive.
      */
-    override fun changes(old: StencilResource, new: StencilResource): List<ResourceChange> = buildList {
+    override fun changes(old: StencilResource, new: StencilResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
         val oldPlaceholders = StencilInstances.placeholders(old.content)
         val newPlaceholders = StencilInstances.placeholders(new.content)
