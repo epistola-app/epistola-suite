@@ -49,9 +49,21 @@ class ProseMirrorConverter(
     private val renderingDefaults: RenderingDefaults = RenderingDefaults.CURRENT,
     /** Clean up characters no font draws ([TextCleanup]) in every string this converter sets. */
     private val cleanUpText: Boolean = false,
+    /** Converts a value supplied as data rather than template text: see [forSuppliedValues]. */
+    private val suppliedValue: Boolean = false,
 ) {
     /** [text] as it is set in the PDF: cleaned up ([TextCleanup]) when this render does that. */
     fun renderable(text: String): String = if (cleanUpText) TextCleanup.clean(text) else text
+
+    /**
+     * This converter for rich text supplied as data, such as the value a Rich Text Variable shows.
+     * Its text is printed as written, and an expression node, which its schema does not allow, is
+     * left out: `{{…}}` typed by whoever wrote the value must not read the document's data (#1564).
+     * Only template text evaluates expressions.
+     */
+    val forSuppliedValues: ProseMirrorConverter by lazy {
+        if (suppliedValue) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, suppliedValue = true)
+    }
 
     /**
      * Converts ProseMirror JSON content to a list of iText block elements.
@@ -278,10 +290,10 @@ class ProseMirrorConverter(
             when (child["type"] as? String) {
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
-                    append(expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext))
+                    append(if (suppliedValue) textContent else expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext))
                 }
 
-                "expression" -> {
+                "expression" -> if (!suppliedValue) {
                     @Suppress("UNCHECKED_CAST")
                     val exprAttrs = child["attrs"] as? Map<String, Any>
                     val expressionRaw = exprAttrs?.get("expression") as? String ?: ""
@@ -452,14 +464,14 @@ class ProseMirrorConverter(
             when (type) {
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
-                    // Process any embedded expressions in the text using the default language
+                    // Template text evaluates `{{…}}` in it with the default language; a supplied value
+                    // is printed as written.
                     val processedText = renderable(
-                        expressionEvaluator.processTemplate(
-                            textContent,
-                            defaultLanguage,
-                            data,
-                            loopContext,
-                        ),
+                        if (suppliedValue) {
+                            textContent
+                        } else {
+                            expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext)
+                        },
                     )
 
                     // Check for link mark to create a Link element instead of plain Text
@@ -491,7 +503,9 @@ class ProseMirrorConverter(
                     // This case should not be reached, but is kept as a safe fallback.
                 }
 
-                "expression" -> {
+                "expression" -> if (suppliedValue) {
+                    log.debug("Leaving out an expression node in supplied rich text")
+                } else {
                     // Expression atom node
                     @Suppress("UNCHECKED_CAST")
                     val attrs = child["attrs"] as? Map<String, Any>

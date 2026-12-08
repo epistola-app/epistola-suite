@@ -17,6 +17,9 @@ import org.slf4j.LoggerFactory
  * expects a ProseMirror rich-text doc, and feeds it through [ProseMirrorConverter]
  * to emit block-level iText elements (paragraphs, lists, marks).
  *
+ * The doc is a value supplied as data, so its text is printed as written: `{{…}}` in it is not
+ * evaluated ([ProseMirrorConverter.forSuppliedValues], #1564).
+ *
  * Props:
  *   - `binding` — expression resolving to a rich-text doc (`{ type: 'doc', content: [...] }`)
  *   - `language` — ignored except that `javascript` fails the render: the binding is always
@@ -104,7 +107,7 @@ class RichTextVariableRenderer : NodeRenderer {
             rawStyles["textAlign"]?.let { put("textAlign", it) }
         }
 
-        val elements = context.proseMirrorConverter.convert(
+        val elements = context.proseMirrorConverter.forSuppliedValues.convert(
             doc,
             context.effectiveData,
             context.loopContext,
