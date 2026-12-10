@@ -236,6 +236,16 @@ An expression past a limit fails the render with `ExpressionLimitException`, nam
 the editor preview shows the message, and a document's generation fails with it. Every other
 expression error (an unknown function, a type mismatch) still renders as empty.
 
+#### Rich text an application supplies
+
+A rich-text value in a document's data is the application's content, not template text: whichever
+block shows it, its `{{…}}` is **printed as sent**, never evaluated. `Hi {{secret}}` stays
+`Hi {{secret}}` and does not read the `secret` field; an `expression` node inside the value is left
+out. This holds for paragraphs, lists, headings (and the outline entry made from one) and hard-break
+lines alike, because the Rich Text block hands the value to `ProseMirrorConverter.forSuppliedContent()`.
+Text an author writes into a template evaluates as described above. To put a value into supplied text,
+the application writes it into the text before sending it.
+
 #### JavaScript expressions (removed)
 
 Earlier releases also evaluated `language: "javascript"` with GraalJS. The editor never offered it,
