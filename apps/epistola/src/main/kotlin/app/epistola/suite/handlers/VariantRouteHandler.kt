@@ -42,7 +42,7 @@ import app.epistola.suite.templates.commands.variants.DeleteVariant
 import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.commands.variants.SetDefaultVariant
 import app.epistola.suite.templates.commands.variants.UpdateVariant
-import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataExamples
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
@@ -349,6 +349,6 @@ internal fun variantsModel(templateId: TemplateId, editable: Boolean, auth: Auth
         "usedAttributeDescriptors" to filterToUsedDescriptors(attributeDescriptors, decoratedVariants),
         "attributeDefinitions" to attributeDefinitions,
         "attributeOptions" to buildAttributeOptions(attributeDefinitions),
-        "contractDataExamples" to GetDataContract(templateId = templateId, catalogVersion = version).query()?.dataExamples,
+        "contractDataExamples" to ResolveDataExamples(templateId = templateId, catalogVersion = version).query()?.examples,
     )
 }
