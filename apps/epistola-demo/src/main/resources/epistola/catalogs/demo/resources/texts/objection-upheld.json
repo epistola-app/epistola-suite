@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "text",
+    "key": "objection-upheld",
+    "name": "Objection upheld",
+    "description": "For a decision that agrees with the applicant.",
+    "tags": ["objection", "decision"],
+    "dataType": {
+      "$ref": "epistola:dataType/objection-case"
+    },
+    "alternatives": [
+      {
+        "language": "en",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "We have reconsidered case "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "path": "reference",
+                    "label": "Case reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " and agree with you, "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "path": "applicant.name",
+                    "label": "Full name"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". The assessment is withdrawn."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "A new assessment follows within six weeks."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "language": "nl",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Wij hebben zaak "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "path": "reference",
+                    "label": "Case reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " opnieuw bekeken en geven u gelijk, "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "path": "applicant.name",
+                    "label": "Full name"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". De aanslag wordt ingetrokken."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "U ontvangt binnen zes weken een nieuwe aanslag."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

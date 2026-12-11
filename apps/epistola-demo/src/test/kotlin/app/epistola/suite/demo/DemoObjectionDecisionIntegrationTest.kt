@@ -12,16 +12,21 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.texts.queries.GetTextOptions
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfReader
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import java.io.ByteArrayInputStream
 
@@ -31,7 +36,8 @@ import java.io.ByteArrayInputStream
  * exactly those two required fields, so `trigger: incomplete` asks a person for them; and the letter
  * renders what the person fills in. (A catalog's data examples must be valid, so the example itself is
  * complete.) It fails if the contract starts asking for more or less than those two, or if the
- * template stops rendering what the form asks for.
+ * template stops rendering what the form asks for. Its explanation shows standard texts (ADR 0059):
+ * the texts on the data type of its case field, and one without a data type it names by key.
  */
 class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
     private val demoUrl = "classpath:epistola/catalogs/demo/catalog.json"
@@ -44,9 +50,9 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
         return tenant.id
     }
 
-    private fun example(tenant: TenantKey): ObjectNode = withMediator {
+    private fun example(tenant: TenantKey, key: String = "default"): ObjectNode = withMediator {
         GetDataContract(TemplateId(template, testCatalog(TenantId(tenant), demoCatalog)), catalogVersion = null).query()
-    }!!.dataExamples.single().data
+    }!!.dataExamples.single { it.id == key }.data
 
     @Test
     fun `sent before the decision is written, the data lacks exactly the motivation and the decision date`() {
@@ -85,4 +91,41 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
             .contains("within six weeks of")
             .doesNotContain("This decision is final.")
     }
+
+    @Test
+    fun `its explanation offers the texts on its case's data type and the one it names, put under the case`() {
+        val tenant = installed()
+        withMediator { SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, enabled = true).execute() }
+
+        val options = withMediator {
+            GetTextOptions(testCatalog(tenant, demoCatalog), template, "explanation", data = example(tenant).toMap()).query()
+        }
+
+        assertThat(options.texts.map { it.key to it.field }).containsExactlyInAnyOrder(
+            "objection-upheld" to "case",
+            "objection-rejected" to "case",
+            "objection-hearing" to null,
+        )
+        assertThat(options.placeholders.map { it.path }).contains("case.reference", "case.applicant.name", "case.receivedOn")
+        val upheld = options.texts.single { it.key == "objection-upheld" }.content.toString()
+        assertThat(upheld).contains("path=case.reference, label=Case reference, value=BZ-2026-0142")
+    }
+
+    @Test
+    fun `its explanation, a standard text edited for the case, renders with the case's values`() {
+        val tenant = installed()
+        val withText = example(tenant, "standard-text")
+
+        val pdf = withMediator { PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = template, data = withText, catalogVersion = null).query() }
+        val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
+            (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
+        }.replace(Regex("\\s+"), " ")
+
+        assertThat(text)
+            .contains("We received your objection on 2 October 2026.")
+            .contains("we keep the assessment of case BZ-2026-0142 as it is.")
+            .contains("The floor area was measured again and found correct.")
+    }
+
+    private fun ObjectNode.toMap(): Map<String, Any?> = JsonMapper.builder().build().convertValue(this, object : TypeReference<Map<String, Any?>>() {})
 }

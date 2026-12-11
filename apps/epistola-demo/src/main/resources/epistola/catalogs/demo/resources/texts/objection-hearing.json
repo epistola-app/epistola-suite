@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "text",
+    "key": "objection-hearing",
+    "name": "About the hearing",
+    "description": "A paragraph about the hearing, with no placeholders and no data type, so any field that names it offers it.",
+    "tags": ["hearing"],
+    "alternatives": [
+      {
+        "language": "en",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "You told your objection to the committee at a hearing. What you said there is part of this decision."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "language": "nl",
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "U hebt uw bezwaar tijdens een hoorzitting aan de commissie toegelicht. Wat u daar zei, is bij dit besluit betrokken."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
