@@ -1,0 +1,130 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.catalog.relocation
+
+import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.suite.catalog.graph.CatalogResourceType
+import app.epistola.suite.catalog.graph.ResourceAddress
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.TextId
+import app.epistola.suite.common.ids.TextKey
+import app.epistola.suite.datatypes.commands.CreateDataType
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
+import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.testing.testAddress
+import app.epistola.suite.texts.commands.CreateText
+import app.epistola.suite.texts.queries.GetText
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
+
+/**
+ * Moving and renaming standard texts (ADR 0059, ADR 0042). A template names the texts it offers by
+ * key, without an alias, and they are its own catalog's: a rename follows in the offer, a text and a
+ * template naming it move together or not at all, and a text reached only by a tag moves freely.
+ */
+class TextRelocationTest : RelocationTestSupport() {
+    private val json = ObjectMapper()
+
+    private fun text(tenant: TenantKey, catalog: CatalogKey, key: String, dataType: String? = null, tags: List<String> = emptyList()): ResourceAddress = withMediator {
+        CreateText(
+            TextId(TextKey.of(key), catalogId(tenant, catalog)),
+            "Text $key",
+            tags = tags,
+            dataType = dataType,
+            alternatives = listOf(TextAlternative("nl", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+            catalogVersion = null,
+        ).execute()
+        testAddress(tenant, CatalogResourceType.TEXT, catalog.value, key)
+    }
+
+    /** A template of [catalog] whose `decision` field offers [texts] by key and [tags]. */
+    private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList()): ResourceAddress = withMediator {
+        val templateId = TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog))
+        CreateDocumentTemplate(templateId, "Decision letter", catalogVersion = null).execute()
+        val contract = json.readTree(
+            """
+            {"type": "object", "properties": {"decision": {
+              "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
+              "x-epistola-texts": ${json.writeValueAsString(mapOf("tags" to tags, "texts" to texts))}
+            }}}
+            """.trimIndent(),
+        ) as ObjectNode
+        UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("e1", "Empty", json.createObjectNode())), catalogVersion = null).execute()
+        testAddress(tenant, CatalogResourceType.TEMPLATE, catalog.value, "decision-letter")
+    }
+
+    private fun offeredKeys(tenant: TenantKey, catalog: CatalogKey): List<String> = withMediator {
+        val model = GetDataContract(TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog)), catalogVersion = null).query()!!.dataModel!!
+        val texts = model.path("properties").path("decision").path("x-epistola-texts").path("texts")
+        (0 until texts.size()).map { texts[it].asString() }
+    }
+
+    @Test
+    fun `renaming a text renames it in the offer of the template that names it`() {
+        val tenant = tenantWith("Text rename")
+        val granted = text(tenant, letters, "granted")
+        text(tenant, letters, "refused")
+        offering(tenant, letters, texts = listOf("granted", "refused"))
+
+        move(tenant, granted.renamedTo("upheld"))
+
+        assertThat(offeredKeys(tenant, letters)).containsExactly("upheld", "refused")
+        withMediator { assertThat(GetText(TextId(TextKey.of("upheld"), catalogId(tenant, letters)), catalogVersion = null).query()).isNotNull() }
+    }
+
+    @Test
+    fun `a text and the template naming it move together, the text keeping its data type by alias`() {
+        val tenant = tenantWith("Text move together")
+        withMediator {
+            CreateDataType(DataTypeId(DataTypeKey.of("case"), catalogId(tenant, letters)), "Case", schema = mapOf("type" to "object", "properties" to mapOf("reference" to mapOf("type" to "string"))), catalogVersion = null).execute()
+        }
+        val granted = text(tenant, letters, "granted", dataType = "epistola:dataType/case")
+        val template = offering(tenant, letters, texts = listOf("granted"))
+
+        move(tenant, granted.movedTo(shared), template.movedTo(shared))
+
+        assertThat(offeredKeys(tenant, shared)).containsExactly("granted")
+        val moved = withMediator { GetText(TextId(TextKey.of("granted"), catalogId(tenant, shared)), catalogVersion = null).query()!! }
+        // The data type stayed behind, so the text names it through the catalog it is in.
+        assertThat(moved.dataType).startsWith("epistola:dataType/").endsWith("/case").isNotEqualTo("epistola:dataType/case")
+    }
+
+    @Test
+    fun `a text is not parted from a template that names it, whichever of the two moves`() {
+        val tenant = tenantWith("Text parted")
+        val granted = text(tenant, letters, "granted")
+        val template = offering(tenant, letters, texts = listOf("granted"))
+
+        val textAlone = preview(tenant, granted.movedTo(shared))
+        val templateAlone = preview(tenant, template.movedTo(shared))
+
+        assertThat(textAlone.blockers.map { it.code }).containsExactly("text-leaves-its-template")
+        assertThat(textAlone.blockers.single().message).contains("decision-letter").contains("granted")
+        assertThat(templateAlone.blockers.map { it.code }).containsExactly("text-leaves-its-template")
+    }
+
+    @Test
+    fun `a text a template reaches only by a tag moves freely`() {
+        val tenant = tenantWith("Text by tag")
+        val tagged = text(tenant, letters, "tagged", tags = listOf("decision"))
+        offering(tenant, letters, texts = emptyList(), tags = listOf("decision"))
+
+        assertThat(preview(tenant, tagged.movedTo(shared)).blockers).isEmpty()
+        move(tenant, tagged.movedTo(shared))
+
+        withMediator { assertThat(GetText(TextId(TextKey.of("tagged"), catalogId(tenant, shared)), catalogVersion = null).query()).isNotNull() }
+    }
+}

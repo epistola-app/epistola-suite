@@ -27,7 +27,7 @@ sealed interface SubmitFormOutcome {
     /** The request is now pending. [redirectUrl] is the caller's `returnUrl` with the outcome added, or null. */
     data class Submitted(val requestId: GenerationRequestKey, val tenantKey: TenantKey, val redirectUrl: String?) : SubmitFormOutcome
 
-    /** The data does not satisfy the contract; the form stays open and nothing changed. */
+    /** The data does not satisfy the contract, or a document of it would be refused; the form stays open and nothing changed. */
     data class Invalid(val analysis: TemplateDataAnalysis) : SubmitFormOutcome
 
     /** The form can no longer be submitted: submitted before (another tab, a replay), cancelled or expired. */
@@ -68,7 +68,8 @@ class SubmitInteractiveFormHandler(
         form.outcome?.let { return@inTransaction SubmitFormOutcome.Closed(it, form.returnUrl) }
         val request = form.request
 
-        val analysis = boundContract.analyze(boundContract.of(request), command.data)
+        // A blank left in a text included: the person is told now, not by a document that fails later.
+        val analysis = boundContract.analyzeForDocument(boundContract.of(request), command.data)
         if (!analysis.valid) return@inTransaction SubmitFormOutcome.Invalid(analysis)
 
         val edited = EditedFields.between(form.callerData, command.data)

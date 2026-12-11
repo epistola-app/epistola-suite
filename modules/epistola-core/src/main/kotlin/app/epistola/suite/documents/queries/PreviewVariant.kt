@@ -126,6 +126,7 @@ class PreviewVariantHandler(
             data = effectiveData,
             culture = culture,
             resolvedThemeOverride = query.resolvedTheme,
+            contract = contract,
         )
     }
 }

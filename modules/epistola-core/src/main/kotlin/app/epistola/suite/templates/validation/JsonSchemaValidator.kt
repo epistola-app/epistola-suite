@@ -404,7 +404,8 @@ class JsonSchemaValidator(
     }
 
     /**
-     * Validates data against a JSON Schema.
+     * Validates data against a JSON Schema, and each placeholder in its rich text against the fields
+     * of the data contract ([RichTextPlaceholders]).
      *
      * @param schema The JSON Schema as an ObjectNode
      * @param data The data to validate as an ObjectNode
@@ -421,7 +422,17 @@ class JsonSchemaValidator(
             return listOf(ValidationError(e.message!!, "$"))
         }
 
-        return errors.map { error -> ValidationError(error.message, error.instanceLocation.toString()) }
+        return errors.map { error -> ValidationError(error.message, error.instanceLocation.toString()) } +
+            unknownPlaceholders(schema, data).map { ValidationError(it.message, it.location) }
+    }
+
+    private fun unknownPlaceholders(schema: BundledSchema, data: ObjectNode): List<RichTextPlaceholders.Unknown> {
+        @Suppress("UNCHECKED_CAST")
+        val fieldView = objectMapper.convertValue(schema.fieldView, Map::class.java) as Map<String, Any?>
+
+        @Suppress("UNCHECKED_CAST")
+        val dataMap = objectMapper.convertValue(data, Map::class.java) as Map<String, Any?>
+        return RichTextPlaceholders.unknown(fieldView, dataMap)
     }
 
     /**
@@ -446,7 +457,7 @@ class JsonSchemaValidator(
                 message = error.message,
                 conditional = (0 until evaluationPath.nameCount).any { evaluationPath.getName(it) in CONDITIONAL_KEYWORDS },
             )
-        }
+        } + unknownPlaceholders(schema, data).map { SchemaViolation(keyword = RichTextPlaceholders.KEYWORD, pointer = it.pointer, property = null, message = it.message, conditional = false) }
     }
 
     private fun NodePath.toJsonPointer(): String = (0 until nameCount).joinToString("") { index ->

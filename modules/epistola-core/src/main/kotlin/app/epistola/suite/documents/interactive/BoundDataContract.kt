@@ -4,6 +4,7 @@
 
 package app.epistola.suite.documents.interactive
 
+import app.epistola.generation.RichTextFields
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
@@ -13,6 +14,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.generation.PlaceholderFieldsOf
 import app.epistola.suite.generation.release.ReleaseRef
 import app.epistola.suite.generation.release.ReleaseRenderSource
 import app.epistola.suite.mediator.Mediator
@@ -22,12 +24,14 @@ import app.epistola.suite.templates.analysis.TemplatePathExtractor
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.variants.GetVariantContent
+import app.epistola.suite.templates.validation.InvalidDataField
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.templates.validation.TemplateDataAnalyzer
 import app.epistola.suite.tenants.TenantNotFoundException
 import app.epistola.suite.tenants.queries.GetTenant
 import org.springframework.stereotype.Component
+import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
 /**
@@ -55,6 +59,8 @@ class BoundDataContract(
     private val schemaValidator: JsonSchemaValidator,
     private val mediator: Mediator,
 ) {
+    private val objectMapper = JsonMapper.builder().build()
+
     /** The contract of a target about to be bound: a release ([releaseVersion]) or a draft ([draftId]). */
     fun of(
         catalog: CatalogId,
@@ -100,5 +106,31 @@ class BoundDataContract(
     fun analyze(contract: BoundContract, data: ObjectNode): TemplateDataAnalysis {
         val dataModel = contract.dataModel ?: return TemplateDataAnalysis.NO_CONTRACT
         return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), contract.referencedPaths)
+    }
+
+    /**
+     * [analyze], and what a document of [data] would be refused for that a preview only marks (ADR
+     * 0059): a blank left in a text, and a placeholder without the value its field requires. For a
+     * person about to submit, who is told now instead of by a failed document.
+     */
+    fun analyzeForDocument(contract: BoundContract, data: ObjectNode): TemplateDataAnalysis {
+        val analysis = analyze(contract, data)
+        val dataModel = contract.dataModel ?: return analysis
+
+        @Suppress("UNCHECKED_CAST")
+        val values = objectMapper.convertValue(schemaValidator.applyDefaults(dataModel.fields, data), Map::class.java) as Map<String, Any?>
+        val unfilled = RichTextFields.unfilled(values, PlaceholderFieldsOf.of(dataModel)).map {
+            val message = if (it.path == null) "Replace '${it.label}' with your own words" else "'${it.label}' has no value yet"
+            InvalidDataField(path = pointerOf(it.at), keyword = UNFILLED, message = message, schema = null)
+        }
+        return if (unfilled.isEmpty()) analysis else analysis.copy(valid = false, invalidFields = analysis.invalidFields + unfilled)
+    }
+
+    /** A place in the data (`decisions[1].note`) as a JSON Pointer (`/decisions/1/note`). */
+    private fun pointerOf(at: String): String = "/" + at.replace("[", ".").replace("]", "").split('.').joinToString("/") { it.replace("~", "~0").replace("/", "~1") }
+
+    companion object {
+        /** In the place of a JSON Schema keyword, for a placeholder a document would be refused for. */
+        const val UNFILLED = "placeholder-unfilled"
     }
 }

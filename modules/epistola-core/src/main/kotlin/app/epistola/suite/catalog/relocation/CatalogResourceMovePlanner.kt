@@ -156,6 +156,7 @@ class CatalogResourceMovePlanner(
                         "which would leave no order to release them in",
                 )
             }
+            blockers += textsPartedFromTemplates(graph, relocations)
             if (blockers.isEmpty()) impact = releaseImpact(handle, tenantKey, graph, relocations, ref)
         }
         if (blockers.isEmpty()) warnings += readyAgain(repoint)
@@ -177,6 +178,29 @@ class CatalogResourceMovePlanner(
             preview = CatalogResourceMovePreview(plans, blockers.distinct(), warnings.distinct(), fingerprint, impact.releases, impact.order),
             repoint = repoint,
         )
+    }
+
+    /**
+     * A template offers only texts of its own catalog (ADR 0059), naming them by key without an alias.
+     * So a text and a template naming it must be in one catalog after the move too: each such pair the
+     * batch would part is a blocker, on the member that moves.
+     */
+    private fun textsPartedFromTemplates(graph: app.epistola.suite.catalog.graph.TenantResourceGraph, relocations: List<ResourceRelocation>): List<ResourceMoveBlocker> {
+        val destinations = relocations.associate { it.source to it.target }
+        return graph.edges.mapNotNull { edge ->
+            val text = edge.target?.takeIf { it.type == CatalogResourceType.TEXT } ?: return@mapNotNull null
+            val template = edge.source.takeIf { it.type == CatalogResourceType.TEMPLATE } ?: return@mapNotNull null
+            if (template !in destinations && text !in destinations) return@mapNotNull null
+            val templateLands = (destinations[template] ?: template).catalogAddress
+            val textLands = (destinations[text] ?: text).catalogAddress
+            if (templateLands == textLands) return@mapNotNull null
+            blocker(
+                "text-leaves-its-template",
+                "Template '${template.key}' offers text '${text.key}' by name, and a template offers only texts of its own catalog: " +
+                    "move both to the same catalog, or take the text out of the template's data contract first",
+                if (text in destinations) text else template,
+            )
+        }
     }
 
     private data class ReleaseImpact(val releases: List<ReleaseConsequence> = emptyList(), val order: List<String> = emptyList())

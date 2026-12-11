@@ -4,6 +4,7 @@
 
 package app.epistola.suite.generation
 
+import app.epistola.generation.MissingValues
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.DirectPdfRenderer
@@ -22,6 +23,7 @@ import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.generation.release.ReleaseRenderInputs
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.validation.JsonSchemaValidator
+import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.templates.validation.TemplateDocumentValidator
 import app.epistola.suite.templates.validation.ValidationError
 import app.epistola.suite.themes.ResolvedThemeSnapshot
@@ -72,6 +74,10 @@ class GenerationService(
      * @param outputStream The output stream to write the PDF to
      * @param templateDefaultThemeId Optional default theme from DocumentTemplate (variant can override)
      * @param catalogDefaultThemeId Optional default theme from Tenant (ultimate fallback)
+     * @param contract The template's data contract, by whose simple fields the placeholders of
+     *   supplied rich text are written (ADR 0059)
+     * @param missingValues What a blank, or a placeholder without the value its field requires, becomes:
+     *   a marker in a preview, a refusal in a document
      */
     fun renderPdf(
         templateModel: TemplateDocument,
@@ -86,6 +92,8 @@ class GenerationService(
         culture: RenderCulture = RenderCulture.DEFAULT,
         watermarkText: String? = null,
         purpose: RenderPurpose = RenderPurpose.GENERATION,
+        contract: ResolvedContract? = null,
+        missingValues: MissingValues = MissingValues.REFUSE,
     ) {
         templateDocumentValidator.validateTemplateGraphForRendering(templateModel)
 
@@ -104,6 +112,8 @@ class GenerationService(
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
             limits = renderLimits.forPurpose(purpose),
+            placeholders = PlaceholderFieldsOf.of(contract),
+            missingValues = missingValues,
         )
     }
 
@@ -193,7 +203,8 @@ class GenerationService(
      * Everything that varies between renders of the same release is in the inputs, read from the
      * release and the releases it pinned: the model, the resolved theme, the rendering defaults the
      * release was cut against, PDF/A, and the font and image resolvers bound to that release. Only
-     * [data], [culture] and the PDF metadata come from the request.
+     * [data], [culture] and the PDF metadata come from the request. [missingValues]: a marker for a
+     * preview, a refusal for a document (ADR 0059).
      */
     fun renderPdfFromRelease(
         inputs: ReleaseRenderInputs,
@@ -203,6 +214,7 @@ class GenerationService(
         culture: RenderCulture,
         watermarkText: String? = null,
         purpose: RenderPurpose = RenderPurpose.GENERATION,
+        missingValues: MissingValues = MissingValues.REFUSE,
     ) {
         templateDocumentValidator.validateTemplateGraphForRendering(inputs.templateModel)
 
@@ -220,6 +232,8 @@ class GenerationService(
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
             limits = renderLimits.forPurpose(purpose),
+            placeholders = PlaceholderFieldsOf.of(inputs.dataModel),
+            missingValues = missingValues,
         )
     }
 

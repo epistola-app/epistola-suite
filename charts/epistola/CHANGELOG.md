@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`features.standardTexts` sets the installation default of the standard texts toggle** (alpha):
+  texts in a catalog that a template offers for its rich-text fields. Empty keeps the application
+  default, off.
+
 ## [2.1.0] - 2026-12-02
 
 Chart 2.1.0 deploys Epistola 2.2.0 and adds settings for its render budget, for interactive

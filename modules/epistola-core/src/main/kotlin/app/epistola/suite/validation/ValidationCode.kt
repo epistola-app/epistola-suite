@@ -231,6 +231,27 @@ enum class ValidationCode(val wire: String) {
     DATA_EXAMPLE_REFERENCE_INVALID("CATALOG_DATA_EXAMPLE_REFERENCE_INVALID"),
     DATA_EXAMPLE_MISSING("CATALOG_DATA_EXAMPLE_MISSING"),
     DATA_EXAMPLE_CYCLE("CATALOG_DATA_EXAMPLE_CYCLE"),
+
+    // Standard texts (docs/standard-texts.md, alpha): a text, and a template field offering texts.
+    TEXT_CONTENT_INVALID("CATALOG_TEXT_CONTENT_INVALID"),
+    TEXT_LANGUAGE_INVALID("CATALOG_TEXT_LANGUAGE_INVALID"),
+    TEXT_LANGUAGE_DUPLICATE("CATALOG_TEXT_LANGUAGE_DUPLICATE"),
+    TEXT_DATA_TYPE_INVALID("CATALOG_TEXT_DATA_TYPE_INVALID"),
+    TEXT_PLACEHOLDER_INVALID("CATALOG_TEXT_PLACEHOLDER_INVALID"),
+    TEMPLATE_TEXT_FIELD_INVALID("CATALOG_TEMPLATE_TEXT_FIELD_INVALID"),
+    TEMPLATE_TEXT_PLACEHOLDER_INVALID("CATALOG_TEMPLATE_TEXT_PLACEHOLDER_INVALID"),
+
+    /**
+     * Text options were asked for while the tenant has the standard-texts feature off. Suite's own
+     * code, not one the contract registers, so the API sends the entry without it.
+     */
+    STANDARD_TEXTS_UNAVAILABLE("STANDARD_TEXTS_UNAVAILABLE"),
+
+    /**
+     * Text options were asked for a field that is not rich text with fields in the template's data
+     * contract. Suite's own code, not one the contract registers.
+     */
+    TEXT_FIELD_INVALID("TEXT_FIELD_INVALID"),
     RESOURCE_METADATA_INVALID("CATALOG_RESOURCE_METADATA_INVALID"),
 
     // Cluster operations.

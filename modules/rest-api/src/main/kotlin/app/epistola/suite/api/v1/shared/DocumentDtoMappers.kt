@@ -181,6 +181,44 @@ internal fun app.epistola.api.model.BatchGenerationItem.toBatchItem(
     )
 }
 
+/** A text options request as the query it asks; [data] is the request's `data` as a map. */
+internal fun app.epistola.api.model.TextOptionsRequest.toQuery(
+    catalogAt: (registry: String?, namespace: String, catalogKey: String) -> Catalog,
+    data: Map<String, Any?>?,
+): app.epistola.suite.texts.queries.GetTextOptions {
+    require(variantKey == null || attributes == null) {
+        "Cannot specify both variantKey and attributes"
+    }
+    val catalog = catalogAt(registry, namespace, catalogKey)
+    return app.epistola.suite.texts.queries.GetTextOptions(
+        catalog = catalog.catalogId,
+        templateKey = TemplateKey.of(templateKey),
+        field = field,
+        variantKey = variantKey?.let { VariantKey.of(it) },
+        criteria = attributes?.toSelectionCriteria(catalog),
+        versionRange = versionRange,
+        environmentKey = environmentKey?.let { EnvironmentKey.of(it) },
+        data = data,
+    )
+}
+
+internal fun app.epistola.suite.texts.queries.TextOptions.toDto(objectMapper: ObjectMapper) = app.epistola.api.model.TextOptionsResponse(
+    variant = variantKey.value,
+    language = language,
+    placeholders = placeholders.map { app.epistola.api.model.TextPlaceholder(path = it.path, label = it.label, value = it.value) },
+    texts = texts.map {
+        app.epistola.api.model.TextOption(
+            key = it.key,
+            name = it.name,
+            tags = it.tags,
+            content = objectMapper.valueToTree(it.content),
+            description = it.description,
+            field = it.field,
+        )
+    },
+    release = release,
+)
+
 private fun List<VariantSelectionAttribute>.toSelectionCriteria(template: Catalog): VariantSelectionCriteria {
     val required = mutableMapOf<String, String>()
     val optional = mutableMapOf<String, String>()

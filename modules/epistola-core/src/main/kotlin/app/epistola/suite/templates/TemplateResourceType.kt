@@ -30,6 +30,7 @@ import app.epistola.suite.templates.commands.MarkTemplateReady
 import app.epistola.suite.templates.contracts.FormatCheckChange
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker
 import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.texts.TextReferences
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -46,7 +47,7 @@ class TemplateResourceType(
 ) : ResourceType<TemplateResource> {
     override val name = TemplateStore.TEMPLATE
     override val wireClass = TemplateResource::class.java
-    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image", "dataType")
+    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image", "dataType", "text")
     override val layout: ContentLayout = object : ContentLayout.Parts {
         override val partType = VariantRows.TYPE
 
@@ -121,6 +122,8 @@ class TemplateResourceType(
         // The data types its contract includes and its examples take values from (contract ADR 0009).
         addAll(DataTypeReferences.inSchema(resource.get("dataModel")))
         addAll(DataTypeReferences.inExamples(resource.get("dataExamples")))
+        // The texts its contract offers, which are its own catalog's (x-epistola-texts).
+        addAll(TextReferences.inSchema(resource.get("dataModel")))
         resource.path("variants").forEach { variant ->
             variant.path("attributes").properties().map { it.key }.forEach { name ->
                 val alias = name.substringBefore('.', missingDelimiterValue = "").ifEmpty { null }
@@ -153,6 +156,8 @@ class TemplateResourceType(
         }
         if (DataTypeReferences.repointSchema(resource.get("dataModel"), to)) changed = true
         if (DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
+        // A text its contract names by key, renamed in its own catalog.
+        if (TextReferences.repointSchema(resource.get("dataModel"), to)) changed = true
         return changed
     }
 

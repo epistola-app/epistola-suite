@@ -4,6 +4,7 @@
 
 package app.epistola.suite.generation
 
+import app.epistola.generation.MissingValues
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
@@ -22,6 +23,7 @@ import app.epistola.suite.mediator.Mediator
 import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.StencilResolvers
 import app.epistola.suite.templates.DocumentTemplate
+import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.Tenant
 import app.epistola.template.model.TemplateDocument
 import org.springframework.stereotype.Service
@@ -63,6 +65,8 @@ class DocumentPreviewRenderer(
         data: ObjectNode,
         culture: RenderCulture = RenderCulture.DEFAULT,
         resolvedThemeOverride: ResolvedTheme? = null,
+        /** The template's data contract, for the values its rich-text fields define. */
+        contract: ResolvedContract? = null,
     ): ByteArray {
         val outputStream = ByteArrayOutputStream()
         // The draft's declarations say where other catalogs come from, as its release would render.
@@ -109,6 +113,8 @@ class DocumentPreviewRenderer(
             culture = culture,
             watermarkText = PREVIEW_WATERMARK,
             purpose = RenderPurpose.PREVIEW,
+            contract = contract,
+            missingValues = MissingValues.MARK,
         )
 
         return outputStream.toByteArray()

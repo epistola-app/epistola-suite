@@ -4,6 +4,7 @@
 
 package app.epistola.suite.documents.interactive
 
+import app.epistola.generation.MissingValues
 import app.epistola.generation.pdf.PdfMetadata
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.generation.DocumentPreviewRenderer
@@ -55,7 +56,7 @@ class InteractiveFormPreview(
     private fun renderNow(request: DocumentGenerationRequest, data: ObjectNode): ByteArray {
         val draftId = request.draftId
         if (draftId != null) {
-            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext()).pdf
+            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext(), MissingValues.MARK).pdf
         }
         val version = requireNotNull(request.releaseVersion) { "A request bound to neither a release nor a draft predates 2.0 and has no form" }
         val tenant = mediator.query(GetTenant(id = request.tenantKey)) ?: throw TenantNotFoundException(request.tenantKey)
@@ -72,6 +73,7 @@ class InteractiveFormPreview(
             metadata = PdfMetadata(title = inputs.templateName, author = tenant.name),
             culture = localeResolver.resolveCulture(tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
+            missingValues = MissingValues.MARK,
         )
         return out.toByteArray()
     }

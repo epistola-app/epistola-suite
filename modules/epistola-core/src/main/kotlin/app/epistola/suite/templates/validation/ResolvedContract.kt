@@ -13,10 +13,14 @@ import tools.jackson.databind.node.ObjectNode
  * (ADR 0061 section 1). [checkFormats] says whether values must match each `format`, in any dialect:
  * as the template's setting has it, its contract's dialect deciding when it has none, and always
  * where a data type is involved (part 2); false leaves formats notes, draft 7 included.
+ * [fieldView] is the same contract as [FieldView] reads it, for the check JSON Schema cannot make:
+ * the placeholders of supplied rich text against the contract's fields (ADR 0059), which bundling
+ * hides by rewriting each built-in schema's identifier.
  */
 class BundledSchema internal constructor(
     val node: ObjectNode,
     val checkFormats: Boolean = false,
+    val fieldView: ObjectNode = node,
 )
 
 /**

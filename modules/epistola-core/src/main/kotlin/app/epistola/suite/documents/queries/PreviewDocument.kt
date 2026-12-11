@@ -165,6 +165,7 @@ class PreviewDocumentHandler(
             culture = localeResolver.resolveCulture(preview.tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
             purpose = app.epistola.suite.generation.RenderPurpose.PREVIEW,
+            missingValues = app.epistola.generation.MissingValues.MARK,
         )
         return out.toByteArray()
     }

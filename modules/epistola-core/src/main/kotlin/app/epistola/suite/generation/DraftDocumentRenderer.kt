@@ -4,6 +4,7 @@
 
 package app.epistola.suite.generation
 
+import app.epistola.generation.MissingValues
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
@@ -46,6 +47,7 @@ import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.validation.JsonSchemaValidator
+import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.template.model.TemplateDocument
 import org.jdbi.v3.core.Jdbi
@@ -73,6 +75,8 @@ data class PreparedDraftRender(
     val templateResourceId: UUID?,
     /** Where the draft reads other catalogs' images and fonts, read after this transaction. */
     val dependencies: DraftDependencyView,
+    /** The draft's data contract, for the values its rich-text fields define. */
+    val contract: ResolvedContract?,
 )
 
 /**
@@ -163,6 +167,7 @@ class PrepareDraftRenderHandler(
             tenantName = tenant.name,
             templateResourceId = templateResourceId,
             dependencies = dependencies,
+            contract = contract,
         )
     }
 }
@@ -184,8 +189,19 @@ class DraftDocumentRenderer(
 
     data class Rendered(val pdf: ByteArray, val templateResourceId: UUID?)
 
-    /** [context] is where the document came from, written to its XMP. */
-    fun render(catalog: CatalogId, templateKey: TemplateKey, variantKey: VariantKey, data: ObjectNode, draftId: String, context: GenerationContext): Rendered {
+    /**
+     * [context] is where the document came from, written to its XMP. [missingValues]: a document
+     * refuses a placeholder without its value (the default), a preview of the form marks it (ADR 0059).
+     */
+    fun render(
+        catalog: CatalogId,
+        templateKey: TemplateKey,
+        variantKey: VariantKey,
+        data: ObjectNode,
+        draftId: String,
+        context: GenerationContext,
+        missingValues: MissingValues = MissingValues.REFUSE,
+    ): Rendered {
         val draft = CatalogReleaseRef(catalog, DraftRef.Id(draftId))
         val prepared = mediator.query(PrepareDraftRender(catalog, templateKey, variantKey, data, draft))
 
@@ -210,6 +226,8 @@ class DraftDocumentRenderer(
             fontFamilyResolver = fontFamilyResolver(prepared.owning, catalogVersion = draft, dependencies = prepared.dependencies),
             culture = prepared.culture,
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
+            contract = prepared.contract,
+            missingValues = missingValues,
         )
         return Rendered(out.toByteArray(), prepared.templateResourceId)
     }
