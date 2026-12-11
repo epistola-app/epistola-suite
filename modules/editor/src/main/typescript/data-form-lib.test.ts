@@ -34,4 +34,26 @@ describe('mountDataForm', () => {
     expect(form.missing()).toEqual([]);
     expect(container.querySelector('#field-items-error')).toBeNull();
   });
+
+  it('shows every field of the contract, and keeps data the caller sent beyond it when one is edited', () => {
+    const container = document.createElement('div');
+    let latest = {};
+    mountDataForm({
+      container,
+      definition: {
+        kind: 'generated',
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+      },
+      data: { name: 'Ann', systemId: 'x-1' },
+      problems: [],
+      onChange: (data) => (latest = data),
+    });
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('input')];
+    expect(inputs.map((i) => i.value)).toEqual(['Ann']);
+
+    inputs[0]!.value = 'Bea';
+    inputs[0]!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(latest).toEqual({ name: 'Bea', systemId: 'x-1' });
+  });
 });

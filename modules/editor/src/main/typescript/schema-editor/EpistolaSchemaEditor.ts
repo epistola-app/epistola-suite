@@ -126,6 +126,23 @@ function renderUncertain(change: BreakingChange) {
     : nothing;
 }
 
+/**
+ * The data types [schema] has a field of outside any list, and the one it is based on, by reference:
+ * what a standard text must be written against for a rich-text field of the schema to offer it.
+ */
+export function dataTypeRefsOf(schema: VisualSchema): string[] {
+  const refs = new Set<string>();
+  if (schema.basedOn) refs.add(schema.basedOn);
+  const walk = (fields: SchemaField[]) => {
+    for (const field of fields) {
+      if (field.type === 'dataType') refs.add(field.ref);
+      else if (field.type === 'object') walk(field.nestedFields ?? []);
+    }
+  };
+  walk(schema.fields);
+  return [...refs];
+}
+
 @customElement('epistola-schema-editor')
 export class EpistolaSchemaEditor extends LitElement {
   override createRenderRoot() {
@@ -848,6 +865,9 @@ export class EpistolaSchemaEditor extends LitElement {
       readOnly: this._readOnly,
       jsonPanelOpen: this._jsonPanelOpen,
       rootTypes: state.rootTypes,
+      textFields: state.textFields,
+      texts: state.texts,
+      dataTypeRefs: dataTypeRefsOf(this._visualSchema),
       valueRoot: this._valueRoot,
       subject: this._subject,
       dataTypes: state.dataTypes,

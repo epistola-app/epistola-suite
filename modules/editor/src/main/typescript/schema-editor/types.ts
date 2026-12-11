@@ -46,6 +46,7 @@ export type SchemaFieldType =
   | 'datetime'
   | 'richTextInline'
   | 'richTextBlock'
+  | 'richTextFields'
   | 'array'
   | 'object'
   | 'dataType';
@@ -59,13 +60,45 @@ export type PrimitiveFieldType =
   | 'date'
   | 'datetime'
   | 'richTextInline'
-  | 'richTextBlock';
+  | 'richTextBlock'
+  | 'richTextFields';
 
 /** Canonical $ref URL for inline rich text (single paragraph, no lists). */
 export const RICH_TEXT_INLINE_SCHEMA_REF = 'https://epistola.app/schemas/richtext-inline-v1.json';
 
 /** Canonical $ref URL for block rich text (paragraphs, lists, marks). */
 export const RICH_TEXT_BLOCK_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v1.json';
+
+/** Canonical $ref URL for rich text with placeholders (block rich text whose placeholders name data, standard texts). */
+export const RICH_TEXT_FIELDS_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v2.json';
+
+/**
+ * The keyword of a rich-text field that offers standard texts (ADR 0059): `{tags, texts}`, the texts
+ * carrying one of the tags and the texts named by key.
+ */
+export const TEXT_OFFERS_KEYWORD = 'x-epistola-texts';
+
+/** What a rich-text field offers: the texts with one of [tags], and those named in [texts]. */
+export interface TextOffer {
+  tags: string[];
+  texts: string[];
+}
+
+/**
+ * A standard text of the template's catalog, as the contract editor offers it for a rich-text
+ * field: what it is called, its tags, the data type it is written against (null for none) and the
+ * languages it has wording in.
+ */
+export interface OfferableText {
+  key: string;
+  name: string;
+  tags: string[];
+  /** The reference of its data type, `epistola:dataType/[{alias}/]{key}`; null for none. */
+  dataType: string | null;
+  /** That data type's name; null for none, or when it is not found. */
+  dataTypeName: string | null;
+  languages: string[];
+}
 
 // =============================================================================
 // Schema Fields (Discriminated Union)
@@ -199,6 +232,8 @@ export interface SchemaFieldUpdate {
   ref?: string;
   /** The data type each item of a list of `dataType` is. */
   itemRef?: string;
+  /** The standard texts a `richTextFields` field offers (`x-epistola-texts`); empty removes it. */
+  textOffer?: TextOffer | undefined;
 }
 
 // =============================================================================

@@ -4,6 +4,7 @@
 
 package app.epistola.suite.forms
 
+import app.epistola.catalog.protocol.TextAlternative
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
@@ -11,6 +12,8 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.TextId
+import app.epistola.suite.common.ids.TextKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.commands.GenerateDocument
@@ -33,6 +36,7 @@ import app.epistola.suite.testing.default
 import app.epistola.suite.testing.publishAndRelease
 import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.time.EpistolaClock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -302,6 +306,56 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         HttpResponse.BodyHandlers.ofByteArray(),
     )
 
+    @Test
+    fun `a field offers its standard texts on the form, in the release the request was bound to`() {
+        val decision = json(
+            """
+            {"type": "object", "properties": {"name": {"type": "string"},
+              "decision": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
+                "x-epistola-texts": {"texts": ["granted"]}}},
+             "required": ["name"]}
+            """.trimIndent(),
+        )
+        val request = waitingRequest(dataModel = decision, data = json("{}")) { tenant ->
+            SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, true).execute()
+            CreateText(
+                TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant))),
+                name = "Granted",
+                // Without a data type: a blank the person fills in.
+                alternatives = listOf(
+                    TextAlternative(
+                        "en",
+                        mapOf(
+                            "type" to "doc",
+                            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted because "), mapOf("type" to "field", "attrs" to mapOf("label" to "Reason"))))),
+                        ),
+                    ),
+                ),
+                catalogVersion = null,
+            ).execute()
+        }
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        fun ask(body: String, withGuard: String = guard) = postJson("/forms/${request.id.value}/text-options", session, withGuard, body)
+
+        val offered = ask("""{"field": "decision", "data": {"name": "Ann"}}""")
+
+        assertThat(offered.statusCode()).isEqualTo(200)
+        assertPrivateBytes(offered)
+        val answer = json(String(offered.body()))
+        assertThat(answer.get("placeholders").toString()).isEqualTo("""[{"path":"name","label":"name","value":"Ann"}]""")
+        assertThat(answer.get("texts").values().map { it.get("key").asString() }).containsExactly("granted")
+        assertThat(answer.get("texts")[0].get("field").isNull).`as`("a text without a data type is put under no field").isTrue()
+        assertThat(answer.get("texts")[0].get("content").toString()).contains(""""attrs":{"label":"Reason"}""")
+
+        assertThat(ask("""{"field": "name", "data": {}}""").statusCode()).`as`("not rich text").isEqualTo(404)
+        assertThat(ask("""{"field": "decision", "data": {}}""", withGuard = "forged").statusCode()).isEqualTo(404)
+        assertThat(ask("""{"data": {}}""").statusCode()).isEqualTo(400)
+
+        withMediator { SaveFeatureToggle(request.tenantKey, KnownFeatures.STANDARD_TEXTS, false).execute() }
+        assertThat(ask("""{"field": "decision", "data": {}}""").statusCode()).`as`("standard texts off").isEqualTo(404)
+    }
+
     /** A request waiting for input on a released template whose contract requires `name` and `motivation`. */
     private fun waitingRequest(
         title: String? = null,
@@ -310,11 +364,13 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         dataModel: ObjectNode = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
         data: ObjectNode = json("""{"name": "Jane"}"""),
         locale: String? = null,
+        beforeContract: (TenantKey) -> Unit = {},
     ): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformhandlert-${UUID.randomUUID().toString().take(8)}")
         createTenant(tenant, "Form Tenant")
         val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), CatalogId.default(TenantId(tenant))))
         CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
+        beforeContract(tenant)
         UpdateDataContract(
             templateId = variant.templateId,
             dataModel = dataModel,

@@ -17,6 +17,8 @@ import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.documents.interactive.Origins
 import app.epistola.suite.documents.queries.FormPreviewOutcome
+import app.epistola.suite.documents.queries.FormTextOptionsOutcome
+import app.epistola.suite.documents.queries.GetFormTextOptions
 import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
@@ -28,6 +30,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.time.EpistolaClock
+import app.epistola.suite.validation.ValidationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -137,6 +140,43 @@ class InteractiveFormHandler(
                 .header(HttpHeaders.RETRY_AFTER, "10")
                 .headers(::privatePage)
                 .build()
+        }
+    }
+
+    /**
+     * `POST …/text-options` — what one rich-text field offers (ADR 0059, docs/standard-texts.md): the
+     * placeholders a person may insert and the texts, for the data the person has filled in so far:
+     * `{ "field": "decision", "data": { … } }`. A field
+     * that offers nothing, or standard texts being off, answers 404 like anything else not there: the
+     * page then offers no choice.
+     */
+    fun textOptions(request: ServerRequest): ServerResponse {
+        val requestId = request.requestIdOrNull() ?: return gone()
+        val session = request.session(requestId) ?: return gone()
+        val guard = request.headers().firstHeader(GUARD_HEADER)
+        if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
+        val body = runCatching { objectMapper.readValue(request.body(String::class.java), ObjectNode::class.java) }.getOrNull()
+        val field = body?.get("field")?.takeIf { it.isString }?.asString()
+        val data = body?.get("data")?.takeIf { it.isObject }
+        if (field == null || data == null) return ServerResponse.badRequest().headers(::privatePage).build()
+        val outcome = try {
+            @Suppress("UNCHECKED_CAST")
+            GetFormTextOptions(requestId, session, field, objectMapper.convertValue(data, Map::class.java) as Map<String, Any?>).query()
+        } catch (_: ValidationException) {
+            return ServerResponse.notFound().headers(::privatePage).build()
+        }
+        return when (outcome) {
+            null, is FormTextOptionsOutcome.Closed -> gone()
+
+            is FormTextOptionsOutcome.Offered -> ServerResponse.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(::privatePage)
+                .body(
+                    mapOf(
+                        "placeholders" to outcome.options.placeholders.map { mapOf("path" to it.path, "label" to it.label, "value" to it.value) },
+                        "texts" to outcome.options.texts.map { mapOf("key" to it.key, "name" to it.name, "description" to it.description, "field" to it.field, "content" to it.content) },
+                    ),
+                )
         }
     }
 

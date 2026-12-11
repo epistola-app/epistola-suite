@@ -28,7 +28,11 @@ class SchemaFieldViewTest {
             "address": { "type": "object", "properties": { "city": { "type": "string" } } },
             "lines": { "type": "array", "items": { "type": "object", "properties": { "qty": { "type": "integer" } } } },
             "tags": { "type": "array", "items": { "type": "string" } },
-            "bio": { "${'$'}ref": "https://epistola.app/schemas/richtext-block-v1.json" }
+            "bio": { "${'$'}ref": "https://epistola.app/schemas/richtext-block-v1.json" },
+            "explanation": {
+              "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
+              "x-epistola-texts": { "tags": ["decision"], "texts": ["hearing"] }
+            }
           }
         }
         """,
@@ -50,8 +54,16 @@ class SchemaFieldViewTest {
                 "lines[].qty" to "ep.app.templates.field-type.integer",
                 "tags" to "ep.app.templates.field-type.list-of",
                 "bio" to "ep.app.templates.field-type.rich-text-block",
+                "explanation" to "ep.app.templates.field-type.rich-text-fields",
             ),
         )
+    }
+
+    @Test
+    fun `a rich-text field says which standard texts it offers`() {
+        assertThat(fields.getValue("explanation").offeredTags).containsExactly("decision")
+        assertThat(fields.getValue("explanation").offeredTexts).containsExactly("hearing")
+        assertThat(fields.getValue("bio").offeredTags + fields.getValue("bio").offeredTexts).isEmpty()
     }
 
     @Test

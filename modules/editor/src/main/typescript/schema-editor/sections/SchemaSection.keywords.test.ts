@@ -11,7 +11,7 @@
 
 import { render } from 'lit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SchemaField, SchemaFieldUpdate } from '../types.js';
+import type { OfferableText, SchemaField, SchemaFieldUpdate } from '../types.js';
 import {
   renderSchemaSection,
   type SchemaSectionCallbacks,
@@ -31,7 +31,11 @@ const callbacks: SchemaSectionCallbacks = {
   onToggleJson: vi.fn(),
 };
 
-function renderField(field: SchemaField, readOnly = false): HTMLElement {
+function renderField(
+  field: SchemaField,
+  readOnly = false,
+  more: Partial<SchemaUiState> = {},
+): HTMLElement {
   const uiState: SchemaUiState = {
     fieldErrors: new Map(),
     canUndo: false,
@@ -39,6 +43,7 @@ function renderField(field: SchemaField, readOnly = false): HTMLElement {
     selectedFieldId: field.id,
     readOnly,
     jsonPanelOpen: false,
+    ...more,
   };
   const container = document.createElement('div');
   render(renderSchemaSection({ fields: [field] }, uiState, callbacks, new Set()), container);
@@ -251,5 +256,183 @@ describe('read-only', () => {
     ]) {
       expect(control<HTMLInputElement>(container, testId).disabled, testId).toBe(true);
     }
+  });
+});
+
+describe("a rich-text field's offer, typed when the catalog's texts are not at hand", () => {
+  const decision: SchemaField = {
+    id: 'decision',
+    name: 'decision',
+    type: 'richTextFields',
+    required: false,
+    extraKeywords: { 'x-epistola-texts': { tags: ['decision'], texts: ['granted'] } },
+  };
+
+  it('edits the tags and keys of the texts it offers, not as kept keywords', () => {
+    const container = renderField(decision);
+
+    expect(container.querySelector('[data-testid="dc-kept-keywords"]')).toBeNull();
+    expect(container.querySelector('[data-testid="dc-text-values"]')).toBeNull();
+
+    const tags = control<HTMLInputElement>(container, 'dc-offered-tags');
+    expect(tags.value).toBe('decision');
+    enter(tags, 'decision, appeal ,decision');
+    expect(lastUpdate()).toEqual({
+      textOffer: { tags: ['decision', 'appeal'], texts: ['granted'] },
+    });
+
+    const texts = control<HTMLTextAreaElement>(container, 'dc-offered-texts');
+    expect(texts.value).toBe('granted');
+    enter(texts, 'granted\n refused \ngranted\n');
+    expect(lastUpdate()).toEqual({
+      textOffer: { tags: ['decision'], texts: ['granted', 'refused'] },
+    });
+  });
+
+  it('only shows them when read-only', () => {
+    const container = renderField(decision, true);
+
+    expect(control<HTMLInputElement>(container, 'dc-offered-tags').disabled).toBe(true);
+    expect(control<HTMLTextAreaElement>(container, 'dc-offered-texts').disabled).toBe(true);
+  });
+});
+
+describe("a rich-text field's offer, chosen from the catalog's texts", () => {
+  const texts: OfferableText[] = [
+    {
+      key: 'granted',
+      name: 'Granted',
+      tags: ['decision'],
+      dataType: 'epistola:dataType/case',
+      dataTypeName: 'Case',
+      languages: ['en', 'nl'],
+    },
+    {
+      key: 'refused',
+      name: 'Refused',
+      tags: ['decision', 'appeal'],
+      dataType: 'epistola:dataType/permit',
+      dataTypeName: 'Permit',
+      languages: ['nl'],
+    },
+    {
+      key: 'hearing',
+      name: 'About the hearing',
+      tags: [],
+      dataType: null,
+      dataTypeName: null,
+      languages: ['en'],
+    },
+  ];
+  const field = (offer: { tags: string[]; texts: string[] }): SchemaField => ({
+    id: 'decision',
+    name: 'decision',
+    type: 'richTextFields',
+    required: false,
+    extraKeywords: { 'x-epistola-texts': offer },
+  });
+  const state = { texts, dataTypeRefs: ['epistola:dataType/case'] };
+  const choose = (container: HTMLElement, testId: string, value: string) => {
+    const select = control<HTMLSelectElement>(container, testId);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+  const optionsOf = (container: HTMLElement, testId: string) =>
+    [...control<HTMLSelectElement>(container, testId).options].map((o) => o.value);
+
+  it('offers the tags and texts not chosen yet, and adds the one chosen', () => {
+    const container = renderField(field({ tags: ['decision'], texts: [] }), false, state);
+
+    expect(optionsOf(container, 'dc-offer-add-tag')).toEqual(['', 'appeal']);
+    // Granted and Refused are offered by their tag already; only the third is left to name.
+    expect(optionsOf(container, 'dc-offer-add-text')).toEqual(['', 'hearing']);
+
+    choose(container, 'dc-offer-add-tag', 'appeal');
+    expect(lastUpdate()).toEqual({ textOffer: { tags: ['decision', 'appeal'], texts: [] } });
+    choose(container, 'dc-offer-add-text', 'hearing');
+    expect(lastUpdate()).toEqual({ textOffer: { tags: ['decision'], texts: ['hearing'] } });
+  });
+
+  it('takes a chosen tag or text out again', () => {
+    const container = renderField(field({ tags: ['decision'], texts: ['hearing'] }), false, state);
+
+    container
+      .querySelector<HTMLButtonElement>('[data-testid="dc-offered-tags"] .dc-offer-chip-remove')!
+      .click();
+    expect(lastUpdate()).toEqual({ textOffer: { tags: [], texts: ['hearing'] } });
+    container
+      .querySelector<HTMLButtonElement>('[data-testid="dc-offered-texts"] .dc-offer-chip-remove')!
+      .click();
+    expect(lastUpdate()).toEqual({ textOffer: { tags: ['decision'], texts: [] } });
+  });
+
+  it('lists what the field then offers, and says which text the contract has no field for', () => {
+    const container = renderField(
+      field({ tags: ['decision'], texts: ['hearing', 'gone'] }),
+      false,
+      state,
+    );
+
+    const rows = [
+      ...control<HTMLElement>(container, 'dc-offer-result').querySelectorAll<HTMLElement>('li'),
+    ];
+    expect(rows.map((r) => r.dataset.text)).toEqual(['hearing', 'granted', 'refused', 'gone']);
+    const unfit = (key: string) =>
+      rows.find((r) => r.dataset.text === key)!.querySelector('[data-testid="dc-offer-unfit"]');
+    // Written against Case, which the contract has a field of; no data type fits any contract.
+    expect(unfit('granted')).toBeNull();
+    expect(unfit('hearing')).toBeNull();
+    expect(unfit('refused')!.textContent).toContain('Permit');
+    expect(
+      rows
+        .find((r) => r.dataset.text === 'gone')!
+        .querySelector('[data-testid="dc-offer-missing"]'),
+    ).not.toBeNull();
+  });
+
+  it('offers nothing to change when read-only', () => {
+    const container = renderField(field({ tags: ['decision'], texts: [] }), true, state);
+
+    expect(container.querySelector('[data-testid="dc-offer-add-tag"]')).toBeNull();
+    expect(container.querySelector('.dc-offer-chip-remove')).toBeNull();
+    expect(control<HTMLElement>(container, 'dc-offer-result').children).toHaveLength(2);
+  });
+
+  it('says where standard texts are on a plain rich-text field, while they are offered', () => {
+    const plain: SchemaField = { id: 'b', name: 'b', type: 'richTextBlock', required: false };
+
+    expect(
+      renderField(plain, false, { textFields: true }).querySelector(
+        '[data-testid="dc-texts-elsewhere"]',
+      ),
+    ).not.toBeNull();
+    expect(renderField(plain).querySelector('[data-testid="dc-texts-elsewhere"]')).toBeNull();
+  });
+});
+
+describe('the rich text with placeholders type', () => {
+  function typeOptions(field: SchemaField, textFields: boolean): string[] {
+    const uiState: SchemaUiState = {
+      fieldErrors: new Map(),
+      canUndo: false,
+      canRedo: false,
+      selectedFieldId: field.id,
+      readOnly: false,
+      jsonPanelOpen: false,
+      textFields,
+    };
+    const container = document.createElement('div');
+    render(renderSchemaSection({ fields: [field] }, uiState, callbacks, new Set()), container);
+    return [...control<HTMLSelectElement>(container, 'dc-field-type-select').options].map(
+      (o) => o.value,
+    );
+  }
+
+  it('is offered only while standard texts are, or to a field already of that type', () => {
+    expect(typeOptions(text, false)).not.toContain('richTextFields');
+    expect(typeOptions(text, true)).toContain('richTextFields');
+    expect(
+      typeOptions({ id: 'd', name: 'd', type: 'richTextFields', required: false }, false),
+    ).toContain('richTextFields');
   });
 });

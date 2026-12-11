@@ -13,11 +13,15 @@ import type {
   JsonObject,
   JsonValue,
   ObjectField,
+  OfferableText,
   PrimitiveField,
   SchemaField,
   SchemaFieldUpdate,
   StringFormat,
+  TextOffer,
 } from '../types.js';
+import { TEXT_OFFERS_KEYWORD } from '../types.js';
+import { TEXT_FIELD_KEYWORDS } from '../schema/schema-keywords.js';
 import { pathToErrorId } from '../validation-display.js';
 import type { SchemaUiState } from './SchemaSection.js';
 
@@ -49,7 +53,291 @@ export function renderTypeConstraints(
   if (field.type === 'object') {
     return renderObjectConstraints(field, uiState, emitUpdate);
   }
+  if (field.type === 'richTextFields') {
+    return renderTextFieldConstraints(field, uiState, emitUpdate);
+  }
+  if ((field.type === 'richTextBlock' || field.type === 'richTextInline') && uiState.textFields) {
+    // The plain rich-text types offer no standard texts; someone looking for them is told where they are.
+    return html`<p class="dc-detail-hint" data-testid="dc-texts-elsewhere">
+      To let people pick standard texts for this field, change its type to Rich text with
+      placeholders.
+    </p>`;
+  }
   return nothing;
+}
+
+// =============================================================================
+// Rich text with placeholders (standard texts)
+// =============================================================================
+
+/** The strings of [raw] (a list), each once. */
+function stringsOf(raw: unknown): string[] {
+  return Array.isArray(raw)
+    ? [...new Set(raw.filter((s): s is string => typeof s === 'string'))]
+    : [];
+}
+
+function textOfferOf(field: SchemaField): TextOffer {
+  const raw = field.extraKeywords?.[TEXT_OFFERS_KEYWORD];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { tags: [], texts: [] };
+  const offer = raw as JsonObject;
+  return { tags: stringsOf(offer.tags), texts: stringsOf(offer.texts) };
+}
+
+/** [text] split on commas and lines, trimmed, each once. */
+function listOf(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[\n,]/)
+        .map((s) => s.trim())
+        .filter((s) => s !== ''),
+    ),
+  ];
+}
+
+/**
+ * What a rich-text field offers (ADR 0059): the standard texts of this catalog carrying one of its
+ * tags, and those it names by key. A text is offered where the contract has a field of the text's
+ * data type, with wording in the letter's language.
+ *
+ * With the catalog's texts at hand the tags and texts are chosen from them, and what the field then
+ * offers is listed; without, they are typed.
+ */
+function renderTextFieldConstraints(
+  field: PrimitiveField,
+  uiState: SchemaUiState,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  const offer = textOfferOf(field);
+  return uiState.texts
+    ? renderTextOfferChoice(offer, uiState.texts, uiState, emitUpdate)
+    : renderTextOfferTyped(offer, uiState, emitUpdate);
+}
+
+/** One chosen tag or text, with a button that takes it out of the offer. */
+function renderOfferChip(
+  label: string,
+  title: string,
+  readOnly: boolean,
+  remove: () => void,
+): unknown {
+  return html`<span class="dc-offer-chip" title=${title}>
+    ${label}
+    ${
+      readOnly
+        ? nothing
+        : html`<button
+            type="button"
+            class="dc-offer-chip-remove"
+            aria-label=${`Remove ${label}`}
+            @click=${remove}
+          >
+            ×
+          </button>`
+    }
+  </span>`;
+}
+
+/** A choice that adds what is chosen and goes back to saying what it adds. */
+function renderOfferAdd(
+  testId: string,
+  prompt: string,
+  options: Array<{ value: string; label: string }>,
+  add: (value: string) => void,
+): unknown {
+  if (options.length === 0) return nothing;
+  return html`<select
+    class="ep-select dc-detail-select dc-offer-add"
+    data-testid=${testId}
+    aria-label=${prompt}
+    @change=${(e: Event) => {
+      const select = e.target as HTMLSelectElement;
+      const value = select.value;
+      select.value = '';
+      if (value) add(value);
+    }}
+  >
+    <option value="">+ ${prompt}</option>
+    ${options.map((o) => html`<option value=${o.value}>${o.label}</option>`)}
+  </select>`;
+}
+
+function renderTextOfferChoice(
+  offer: TextOffer,
+  texts: OfferableText[],
+  uiState: SchemaUiState,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  const readOnly = uiState.readOnly;
+  const update = (next: TextOffer) => emitUpdate({ textOffer: next });
+  const byKey = new Map(texts.map((t) => [t.key, t]));
+
+  const tagCount = new Map<string, number>();
+  for (const text of texts) {
+    for (const tag of text.tags) tagCount.set(tag, (tagCount.get(tag) ?? 0) + 1);
+  }
+  const tagsToAdd = [...tagCount.keys()]
+    .filter((tag) => !offer.tags.includes(tag))
+    .sort((a, b) => a.localeCompare(b))
+    .map((tag) => {
+      const count = tagCount.get(tag) ?? 0;
+      return { value: tag, label: `${tag} (${count} ${count === 1 ? 'text' : 'texts'})` };
+    });
+
+  const offered = texts
+    .filter((t) => offer.texts.includes(t.key) || t.tags.some((tag) => offer.tags.includes(tag)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const textsToAdd = texts
+    .filter((t) => !offered.includes(t))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((t) => ({ value: t.key, label: t.name }));
+  const missing = offer.texts.filter((key) => !byKey.has(key));
+
+  // A data type is the same one whatever alias names it: its page tells them apart.
+  const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
+  const has = new Set((uiState.dataTypeRefs ?? []).map(typeOf));
+  const why = (text: OfferableText) => {
+    const tags = text.tags.filter((tag) => offer.tags.includes(tag));
+    return tags.length > 0 ? `tag ${tags.join(', ')}` : 'chosen by name';
+  };
+
+  return html`
+    <div class="dc-detail-section-label">Standard texts</div>
+    ${
+      texts.length === 0
+        ? html`<p class="dc-detail-hint" data-testid="dc-offer-none">
+            This catalog has no standard texts yet. Add them under Standard texts, then choose here
+            which of them this field offers.
+          </p>`
+        : nothing
+    }
+    <div class="dc-detail-row">
+      <span class="dc-detail-label">Every text tagged</span>
+      <div class="dc-offer-chips" data-testid="dc-offered-tags">
+        ${offer.tags.map((tag) =>
+          renderOfferChip(
+            tag,
+            tagCount.has(tag) ? tag : `${tag}: no text has this tag yet`,
+            readOnly,
+            () => update({ ...offer, tags: offer.tags.filter((t) => t !== tag) }),
+          ),
+        )}
+        ${
+          readOnly
+            ? nothing
+            : renderOfferAdd('dc-offer-add-tag', 'Add a tag', tagsToAdd, (tag) =>
+                update({ ...offer, tags: [...offer.tags, tag] }),
+              )
+        }
+      </div>
+    </div>
+    <div class="dc-detail-row">
+      <span class="dc-detail-label">And these texts</span>
+      <div class="dc-offer-chips" data-testid="dc-offered-texts">
+        ${offer.texts.map((key) =>
+          renderOfferChip(byKey.get(key)?.name ?? key, key, readOnly, () =>
+            update({ ...offer, texts: offer.texts.filter((k) => k !== key) }),
+          ),
+        )}
+        ${
+          readOnly
+            ? nothing
+            : renderOfferAdd('dc-offer-add-text', 'Add a text', textsToAdd, (key) =>
+                update({ ...offer, texts: [...offer.texts, key] }),
+              )
+        }
+      </div>
+    </div>
+    <div class="dc-detail-row">
+      <span class="dc-detail-label">
+        ${
+          offered.length === 0
+            ? 'This field offers no text yet'
+            : `This field offers ${offered.length} ${offered.length === 1 ? 'text' : 'texts'}`
+        }
+      </span>
+      <ul class="dc-offer-list" data-testid="dc-offer-result">
+        ${offered.map((text) => {
+          const fits = text.dataType === null || has.has(typeOf(text.dataType));
+          return html`<li class=${fits ? '' : 'dc-offer-unfit'} data-text=${text.key}>
+            <span class="dc-offer-name">${text.name}</span>
+            <span class="dc-offer-why">${why(text)} · ${text.languages.join(', ')}</span>
+            ${
+              fits
+                ? nothing
+                : html`<span class="dc-offer-warning" data-testid="dc-offer-unfit">
+                    Not offered yet: this data contract has no field of data type
+                    ${text.dataTypeName ?? text.dataType}.
+                  </span>`
+            }
+          </li>`;
+        })}
+        ${missing.map(
+          (key) =>
+            html`<li class="dc-offer-unfit" data-text=${key}>
+              <span class="dc-offer-name">${key}</span>
+              <span class="dc-offer-warning" data-testid="dc-offer-missing">
+                This catalog has no text with this key.
+              </span>
+            </li>`,
+        )}
+      </ul>
+    </div>
+    <p class="dc-detail-hint">
+      A person writing a letter picks from these, in the letter's language. A new text with one of
+      the tags is offered from the catalog's next release, without changing this template.
+    </p>
+  `;
+}
+
+function renderTextOfferTyped(
+  offer: TextOffer,
+  uiState: SchemaUiState,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  const readOnly = uiState.readOnly;
+  return html`
+    <div class="dc-detail-section-label">Standard texts</div>
+    <div class="dc-detail-row">
+      <label class="dc-detail-label" for="dc-detail-offered-tags">Tags</label>
+      <input
+        id="dc-detail-offered-tags"
+        class="ep-input dc-detail-input"
+        data-testid="dc-offered-tags"
+        maxlength="2000"
+        placeholder="decision"
+        .value=${offer.tags.join(', ')}
+        ?disabled=${readOnly}
+        @change=${(e: Event) =>
+          emitUpdate({
+            textOffer: { ...offer, tags: listOf((e.target as HTMLInputElement).value) },
+          })}
+      />
+    </div>
+    <div class="dc-detail-row">
+      <label class="dc-detail-label" for="dc-detail-offered-texts">Texts</label>
+      <textarea
+        id="dc-detail-offered-texts"
+        class="ep-textarea dc-detail-input"
+        data-testid="dc-offered-texts"
+        rows="3"
+        maxlength="5000"
+        placeholder="objection-granted"
+        .value=${offer.texts.join('\n')}
+        ?disabled=${readOnly}
+        @change=${(e: Event) =>
+          emitUpdate({
+            textOffer: { ...offer, texts: listOf((e.target as HTMLTextAreaElement).value) },
+          })}
+      ></textarea>
+    </div>
+    <p class="dc-detail-hint">
+      The texts of this catalog carrying one of these tags, separated by commas, and the texts named
+      by key, one per line. A text is offered where this contract has a field of its data type, in
+      letters of a language it has wording in.
+    </p>
+  `;
 }
 
 function renderStringConstraints(
@@ -339,6 +627,14 @@ function renderArrayConstraints(
 // Keywords kept without editing
 // =============================================================================
 
+function withoutTextFieldKeywords(extras: JsonObject | undefined): JsonObject | undefined {
+  if (!extras) return undefined;
+  const kept = Object.fromEntries(
+    Object.entries(extras).filter(([k]) => !TEXT_FIELD_KEYWORDS.has(k)),
+  );
+  return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
 /** A kept value as compact JSON, shortened for the panel; the full value is in its title. */
 function keptValue(value: JsonValue): string {
   const text = JSON.stringify(value);
@@ -366,7 +662,11 @@ function renderKeywordList(keywords: JsonObject): unknown {
  * field and that a type change drops what depends on the type.
  */
 export function renderKeptKeywords(field: SchemaField): unknown {
-  const own = field.extraKeywords;
+  // What a rich-text field offers is edited above, not kept unseen.
+  const own =
+    field.type === 'richTextFields'
+      ? withoutTextFieldKeywords(field.extraKeywords)
+      : field.extraKeywords;
   const items = field.type === 'array' ? field.itemExtraKeywords : undefined;
   if (!own && !items) return nothing;
 

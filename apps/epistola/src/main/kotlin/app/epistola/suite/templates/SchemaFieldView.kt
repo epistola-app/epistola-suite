@@ -18,6 +18,9 @@ data class SchemaFieldView(
     val required: Boolean,
     val description: String?,
     val depth: Int,
+    /** The standard texts a rich-text field offers, by tag ([offeredTags]) and by key ([offeredTexts]); empty for any other field. */
+    val offeredTags: List<String> = emptyList(),
+    val offeredTexts: List<String> = emptyList(),
 )
 
 /**
@@ -39,6 +42,8 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
             required = name in required,
             description = prop.get("description")?.asString(),
             depth = depth,
+            offeredTags = offered(prop, "tags"),
+            offeredTexts = offered(prop, "texts"),
         )
         val items = prop.get("items") as? ObjectNode
         val children = when (prop.schemaType()) {
@@ -49,6 +54,9 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
         listOf(field) + children
     }
 }
+
+/** What [prop] offers of standard texts under [name] (`tags` or `texts` of `x-epistola-texts`). */
+private fun offered(prop: ObjectNode, name: String): List<String> = (prop.get("x-epistola-texts") as? ObjectNode)?.get(name)?.mapNotNull { it.asString() }.orEmpty()
 
 /** The contract editor's name for [prop]'s type (field-types.ts), with a list's item type in it. */
 private fun fieldType(prop: ObjectNode): UiText {
@@ -75,6 +83,7 @@ private fun fieldType(prop: ObjectNode): UiText {
         null -> when (RefTypeRegistry.findByUrl(prop.get("\$ref")?.asString())?.id) {
             "richTextInline" -> UiText("ep.app.templates.field-type.rich-text-inline")
             "richTextBlock" -> UiText("ep.app.templates.field-type.rich-text-block")
+            "richTextFields" -> UiText("ep.app.templates.field-type.rich-text-fields")
             else -> UiText("ep.app.templates.field-type.unknown")
         }
 

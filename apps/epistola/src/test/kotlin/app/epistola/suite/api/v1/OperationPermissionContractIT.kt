@@ -216,6 +216,7 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "importCatalog" to Call(HttpMethod.POST, { "${it.api}/catalogs/import" }, multipart = true),
         "previewDocument" to post({ "${it.api}/documents/preview" }, { s -> """{"namespace": "${s.namespace}", "catalogKey": "default", "templateKey": "letter", "data": {}}""" }),
         "generateDocument" to post({ "${it.api}/documents/generate" }, { s -> """{"namespace": "${s.namespace}", "catalogKey": "default", "templateKey": "letter", "data": {}, "environmentKey": "test"}""" }),
+        "getTextOptions" to post({ "${it.api}/documents/text-options" }, { s -> """{"namespace": "${s.namespace}", "catalogKey": "default", "templateKey": "letter", "field": "body"}""" }),
         "generateDocumentBatch" to post({ "${it.api}/documents/generate/batch" }, { s -> """{"items": [{"namespace": "${s.namespace}", "catalogKey": "default", "templateKey": "letter", "data": {}, "environmentKey": "test"}]}""" }),
         "listGenerationJobs" to get({ "${it.api}/documents/jobs" }),
         "getGenerationJobStatus" to get({ "${it.api}/documents/jobs/${UUID.randomUUID()}" }),

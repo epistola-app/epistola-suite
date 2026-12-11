@@ -1,0 +1,241 @@
+/*
+ * SPDX-FileCopyrightText: Epistola Nederland B.V.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * Rich text with placeholders (richtext-block-v2, docs/standard-texts.md): the editing surface on
+ * a standard text's page and on the generation form, and each placeholder as a chip; a blank, which
+ * the person writing fills in, with a dashed border.
+ */
+
+@import '../styles/bubble-menu.css';
+
+@layer components {
+  .ep-rich-text-fields {
+    .dc-rich-text-container {
+      position: relative;
+      min-height: 7rem;
+      padding: var(--ep-space-2) var(--ep-space-3);
+      border: 1px solid var(--ep-stone-300);
+      border-radius: var(--ep-radius-md);
+      background: var(--ep-white);
+      line-height: 1.5;
+
+      &:focus-within {
+        border-color: var(--ep-terracotta-400);
+        box-shadow: 0 0 0 3px var(--ep-terracotta-100);
+      }
+
+      .ProseMirror {
+        outline: none;
+        min-height: 6rem;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+
+        p {
+          margin: 0 0 0.5em;
+        }
+
+        ul,
+        ol {
+          padding-left: 1.25em;
+          margin: 0 0 0.5em;
+        }
+      }
+    }
+
+    &[data-invalid] .dc-rich-text-container {
+      border-color: var(--ep-red-400, #f87171);
+    }
+  }
+
+  /* The toolbar above rich text with placeholders: formatting, and a choice of values to insert. */
+  .ep-rich-text-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    padding: 4px 6px;
+    border: 1px solid var(--ep-stone-300);
+    border-bottom: none;
+    border-radius: var(--ep-radius-md) var(--ep-radius-md) 0 0;
+    background: var(--ep-stone-50);
+
+    [hidden] {
+      display: none;
+    }
+  }
+
+  .ep-rich-text-toolbar + .dc-rich-text-container {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .ep-rich-text-toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  /* The choices of a standard text and a value to insert: side by side, on a line under the formatting. */
+  .ep-rich-text-inserts {
+    flex: 1 1 100%;
+    gap: var(--ep-space-2);
+  }
+
+  .ep-rich-text-toolbar .ep-rich-text-insert {
+    width: 14rem;
+    flex: 0 1 14rem;
+  }
+
+  /*
+   * A standard text's page: the wording per language in the main column, and beside it what can be
+   * put in the text and the text's details.
+   */
+  .stdtext-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: var(--ep-space-6);
+    align-items: start;
+
+    [hidden] {
+      display: none;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .stdtext-page {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .stdtext-main,
+  .stdtext-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-4);
+    min-width: 0;
+  }
+
+  .stdtext-card {
+    padding: var(--ep-space-4) var(--ep-space-5);
+
+    .form-group:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .stdtext-card-title {
+    margin: 0 0 var(--ep-space-3);
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .stdtext-languages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    margin-bottom: var(--ep-space-3);
+
+    .tab-nav {
+      flex: 1 1 auto;
+      margin-bottom: 0;
+    }
+  }
+
+  .stdtext-tag {
+    font-family: var(--ep-font-mono);
+    font-size: 0.8em;
+    color: var(--ep-stone-500);
+  }
+
+  .stdtext-add {
+    width: auto;
+  }
+
+  .stdtext-other {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ep-space-2);
+
+    .ep-input {
+      width: 12rem;
+    }
+  }
+
+  .stdtext-editor .dc-rich-text-container {
+    min-height: 16rem;
+
+    .ProseMirror {
+      min-height: 15rem;
+    }
+  }
+
+  .stdtext-save {
+    display: flex;
+    align-items: center;
+    gap: var(--ep-space-3);
+  }
+
+  .stdtext-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-4);
+  }
+
+  .stdtext-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ep-space-2);
+    margin-top: var(--ep-space-2);
+  }
+
+  .stdtext-chips .stdtext-chip {
+    font: inherit;
+    font-size: 0.875rem;
+    padding: 0.15em 0.7em;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ep-terracotta-100);
+      border-color: var(--ep-terracotta-400);
+    }
+  }
+
+  .stdtext-blank-row {
+    display: flex;
+    gap: var(--ep-space-2);
+    margin-top: var(--ep-space-2);
+
+    .ep-input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  .ep-field-chip {
+    display: inline-block;
+    padding: 0 0.4em;
+    margin: 0 0.05em;
+    border: 1px solid var(--ep-terracotta-200, #e8a98f);
+    border-radius: 999px;
+    background: var(--ep-terracotta-50, #fdf4ef);
+    color: var(--ep-terracotta-700, #9d5741);
+    font-size: 0.9em;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .ep-field-chip.ep-field-blank {
+    border-style: dashed;
+  }
+
+  .ProseMirror-selectednode.ep-field-chip {
+    outline: 2px solid var(--ep-terracotta-400, #b6684e);
+  }
+}

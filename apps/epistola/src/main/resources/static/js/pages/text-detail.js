@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Page behaviour for a standard text's page (ADR 0010: no executable inline scripts in templates).
+// Loaded once globally; mounting runs on htmx:load, so it covers hard loads, boosted navigation
+// and swaps.
+//
+// Hooks (declared by templates/texts/detail.html):
+//   [data-text-editor]     the form holding the text; its [data-text-content] gets the editor, a
+//                          tab per language, its [data-text-panel] what can be put in the text,
+//                          and submitting saves it all together.
+//   [data-text-data-type]  the data type choice: changing it changes the fields a placeholder may
+//                          name (#text-placeholders, by data type reference).
+(function () {
+  'use strict';
+
+  function csrfToken() {
+    return typeof window.getCsrfToken === 'function' ? window.getCsrfToken() : '';
+  }
+
+  function parseJsonScript(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    try {
+      return JSON.parse(el.textContent) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  async function mountTextEditor(form) {
+    if (form.dataset.editorMounted === 'true') return;
+    form.dataset.editorMounted = 'true';
+    const readOnly = form.dataset.readonly === 'true';
+    const editorEl = form.querySelector('[data-text-content]');
+    const dataType = form.querySelector('[data-text-data-type]');
+    const status = form.querySelector('#text-save-status');
+    const placeholdersByType = parseJsonScript('text-placeholders', {});
+    const placeholdersOf = (ref) => (ref && placeholdersByType[ref]) || [];
+    let revision = form.dataset.revision ? Number(form.dataset.revision) : null;
+
+    const data = form.dataset;
+    const markUnsaved = () => {
+      if (readOnly || !status) return;
+      status.textContent = data.unsaved;
+      status.className = 'form-hint';
+    };
+
+    const { mountTextEditor } = await import('/editor/text-editor.js');
+    const editor = mountTextEditor({
+      container: editorEl,
+      panel: form.querySelector('[data-text-panel]'),
+      alternatives: parseJsonScript('text-alternatives', []),
+      placeholders: placeholdersOf(dataType && dataType.value),
+      languages: parseJsonScript('text-languages', []),
+      locale: data.locale,
+      readOnly,
+      onChange: markUnsaved,
+      labels: {
+        languages: data.languages,
+        addLanguage: data.addLanguage,
+        otherLanguage: data.otherLanguage,
+        newLanguage: data.newLanguage,
+        add: data.add,
+        removeLanguage: data.removeLanguage,
+        removeConfirm: data.removeConfirm,
+        languageInvalid: data.languageInvalid,
+        fieldsHint: data.fieldsHint,
+        noFields: data.noFields,
+        blank: data.blank,
+        blankHint: data.blankHint,
+        blankLabel: data.blankLabel,
+        insertBlank: data.insertBlank,
+      },
+    });
+    if (readOnly) return;
+    if (dataType) {
+      dataType.addEventListener('change', () =>
+        editor.setPlaceholders(placeholdersOf(dataType.value)),
+      );
+    }
+    form.addEventListener('input', markUnsaved);
+    form.addEventListener('change', markUnsaved);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const body = {
+        name: form.elements.name.value,
+        description: form.elements.description.value,
+        tags: form.elements.tags.value.split(','),
+        dataType: dataType ? dataType.value : null,
+        alternatives: editor.getAlternatives(),
+        expectedRevision: revision,
+      };
+      status.textContent = '';
+      status.className = '';
+      try {
+        const response = await fetch(form.dataset.saveUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() },
+          body: JSON.stringify(body),
+        });
+        if (response.status === 412) throw new Error(form.dataset.stale);
+        if (!response.ok) {
+          const problem = await response.json().catch(() => ({}));
+          throw new Error(
+            problem.detail ||
+              problem.message ||
+              window.epistolaText('request-failed', 'Request failed'),
+          );
+        }
+        const result = await response.json();
+        if (typeof result.revision === 'number') revision = result.revision;
+        status.textContent = form.dataset.saved;
+        status.className = 'form-hint';
+      } catch (e) {
+        status.textContent = e.message;
+        status.className = 'form-error';
+      }
+    });
+  }
+
+  document.addEventListener('htmx:load', function (event) {
+    const root = event.detail.elt;
+    if (!root) return;
+    if (root.matches && root.matches('[data-text-editor]')) void mountTextEditor(root);
+    if (root.querySelectorAll)
+      root.querySelectorAll('[data-text-editor]').forEach((el) => void mountTextEditor(el));
+  });
+})();

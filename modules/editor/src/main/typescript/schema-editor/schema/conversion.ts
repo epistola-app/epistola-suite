@@ -5,6 +5,7 @@
 import { basedOn, basedOnOf, ownPart } from './based-on.js';
 import { nanoid } from 'nanoid';
 import {
+  TEXT_OFFERS_KEYWORD,
   type JsonObject,
   type JsonSchema,
   type JsonSchemaProperty,
@@ -42,7 +43,7 @@ export { FIELD_TYPE_LABELS } from '../field-types.js';
 
 /** True when a SchemaFieldType is one of the registered ref-typed field types. */
 function isRefFieldType(type: SchemaFieldType): type is RefTypeId {
-  return type === 'richTextInline' || type === 'richTextBlock';
+  return type === 'richTextInline' || type === 'richTextBlock' || type === 'richTextFields';
 }
 
 /**
@@ -548,9 +549,13 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
   // so a type change keeps only the ones that mean the same on any type.
   // A keyword the update sets is edited from now on, so a value kept for it
   // (one the panel could not show) gives way.
-  const extraKeywords = withoutKeywords(
-    sameType ? field.extraKeywords : typeIndependentKeywords(field.extraKeywords),
-    keywordsSetBy(updates),
+  const extraKeywords = withTextFieldKeywords(
+    withoutKeywords(
+      sameType ? field.extraKeywords : typeIndependentKeywords(field.extraKeywords),
+      keywordsSetBy(updates),
+    ),
+    type,
+    updates,
   );
   // The title means the same on any type, so it survives a type change.
   const title = 'title' in updates ? updates.title : field.title;
@@ -703,6 +708,30 @@ const KEYWORD_OF_UPDATE: Partial<Record<keyof SchemaFieldUpdate, string>> = {
   uniqueItems: 'uniqueItems',
   rejectUnknownFields: 'additionalProperties',
 };
+
+/**
+ * [extras] with what a rich-text field offers as [updates] set it: kept in its kept keywords, where
+ * the contract has it, each list left out when empty and the keyword when both are.
+ */
+function withTextFieldKeywords(
+  extras: JsonObject | undefined,
+  type: SchemaFieldType,
+  updates: SchemaFieldUpdate,
+): JsonObject | undefined {
+  if (type !== 'richTextFields' || !('textOffer' in updates)) return extras;
+  const next: JsonObject = { ...extras };
+  const tags = updates.textOffer?.tags ?? [];
+  const texts = updates.textOffer?.texts ?? [];
+  if (tags.length > 0 || texts.length > 0) {
+    next[TEXT_OFFERS_KEYWORD] = {
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(texts.length > 0 ? { texts } : {}),
+    };
+  } else {
+    delete next[TEXT_OFFERS_KEYWORD];
+  }
+  return Object.keys(next).length > 0 ? next : undefined;
+}
 
 function keywordsSetBy(updates: SchemaFieldUpdate): string[] {
   return Object.entries(KEYWORD_OF_UPDATE)

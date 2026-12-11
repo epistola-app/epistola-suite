@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <title th:fragment="title" th:text="#{ep.app.texts.list-title}">Standard texts - Epistola</title>
+    <th:block th:fragment="content">
+        <div th:replace="~{epistola-web/page-header :: page-header(
+            pageTitle=#{ep.app.texts.heading},
+            actions=~{::text-list-actions}
+        )}"></div>
+
+        <div th:if="${#lists.isEmpty(texts)}" class="empty-state">
+            <div class="empty-state-icon">
+                <th:block th:replace="~{epistola-web/icon :: icon(name='message-square', class='ep-icon ep-icon-xl')}" />
+            </div>
+            <div class="empty-state-title" th:text="#{ep.app.texts.empty-title}">No standard texts yet</div>
+            <div class="empty-state-description" th:text="#{ep.app.texts.empty-description}">
+                A standard text is written once, against a data type and in each language needed, for templates to offer in their rich-text fields.
+            </div>
+            <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}"
+                    th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/texts/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+                    hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
+                    data-testid="text-create-open"
+                    style="margin-top: var(--ep-space-4);">
+                <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
+                <th:block th:text="#{ep.app.texts.new}">New text</th:block>
+            </button>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(texts)}"
+             class="ep-table-scroll" role="region" aria-label="Standard texts table" th:aria-label="#{ep.app.texts.table}" tabindex="0"
+             data-testid="fixed-table-scroll">
+        <table class="ep-table ep-table-fixed">
+            <colgroup>
+                <col style="width: 22%" /><!-- Name -->
+                <col style="width: 17%" /><!-- Key -->
+                <col style="width: 15%" /><!-- Tags -->
+                <col style="width: 10%" /><!-- Languages -->
+                <col style="width: 13%" /><!-- Data type -->
+                <col style="width: 23%" /><!-- Actions: a labelled Rename or move… button and View -->
+            </colgroup>
+            <thead>
+                <tr>
+                    <th th:text="#{ep.common.name}">Name</th>
+                    <th th:text="#{ep.app.texts.key}">Key</th>
+                    <th th:text="#{ep.app.texts.tags}">Tags</th>
+                    <th th:text="#{ep.app.texts.languages}">Languages</th>
+                    <th th:text="#{ep.app.texts.data-type}">Data type</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="t : ${texts}" data-testid="text-row">
+                    <td style="font-weight: 500;" th:title="${t.resource.name}">
+                        <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/texts/{key}(tenantId=${tenantId},catalogId=${draftSegment.value},key=${t.id.key.value})}"
+                           th:text="${t.resource.name}"></a>
+                    </td>
+                    <td th:title="${t.id.key.value}"><code th:text="${t.id.key.value}"></code></td>
+                    <td><span th:each="tag : ${t.resource.tags}" class="badge badge-outline" th:text="${tag}"></span></td>
+                    <td><span th:each="a : ${t.alternatives}" class="badge badge-default" th:text="${a.language}"></span></td>
+                    <td th:with="typeName=${t.dataType == null ? null : (dataTypeNames[t.dataType] ?: t.dataType)}" th:text="${typeName}" th:title="${typeName}"></td>
+                    <td class="actions">
+                        <th:block th:replace="~{fragments/refactoring :: row-action('text', ${draftSegment.value}, ${t.id.key.value})}" />
+                        <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/texts/{key}(tenantId=${tenantId},catalogId=${draftSegment.value},key=${t.id.key.value})}"
+                           class="ep-btn ep-btn-sm ep-btn-outline" th:text="#{ep.app.texts.view}">View</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+        </div>
+
+        <!--/* Dialog mount: the create dialog is swapped in by the trigger, or embedded when /new is
+               opened directly (openDialog), as docs/dialog-forms.md explains. */-->
+        <div id="dialog-mount" data-dialog-mount>
+            <th:block th:if="${openDialog}">
+                <th:block th:replace="~{texts/new :: dialog}"></th:block>
+            </th:block>
+        </div>
+    </th:block>
+    <th:block th:fragment="text-list-actions">
+        <button type="button" class="ep-btn ep-btn-primary" th:if="${auth.has('REFERENCE_EDIT') and workspace?.catalog?.readOnly != true}"
+                th:hx-get="@{/tenants/{tenantId}/catalogs/{catalogSeg}/texts/new(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+                hx-target="#dialog-mount" hx-swap="innerHTML" hx-push-url="true"
+                data-testid="text-create-open-action">
+            <th:block th:replace="~{epistola-web/icon :: icon(name='plus', class='ep-icon')}" />
+            <th:block th:text="#{ep.app.texts.new}">New text</th:block>
+        </button>
+    </th:block>
+</body>
+</html>

@@ -1,0 +1,181 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment happy-dom
+
+/**
+ * The editor on a standard text's page (ADR 0059): a tab per language, a language added from a
+ * choice and removed after asking, and the fields of the data type and a blank put in the wording
+ * shown, the fields changed when the data type changes.
+ */
+
+import { describe, expect, it } from 'vitest';
+import { languageName, mountTextEditor } from './text-editor-lib.js';
+
+const doc = (text: string) => ({
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+});
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function mount(readOnly = false, confirm: (message: string) => boolean = () => true) {
+  const container = document.createElement('div');
+  const panel = document.createElement('div');
+  document.body.append(container, panel);
+  const changes: unknown[] = [];
+  const editor = mountTextEditor({
+    container,
+    panel,
+    alternatives: [
+      { language: 'nl', content: doc('Beste') },
+      { language: 'en', content: doc('Dear') },
+    ],
+    placeholders: [{ path: 'applicant.name', label: 'Name' }],
+    languages: ['nl', 'en', 'de'],
+    locale: 'en',
+    readOnly,
+    confirm,
+    onChange: (alternatives) => changes.push(alternatives),
+  });
+  const clear = () => {
+    container.remove();
+    panel.remove();
+  };
+  return { container, panel, editor, changes, clear };
+}
+
+describe('the standard text editor', () => {
+  it('shows a tab per language, named as a person names it, one wording at a time', async () => {
+    const { container, clear } = mount();
+    await settle();
+
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(tabs.map((t) => t.textContent)).toEqual(['Dutch nl', 'English en']);
+    const inputs = [...container.querySelectorAll<HTMLElement>('epistola-rich-text-input')];
+    expect(inputs.map((i) => i.hidden)).toEqual([false, true]);
+
+    container.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1]!.click();
+    expect(inputs.map((i) => i.hidden)).toEqual([true, false]);
+    clear();
+  });
+
+  it('names a language by its tag when it has no name', () => {
+    expect(languageName('nl', 'en')).toBe('Dutch');
+    expect(languageName('nl', 'nl')).toBe('Nederlands');
+    expect(languageName('qq', 'en')).toBe('qq');
+  });
+
+  it('offers the languages the text does not have yet, and adds the one chosen', async () => {
+    const { container, editor, clear } = mount();
+    await settle();
+
+    const choice = container.querySelector<HTMLSelectElement>('[data-testid="text-add-language"]')!;
+    expect([...choice.options].map((o) => o.value)).toEqual(['', 'de', '__other']);
+    choice.value = 'de';
+    choice.dispatchEvent(new Event('change'));
+
+    expect(editor.getAlternatives().map((a) => a.language)).toEqual(['nl', 'en', 'de']);
+    expect([...choice.options].map((o) => o.value)).toEqual(['', '__other']);
+    expect(
+      container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!.dataset
+        .language,
+    ).toBe('de');
+    clear();
+  });
+
+  it('takes a typed tag for a language that is not listed, and refuses one that is no tag or taken', async () => {
+    const { container, editor, clear } = mount();
+    await settle();
+
+    const choice = container.querySelector<HTMLSelectElement>('[data-testid="text-add-language"]')!;
+    const other = container.querySelector<HTMLElement>('.stdtext-other')!;
+    expect(other.hidden).toBe(true);
+    choice.value = '__other';
+    choice.dispatchEvent(new Event('change'));
+    expect(other.hidden).toBe(false);
+
+    const typed = container.querySelector<HTMLInputElement>('[data-new-language]')!;
+    const add = container.querySelector<HTMLButtonElement>(
+      '[data-testid="text-add-other-language"]',
+    )!;
+    typed.value = 'Dutch';
+    add.click();
+    expect(container.querySelector('[role="alert"]')!.textContent).not.toBe('');
+    typed.value = 'NL';
+    add.click();
+    expect(editor.getAlternatives()).toHaveLength(2);
+
+    typed.value = 'nl-BE';
+    add.click();
+    expect(editor.getAlternatives().map((a) => a.language)).toEqual(['nl', 'en', 'nl-BE']);
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe('');
+    expect(other.hidden).toBe(true);
+    clear();
+  });
+
+  it('removes the wording shown after asking, and never the last', async () => {
+    const answers = [false, true];
+    const asked: string[] = [];
+    const { container, editor, clear } = mount(false, (message) => {
+      asked.push(message);
+      return answers.shift() ?? true;
+    });
+    await settle();
+
+    const remove = container.querySelector<HTMLButtonElement>(
+      '[data-testid="text-remove-language"]',
+    )!;
+    expect(remove.textContent).toBe('Remove Dutch');
+    remove.click();
+    expect(editor.getAlternatives()).toHaveLength(2);
+    remove.click();
+    expect(asked).toHaveLength(2);
+    expect(asked[0]).toContain('Dutch');
+    expect(editor.getAlternatives()).toEqual([{ language: 'en', content: doc('Dear') }]);
+    expect(remove.hidden).toBe(true);
+    expect(editor.removeLanguage()).toBe(false);
+    clear();
+  });
+
+  it('puts a field of the data type, and a blank, in the wording shown, and offers other fields when the data type changes', async () => {
+    const { panel, editor, clear } = mount();
+    await settle();
+
+    const chips = () => [...panel.querySelectorAll<HTMLButtonElement>('.stdtext-chip')];
+    expect(chips().map((c) => [c.dataset.path, c.textContent])).toEqual([
+      ['applicant.name', 'Name'],
+    ]);
+    chips()[0]!.click();
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '{"type":"field","attrs":{"path":"applicant.name","label":"Name"}}',
+    );
+    expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('"field"');
+
+    panel.querySelector<HTMLInputElement>('[data-blank-label]')!.value = 'Reason';
+    panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-blank"]')!.click();
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '{"type":"field","attrs":{"label":"Reason"}}',
+    );
+
+    editor.setPlaceholders([{ path: 'reference', label: 'Reference' }]);
+    expect(chips().map((c) => c.dataset.path)).toEqual(['reference']);
+    editor.setPlaceholders([]);
+    expect(chips()).toHaveLength(0);
+    expect(panel.querySelector('[data-testid="text-fields"]')!.textContent).not.toBe('');
+    clear();
+  });
+
+  it('offers no language choice and nothing to insert when read-only', async () => {
+    const { container, panel, clear } = mount(true);
+    await settle();
+
+    expect(container.querySelector('[data-testid="text-add-language"]')).toBeNull();
+    expect(container.querySelector('[data-testid="text-remove-language"]')).toBeNull();
+    expect(container.querySelector('[data-testid="rich-text-toolbar"]')).toBeNull();
+    expect(panel.children).toHaveLength(0);
+    clear();
+  });
+});

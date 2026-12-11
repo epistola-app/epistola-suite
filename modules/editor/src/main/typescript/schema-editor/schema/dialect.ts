@@ -28,6 +28,23 @@ function asSchemaObject(schema: JsonSchema): SchemaObject {
   return schema as unknown as SchemaObject;
 }
 
+/**
+ * What keeps [schema] out of 2020-12: the contract module's findings, but for an extension keyword
+ * (`x-…`, such as a rich-text field's `x-epistola-texts`). The contract module names every keyword
+ * beside a `$ref` it does not list, since draft 7 ignores what stands there; but no dialect judges
+ * data by a keyword it does not know, so an extension keyword changes nothing. Without this a
+ * contract made here, which starts as draft 7, could not get both a field of a data type and a
+ * rich-text field that offers standard texts. The contract module's own rule is to follow.
+ */
+function findingsOnRelabel(schema: JsonSchema): SchemaFinding[] {
+  return relabelFindings(asSchemaObject(schema)).filter((finding) => {
+    const keyword = finding.pointer.slice(finding.pointer.lastIndexOf('/') + 1);
+    return !(
+      finding.code === SCHEMA_FINDING_CODES.KEYWORD_CHANGES_MEANING && keyword.startsWith('x-')
+    );
+  });
+}
+
 /** Whether [schema] must be 2020-12 and declares another dialect: it is a data type or includes one. */
 function needsRelabel(schema: JsonSchema, dataType: boolean): boolean {
   const declared = schema.$schema;
@@ -42,7 +59,7 @@ function needsRelabel(schema: JsonSchema, dataType: boolean): boolean {
  */
 export function inWrittenDialect<T extends JsonSchema | null>(schema: T, dataType: boolean): T {
   if (schema === null || !needsRelabel(schema, dataType)) return schema;
-  if (relabelFindings(asSchemaObject(schema)).length > 0) return schema;
+  if (findingsOnRelabel(schema).length > 0) return schema;
   return { ...schema, $schema: DRAFT_2020_12 };
 }
 
@@ -54,7 +71,7 @@ export function inWrittenDialect<T extends JsonSchema | null>(schema: T, dataTyp
  */
 export function dialectProblems(schema: JsonSchema | null, dataType: boolean): SchemaFinding[] {
   if (schema === null || !needsRelabel(schema, dataType)) return [];
-  const findings = relabelFindings(asSchemaObject(schema));
+  const findings = findingsOnRelabel(schema);
   if (findings.length > 0) return findings;
   return [
     {

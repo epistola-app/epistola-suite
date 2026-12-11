@@ -23,6 +23,15 @@ import {
   type RespondentFormState,
 } from './data-form/respondent-form.js';
 import type { JsonObject, JsonSchema, JsonValue } from './schema-editor/types.js';
+import {
+  DEFAULT_STANDARD_TEXT_LABELS,
+  dataPathOf,
+  type StandardTextLabels,
+  type TextOptionsAnswer,
+  type TextOptionsState,
+} from './data-form/standard-texts.js';
+
+export type { StandardTextLabels, TextOptionsAnswer } from './data-form/standard-texts.js';
 
 /** What the server says the form is. One kind today. */
 export type FormDefinition = { kind: 'generated'; schema: JsonSchema | null };
@@ -43,6 +52,13 @@ export interface DataFormOptions {
   submitted?: boolean;
   /** Called with the whole data object after every change. */
   onChange: (data: JsonObject) => void;
+  /**
+   * What a rich-text-with-fields field offers (standard texts), by its place in the data
+   * (`decisions[1].note`), for the data so far; null when it offers nothing. Absent: no choice of texts.
+   */
+  textOptions?: (field: string, data: JsonObject) => Promise<TextOptionsAnswer | null>;
+  /** The words of the standard text choice, in the reader's language. */
+  textLabels?: Partial<StandardTextLabels>;
 }
 
 export interface DataFormInstance {
@@ -59,13 +75,17 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
   if (options.definition.kind !== 'generated') {
     throw new Error(`Unknown form definition: ${options.definition.kind}`);
   }
+  const texts = new Map<string, TextOptionsState>();
   const state: RespondentFormState = {
     schema: options.definition.schema,
     data: options.data,
     problems: toProblems(options.problems),
     touched: new Set(),
     showAll: options.submitted === true,
+    texts,
+    textLabels: { ...DEFAULT_STANDARD_TEXT_LABELS, ...options.textLabels },
   };
+  const textOptions = options.textOptions;
 
   const draw = () => {
     render(
@@ -90,6 +110,21 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
           state.touched.add(pointer);
           draw();
         },
+        ...(textOptions
+          ? {
+              loadTexts(pointer: string) {
+                if (texts.has(pointer)) return;
+                texts.set(pointer, 'loading');
+                draw();
+                textOptions(dataPathOf(pointer), state.data)
+                  .catch(() => null)
+                  .then((answer) => {
+                    texts.set(pointer, answer);
+                    draw();
+                  });
+              },
+            }
+          : {}),
       }),
       options.container,
     );

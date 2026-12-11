@@ -16,6 +16,7 @@ import type {
   DataExample,
   JsonObject,
   JsonSchema,
+  OfferableText,
   SaveCallbacks,
   SaveExamplesResult,
   SaveSchemaResult,
@@ -44,6 +45,16 @@ export interface SchemaRules {
    * setting and checks formats, as it does for a data type.
    */
   checkFormats?: boolean | null;
+  /**
+   * Whether rich text with fields (standard texts, an alpha feature) is offered as a field type.
+   * Default false; a field already of that type keeps it either way.
+   */
+  textFields?: boolean;
+  /**
+   * The standard texts of the catalog, for choosing what a rich-text field offers from them. Left
+   * out, the field's tags and text keys are typed.
+   */
+  texts?: OfferableText[];
 }
 
 export class SchemaEditorState extends EventTarget {
@@ -60,6 +71,8 @@ export class SchemaEditorState extends EventTarget {
   private _callbacks: SaveCallbacks;
   private readonly _examplesRequired: boolean;
   private readonly _rootTypes: RootTypes;
+  private readonly _textFields: boolean;
+  private readonly _texts: OfferableText[] | undefined;
   private readonly _offersFormatChecks: boolean;
   /** A schema that did not exist yet when the editor opened checks formats from its first save. */
   private readonly _newSchema: boolean;
@@ -75,6 +88,8 @@ export class SchemaEditorState extends EventTarget {
     super();
     this._examplesRequired = rules.examplesRequired ?? true;
     this._rootTypes = rules.rootTypes ?? OBJECT_ROOT;
+    this._textFields = rules.textFields ?? false;
+    this._texts = rules.texts;
     this._offersFormatChecks = rules.checkFormats !== undefined;
     this._newSchema = initialSchema === null;
     this._committedCheckFormats = rules.checkFormats ?? null;
@@ -133,6 +148,16 @@ export class SchemaEditorState extends EventTarget {
   /** Whether at least one example is required ([SchemaRules.examplesRequired]). */
   get examplesRequired(): boolean {
     return this._examplesRequired;
+  }
+
+  /** The catalog's standard texts, when the host gave them; see {@link SchemaRules.texts}. */
+  get texts(): OfferableText[] | undefined {
+    return this._texts;
+  }
+
+  /** Whether rich text with fields is offered; see {@link SchemaRules.textFields}. */
+  get textFields(): boolean {
+    return this._textFields;
   }
 
   /** What the schema's root may be; see {@link SchemaRules.rootTypes}. */

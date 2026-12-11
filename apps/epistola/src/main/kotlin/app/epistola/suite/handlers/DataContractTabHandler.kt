@@ -7,6 +7,8 @@ package app.epistola.suite.templates
 import app.epistola.suite.api.v1.toUiValidationProblemBody
 import app.epistola.suite.common.ResourceModifiedException
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.queries.ResolveAvailableFeatures
 import app.epistola.suite.handlers.AuthContext
 import app.epistola.suite.handlers.EditorDataTypes
 import app.epistola.suite.htmx.catalogVersion
@@ -22,6 +24,8 @@ import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
+import app.epistola.suite.texts.queries.ListTextDataTypes
+import app.epistola.suite.texts.queries.ListTexts
 import app.epistola.suite.validation.ValidationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -63,6 +67,17 @@ class DataContractTabHandler(
             null
         }
 
+        val textFields = ResolveAvailableFeatures(TenantKey.of(ctx.tenantId)).query()[KnownFeatures.STANDARD_TEXTS] == true
+        // The catalog's standard texts, to choose what a rich-text field offers from: for someone who may see them.
+        val texts = if (editMode && textFields && auth.has(Permission.REFERENCE_VIEW)) {
+            val typeNames = ListTextDataTypes(ctx.templateId.catalogId, ctx.catalogVersion).query().associate { Pair(it.reference, it.name) }
+            ListTexts(ctx.templateId.catalogId, ctx.catalogVersion).query().map { text ->
+                ContractText(text.key.value, text.name, text.resource.tags, text.dataType, text.dataType?.let { typeNames[it] }, text.alternatives.map { it.language })
+            }
+        } else {
+            null
+        }
+
         return detailHelper.renderDetailPage(
             ctx,
             "data-contract",
@@ -75,6 +90,9 @@ class DataContractTabHandler(
                 "contractCheckFormats" to contract?.checkFormats,
                 // The data types the contract's references resolve in, for the editor (ADR 0061 section 5).
                 "contractDataTypes" to if (editMode) EditorDataTypes.of(TenantKey.of(ctx.tenantId), ctx.templateId.catalogId, ctx.catalogVersion, ctx.catalogSegment) else null,
+                // Whether the editor offers rich text with fields: standard texts are an alpha feature.
+                "contractTextFields" to textFields,
+                "contractTexts" to texts,
                 "schemaFields" to schemaFields,
                 "startWithData" to startWithData,
                 "editorHref" to editorHref,
@@ -168,6 +186,17 @@ class DataContractTabHandler(
             .body(objectMapper.writeValueAsString(mapOf("base" to result.base, "breakingChanges" to changes)))
     }
 }
+
+/** A standard text of the template's catalog, as the contract editor offers it for a rich-text field. */
+data class ContractText(
+    val key: String,
+    val name: String,
+    val tags: List<String>,
+    /** Its data type as a reference; null for none. */
+    val dataType: String?,
+    val dataTypeName: String?,
+    val languages: List<String>,
+)
 
 private data class CompatibilityRequest(
     val next: ObjectNode? = null,
