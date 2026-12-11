@@ -387,6 +387,8 @@ without rendering (see [MCP](mcp.md)).
 
 ## Related documentation
 
+- [Standard texts](standard-texts.md): the _rich text with placeholders_ type, whose placeholders name
+  fields of the data, and its `x-epistola-texts` keyword offering texts by tag and key (alpha).
 - [Epistola project overview](epistola.md)
 - [Data Contract Storage and Compatibility](schema-versioning.md)
 - [Catalog exchange format](exchange/README.md#parts--contract-versions)

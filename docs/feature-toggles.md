@@ -152,6 +152,7 @@ rule in `components.css`.
 | `catalog-installing`     | Browsing Epistola Exchange and installing catalogs published there    | Alpha  | `false` |
 | `resource-relocation`    | Organise catalogs: rename and move resources, create shared catalogs  | Stable | `true`  |
 | `interactive-generation` | A form that completes a generation request's data (contract ADR 0011) | Alpha  | `false` |
+| `standard-texts`         | Texts a template offers for its rich-text fields (standard-texts.md)  | Alpha  | `false` |
 
 `catalog-publishing` and `catalog-installing` are additionally bounded by the
 hard, default-off `epistola.exchange.enabled` deployment gate. A feature toggle

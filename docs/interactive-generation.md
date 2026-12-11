@@ -76,6 +76,20 @@ Each job then has a page of its own: its status, what it renders, the data, the 
 form, and the PDF to download. The form returns there. The page's link carries a token signed for the
 person who started the job; see [`auth.md`](auth.md#following-a-generation-job-from-the-ui).
 
+## Standard texts on the form
+
+A field of type _rich text with placeholders_ is edited as rich text. With the `standard-texts`
+feature (alpha) on, the form asks `POST /forms/{id}/text-options`, at the release or draft the
+request was bound to, for what the field offers: the fields of the contract a placeholder may name,
+to insert, and the standard texts written on the data type of one of its fields, in the form's
+language, to choose from. A chosen text arrives with its placeholders put under that field, to edit
+like anything typed. See [Standard texts](standard-texts.md).
+
+Every value a placeholder names is a field of the contract, and the form shows every field of the
+contract. So a placeholder never fills in a value the person filling in the form cannot see. Data
+the caller sends beyond the contract stays in the data, but no placeholder can name it, and it is in
+the page the person's browser receives.
+
 ## Trying it in the demo
 
 The demo tenant has the toggle on, and the demo catalog's **Objection Decision** template is built
