@@ -77,7 +77,7 @@ jobs:
         run: charts/epistola/tests/encryption-render.sh
 
       - name: Scan Helm chart for misconfigurations
-        uses: aquasecurity/trivy-action@38b337fff0a2f984d5be173c99e3f633438167ec # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
         with:
           scan-type: "config"
           scan-ref: "charts/${{ matrix.chart }}"
