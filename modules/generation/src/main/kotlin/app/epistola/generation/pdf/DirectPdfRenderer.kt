@@ -4,8 +4,11 @@
 
 package app.epistola.generation.pdf
 
+import app.epistola.generation.MissingValues
+import app.epistola.generation.PlaceholderFields
 import app.epistola.generation.ProseMirrorConverter
 import app.epistola.generation.RenderCulture
+import app.epistola.generation.RichTextFields
 import app.epistola.generation.SystemParameterRegistry
 import app.epistola.generation.expression.CompositeExpressionEvaluator
 import app.epistola.template.model.DocumentStyles
@@ -93,6 +96,10 @@ class DirectPdfRenderer(
      *   for page settings, document styles, font sizes and component defaults.
      * @param renderMode STRICT to fail on missing resources; tolerant modes
      *   degrade gracefully — see [RenderMode].
+     * @param placeholders The data contract's simple fields, which the placeholders of rich text
+     *   supplied as data are written by, filled in before anything is drawn ([RichTextFields]).
+     * @param missingValues What becomes of a blank, or a placeholder without the value its field
+     *   requires: marked in a preview, refused in a final document.
      */
     fun render(
         document: TemplateDocument,
@@ -109,11 +116,13 @@ class DirectPdfRenderer(
         clock: Clock = Clock.systemUTC(),
         watermarkText: String? = null,
         limits: RenderLimits = this.limits,
+        placeholders: PlaceholderFields = PlaceholderFields.NONE,
+        missingValues: MissingValues = MissingValues.REFUSE,
     ) {
         // The deadline is this render's; every pass's budget reads it (EPIS-2026-009).
         val deadline = RenderDeadline(limits, System.nanoTime() + limits.timeout.toNanos())
         ScopedValue.where(currentDeadline, deadline).call<Unit, RuntimeException> {
-            renderWithinDeadline(document, data, outputStream, resolvedTheme, metadata, pdfaCompliant, assetResolver, fontFamilyResolver, renderingDefaults, renderMode, culture, clock, watermarkText)
+            renderWithinDeadline(document, data, outputStream, resolvedTheme, metadata, pdfaCompliant, assetResolver, fontFamilyResolver, renderingDefaults, renderMode, culture, clock, watermarkText, placeholders, missingValues)
         }
     }
 
@@ -131,6 +140,8 @@ class DirectPdfRenderer(
         culture: RenderCulture,
         clock: Clock,
         watermarkText: String?,
+        placeholders: PlaceholderFields,
+        missingValues: MissingValues,
     ) {
         TwoPassAnalyzer.validate(document)
 
@@ -147,6 +158,9 @@ class DirectPdfRenderer(
         // tenant/variant has actually opted into a different locale.
         val scopedEvaluator = expressionEvaluator.forCulture(culture)
 
+        // Rich text supplied as data has its placeholders filled in once, in the document's culture (#777).
+        val filledData = RichTextFields.fillIn(data, placeholders, culture, missingValues)
+
         // One scope per render: the parsed-font cache counts a face as reused only across renders.
         val fontScope = fontPrograms.scope()
 
@@ -154,7 +168,7 @@ class DirectPdfRenderer(
             if (TwoPassAnalyzer.requiresTwoPassRendering(styledDocument)) {
                 renderTwoPass(
                     document = styledDocument,
-                    data = data,
+                    data = filledData,
                     outputStream = outputStream,
                     resolvedTheme = styledTheme,
                     metadata = metadata,
@@ -172,7 +186,7 @@ class DirectPdfRenderer(
             } else {
                 renderSinglePass(
                     document = styledDocument,
-                    data = data,
+                    data = filledData,
                     outputStream = outputStream,
                     resolvedTheme = styledTheme,
                     metadata = metadata,
@@ -190,7 +204,7 @@ class DirectPdfRenderer(
             }
         } catch (e: Exception) {
             // iText refuses a PDF/A character no font has without naming it; say which, in what font, where.
-            throw UnrenderableCharacterException.from(e, styledDocument, data, fontScope.programs) ?: e
+            throw UnrenderableCharacterException.from(e, styledDocument, filledData, fontScope.programs) ?: e
         }
     }
 

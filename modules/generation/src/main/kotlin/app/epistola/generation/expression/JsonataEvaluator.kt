@@ -10,14 +10,7 @@ import com.dashjoin.jsonata.JException
 import com.dashjoin.jsonata.Jsonata.Fn2
 import com.dashjoin.jsonata.Jsonata.JFunction
 import com.dashjoin.jsonata.Jsonata.jsonata
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
 /**
@@ -124,15 +117,7 @@ class JsonataEvaluator(
         )
     }
 
-    private fun formatDate(value: String, pattern: String): String {
-        val temporal = parseDateTime(value) ?: return value
-        return try {
-            val formatter = DateTimeFormatter.ofPattern(pattern, locale)
-            formatter.format(temporal)
-        } catch (_: Exception) {
-            value
-        }
-    }
+    private fun formatDate(value: String, pattern: String): String = DateFormatting.format(value, pattern, locale, timeZone)
 
     /**
      * Format [value] using a [DecimalFormat] [picture] (e.g. `#,##0.00`) with
@@ -149,27 +134,7 @@ class JsonataEvaluator(
      * Falls back to the original value on parse failure (matches the spirit
      * of [formatDate]) so a broken template never breaks the document.
      */
-    private fun formatLocaleNumber(value: Any, picture: String): String {
-        val number = (value as? Number)?.toDouble() ?: value.toString().toDoubleOrNull() ?: return value.toString()
-        return try {
-            val formatter = DecimalFormat(picture, DecimalFormatSymbols(locale))
-            formatter.format(number)
-        } catch (_: Exception) {
-            value.toString()
-        }
-    }
-
-    /**
-     * Parse an ISO date or datetime string into a [TemporalAccessor].
-     *
-     * Tries in order: [OffsetDateTime] (includes Z), [LocalDateTime], [LocalDate].
-     * Offset/zoned datetimes are converted to [timeZone] so time-of-day tokens
-     * reflect the configured timezone. Local datetimes are assumed to already be
-     * in the target timezone.
-     */
-    private fun parseDateTime(value: String): TemporalAccessor? = tryParse { OffsetDateTime.parse(value).atZoneSameInstant(timeZone) }
-        ?: tryParse { LocalDateTime.parse(value).atZone(timeZone) }
-        ?: tryParse { LocalDate.parse(value) }
+    private fun formatLocaleNumber(value: Any, picture: String): String = NumberFormatting.format(value, picture, locale)
 
     /**
      * JSONata's `$pad`: [value] padded with [padding] (a space by default, repeated and cut to fit)
@@ -191,12 +156,6 @@ class JsonataEvaluator(
         val pad = StringBuilder()
         for (i in 0 until missing) pad.appendCodePoint(fillPoints[i % fillPoints.size])
         return if (requested < 0) "$pad$text" else "$text$pad"
-    }
-
-    private inline fun <T> tryParse(block: () -> T): T? = try {
-        block()
-    } catch (_: Exception) {
-        null
     }
 
     companion object {

@@ -4,6 +4,10 @@
 
 package app.epistola.generation.pdf
 
+import app.epistola.generation.MissingValues
+import app.epistola.generation.PlaceholderField
+import app.epistola.generation.PlaceholderFields
+import app.epistola.generation.PlaceholderMissingException
 import app.epistola.generation.RenderCulture
 import app.epistola.template.model.Margins
 import app.epistola.template.model.Node
@@ -15,11 +19,13 @@ import app.epistola.template.model.TemplateDocument
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfReader
 import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
+import org.junit.jupiter.api.assertThrows
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -1433,5 +1439,59 @@ class DirectPdfRendererTest {
 
         val text = PdfContentExtractor.extract(output.toByteArray())
         assertTrue(text.contains("1,234.56"), "Expected en-US grouping/decimal in: $text")
+    }
+
+    @Test
+    fun `fills in the placeholders of supplied rich text from the data, by their types in the document's language`() {
+        fun paragraph(vararg inline: Map<String, Any?>) = mapOf("type" to "paragraph", "content" to inline.toList())
+        fun doc(vararg blocks: Map<String, Any?>) = mapOf("type" to "doc", "content" to blocks.toList())
+        val templateDate = Node(
+            id = "date-text",
+            type = "text",
+            props = mapOf("content" to doc(paragraph(mapOf("type" to "expression", "attrs" to mapOf("expression" to "\$formatDate(case.decisionDate, 'd MMMM yyyy')"))))),
+        )
+        val explanation = Node(id = "explanation", type = "richTextVariable", slots = emptyList(), props = mapOf("binding" to "decision.explanation"))
+        val document = documentWithChildren(
+            childNodes = mapOf("date-text" to templateDate, "explanation" to explanation),
+            childNodeIds = listOf("date-text", "explanation"),
+        )
+        fun data(vararg extra: Map<String, Any?>) = mapOf(
+            "case" to mapOf("applicant" to mapOf("name" to "Jane Jansen"), "decisionDate" to "2026-10-02"),
+            "decision" to mapOf(
+                "explanation" to doc(
+                    paragraph(
+                        mapOf("type" to "text", "text" to "Dear "),
+                        mapOf("type" to "field", "attrs" to mapOf("path" to "case.applicant.name", "value" to "shown in an editor only")),
+                        mapOf("type" to "text", "text" to ", decided on "),
+                        mapOf("type" to "field", "attrs" to mapOf("path" to "case.decisionDate")),
+                        mapOf("type" to "text", "text" to "."),
+                        *extra,
+                    ),
+                ),
+            ),
+        )
+        val placeholders = PlaceholderFields(
+            mapOf(
+                "case.applicant.name" to PlaceholderField("string", null, required = true, label = "Applicant"),
+                "case.decisionDate" to PlaceholderField("string", "date", required = true, label = "Date of decision"),
+            ),
+        )
+        val dutch = RenderCulture(locale = Locale.forLanguageTag("nl-NL"))
+
+        val output = ByteArrayOutputStream()
+        renderer.render(document, data(), output, culture = dutch, placeholders = placeholders)
+
+        val text = PdfContentExtractor.extract(output.toByteArray())
+        assertTrue(text.contains("2 oktober 2026"), "the template's date in: $text")
+        assertTrue(text.contains("Dear Jane Jansen, decided on 2 oktober 2026."), "the text's placeholders in: $text")
+        assertFalse(text.contains("shown in an editor only"), "a placeholder's display value is not printed: $text")
+
+        val blank = mapOf("type" to "field", "attrs" to mapOf("label" to "Reason"))
+        val preview = ByteArrayOutputStream()
+        renderer.render(document, data(blank), preview, culture = dutch, placeholders = placeholders, missingValues = MissingValues.MARK)
+        assertTrue(PdfContentExtractor.extract(preview.toByteArray()).contains("[Reason]"), "a preview marks a blank")
+        assertThrows<PlaceholderMissingException> {
+            renderer.render(document, data(blank), ByteArrayOutputStream(), culture = dutch, placeholders = placeholders)
+        }
     }
 }
