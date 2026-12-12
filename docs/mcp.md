@@ -237,7 +237,7 @@ returns the new `revision`, for the next one.
 ## Limitations and notes
 
 - **PDF preview is binary.** `preview_document` returns the rendered PDF as base64 in the `data` field along with `mediaType: "application/pdf"`. AI assistants generally cannot read PDF text directly; the field is most useful for users who want to view the rendered output. A future iteration may add a textual or HTML-rendered preview path.
-- **Rich-text parameter values.** A data contract property may be declared as one of two rich-text shapes via `$ref`. Both accept a ProseMirror JSON document as the value, passed through `preview_document`'s `data` argument (or the REST API) exactly like any other JSON.
+- **Rich-text parameter values.** A data contract property may be declared as one of two rich-text shapes via `$ref`. Both accept a ProseMirror JSON document as the value, passed through `preview_document`'s `data` argument (or the REST API) exactly like any other JSON. The value is content, not template text: any `{{…}}` in it is printed as sent and is never evaluated against the rest of the data (see [Rich text an application supplies](generation.md#rich-text-an-application-supplies)).
   - **Inline** (`$ref: "https://epistola.app/schemas/richtext-inline-v1.json"`, visual editor field type `richTextInline`) — a `doc` containing **exactly one** `paragraph` with `text` and `hard_break` nodes. Use for values that fit in a single line of formatted text (a name with bold marks, a greeting with a link). Bind through an inline expression chip.
 
     ```json

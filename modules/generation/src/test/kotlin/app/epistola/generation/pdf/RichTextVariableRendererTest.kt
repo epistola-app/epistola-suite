@@ -12,11 +12,15 @@ import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRef
 import com.itextpdf.layout.element.Div
+import com.itextpdf.layout.element.IElement
 import com.itextpdf.layout.element.ListItem
+import com.itextpdf.layout.element.Paragraph
+import com.itextpdf.layout.element.Text
 import com.itextpdf.layout.properties.Property
 import com.itextpdf.layout.properties.UnitValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import com.itextpdf.layout.element.List as PdfList
@@ -123,5 +127,77 @@ class RichTextVariableRendererTest {
         assertEquals(1, result.size)
         val div = assertIs<Div>(result[0])
         assertTrue(div.children.isEmpty(), "expected empty Div for non-doc binding values")
+    }
+
+    // A supplied rich-text value is data, not template text: `{{…}}` inside it must never be
+    // evaluated as an expression against the document data (#1564).
+    private fun renderSupplied(text: String, data: Map<String, Any?>): String {
+        val node = Node(id = "n-rt", type = "richTextVariable", slots = emptyList(), props = mapOf("binding" to "bio"))
+        val doc = docWith(node)
+        val supplied = mapOf(
+            "type" to "doc",
+            "content" to listOf(
+                mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to text))),
+            ),
+        )
+        val result = renderer.render(node, doc, contextWith(data + ("bio" to supplied), doc), NodeRendererRegistry(emptyMap()))
+        return plainText(assertIs<Div>(result.single()))
+    }
+
+    private fun plainText(element: IElement): String = when (element) {
+        is Text -> element.text
+        is Paragraph -> element.children.joinToString("") { plainText(it) }
+        is Div -> element.children.joinToString("") { plainText(it) }
+        else -> ""
+    }
+
+    @Test
+    fun `does not evaluate a field reference inside supplied text`() {
+        val rendered = renderSupplied("Hi {{secret}}", mapOf("secret" to "S3CRET"))
+        assertFalse(rendered.contains("S3CRET"), "supplied text leaked document data: $rendered")
+        assertEquals("Hi {{secret}}", rendered)
+    }
+
+    @Test
+    fun `does not evaluate an arithmetic expression inside supplied text`() {
+        val rendered = renderSupplied("1+1 is {{1+1}}", emptyMap())
+        assertEquals("1+1 is {{1+1}}", rendered)
+    }
+
+    // Rich text a caller supplies for an inline field is data too: bound through an expression chip in
+    // a Text block, its `{{…}}` is printed, not evaluated (#1564).
+    @Test
+    fun `does not evaluate an expression inside supplied inline rich text bound through a chip`() {
+        val node = Node(
+            id = "n-text",
+            type = "text",
+            slots = emptyList(),
+            props = mapOf(
+                "content" to mapOf(
+                    "type" to "doc",
+                    "content" to listOf(
+                        mapOf(
+                            "type" to "paragraph",
+                            "content" to listOf(
+                                mapOf("type" to "expression", "attrs" to mapOf("expression" to "greeting")),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val doc = docWith(node)
+        val data: Map<String, Any?> = mapOf(
+            "secret" to "S3CRET",
+            "greeting" to mapOf(
+                "type" to "doc",
+                "content" to listOf(
+                    mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Hi {{secret}} / {{1+1}}"))),
+                ),
+            ),
+        )
+        val result = TextNodeRenderer().render(node, doc, contextWith(data, doc), NodeRendererRegistry(emptyMap()))
+        val rendered = plainText(assertIs<Div>(result.single()))
+        assertEquals("Hi {{secret}} / {{1+1}}", rendered)
     }
 }

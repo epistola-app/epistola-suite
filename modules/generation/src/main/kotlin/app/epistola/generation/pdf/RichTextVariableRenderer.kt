@@ -104,7 +104,8 @@ class RichTextVariableRenderer : NodeRenderer {
             rawStyles["textAlign"]?.let { put("textAlign", it) }
         }
 
-        val elements = context.proseMirrorConverter.convert(
+        // The value is data the caller supplied, not text an author wrote: print its `{{…}}`, never evaluate it (#1564).
+        val elements = context.proseMirrorConverter.forSuppliedContent().convert(
             doc,
             context.effectiveData,
             context.loopContext,

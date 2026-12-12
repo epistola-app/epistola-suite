@@ -39,6 +39,8 @@ import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.PdfText
+import app.epistola.suite.testing.SuppliedRichText
 import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.default
 import app.epistola.suite.testing.releaseNext
@@ -52,6 +54,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.util.Base64
 import java.util.UUID
 
 class McpToolsIntegrationTest : IntegrationTestBase() {
@@ -198,6 +201,47 @@ class McpToolsIntegrationTest : IntegrationTestBase() {
         assertThat(analysis.invalidFields.map { it.path to it.keyword }).containsExactly("/amount" to "type")
         val json = objectMapper.readTree(objectMapper.writeValueAsString(analysis))
         assertThat(json.at("/missingFields/0/schema/type").asString()).isEqualTo("string")
+    }
+
+    @Test
+    fun `preview_document prints rich text the caller supplies as typed, not as an expression`() {
+        val tenant = createTenant("MCP Supplied Rich Text Tenant")
+        val tenantId = TenantId(tenant.id)
+
+        val templateKey = withMediator {
+            val templateId = TemplateId(TestIdHelpers.nextTemplateId(), CatalogId.default(tenantId))
+            CreateDocumentTemplate(id = templateId, name = "Supplied", catalogVersion = null).execute()
+            UpdateDataContract(
+                templateId = templateId,
+                dataModel = objectMapper.readTree(SuppliedRichText.CONTRACT) as ObjectNode,
+                dataExamples = listOf(
+                    DataExample(UUID.randomUUID().toString(), "default", objectMapper.readTree(SuppliedRichText.DATA) as ObjectNode),
+                ),
+                catalogVersion = null,
+            ).execute()
+            val variantId = VariantId(VariantKey.INITIAL, templateId)
+            UpdateVariantContent(variantId = variantId, templateModel = SuppliedRichText.template(), catalogVersion = null).execute()
+            MarkVariantReady(variantId, catalogVersion = null).execute()
+            mediator.releaseNext(templateId.catalogId)
+            templateId.key
+        }
+
+        val preview = runAsApiKey(tenantId) {
+            previewMcpTools.previewDocument(
+                catalogId = "default",
+                templateId = templateKey.value,
+                variantId = null,
+                workingCopy = null,
+                releaseVersion = null,
+                environmentId = null,
+                data = SuppliedRichText.DATA,
+            )
+        }
+
+        assertThat(PdfText.of(Base64.getDecoder().decode(preview.data)))
+            .describedAs("the supplied text, rendered")
+            .doesNotContain(SuppliedRichText.SECRET)
+            .contains(SuppliedRichText.EXPECTED)
     }
 
     @Test
