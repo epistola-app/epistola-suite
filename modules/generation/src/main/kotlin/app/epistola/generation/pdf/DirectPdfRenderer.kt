@@ -132,13 +132,15 @@ class DirectPdfRenderer(
         clock: Clock,
         watermarkText: String?,
     ) {
+        // The page-number checks read the template as stored, so `{{…}}` written as text is checked as before.
         TwoPassAnalyzer.validate(document)
+        val parsedDocument = TemplateParser.parse(document)
 
         // Expanded once here so every reader of per-side keys sees them, not only StyleApplicator.
         val (styledDocument, styledTheme) = if (renderingDefaults.expandStyleShorthands) {
-            StyleShorthands.expandIn(document) to StyleShorthands.expandIn(resolvedTheme)
+            StyleShorthands.expandIn(parsedDocument) to StyleShorthands.expandIn(resolvedTheme)
         } else {
-            document to resolvedTheme
+            parsedDocument to resolvedTheme
         }
 
         // Build a render-scoped evaluator chain bound to the effective culture.
@@ -151,7 +153,7 @@ class DirectPdfRenderer(
         val fontScope = fontPrograms.scope()
 
         try {
-            if (TwoPassAnalyzer.requiresTwoPassRendering(styledDocument)) {
+            if (TwoPassAnalyzer.requiresTwoPassRendering(document)) {
                 renderTwoPass(
                     document = styledDocument,
                     data = data,

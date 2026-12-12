@@ -58,9 +58,9 @@ class DirectPdfRendererTest {
         )
     }
 
-    private fun renderedPageTexts(document: TemplateDocument): List<String> {
+    private fun renderedPageTexts(document: TemplateDocument, data: Map<String, Any?> = emptyMap()): List<String> {
         val output = ByteArrayOutputStream()
-        renderer.render(document, emptyMap(), output)
+        renderer.render(document, data, output)
         PdfDocument(PdfReader(ByteArrayInputStream(output.toByteArray()))).use { pdf ->
             return (1..pdf.numberOfPages).map { page -> PdfTextExtractor.getTextFromPage(pdf.getPage(page)) }
         }
@@ -154,6 +154,27 @@ class DirectPdfRendererTest {
         val pdfBytes = output.toByteArray()
         assertTrue(pdfBytes.isNotEmpty())
         assertTrue(pdfBytes.decodeToString(0, 5).startsWith("%PDF"))
+    }
+
+    @Test
+    fun `evaluates braces in template text but prints rich text from the data as sent`() {
+        val document = documentWithChildren(
+            childNodes = mapOf(
+                "greeting" to textNode("greeting", "Hello {{name}}!"),
+                "bio" to Node(id = "bio", type = "richTextVariable", props = mapOf("binding" to "bio")),
+            ),
+            childNodeIds = listOf("greeting", "bio"),
+        )
+        val data = mapOf(
+            "name" to "John",
+            "secret" to "S3CRET",
+            "bio" to richTextContent(listOf(paragraph("Hi {{secret}} / {{1+1}}"))),
+        )
+
+        val text = renderedPageTexts(document, data).single()
+
+        assertTrue("Hello John!" in text, text)
+        assertTrue("Hi {{secret}} / {{1+1}}" in text, text)
     }
 
     @Test

@@ -113,7 +113,7 @@ class ProseMirrorConverterTest {
     }
 
     @Test
-    fun `converts paragraph with expression`() {
+    fun `prints text as it is, without evaluating braces in it`() {
         val content = mapOf(
             "type" to "doc",
             "content" to listOf(
@@ -126,11 +126,10 @@ class ProseMirrorConverterTest {
             ),
         )
 
-        val data = mapOf("name" to "John")
-        val result = converter.convert(content, data, fontCache = fontCache)
+        val result = converter.convert(content, mapOf("name" to "John"), fontCache = fontCache)
 
-        assertEquals(1, result.size)
-        assertTrue(result[0] is Paragraph)
+        val paragraph = assertIs<Paragraph>(result.single())
+        assertEquals("Hello {{name}}!", paragraph.children.filterIsInstance<Text>().joinToString("") { it.text })
     }
 
     @Test
@@ -1278,14 +1277,17 @@ class ProseMirrorConverterTest {
     }
 
     @Test
-    fun `heading bookmark title resolves embedded expressions`() {
+    fun `heading bookmark title resolves expression nodes`() {
         val content = mapOf(
             "type" to "doc",
             "content" to listOf(
                 mapOf(
                     "type" to "heading",
                     "attrs" to mapOf("level" to 1),
-                    "content" to listOf(mapOf("type" to "text", "text" to "Report for {{name}}")),
+                    "content" to listOf(
+                        mapOf("type" to "text", "text" to "Report for "),
+                        mapOf("type" to "expression", "attrs" to mapOf("expression" to "name")),
+                    ),
                 ),
             ),
         )

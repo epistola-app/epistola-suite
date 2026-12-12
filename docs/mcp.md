@@ -285,7 +285,7 @@ returns the new `revision`, for the next one.
     }
     ```
 
-  Allowed marks (both shapes): `strong`, `em`, `underline`, `strikethrough`, `subscript`, `superscript`, `link` (with `attrs.href`), `textStyle` (with `attrs.color` as `#RRGGBB`). Headings and inline `expression` nodes are reserved for v2.
+  Allowed marks (both shapes): `strong`, `em`, `underline`, `strikethrough`, `subscript`, `superscript`, `link` (with `attrs.href`), `textStyle` (with `attrs.color` as `#RRGGBB`). Headings and inline `expression` nodes are reserved for v2. A value's text is printed as it is sent: `{{…}}` in it is not evaluated, and a value with an `expression` node fails the render.
 
   The validator rejects mismatches: sending a list to a `richTextInline` field, or any block content to an inline expression chip's binding, fails preview with a JSON Schema error.
 
