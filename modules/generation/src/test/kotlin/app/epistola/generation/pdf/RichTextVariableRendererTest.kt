@@ -13,10 +13,13 @@ import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRef
 import com.itextpdf.layout.element.Div
 import com.itextpdf.layout.element.ListItem
+import com.itextpdf.layout.element.Paragraph
+import com.itextpdf.layout.element.Text
 import com.itextpdf.layout.properties.Property
 import com.itextpdf.layout.properties.UnitValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import com.itextpdf.layout.element.List as PdfList
@@ -108,6 +111,40 @@ class RichTextVariableRendererTest {
         }
         assertEquals(listOf(4f, 0f), margins)
     }
+
+    @Test
+    fun `prints supplied rich text as sent, without evaluating braces in it`() {
+        val node = Node(id = "n-rt", type = "richTextVariable", slots = emptyList(), props = mapOf("binding" to "bio"))
+        val doc = docWith(node)
+        val data: Map<String, Any?> = mapOf(
+            "secret" to "S3CRET",
+            "bio" to suppliedDoc(mapOf("type" to "text", "text" to "Hi {{secret}} / {{1+1}}")),
+        )
+
+        val result = renderer.render(node, doc, contextWith(data, doc), NodeRendererRegistry(emptyMap()))
+
+        val paragraph = assertIs<Paragraph>(assertIs<Div>(result.single()).children.single())
+        assertEquals("Hi {{secret}} / {{1+1}}", paragraph.children.filterIsInstance<Text>().joinToString("") { it.text })
+    }
+
+    @Test
+    fun `fails the render when supplied rich text holds an expression node`() {
+        val node = Node(id = "n-rt", type = "richTextVariable", slots = emptyList(), props = mapOf("binding" to "bio"))
+        val doc = docWith(node)
+        val data: Map<String, Any?> = mapOf(
+            "secret" to "S3CRET",
+            "bio" to suppliedDoc(mapOf("type" to "expression", "attrs" to mapOf("expression" to "secret"))),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            renderer.render(node, doc, contextWith(data, doc), NodeRendererRegistry(emptyMap()))
+        }
+    }
+
+    private fun suppliedDoc(inline: Map<String, Any?>): Map<String, Any?> = mapOf(
+        "type" to "doc",
+        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(inline))),
+    )
 
     @Test
     fun `renders empty Div when binding resolves to a non-doc value`() {

@@ -266,7 +266,7 @@ class ProseMirrorConverter(
 
     /**
      * Flattens a heading's inline content to plain text for the document
-     * outline, resolving embedded expressions the same way [addInlineContent]
+     * outline, evaluating `expression` nodes the same way [addInlineContent]
      * does so the bookmark label matches the rendered heading.
      */
     private fun extractPlainText(
@@ -276,10 +276,7 @@ class ProseMirrorConverter(
     ): String = buildString {
         for (child in content) {
             when (child["type"] as? String) {
-                "text" -> {
-                    val textContent = child["text"] as? String ?: ""
-                    append(expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext))
-                }
+                "text" -> append(child["text"] as? String ?: "")
 
                 "expression" -> {
                     @Suppress("UNCHECKED_CAST")
@@ -451,16 +448,7 @@ class ProseMirrorConverter(
 
             when (type) {
                 "text" -> {
-                    val textContent = child["text"] as? String ?: ""
-                    // Process any embedded expressions in the text using the default language
-                    val processedText = renderable(
-                        expressionEvaluator.processTemplate(
-                            textContent,
-                            defaultLanguage,
-                            data,
-                            loopContext,
-                        ),
-                    )
+                    val processedText = renderable(child["text"] as? String ?: "")
 
                     // Check for link mark to create a Link element instead of plain Text
                     @Suppress("UNCHECKED_CAST")
@@ -535,8 +523,7 @@ class ProseMirrorConverter(
      * is rendered; block-level content (lists, multiple paragraphs) is dropped
      * here and a debug log records the skipped node types — block content
      * belongs in the `richTextVariable` component, not in an inline expression
-     * chip. The `expressionEvaluator.processTemplate` call is intentionally
-     * skipped because phase-1 rich-text values may not contain expressions.
+     * chip.
      */
     @Suppress("UNCHECKED_CAST")
     private fun addRichTextInline(
