@@ -1,7 +1,7 @@
 # ADR 0059: Standard texts with placeholders on a data type
 
 - **Status:** Proposed
-- **Date:** 2026-12-11
+- **Date:** 2026-12-13 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
 - **Deciders:** Epistola team
 - **Tags:** texts, catalog, data-types, variants, rich-text, generation
 - **Related:** [ADR 0062](0062-stencil-parameters-from-a-data-type.md) (finding a field of the same
@@ -15,66 +15,48 @@ Someone who prepares a letter for a case should not write its recurring paragrap
 time. The organisation keeps approved paragraphs. A case worker picks one, changes it for the
 case, and the letter shows the case's details in it.
 
-A first version was built on a branch, behind the `standard-texts` toggle, and never merged. In it, a text is a
-catalog resource whose placeholders name values (`applicant`). The template's data contract
-defines every name with an expression, on the field (`x-epistola-values`), and lists the texts the
-field offers by key (`x-epistola-texts`). Each language of a text is a text of its own.
+What we know about its use:
 
-Building it showed four problems:
+- A field of a letter may take a few texts or hundreds. A form may show the whole library or only
+  the texts that are relevant.
+- Texts are mostly written by people who do not open the template editor.
+- An organisation has one set of data types for its work (a person, an address, a kind of case).
+  Templates and texts are both built on it.
 
-1. **Template logic sits in the data contract.** The contract describes data; the expressions are
-   how the template prints it.
-2. **Every field defines every name.** A field that offers eighty texts defines all their names,
-   and nothing makes two authors use the same name for the same thing.
-3. **A field lists its texts by key.** A new text means editing every template that should offer
-   it.
-4. **A language is a separate text.** Nothing ties a text to its translation, and the number of
-   texts multiplies by every language.
+Two versions were built on a branch, behind the `standard-texts` toggle. Neither was merged.
 
-What is settled, and stays:
+**The first** defined a text's values by name on the template's data contract, with an expression
+per name per field, and listed a field's texts by key. Every field defined every name, a new text
+meant editing every template, and each language was a separate text.
 
-- Standard texts are for people. A system that knows what to say sends rich text.
-- A picked text is inserted where the person wants it and stays editable. What is sent is the
-  field's rich text, nothing else.
-- Options are always asked for a field of a template. Epistola is not a general content system.
-- Texts are catalog resources and part of a release.
-- A catalog may hold hundreds of texts, a tenant thousands.
-- Placeholders are filled when the letter renders, as the rest of the letter is. A corrected name
-  then shows everywhere, not everywhere but the paragraph.
-- A text holds no expressions, conditions or loops, and neither does the rich text a client sends
-  (#1564).
+**The second** wrote a text against a data type, which stays. A picked text was copied into the
+letter's data with its placeholders, and filled in when the letter was printed. Building and
+reviewing it showed five problems, all from the text travelling through the client as data:
 
-An earlier version of this ADR added a mapping between the template's data and a text's data
-type, written as expressions per field. It is left out: see "Considered options" and "Later".
+1. **A text can only do what is safe in data.** Data from outside holds no expressions (#1564),
+   so a placeholder could be no more than one value. Lists and wording that depends on a value
+   could never be added.
+2. **Derived values had to come from the client**: a salutation, a full name. A new text that
+   needs a new one needs a new release of the client.
+3. **A client had to carry our content and show our placeholder**, or lose the checks.
+4. **Nobody knows which text a letter used.**
+5. **The letter's data refers to itself**, and a refusal for a missing value came when the letter
+   was printed, not when it was sent in.
 
 ## Decision
 
-Three rules.
+Five rules. The first three are those of the second version.
 
 1. **A text is written against a data type.** Its placeholders are paths into that type.
 2. **A template can offer a text when its data contract has a field of that type.** Nothing is
    mapped; Epistola finds the field by its type.
 3. **The letter's language picks the wording.** A text is one item with content per language.
+4. **The letter names its texts; Epistola fills them in.** A text never leaves Epistola with a
+   placeholder in it.
+5. **A text is filled in when the letter is sent in**, and what was filled in is kept with the
+   letter.
 
 ### 1. A text is written against a data type
-
-```jsonc
-// data type "objection-case"
-{
-  "type": "object",
-  "properties": {
-    "applicant": {
-      "type": "object",
-      "properties": { "name": { "type": "string", "title": "Applicant" } },
-      "required": ["name"],
-    },
-    "caseReference": { "type": "string", "title": "Case reference" },
-    "decisionDate": { "type": "string", "format": "date", "title": "Date of decision" },
-    "hearingDate": { "type": "string", "format": "date", "title": "Date of hearing" },
-  },
-  "required": ["applicant", "caseReference", "decisionDate"],
-}
-```
 
 ```jsonc
 // text "objection-upheld"
@@ -97,57 +79,73 @@ Three rules.
 }
 ```
 
-`{applicant.name}` is shorthand here. In the rich text it is a node:
+`{applicant.name}` is shorthand for a node in the text's rich text:
 `{ "type": "field", "attrs": { "path": "applicant.name" } }`.
 
-- **A placeholder's label and type come from the data type**: `title` and `format`. A text defines
-  neither.
-- **A value is formatted by its type and the letter's language**: a `date` prints as
-  `2 October 2026` in an English letter and `2 oktober 2026` in a Dutch one. A placeholder may
-  carry a pattern of its own (`"format": "d MMMM"`), with the patterns `$formatDate` and
-  `$formatLocaleNumber` take.
-- **A blank is a placeholder without a path**:
-  `{ "type": "field", "attrs": { "label": "Reason" } }`. The person replaces it with words.
+- **A placeholder's label and type come from the data type.** A text defines neither.
+- **A text does not get a data type of its own.** Its author picks the one of the organisation
+  that has what the text needs, and the smallest that does: a text about an `organisation` fits
+  more templates than one about an `objection-case`.
 - **A text without placeholders needs no data type**, and fits every field.
 - A text's data type is one of its own catalog, or of a catalog its catalog declares.
 
+**What a text may contain** is a ladder. The first version stops at step 3. Steps 4 and 5 can be
+added without changing a text that exists, because a text is only ever read by Epistola.
+
+| Step | A text may contain                         | Example                                  | When              |
+| ---- | ------------------------------------------ | ---------------------------------------- | ----------------- |
+| 1    | fixed words                                | "We apologise for the delay."            | first version     |
+| 2    | single values, with a format               | "on 2 October 2026"                      | first version     |
+| 3    | a blank for the person who writes a letter | "because of [reason]"                    | first version     |
+| 4    | a list in a sentence or as bullets         | "the objection, the mandate and the map" | later             |
+| 5    | wording that depends on a value            | "Mr" or "Ms"                             | later             |
+| 6    | a sentence or a table per item of a list   | one line per document received           | never: a template |
+
+**A value's format** is chosen from a list that fits its type. It is never an expression.
+
+| Value  | Without a format                             | Formats the author can choose              |
+| ------ | -------------------------------------------- | ------------------------------------------ |
+| Date   | `2 October 2026`, in the letter's language   | short, with weekday, or a pattern          |
+| Number | plain, with the language's decimal separator | grouped, two decimals, or a picture        |
+| Text   | as it is                                     | capitals, lower case, first letter capital |
+| Yes/no | "yes" or "no", in the letter's language      | none                                       |
+
 ### 2. A template offers a text when its contract has a field of that type
 
-A rich-text field says which texts it offers, by tag and by key, in the template's data contract:
+A field of the template's data contract says that it takes texts, and which:
 
 ```jsonc
 "case": { "$ref": "epistola:dataType/objection-case" },
 "explanation": {
-  "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
-  "x-epistola-texts": { "tags": ["explanation"], "texts": ["closing-remark"] }
+  "$ref": "https://epistola.app/schemas/text-parts-v1.json",
+  "x-epistola-texts": { "tags": ["explanation"], "from": ["shared"] }
 }
 ```
 
-`x-epistola-values` goes. The offer is the only thing the contract says about texts, and it is a
-fact about the field, not an expression.
+- **`tags`**: the field takes every text that carries one of them. Without tags it takes every
+  text that fits.
+- **`from`**: the catalogs whose texts are taken, by the alias the template's catalog declares
+  them with, beside the template's own catalog.
+- A field does not list texts by key. A text meant for one field gets a tag of its own.
+- The offer is allowed on a field of a template's own data contract only, not inside a data type
+  or a stencil's parameters.
 
 A text is offered for the field when:
 
-- it is named in `texts` or carries one of `tags`; and
-- it has no data type, **or the contract has a field of its data type** (the same catalog and
-  key, whatever alias each side uses, as in ADR 0062); and
+- it carries one of the tags; and
+- it has no data type, **or the contract has a field of its data type** (the same catalog and key,
+  whatever alias each side uses, as in ADR 0062); and
 - it has content for the letter's language (rule 3).
 
-**When the text is picked**, the field's path is put before each placeholder's path.
-`{applicant.name}` becomes `{case.applicant.name}`. From then on a placeholder is a path into the
-document's own data, and that is what the client sends back.
+| The contract                                             | The text's `applicant.name` reads                           |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| has `case` of the type                                   | `case.applicant.name`                                       |
+| is based on the type (the type's fields are at its root) | `applicant.name`                                            |
+| has `applicant` and `representative`, both a `person`    | the text is offered once for each; the part says which      |
+| has no field of the type                                 | the text is not offered, and the template's author sees why |
 
-Three cases of where the field is:
-
-| The contract                                             | A placeholder `applicant.name` becomes  |
-| -------------------------------------------------------- | --------------------------------------- |
-| has `case` of the type                                   | `case.applicant.name`                   |
-| is based on the type (the type's fields are at its root) | `applicant.name`                        |
-| has `applicant` and `representative`, both a `person`    | the text is offered once for each field |
-
-**In a list.** A text field inside a list (`decisions[].note`) can use a field of the type in the
-same list item (`decisions[].case`, written with `[]`: "the item this field is in"), or one
-outside any list. A field of the type inside another list is not used.
+There is no mapping for a template whose data has another shape. Its author gives the contract a
+field of the type, and the client fills it.
 
 ### 3. The letter's language picks the wording
 
@@ -155,190 +153,160 @@ A text is one thing with the same meaning in every language. Each alternative ha
 content; all share the text's key, name, tags and data type.
 
 - An alternative **fits** when its language is the letter's language, or the letter's language
-  starts with it (`nl` fits `nl-NL`).
-- When two fit, the longer language tag wins (`nl-NL` over `nl`).
+  starts with it (`nl` fits `nl-NL`). When two fit, the longer language tag wins.
 - When none fits, the text **is not offered**. There is no fallback to another language.
 
-The letter's language is the variant's, resolved as rendering resolves it
-([`docs/locale.md`](../locale.md)).
+### 4. The letter names its texts
 
-### Asking for a field's options
+The value of the field is a list of parts, printed in order. A part is one of three:
 
-`POST /tenants/{tenantId}/documents/text-options` names the template, the variant or the
-attributes that choose it, the field and the data known so far. The answer:
+| Part                                               | Meaning                           | What is printed                          |
+| -------------------------------------------------- | --------------------------------- | ---------------------------------------- |
+| `{ "text": "objection-upheld" }`                   | the text as it is                 | Epistola fills it from the letter's data |
+| `{ "text": "objection-upheld", "content": { … } }` | the person's version of that text | the content, as written                  |
+| `{ "content": { … } }`                             | the person's own words            | the content, as written                  |
 
-```jsonc
-{
-  "release": "1.4.0",
-  "variant": "english",
-  "language": "en",
-  "placeholders": [
-    { "path": "case.applicant.name", "label": "Applicant", "value": "Jane Jansen" },
-    { "path": "case.hearingDate", "label": "Date of hearing" },
-  ],
-  "texts": [
-    {
-      "key": "objection-upheld",
-      "name": "Objection upheld",
-      "tags": ["explanation", "upheld"],
-      "content": {},
-    },
-  ],
-}
+- **`content` is plain rich text.** It holds no placeholder and no expression, and is printed as
+  written (#1564).
+- A text of another catalog adds that catalog's alias: `{ "text": "…", "catalog": "shared" }`.
+- When the contract has two fields of the text's data type, the part says which:
+  `{ "text": "contact-line", "about": "representative" }`.
+- **A text with a blank cannot be used as it is.** The person replaces the blank, and the part
+  then has content.
+
+### 5. A text is filled in when the letter is sent in
+
+When a letter is sent in (the form is submitted, or a client asks for a document), Epistola:
+
+1. checks that the field offers each text a part names;
+2. fills each text that is used as it is, from the letter's data;
+3. refuses the letter when a value is missing that must be there, naming the text and the value;
+4. keeps the filled text with the letter, and records which text each part came from and whether
+   it was edited.
+
+Printing the letter again later gives the same letter. A preview of a letter that is not finished
+fills in the same way and marks what is missing.
+
+| A placeholder in a text that is used as it is | Preview          | Letter sent in     |
+| --------------------------------------------- | ---------------- | ------------------ |
+| has a value                                   | the value        | the value          |
+| no value, and the data type lets it be absent | nothing          | nothing            |
+| no value, and the data type requires it       | a visible marker | refused, naming it |
+
+"Requires" is what the data type says of the property at that path, in its own object.
+
+## What each person sees
+
+**The person who writes a letter**, in the form:
+
+```
+Explanation                                      [ + Add a text ]  [ + Own words ]
+┌────────────────────────────────────────────────────────────────────────────┐
+│ Objection upheld                                        [ Edit ] [ Remove ] │
+│ We have reconsidered case BZ-2026-0142 and agree with you, Jane Jansen.     │
+├────────────────────────────────────────────────────────────────────────────┤
+│ Your own words                                                   [ Remove ] │
+│ Your permit stays valid.                                                    │
+└────────────────────────────────────────────────────────────────────────────┘
+
+Add a text    [ search…          ]   [ upheld ] [ rejected ]
+  Objection upheld     We have reconsidered case BZ-2026-0142 and agree …
+  Hearing held         We heard you on [Date of hearing]. …     1 value missing
 ```
 
-- **`placeholders`** is what the person may insert: the simple fields of the contract that the
-  field can reach (rule 2, "In a list"), each with the value it has now when known.
-- **`texts`** holds the fitting alternative of each offered text, its paths already those of the
-  document's data. Each placeholder in the content carries its label and its value when known,
-  for display. A text offered once per field says which field.
-- The answer names the release and the variant. Generating with the same two is the client's
-  responsibility. The interactive form does it by itself: a request keeps its variant and version.
+- They see texts with the case's values in them, never a placeholder or a key.
+- **Edit** makes the text theirs. While they are in the form its values still follow the data:
+  a name corrected elsewhere in the form shows in the paragraph. It is fixed when they submit.
+- A missing value is marked before they pick. They fill it in elsewhere in the form, or edit the
+  paragraph and type it.
 
-The client sends the edited rich text as the field's data. The label and value on a placeholder
-are ignored.
+**The person who writes a text**, on the text's page: a tab per language, plain writing, and a
+button that inserts a value of the data type by its title. Clicking a value shows the formats for
+its type, and whether the value may be missing in a letter. They never see a path or a schema.
 
-### Rendering and missing values
+**The template's author**, on a field of the data contract: "takes texts", the tags, and the
+catalogs. Below it, the texts the field offers now, and those that carry a tag but do not fit,
+each with the reason.
 
-Rendering replaces each placeholder by the value at its path in the document's data.
+**A developer of a client**:
 
-| Placeholder                           | Preview          | Final document |
-| ------------------------------------- | ---------------- | -------------- |
-| has a value                           | the value        | the value      |
-| a path that is not required, no value | nothing          | nothing        |
-| a required path, no value             | a visible marker | refused        |
-| a blank                               | a visible marker | refused        |
+- A system without a person sends `{ "text": "objection-upheld" }`.
+- A client with a screen of its own asks for the field's texts with the data it has
+  (`POST /tenants/{tenantId}/documents/text-options`). The answer holds each offered text filled
+  in as plain rich text, its tags, what is missing, and the part to send for it. The client shows
+  the plain text, and sends the part, with the person's version as `content` when they changed it.
+- A client that uses Epistola's form does nothing.
 
-"Required" is what the contract says of the property at that path.
+## What is checked
 
-### What is checked
-
-- **Saving a text:** every path exists in its data type and ends at a simple value; each
-  alternative has a language (BCP 47) that no other alternative of the text has.
-- **Releasing a catalog:** the same, and a text named by key in an offer exists. A text named by
-  key cannot be deleted while a template offers it; a text reached only by a tag can.
-- **Validating data:** a placeholder whose path is not a simple field of the contract that the
-  field can reach is refused.
-- **Generating:** the table above.
-
-## Cases
-
-**A. The template uses the same data type.** Its contract has `case`, an `objection-case`. Every
-text tagged `explanation` that is written against `objection-case` is offered, with no mapping.
-
-**B. The person edits a text.** They pick _Objection upheld_, add a sentence and send:
-
-> We have reconsidered case `{case.caseReference}` and agree with you, `{case.applicant.name}`.
-> Your permit stays valid.
-
-The letter prints "We have reconsidered case BZ-2026-0142 and agree with you, Jane Jansen. Your
-permit stays valid." If the name is corrected before generating, the letter shows the new name.
-To fix a value, the person replaces the placeholder with typed words.
-
-**C. A general text in the same field.** "Questions? Call `{phone}`." is written against
-`organisation`. The contract also has `sender`, an `organisation`. The text is offered beside the
-objection texts, as "Questions? Call `{sender.phone}`."
-
-**D. The template's data has another shape.** Its data holds `person.firstName` and
-`zaak.nummer`, and no `objection-case`. No text written against `objection-case` is offered. The
-author adds a field of that type to the contract, and the client fills it.
-
-**E. An English letter, a text only in Dutch.** The text is not offered for that letter.
-
-**F. A value that is not there.** The text "We heard you on `{case.hearingDate}`. `{Reason}`",
-where `Reason` is a blank and the hearing date is not required:
-
-| Situation                              | Preview                              | Final document           |
-| -------------------------------------- | ------------------------------------ | ------------------------ |
-| the blank is still there               | "We heard you on . [Reason]"         | refused: a blank is left |
-| the blank replaced, no hearing date    | "We heard you on . There was no…"    | generated, date empty    |
-| the blank replaced, hearing date known | "We heard you on 3 November 2026. …" | the same                 |
-| `{case.applicant.name}` without a name | "[Applicant]"                        | refused: required        |
-
-**G. A new text.** Someone adds _Objection partly upheld_, tagged `explanation`. After the
-catalog's next release every field offering that tag offers it. No template changes.
-
-**H. Narrowing.** Texts carry `upheld` or `rejected` beside `explanation`. The answer gives each
-text's tags, and the person or the client filters on them.
-
-## Tested against imagined texts
-
-No customer texts were at hand, so twelve were imagined from the situations this feature is for.
-
-| #   | Text                                                           | Result                                                                  |
-| --- | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 1   | "We have reconsidered case `{caseReference}` …"                | fits                                                                    |
-| 2   | "You can appeal until `{appealDeadline}`."                     | fits when the client sends the deadline; the template cannot compute it |
-| 3   | "Dear `{applicant.salutation}`," ("Mr Jansen", "heer Jansen")  | fits only when the client sends the words in the letter's language      |
-| 4   | "We still need: `{missingDocuments}`."                         | does not fit: no lists. The person types the list                       |
-| 5   | "The building is a listed monument, so the permit is refused." | fits: one text per reason, with a tag                                   |
-| 6   | "You are invited on `{start}` at `{start}`."                   | fits with a pattern per placeholder                                     |
-| 7   | "Your `{document.kind}` is ready."                             | as 3                                                                    |
-| 8   | "You will receive € `{refund.amount}`."                        | fits with a number pattern                                              |
-| 9   | "We apologise for the delay."                                  | fits; no data type                                                      |
-| 10  | "Artikel 7:11 Awb bepaalt …", Dutch only                       | fits; not offered for an English letter                                 |
-| 11  | "Questions? Call `{phone}`.", in every letter                  | fits when the contract has a field of `organisation` (case C)           |
-| 12  | "Kind regards, team Permits", different per brand              | does not fit yet: alternatives per brand come later                     |
+- **Saving a text:** every path exists in its data type and ends at a single value; a format fits
+  the value's type; each alternative has a language (BCP 47) that no other alternative has.
+- **Releasing a catalog:** the same for every text, each named in one message.
+- **Sending a letter in:** rule 5.
 
 ## Considered options
 
-| Option                                                                  | Why not                                                                                                                                       |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Names defined on the contract field (the first version)                 | The four problems under Context.                                                                                                              |
-| A mapping per field or per template, as expressions (this ADR, earlier) | A Texts tab, a mapping to maintain and expressions to check, before anyone has asked for them. It can be added later without changing a text. |
-| Filled in when the text is picked, then plain rich text                 | The paragraph keeps old values while the rest of the letter follows the data.                                                                 |
-| Paths the text's author writes into one template's data                 | A text then fits one template.                                                                                                                |
-| Parameters per text, bound per text (as a stencil instance)             | A binding per text per field. With hundreds of texts nobody maintains that.                                                                   |
-| Values supplied by the client beside the text                           | A second input beside the data contract, for values that are already in the data.                                                             |
-| Texts as stencils                                                       | A stencil holds layout and expressions and is placed by the template's author. A text is edited per document and comes back as data.          |
+| Option                                                       | Why not                                                                                                                           |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Names defined on the contract field (the first version)      | Every field defines every name; a new text means editing templates.                                                               |
+| The text copied into the letter's data, with placeholders    | The five problems under Context. It did keep an edited paragraph following the data in every client; see Consequences.            |
+| The client keeps the texts and sends rich text               | Every client builds a library, and Epistola's own form has none.                                                                  |
+| Paragraphs in the template, shown by a condition             | Works today for a few fixed paragraphs. With hundreds, every new text means editing templates.                                    |
+| Texts as stencils, placed by a block that the letter names   | The same idea as this decision without a new kind of resource. Stencils are written in the template editor and have no languages. |
+| The template writes the paragraph; the person may replace it | Fits one standard paragraph per place, not picking from a library.                                                                |
+| Editing the finished letter                                  | Makes Epistola a document editor.                                                                                                 |
+| A mapping between a template's data and a text's data type   | A mapping to maintain and to check, before anyone has asked for it. It can be added on the field's offer without changing a text. |
 
 ## Later
 
 Each of these can be added without changing a text that exists.
 
-- **Values the template computes** (an appeal deadline, a full name), as named fields beside the
-  data.
+- **Steps 4 and 5 of the ladder**: lists, and wording that depends on a value.
+- **Blanks as named inputs** beside the key, so a text with a blank can be used without editing.
+- **A field that takes texts as they are only**, for wording that may not be edited.
 - **A mapping** for a template whose data has another shape.
 - **A text about two data types at once.**
-- **Alternatives per brand** or another attribute, beside language, with the most specific one
-  that fits winning.
-- **Offering what exists only in another language**, apart, for a person who translates by hand.
-- **Lists:** a placeholder on a list of simple values, printed as "A, B and C" or as bullets.
-- **A text placed fixed** by the template's author, in a block, with no person involved.
-- **Counting use**, from the keys of inserted texts carried on the document.
-- **Texts of another catalog**, offered by alias, as data types are.
-- **Seeing what a changed data type left behind**: the texts whose placeholders name a field that
-  is gone. Today a release refuses them, naming each; a list of them beforehand is issue #1581.
+- **Alternatives per brand** or another attribute, beside language.
+- **A page that shows where a text was used**, from what rule 5 records.
+- **Seeing what a changed data type left behind** before a release refuses it (issue #1581).
 
-Three things are hard to change later, so they are fixed now:
+Four things are hard to change later, so they are fixed now:
 
 1. A text is written against a data type, never against a template.
 2. A text is one item with its languages inside it.
-3. In the data, a placeholder is a path and never an expression.
+3. The letter's data names a text by key; it never holds a placeholder.
+4. A field's offer is tags and catalogs.
 
 ## Consequences
 
+- **This reverses three points of the earlier version of this ADR:**
+  - "What is sent is the field's rich text, nothing else." It is a list of parts.
+  - "Standard texts are for people." A system can now name a text by key.
+  - "A corrected name shows everywhere." An edited paragraph follows the data while the person is
+    in Epistola's form, and is fixed when the letter is sent in. A client with an editor of its
+    own gets an edited paragraph as it was when the person edited it.
+- **A text is a whole part.** It is no longer inserted in the middle of a person's own paragraph;
+  a person who wants that edits the text.
+- **Plain content cannot say that a blank is left.** Epistola's form checks it before submitting;
+  a client with an editor of its own has to.
 - **The contract's wire forms change**, all of them unreleased:
-  - the `field` node gets `path` in place of `name`, and an optional `format`;
-  - a text gets `dataType` and `alternatives`, which replace its single language, attributes and
-    content;
-  - `x-epistola-texts` becomes tags and keys; `x-epistola-values` goes.
-- **In the suite:** the values panel of the contract editor goes; a text's page gets its data type
-  and a tab per language; the options call, the form picker, rendering, the checks, the MCP tools
-  and the demo catalog follow.
-- **Derived values come from the client** until the template can compute them: a deadline, a full
-  name, a salutation in the letter's language.
-- **A template must have the shared data type in its contract** to offer the texts written
-  against it.
+  - a field that takes texts holds a list of parts (`text-parts-v1`), not rich text with
+    placeholders; `richtext-block-v2` is no longer a form of data;
+  - `x-epistola-texts` is tags and catalogs;
+  - the answer of the options call holds filled, plain texts;
+  - a `field` node exists only in a text's own content, and gets formats for text.
+- **In the suite:** filling moves from the renderer to where a letter is accepted; the form's
+  picker becomes a list of parts; the data check for placeholders, and the handling of texts
+  named by key in an offer, go; texts appear in the catalog's overview.
+- **Texts of an organisation's data model belong in the catalog that holds the data types**, and
+  are offered from there.
 - The feature stays alpha behind its toggle.
 
 ## Open questions
 
-- **The schema's name.** `richtext-block-v2` suggests it replaces `v1`, while both stay. A name
-  such as `richtext-fields-v1` says what it is.
-- **A placeholder can name any simple field the client sent.** For a client that is its own data.
-  Answered while building, for the interactive form: it shows every field of the contract, and a
-  placeholder may only name a field of the contract, so a placeholder reveals nothing the form
-  does not show. Data a caller sends beyond the contract survives the form unchanged, but it
-  travels in the page and no placeholder can name it.
-- **Tags are free words.** Is a list of known tags per catalog needed?
+- **The schema's name** for a list of parts: `text-parts-v1` is a working name.
+- **Tags are free words.** Is a list of known tags per catalog needed, so a mistyped tag is seen?
+- **How a part names a text of another catalog**: a `catalog` beside the key, as a stencil
+  instance does, or one string.
+- **A text with a blank, used by a system without a person**: refused for now. Named inputs
+  (Later) would lift that.
