@@ -5,7 +5,10 @@
     "key": "objection-upheld",
     "name": "Objection upheld",
     "description": "For a decision that agrees with the applicant.",
-    "tags": ["objection", "decision"],
+    "tags": [
+      "objection",
+      "decision"
+    ],
     "dataType": {
       "$ref": "epistola:dataType/objection-case"
     },
@@ -25,8 +28,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "reference",
-                    "label": "Case reference"
+                    "id": "reference",
+                    "path": "reference"
                   }
                 },
                 {
@@ -36,8 +39,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "applicant.name",
-                    "label": "Full name"
+                    "id": "applicant-name",
+                    "path": "applicant.name"
                   }
                 },
                 {
@@ -52,6 +55,27 @@
                 {
                   "type": "text",
                   "text": "A new assessment follows within six weeks."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Quote "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference-in-capitals",
+                    "expression": "$uppercase(reference)",
+                    "label": "Reference in capitals"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " in any reply."
                 }
               ]
             }
@@ -73,8 +97,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "reference",
-                    "label": "Case reference"
+                    "id": "reference",
+                    "path": "reference"
                   }
                 },
                 {
@@ -84,8 +108,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "applicant.name",
-                    "label": "Full name"
+                    "id": "applicant-name",
+                    "path": "applicant.name"
                   }
                 },
                 {
@@ -100,6 +124,27 @@
                 {
                   "type": "text",
                   "text": "U ontvangt binnen zes weken een nieuwe aanslag."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Vermeld "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference-in-capitals",
+                    "expression": "$uppercase(reference)",
+                    "label": "Reference in capitals"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " in uw antwoord."
                 }
               ]
             }

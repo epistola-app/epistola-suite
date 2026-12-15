@@ -37,7 +37,8 @@ import java.io.ByteArrayInputStream
  * renders what the person fills in. (A catalog's data examples must be valid, so the example itself is
  * complete.) It fails if the contract starts asking for more or less than those two, or if the
  * template stops rendering what the form asks for. Its explanation shows standard texts (ADR 0059):
- * the texts on the data type of its case field, and one without a data type it names by key.
+ * the texts on the data type of its case field and one without a data type, offered by tag, one
+ * edited for the case and one used as it is.
  */
 class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
     private val demoUrl = "classpath:epistola/catalogs/demo/catalog.json"
@@ -93,7 +94,7 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `its explanation offers the texts on its case's data type and the one it names, put under the case`() {
+    fun `its explanation offers the texts tagged decision or hearing, filled in from the case`() {
         val tenant = installed()
         withMediator { SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, enabled = true).execute() }
 
@@ -101,19 +102,25 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
             GetTextOptions(testCatalog(tenant, demoCatalog), template, "explanation", data = example(tenant).toMap()).query()
         }
 
-        assertThat(options.texts.map { it.key to it.field }).containsExactlyInAnyOrder(
+        assertThat(options.texts.map { it.key to it.about }).containsExactlyInAnyOrder(
             "objection-upheld" to "case",
             "objection-rejected" to "case",
             "objection-hearing" to null,
         )
-        assertThat(options.placeholders.map { it.path }).contains("case.reference", "case.applicant.name", "case.receivedOn")
-        val upheld = options.texts.single { it.key == "objection-upheld" }.content.toString()
-        assertThat(upheld).contains("path=case.reference, label=Case reference, value=BZ-2026-0142")
+        val upheld = options.texts.single { it.key == "objection-upheld" }
+        assertThat(upheld.content.toString())
+            .contains("id=reference, label=Case reference, value=BZ-2026-0142")
+            .contains("id=reference-in-capitals, label=Reference in capitals, value=BZ-2026-0142")
+        assertThat(upheld.missing).isEmpty()
+        // Its blank is for the person writing the letter: the data cannot fill it.
+        assertThat(options.texts.single { it.key == "objection-rejected" }.missing.map { it.id to it.reason.name })
+            .containsExactly("checked" to "BLANK")
     }
 
     @Test
-    fun `its explanation, a standard text edited for the case, renders with the case's values`() {
+    fun `its explanation, one standard text edited for the case and one as it is, renders with the case's values`() {
         val tenant = installed()
+        withMediator { SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, enabled = true).execute() }
         val withText = example(tenant, "standard-text")
 
         val pdf = withMediator { PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = template, data = withText, catalogVersion = null).query() }
@@ -125,6 +132,7 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
             .contains("We received your objection on 2 October 2026.")
             .contains("we keep the assessment of case BZ-2026-0142 as it is.")
             .contains("The floor area was measured again and found correct.")
+            .contains("You told your objection to the committee at a hearing.")
     }
 
     private fun ObjectNode.toMap(): Map<String, Any?> = JsonMapper.builder().build().convertValue(this, object : TypeReference<Map<String, Any?>>() {})

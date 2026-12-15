@@ -107,13 +107,11 @@
         "explanation": {
           "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
           "title": "Explanation",
-          "description": "A standard text the letter explains the decision with, edited for this case. The texts tagged 'decision' or named here are offered, in the letter's language; their placeholders name the case's fields and are filled in when the letter renders.",
+          "description": "Standard texts the letter explains the decision with: those tagged 'decision' or 'hearing' are offered, in the letter's language, filled in from the case. A text used as it is names only its key; one edited for this case carries its words, and its values are filled in again when the letter is sent in.",
           "x-epistola-texts": {
             "tags": [
-              "decision"
-            ],
-            "texts": [
-              "objection-hearing"
+              "decision",
+              "hearing"
             ]
           }
         }
@@ -160,7 +158,7 @@
       },
       {
         "key": "standard-text",
-        "name": "With a standard text, edited",
+        "name": "With standard texts, one edited",
         "data": {
           "case": {
             "reference": "BZ-2026-0142",
@@ -192,68 +190,82 @@
             "type": "doc",
             "content": [
               {
-                "type": "paragraph",
+                "type": "standardText",
+                "attrs": {
+                  "text": "objection-rejected"
+                },
                 "content": [
                   {
-                    "type": "text",
-                    "text": "We received your objection on "
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "We received your objection on "
+                      },
+                      {
+                        "type": "field",
+                        "attrs": {
+                          "id": "received-on",
+                          "label": "Objection received on"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": ". Having considered it, we keep the assessment of case "
+                      },
+                      {
+                        "type": "field",
+                        "attrs": {
+                          "id": "reference",
+                          "label": "Case reference"
+                        }
+                      },
+                      {
+                        "type": "text",
+                        "text": " as it is."
+                      }
+                    ]
                   },
                   {
-                    "type": "field",
-                    "attrs": {
-                      "path": "case.receivedOn",
-                      "label": "Objection received on"
-                    }
-                  },
-                  {
-                    "type": "text",
-                    "text": ". Having considered it, we keep the assessment of case "
-                  },
-                  {
-                    "type": "field",
-                    "attrs": {
-                      "path": "case.reference",
-                      "label": "Case reference"
-                    }
-                  },
-                  {
-                    "type": "text",
-                    "text": " as it is."
+                    "type": "bullet_list",
+                    "content": [
+                      {
+                        "type": "list_item",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "The floor area was measured again and found correct."
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "list_item",
+                        "content": [
+                          {
+                            "type": "paragraph",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "The notice was sent before the deadline."
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
               {
-                "type": "bullet_list",
-                "content": [
-                  {
-                    "type": "list_item",
-                    "content": [
-                      {
-                        "type": "paragraph",
-                        "content": [
-                          {
-                            "type": "text",
-                            "text": "The floor area was measured again and found correct."
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "list_item",
-                    "content": [
-                      {
-                        "type": "paragraph",
-                        "content": [
-                          {
-                            "type": "text",
-                            "text": "The notice was sent before the deadline."
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
+                "type": "standardText",
+                "attrs": {
+                  "text": "objection-hearing"
+                }
               }
             ]
           }

@@ -5,7 +5,10 @@
     "key": "objection-rejected",
     "name": "Objection rejected",
     "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
-    "tags": ["objection", "decision"],
+    "tags": [
+      "objection",
+      "decision"
+    ],
     "dataType": {
       "$ref": "epistola:dataType/objection-case"
     },
@@ -25,8 +28,9 @@
                 {
                   "type": "field",
                   "attrs": {
+                    "id": "received-on",
                     "path": "receivedOn",
-                    "label": "Objection received on"
+                    "format": "d MMMM yyyy"
                   }
                 },
                 {
@@ -36,8 +40,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "reference",
-                    "label": "Case reference"
+                    "id": "reference",
+                    "path": "reference"
                   }
                 },
                 {
@@ -58,6 +62,7 @@
                         {
                           "type": "field",
                           "attrs": {
+                            "id": "checked",
                             "label": "What was checked again"
                           }
                         }
@@ -99,8 +104,9 @@
                 {
                   "type": "field",
                   "attrs": {
+                    "id": "received-on",
                     "path": "receivedOn",
-                    "label": "Objection received on"
+                    "format": "d MMMM yyyy"
                   }
                 },
                 {
@@ -110,8 +116,8 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "path": "reference",
-                    "label": "Case reference"
+                    "id": "reference",
+                    "path": "reference"
                   }
                 },
                 {
@@ -132,6 +138,7 @@
                         {
                           "type": "field",
                           "attrs": {
+                            "id": "checked",
                             "label": "Wat opnieuw is gecontroleerd"
                           }
                         }
