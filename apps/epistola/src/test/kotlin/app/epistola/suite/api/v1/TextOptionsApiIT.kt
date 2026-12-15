@@ -70,7 +70,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
 
     private val json = ObjectMapper()
 
-    /** A tenant whose default catalog releases a letter offering one English text, and a generate-only key. */
+    /** A tenant whose default catalog releases a letter offering its texts (one, in English), and a generate-only key. */
     private fun seed(): Pair<TenantKey, String> = withMediator {
         val tenantKey = TenantKey.of("to-${UUID.randomUUID().toString().take(8)}")
         createTenant(tenantKey, "Text options API tenant")
@@ -86,7 +86,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
                     "en",
                     mapOf(
                         "type" to "doc",
-                        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("path" to "applicant"))))),
+                        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("id" to "applicant", "path" to "applicant"))))),
                     ),
                 ),
             ),
@@ -99,7 +99,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
                 "case": { "${"$"}ref": "epistola:dataType/case" },
                 "decision": {
                   "${"$"}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                  "x-epistola-texts": { "texts": ["granted"] }
+                  "x-epistola-texts": {}
                 } } }
             """.trimIndent(),
         ) as ObjectNode
@@ -126,7 +126,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
     )
 
     @Test
-    fun `a generate-only key gets the field's placeholders and texts, with the values for the data`() {
+    fun `a generate-only key gets the field's texts, filled in from the data, and the block that names each`() {
         val (tenantKey, apiKey) = seed()
 
         val response = options(tenantKey, apiKey, "decision")
@@ -136,12 +136,14 @@ class TextOptionsApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(body, "$.release")).isEqualTo("1.0.0")
         assertThat(JsonPath.read<String>(body, "$.variant")).isEqualTo("initial")
         assertThat(JsonPath.read<String>(body, "$.language")).isEqualTo("en-US")
-        assertThat(JsonPath.read<List<String>>(body, "$.placeholders[*].path")).containsExactly("case.applicant")
-        assertThat(JsonPath.read<List<String>>(body, "$.placeholders[*].value")).containsExactly("Ada Lovelace")
+        assertThat(JsonPath.read<Int>(body, "$.total")).isEqualTo(1)
         assertThat(JsonPath.read<List<String>>(body, "$.texts[*].key")).containsExactly("granted")
-        assertThat(JsonPath.read<String>(body, "$.texts[0].field")).isEqualTo("case")
-        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].content.content[0].content[1].attrs"))
-            .isEqualTo(mapOf("path" to "case.applicant", "label" to "Applicant", "value" to "Ada Lovelace"))
+        assertThat(JsonPath.read<String>(body, "$.texts[0].about")).isEqualTo("case")
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].content[0].content[1].attrs"))
+            .isEqualTo(mapOf("id" to "applicant", "label" to "Applicant", "value" to "Ada Lovelace"))
+        assertThat(JsonPath.read<List<Any?>>(body, "$.texts[0].missing")).isEmpty()
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].block"))
+            .isEqualTo(mapOf("type" to "standardText", "attrs" to mapOf("text" to "granted")))
     }
 
     @Test

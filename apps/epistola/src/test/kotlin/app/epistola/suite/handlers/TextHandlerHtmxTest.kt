@@ -178,8 +178,8 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
         val body = """
             {"name": "Granted", "description": "When we agree", "tags": [" decision ", ""], "dataType": "epistola:dataType/case",
              "alternatives": [
-               {"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"path": "applicant"}}]}]}},
-               {"language": "en", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Dear "}, {"type": "field", "attrs": {"label": "Name"}}]}]}}
+               {"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"id": "applicant", "path": "applicant"}}]}]}},
+               {"language": "en", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Dear "}, {"type": "field", "attrs": {"id": "name", "label": "Name"}}]}]}}
              ],
              "expectedRevision": 1}
         """.trimIndent()
@@ -201,7 +201,7 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
 
         val response = save(
             tenant,
-            """{"name": "Granted", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"path": "applicant"}}]}]}}]}""",
+            """{"name": "Granted", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant", "path": "applicant"}}]}]}}]}""",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)

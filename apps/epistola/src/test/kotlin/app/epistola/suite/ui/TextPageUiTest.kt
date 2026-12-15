@@ -28,9 +28,10 @@ import org.junit.jupiter.api.Test
 
 /**
  * A standard text's page in a browser (ADR 0059, docs/standard-texts.md): what lives in the page's
- * script and the editor, which no handler test sees. The wording is written, a field of the data
- * type and a blank are put in it, a language is added from the choice, and saving keeps the person
- * on the page with what they wrote, stored as they see it.
+ * script and the editor, which no handler test sees. The wording is written; a value of the data
+ * type, a blank and an expression are put in it, each with an id, and the value given a format; a
+ * language is added from the choice, and saving keeps the person on the page with what they wrote,
+ * stored as they see it.
  */
 class TextPageUiTest : BasePlaywrightTest() {
 
@@ -54,7 +55,7 @@ class TextPageUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `writing a text with a field and a blank, adding a language and saving keeps it on the page and stores it`() {
+    fun `writing a text with a value, a blank and an expression, adding a language and saving keeps it on the page and stores it`() {
         val tenant = tenantWithText()
         val path = "/tenants/${tenant.id}/catalogs/default/texts/granted"
         gotoAndReady(path)
@@ -73,7 +74,15 @@ class TextPageUiTest : BasePlaywrightTest() {
         page.locator(".stdtext-chip[data-path='applicant']").click()
         page.locator("input[data-blank-label]").fill("Reason")
         page.locator("[data-testid='text-insert-blank']").click()
-        assertThat(wording.locator(".ep-field-chip")).hasText(arrayOf("Applicant", "Reason"))
+        page.locator("input[data-expression-label]").fill("Shouted")
+        page.locator("input[data-expression-text]").fill("${'$'}uppercase(applicant)")
+        page.locator("[data-testid='text-insert-expression']").click()
+        assertThat(wording.locator(".ep-field-chip")).hasText(arrayOf("Applicant", "Reason", "Shouted"))
+
+        // A value selected in the text takes a format.
+        wording.locator(".ep-field-chip[data-field-id='applicant']").click()
+        page.locator("input[data-placeholder-format]").fill("uppercase")
+        page.locator("input[data-placeholder-format]").press("Enter")
 
         page.locator("[data-testid='text-add-language']").selectOption("nl")
         assertThat(page.locator("[role='tab'][aria-selected='true']")).hasText("Dutch nl")
@@ -94,11 +103,14 @@ class TextPageUiTest : BasePlaywrightTest() {
         Assertions.assertThat(stored.alternatives.map { it.language }).containsExactly("en", "nl")
         Assertions.assertThat(stored.dataType).isEqualTo("epistola:dataType/case")
         Assertions.assertThat(stored.resource.tags).containsExactly("decision")
-        Assertions.assertThat(stored.alternatives[0].content.toString()).contains("We agree with you, ").contains("path=applicant").contains("label=Reason")
+        Assertions.assertThat(stored.alternatives[0].content.toString()).contains("We agree with you, ")
+            .contains("{id=applicant, path=applicant, format=uppercase}")
+            .contains("{id=reason, label=Reason}")
+            .contains("{id=shouted, label=Shouted, expression=${'$'}uppercase(applicant)}")
 
         // Opened again, it shows what was stored.
         gotoAndReady(path)
         assertThat(page.locator("[role='tab']")).hasText(arrayOf("English en", "Dutch nl"))
-        assertThat(page.locator("epistola-rich-text-input[data-language='en'] .ep-field-chip")).hasText(arrayOf("Applicant", "Reason"))
+        assertThat(page.locator("epistola-rich-text-input[data-language='en'] .ep-field-chip")).hasText(arrayOf("Applicant", "Reason", "Shouted"))
     }
 }

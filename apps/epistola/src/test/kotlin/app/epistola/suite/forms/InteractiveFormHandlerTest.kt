@@ -312,7 +312,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             """
             {"type": "object", "properties": {"name": {"type": "string"},
               "decision": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                "x-epistola-texts": {"texts": ["granted"]}}},
+                "x-epistola-texts": {}}},
              "required": ["name"]}
             """.trimIndent(),
         )
@@ -327,7 +327,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
                         "en",
                         mapOf(
                             "type" to "doc",
-                            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted because "), mapOf("type" to "field", "attrs" to mapOf("label" to "Reason"))))),
+                            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted because "), mapOf("type" to "field", "attrs" to mapOf("id" to "reason", "label" to "Reason"))))),
                         ),
                     ),
                 ),
@@ -343,10 +343,13 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(offered.statusCode()).isEqualTo(200)
         assertPrivateBytes(offered)
         val answer = json(String(offered.body()))
-        assertThat(answer.get("placeholders").toString()).isEqualTo("""[{"path":"name","label":"name","value":"Ann"}]""")
-        assertThat(answer.get("texts").values().map { it.get("key").asString() }).containsExactly("granted")
-        assertThat(answer.get("texts")[0].get("field").isNull).`as`("a text without a data type is put under no field").isTrue()
-        assertThat(answer.get("texts")[0].get("content").toString()).contains(""""attrs":{"label":"Reason"}""")
+        assertThat(answer.get("total").asInt()).isEqualTo(1)
+        val granted = answer.get("texts")[0]
+        assertThat(granted.get("key").asString()).isEqualTo("granted")
+        assertThat(granted.get("about").isNull).`as`("a text without a data type is filled in from no field").isTrue()
+        assertThat(granted.get("content").toString()).contains(""""attrs":{"id":"reason","label":"Reason"}""")
+        assertThat(granted.get("missing").toString()).isEqualTo("""[{"id":"reason","label":"Reason","reason":"blank"}]""")
+        assertThat(granted.get("block").toString()).isEqualTo("""{"type":"standardText","attrs":{"text":"granted"}}""")
 
         assertThat(ask("""{"field": "name", "data": {}}""").statusCode()).`as`("not rich text").isEqualTo(404)
         assertThat(ask("""{"field": "decision", "data": {}}""", withGuard = "forged").statusCode()).isEqualTo(404)
