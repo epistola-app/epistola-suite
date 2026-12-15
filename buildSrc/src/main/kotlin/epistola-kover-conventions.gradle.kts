@@ -7,10 +7,16 @@ plugins {
 // measured on ThemeQueriesTest (2 November), it made the class 20-35 % slower and
 // its Spring context boots about 50 % slower, a cost every pull request paid for a
 // report only the `main` coverage badge reads.
+//
+// `-Pcoverage` turns it on without a Kover task. CI's test job is split over several
+// runners; each shard on `main` runs its tests with `-Pcoverage` and hands its binary
+// reports (`build/kover/bin-reports/test.ic`) to the coverage job, which puts them in
+// place and runs `koverXmlReport -x test` to merge them into the one report.
 val coverageRequested =
-    gradle.startParameter.taskNames.any { requested ->
-        requested.substringAfterLast(':').startsWith("kover")
-    }
+    providers.gradleProperty("coverage").isPresent ||
+        gradle.startParameter.taskNames.any { requested ->
+            requested.substringAfterLast(':').startsWith("kover")
+        }
 
 kover {
     currentProject {
