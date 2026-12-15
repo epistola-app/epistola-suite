@@ -1,7 +1,7 @@
 # ADR 0059: Standard texts with placeholders on a data type
 
 - **Status:** Proposed
-- **Date:** 2026-12-14 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
+- **Date:** 2026-12-15 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
 - **Deciders:** Epistola team
 - **Tags:** texts, catalog, data-types, variants, rich-text, generation
 - **Related:** [ADR 0062](0062-stencil-parameters-from-a-data-type.md) (finding a field of the same
@@ -47,12 +47,14 @@ reviewing it showed five problems, all from the text travelling through the clie
 
 Five rules. The first three are those of the second version.
 
-1. **A text is written against a data type.** Its placeholders are paths into that type.
+1. **A text is written against a data type.** A placeholder is a value of that type, an
+   expression over it, or a blank.
 2. **A template can offer a text when its data contract has a field of that type.** Nothing is
    mapped; Epistola finds the field by its type.
 3. **The letter's language picks the wording.** A text is one item with content per language.
 4. **The letter names its texts; Epistola fills them in.** The field stays rich text, and a
-   standard text is a block in it. A text never leaves Epistola with a placeholder in it.
+   standard text is a block in it. A text leaves Epistola with its values filled in and marked,
+   and never with a path or an expression in it.
 5. **A text is filled in when the letter is sent in**, and what was filled in is kept with the
    letter.
 
@@ -79,29 +81,36 @@ Five rules. The first three are those of the second version.
 }
 ```
 
-`{applicant.name}` is shorthand for a node in the text's rich text:
-`{ "type": "field", "attrs": { "path": "applicant.name" } }`.
+`{applicant.name}` is shorthand for a node in the text's rich text. A placeholder is one of three:
 
-- **A placeholder's label and type come from the data type.** A text defines neither.
+| Placeholder                     | In the text's content                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| a value of the type             | `{ "type": "field", "attrs": { "id": "applicant-name", "path": "applicant.name" } }` |
+| an expression                   | `{ … "attrs": { "id": "salutation", "expression": "…", "label": "Salutation" } }`    |
+| a blank for the letter's writer | `{ … "attrs": { "id": "reason", "label": "Reason" } }`                               |
+
+- **Every placeholder has an `id`**, unique in its alternative. It is how a letter refers to the
+  placeholder (rule 4).
+- **A value's label and type come from the data type.** An expression and a blank get a label
+  from the text's author.
 - **A text does not get a data type of its own.** Its author picks the one of the organisation
   that has what the text needs, and the smallest that does: a text about an `organisation` fits
   more templates than one about an `objection-case`.
-- **A text without placeholders needs no data type**, and fits every field.
+- **A text without values and expressions needs no data type**, and fits every field.
 - A text's data type is one of its own catalog, or of a catalog its catalog declares.
 
-**What a text may contain** is a ladder. The first version stops at step 3. Steps 4 and 5 can be
-added without changing a text that exists, because a text is only ever read by Epistola.
+**What a text may contain:**
 
-| Step | A text may contain                         | Example                                  | When              |
-| ---- | ------------------------------------------ | ---------------------------------------- | ----------------- |
-| 1    | fixed words                                | "We apologise for the delay."            | first version     |
-| 2    | single values, with a format               | "on 2 October 2026"                      | first version     |
-| 3    | a blank for the person who writes a letter | "because of [reason]"                    | first version     |
-| 4    | a list in a sentence or as bullets         | "the objection, the mandate and the map" | later             |
-| 5    | wording that depends on a value            | "Mr" or "Ms"                             | later             |
-| 6    | a sentence or a table per item of a list   | one line per document received           | never: a template |
+| A text may contain                         | Example                                  | How                    |
+| ------------------------------------------ | ---------------------------------------- | ---------------------- |
+| fixed words                                | "We apologise for the delay."            | written                |
+| single values, with a format               | "on 2 October 2026"                      | a value and a format   |
+| a blank for the person who writes a letter | "because of [reason]"                    | a blank                |
+| a list in a sentence                       | "the objection, the mandate and the map" | an expression          |
+| wording that depends on a value            | "Mr" or "Ms"                             | an expression          |
+| a sentence or a table per item of a list   | one line per document received           | never: a template does |
 
-**A value's format** is chosen from a list that fits its type. It is never an expression.
+**A value's format** is chosen from a list that fits its type.
 
 | Value  | Without a format                             | Formats the author can choose              |
 | ------ | -------------------------------------------- | ------------------------------------------ |
@@ -109,6 +118,14 @@ added without changing a text that exists, because a text is only ever read by E
 | Number | plain, with the language's decimal separator | grouped, two decimals, or a picture        |
 | Text   | as it is                                     | capitals, lower case, first letter capital |
 | Yes/no | "yes" or "no", in the letter's language      | none                                       |
+
+**An expression** is for what a value and a format cannot say. It is the expression language of a
+template, read against the field of the text's data type, and its result is printed as text. It
+is safe because only Epistola ever reads it: it is in the text, and never in a letter's data.
+
+- An expression says whether its result **may be empty**. A value takes that from the data type.
+- Most authors never write one. The text's page offers values by their title and formats from a
+  list; an expression is the advanced choice.
 
 ### 2. A template offers a text when its contract has a field of that type
 
@@ -183,14 +200,41 @@ beside the person's own paragraphs:
 }
 ```
 
-| In the field                           | Meaning                           | What is printed                          |
-| -------------------------------------- | --------------------------------- | ---------------------------------------- |
-| a `standardText` block without content | the text as it is                 | Epistola fills it from the letter's data |
-| a `standardText` block with content    | the person's version of that text | the content, as written                  |
-| any other block                        | the person's own words            | as written                               |
+| In the field                           | Meaning                           | What is printed                               |
+| -------------------------------------- | --------------------------------- | --------------------------------------------- |
+| a `standardText` block without content | the text as it is                 | Epistola fills it from the letter's data      |
+| a `standardText` block with content    | the person's version of that text | the content, with its marked values filled in |
+| any other block                        | the person's own words            | as written                                    |
 
-- **Apart from the key of a text, the value is plain rich text.** It holds no placeholder and no
-  expression, and is printed as written (#1564).
+**A text leaves Epistola filled in, with each value marked.** The form and a client get this for
+"We heard you on {hearingDate}, {salutation}.":
+
+```jsonc
+{
+  "type": "paragraph",
+  "content": [
+    { "type": "text", "text": "We heard you on " },
+    {
+      "type": "field",
+      "attrs": { "id": "hearing-date", "label": "Date of hearing", "value": "3 March 2026" },
+    },
+    { "type": "text", "text": ", " },
+    { "type": "field", "attrs": { "id": "salutation", "label": "Salutation" } }, // not resolved
+    { "type": "text", "text": "." },
+  ],
+}
+```
+
+- A screen prints `value`. Where there is none it prints the label as a placeholder:
+  "[Salutation]".
+- **The person edits around the marks.** The content they send back keeps them, and Epistola
+  fills each marked value again when the letter is sent in. An edited paragraph follows the data
+  until then, in every client.
+- **What comes in holds an `id` and nothing else that counts.** `label` and `value` are for the
+  screen and are ignored. Epistola looks the id up in the text the block names. A path or an
+  expression in a letter's data is refused (#1564).
+- A mark is allowed only inside a `standardText` block. A person who replaces a value by their
+  own words removes the mark.
 - **The key stays when the person edits the text**, so Epistola still knows which text it was.
 - A `standardText` block stands between the document's paragraphs and lists. It is not allowed
   inside a list or inside another standard text, and a field without an offer refuses it.
@@ -198,29 +242,36 @@ beside the person's own paragraphs:
   `"attrs": { "text": "…", "catalog": "shared" }`.
 - When the contract has two fields of the text's data type, the block says which:
   `"attrs": { "text": "contact-line", "about": "representative" }`.
-- **A text with a blank cannot be used as it is.** The person replaces the blank, and the block
-  then has content.
+- **A blank is a mark that the data cannot fill.** The person replaces it by their words. A
+  letter that still has one is refused.
 
 ### 5. A text is filled in when the letter is sent in
 
 When a letter is sent in (the form is submitted, or a client asks for a document), Epistola:
 
-1. checks that the field offers each text the letter names;
-2. fills each text that is used as it is, from the letter's data;
-3. refuses the letter when a value is missing that must be there, naming the text and the value;
+1. checks that the field offers each text the letter names, and that each mark names a
+   placeholder of its text;
+2. fills each text that is used as it is, and each marked value of an edited one, from the
+   letter's data;
+3. refuses the letter when something that must be there is missing, naming the text and the
+   placeholder;
 4. keeps the filled rich text with the letter, and records which text each block came from and
    whether it was edited.
 
-Printing the letter again later gives the same letter. A preview of a letter that is not finished
-fills in the same way and marks what is missing.
+Printing the letter again later gives the same letter. Asking for a field's texts, and a preview
+of a letter that is not finished, fill in the same way and show a placeholder for what is
+missing.
 
-| A placeholder in a text that is used as it is | Preview          | Letter sent in     |
-| --------------------------------------------- | ---------------- | ------------------ |
-| has a value                                   | the value        | the value          |
-| no value, and the data type lets it be absent | nothing          | nothing            |
-| no value, and the data type requires it       | a visible marker | refused, naming it |
+| A placeholder                      | Asking for texts, preview | Letter sent in     |
+| ---------------------------------- | ------------------------- | ------------------ |
+| has a value                        | the value                 | the value          |
+| has no value, and may be empty     | nothing                   | nothing            |
+| has no value, and must have one    | its label, as placeholder | refused, naming it |
+| is a blank that nobody filled      | its label, as placeholder | refused, naming it |
+| names a placeholder its text lacks | its label, as placeholder | refused, naming it |
 
-"Requires" is what the data type says of the property at that path, in its own object.
+"May be empty" is what the data type says of the property at a value's path, in its own object,
+and what the author says of an expression.
 
 ## What each person sees
 
@@ -249,8 +300,9 @@ Add a text    [ search…          ]   [ upheld ] [ rejected ]
   paragraph and type it.
 
 **The person who writes a text**, on the text's page: a tab per language, plain writing, and a
-button that inserts a value of the data type by its title. Clicking a value shows the formats for
-its type, and whether the value may be missing in a letter. They never see a path or a schema.
+button that inserts a value of the data type by its title, or a blank. Clicking a value shows the
+formats for its type, and whether the value may be missing in a letter. They never see a path or
+a schema. Whoever wants more than a value and a format writes an expression and gives it a label.
 
 **The template's author**, on a field of the data contract: "takes texts", the tags, and the
 catalogs. Below it, the texts the field offers now, and those that carry a tag but do not fit,
@@ -262,15 +314,16 @@ each with the reason.
   `{ "type": "standardText", "attrs": { "text": "objection-upheld" } }`.
 - A client with a screen of its own asks for the field's texts with the data it has
   (`POST /tenants/{tenantId}/documents/text-options`). The answer holds each offered text filled
-  in as plain rich text, its tags, what is missing, and the block to send for it. The client
-  shows the plain text, and sends the block, with the person's version as its content when they
-  changed it.
+  in with its values marked, its tags, what is missing, and the block to send for it. The client
+  shows the text, printing each mark's value. It sends the block, with the person's version as
+  its content when they changed it, marks included.
 - A client that uses Epistola's form does nothing.
 
 ## What is checked
 
 - **Saving a text:** every path exists in its data type and ends at a single value; a format fits
-  the value's type; each alternative has a language (BCP 47) that no other alternative has.
+  the value's type; an expression can be read and has a label; a placeholder's id is unique in
+  its alternative; each alternative has a language (BCP 47) that no other alternative has.
 - **Releasing a catalog:** the same for every text, each named in one message.
 - **Sending a letter in:** rule 5.
 
@@ -286,13 +339,14 @@ each with the reason.
 | The template writes the paragraph; the person may replace it               | Fits one standard paragraph per place, not picking from a library.                                                                                                                  |
 | Editing the finished letter                                                | Makes Epistola a document editor.                                                                                                                                                   |
 | A list of parts around the rich text (`{ "text": … }`, `{ "content": … }`) | A second format for the same field, a form made of separate boxes, and no way to put a text inside a sentence later. Its one gain is a shorter value for a system without a person. |
+| A text returned filled in, without marks                                   | An edited paragraph stops following the data, and nobody can see that a blank is left.                                                                                              |
+| Formats from a list only, no expressions                                   | Needed while a text travelled in data. Now only Epistola reads a text, so the limit buys nothing and rules out lists and wording that depends on a value.                           |
 | A mapping between a template's data and a text's data type                 | A mapping to maintain and to check, before anyone has asked for it. It can be added on the field's offer without changing a text.                                                   |
 
 ## Later
 
 Each of these can be added without changing a text that exists.
 
-- **Steps 4 and 5 of the ladder**: lists, and wording that depends on a value.
 - **A standard text inside a sentence**, as an inline form of the same block.
 - **Blanks as named inputs** beside the key, so a text with a blank can be used without editing.
 - **A field that takes texts as they are only**, for wording that may not be edited.
@@ -306,26 +360,28 @@ Four things are hard to change later, so they are fixed now:
 
 1. A text is written against a data type, never against a template.
 2. A text is one item with its languages inside it.
-3. The letter's data names a text by key; it never holds a placeholder.
+3. The letter's data names a text by key and a placeholder by id; it never holds a path or an
+   expression.
 4. A field's offer is tags and catalogs.
 
 ## Consequences
 
-- **What is sent is still the field's rich text.** It names texts where it held placeholders.
-- **This reverses two points of the earlier version of this ADR:**
-  - "Standard texts are for people." A system can now name a text by key.
-  - "A corrected name shows everywhere." An edited paragraph follows the data while the person is
-    in Epistola's form, and is fixed when the letter is sent in. A client with an editor of its
-    own gets an edited paragraph as it was when the person edited it.
+- **What is sent is still the field's rich text.** It names texts and placeholders where it held
+  paths.
+- **This reverses one point of the earlier version of this ADR:** "Standard texts are for
+  people." A system can now name a text by key.
 - **A text is a block of its own.** It is no longer inserted in the middle of a person's own
   sentence; a person who wants that edits the text, until the inline form exists (Later).
-- **Plain content cannot say that a blank is left.** Epistola's form checks it before submitting;
-  a client with an editor of its own has to.
+- **A client shows one kind of mark.** A client that drops it shows a text with holes.
+- **A text that changes while a letter is being written** can lose a placeholder that the letter
+  still marks. That letter is refused, naming it.
 - **The contract's wire forms change**, all of them unreleased:
   - rich text gets a `standardText` block, allowed only in the value of a field with an offer;
   - `x-epistola-texts` is tags and catalogs;
-  - the answer of the options call holds filled, plain texts, and the block to send for each;
-  - a `field` node exists only in a text's own content, never in data, and gets formats for text.
+  - the answer of the options call holds filled texts with marked values, and the block to send
+    for each;
+  - a `field` node gets `id` and `expression`, and formats for text. In a letter's data it is a
+    mark: only its `id` counts, and it is allowed only inside a `standardText` block.
 - **In the suite:** filling moves from the renderer to where a letter is accepted; the form's
   editor shows a picked text as one block, filled in; the data check for placeholders, and the handling of texts
   named by key in an offer, go; texts appear in the catalog's overview.
@@ -336,10 +392,11 @@ Four things are hard to change later, so they are fixed now:
 ## Open questions
 
 - **The block's name**: `standardText` is a working name. `text` is taken by rich text itself.
-- **One schema or two.** A `standardText` block is valid only in a letter's data, and a `field`
-  node only in a text's content. Is that `richtext-block-v2` with two rules, or a schema for each?
+- **One schema or two.** A `standardText` block is valid only in a letter's data, and a path or
+  an expression only in a text's content. Is that `richtext-block-v2` with two rules, or a schema
+  for each?
 - **Tags are free words.** Is a list of known tags per catalog needed, so a mistyped tag is seen?
 - **How a block names a text of another catalog**: a `catalog` beside the key, as a stencil
   instance does, or one string.
-- **A text with a blank, used by a system without a person**: refused for now. Named inputs
-  (Later) would lift that.
+- **A text with a blank, used by a system without a person**: the system sends the text's
+  content with the blank replaced. Named inputs (Later) would make that simpler.
