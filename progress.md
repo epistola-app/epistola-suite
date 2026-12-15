@@ -3988,3 +3988,31 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
 - Noticed, not touched: the monitor prunes from the head of an insertion-ordered queue, so a sample
   with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
   uses system time and samples arrive in order; only tests, with their own clocks, break that.
+
+## Standard texts, the marked design (15 December, feat/standard-texts)
+
+ADR 0059 as decided on 13 December: a letter's data names a text in a `standardText` block (with
+the person's version as content, placeholders marked by id); Epistola fills it in when the letter is
+sent in and stores the filled letter. Unreleased, so the branch's migration and contract were
+updated in place (contract `2.2.0-local.texts4`, published locally only).
+
+- Core `StandardTexts` (offer + fill), `TextStore.offered`, `GenerateDocument(Batch)`,
+  `SubmitInteractiveForm`, the previews. ✅ `StandardTextsGenerationTest`, `GetTextOptionsTest`,
+  `TextCommandsTest`, `TextRelocationTest`, `InteractiveGenerationIntegrationTest`,
+  `StandardTextsPathsTest`.
+- Converter refuses an unfilled block or mark. ✅ `ProseMirrorConverterTest` (fails when the throw
+  becomes `emptyList()`).
+- Editor: letter schema with `standardText`, author schema `text-content-v1`, form control, text
+  editor, contract editor offer `{tags, from}`. ✅ vitest 2624 green; the form's refresh test fails
+  without the refresh.
+- Browser: ✅ `InteractiveFormUiTest` (add a text as it is, edit one to fill a blank, submit),
+  `TextPageUiTest` (value + format, blank, expression).
+- REST/form routes ✅ `TextOptionsApiIT`, `InteractiveFormHandlerTest`, `TextHandlerHtmxTest`.
+- Demo ✅ `DemoObjectionDecisionIntegrationTest`, fingerprint regenerated (6.17.0).
+- Noticed, not touched:
+  - Which texts fit the contract and the language is decided in memory after the SQL narrowing, so
+    `total` and `limit` are applied after loading every candidate (alpha; see "no in-memory
+    pagination").
+  - The contract editor's example form cannot add a text to a data example (it shows and edits the
+    ones named); its offered texts are this catalog's only, `from` catalogs are typed by alias.
+  - The form refreshes texts 600 ms after any other field changes, one request per loaded field.
