@@ -1333,4 +1333,16 @@ class ProseMirrorConverterTest {
 
         assertEquals("H3", assertIs<Paragraph>(result[0]).accessibilityProperties.role)
     }
+
+    @Test
+    fun `a standard text or a mark that reaches drawing unfilled fails it, never left out unseen`() {
+        val block = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "standardText", "attrs" to mapOf("text" to "upheld"))))
+        assertFailsWith<UnfilledStandardTextException> { converter.convert(block, emptyMap(), fontCache = fontCache) }
+
+        val mark = mapOf(
+            "type" to "doc",
+            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Dear "), mapOf("type" to "field", "attrs" to mapOf("id" to "name", "label" to "Name"))))),
+        )
+        assertFailsWith<UnfilledStandardTextException> { converter.convert(mark, emptyMap(), fontCache = fontCache) }
+    }
 }
