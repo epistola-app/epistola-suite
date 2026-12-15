@@ -85,115 +85,214 @@ describe('EpistolaRichTextInput toolbar (block-v2)', () => {
     input.remove();
   });
 
-  it('inserts the chosen field as a placeholder by its path, and goes back to no choice', async () => {
+  const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+  const words = (text: string) => ({ type: 'text', text });
+  const granted = {
+    key: 'granted',
+    name: 'Granted',
+    content: [
+      paragraph(words('We agree, '), {
+        type: 'field',
+        attrs: { id: 'name', label: 'Name', value: 'Jan' },
+      }),
+    ],
+    missing: [],
+    block: { type: 'standardText', attrs: { text: 'granted' } },
+  };
+  const reasoned = {
+    key: 'reasoned',
+    catalog: 'shared',
+    name: 'Reasoned',
+    content: [
+      paragraph(words('Because '), { type: 'field', attrs: { id: 'why', label: 'Reason' } }),
+    ],
+    missing: [{ id: 'why', label: 'Reason', reason: 'blank' }],
+    block: { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
+  };
+
+  async function mounted(setUp: (input: EpistolaRichTextInput) => void) {
     const input = new EpistolaRichTextInput();
     input.mode = 'block-v2';
-    input.placeholders = [
-      { path: 'case.applicant.name', label: 'Applicant', value: 'Jane' },
-      { path: 'case.reference', label: 'reference' },
-    ];
+    setUp(input);
     const emitted: unknown[] = [];
     input.addEventListener('rich-text-change', (e) =>
       emitted.push((e as CustomEvent).detail.value),
     );
     document.body.append(input);
     await input.updateComplete;
+    return { input, emitted };
+  }
 
-    const choice = input.querySelector<HTMLSelectElement>(
-      '[data-testid="rich-text-insert-field"]',
-    )!;
-    expect([...choice.options].map((o) => o.textContent?.trim())).toEqual([
-      'Insert a value…',
-      'Applicant: Jane',
-      'reference',
-    ]);
-    change(choice, 'case.reference');
-    expect(JSON.stringify(emitted.at(-1))).toContain(
-      '{"type":"field","attrs":{"path":"case.reference","label":"reference"}}',
-    );
-    expect(choice.value).toBe('');
-    input.remove();
-  });
-
-  it('puts a chosen standard text beside what is written, not in its place', async () => {
-    const input = new EpistolaRichTextInput();
-    input.mode = 'block-v2';
-    input.value = {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Already written.' }] }],
-    };
-    input.texts = [
-      {
-        name: 'Granted',
-        content: {
-          type: 'doc',
-          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'We agree.' }] }],
-        },
-      },
-    ];
-    const emitted: unknown[] = [];
-    input.addEventListener('rich-text-change', (e) =>
-      emitted.push((e as CustomEvent).detail.value),
-    );
-    document.body.append(input);
-    await input.updateComplete;
-
+  it('adds a chosen standard text after what is written, naming it, and goes back to no choice', async () => {
+    const { input, emitted } = await mounted((i) => {
+      i.value = { type: 'doc', content: [paragraph(words('Already written.'))] };
+      i.texts = [granted, reasoned];
+    });
     const choice = input.querySelector<HTMLSelectElement>('[data-testid="rich-text-insert-text"]')!;
     expect([...choice.options].map((o) => o.textContent?.trim())).toEqual([
-      'Insert a standard text…',
+      'Add a standard text…',
       'Granted',
+      'Reasoned · 1 missing',
     ]);
-    change(choice, '0');
+    change(choice, '1');
 
-    const written = JSON.stringify(emitted.at(-1));
-    expect(written).toContain('Already written.');
-    expect(written).toContain('We agree.');
+    expect(emitted.at(-1)).toEqual({
+      type: 'doc',
+      content: [
+        paragraph(words('Already written.')),
+        { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
+      ],
+    });
+    expect(choice.value).toBe('');
+    // It shows filled in, its blank as a placeholder.
+    expect(input.querySelector('[data-testid="standard-text"]')?.textContent).toContain(
+      'Because [Reason]',
+    );
     input.remove();
   });
 
   it('takes a chosen standard text as the whole of an empty text', async () => {
-    const input = new EpistolaRichTextInput();
-    input.mode = 'block-v2';
-    const content = {
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'We agree.' }] }],
-    };
-    input.texts = [{ name: 'Granted', content }];
-    const emitted: unknown[] = [];
-    input.addEventListener('rich-text-change', (e) =>
-      emitted.push((e as CustomEvent).detail.value),
-    );
-    document.body.append(input);
-    await input.updateComplete;
-
+    const { input, emitted } = await mounted((i) => (i.texts = [granted]));
     change(input.querySelector<HTMLSelectElement>('[data-testid="rich-text-insert-text"]')!, '0');
-
-    expect(emitted.at(-1)).toEqual(content);
+    expect(emitted.at(-1)).toEqual({
+      type: 'doc',
+      content: [{ type: 'standardText', attrs: { text: 'granted' } }],
+    });
     input.remove();
   });
 
-  it('offers nothing to insert without fields or texts, and no toolbar outside block-v2 or when read-only', async () => {
-    const plain = new EpistolaRichTextInput();
-    plain.mode = 'block-v2';
-    document.body.append(plain);
-    await plain.updateComplete;
+  it("makes a text the person's own when edited, sending its content, and removes one", async () => {
+    const { input, emitted } = await mounted((i) => {
+      i.value = {
+        type: 'doc',
+        content: [
+          { type: 'standardText', attrs: { text: 'granted' } },
+          { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
+        ],
+      };
+      i.texts = [granted, reasoned];
+    });
+    const blocks = () => [...input.querySelectorAll<HTMLElement>('[data-testid="standard-text"]')];
+    expect(blocks().map((b) => b.querySelector('.ep-standard-text-name')?.textContent)).toEqual([
+      'Granted',
+      'Reasoned',
+    ]);
+    blocks()[0]!.querySelector<HTMLButtonElement>('[data-testid="standard-text-edit"]')!.click();
+    expect(emitted.at(-1)).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'standardText',
+          attrs: { text: 'granted' },
+          content: [
+            paragraph(words('We agree, '), { type: 'field', attrs: { id: 'name', label: 'Name' } }),
+          ],
+        },
+        { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
+      ],
+    });
+    // An edited text no longer offers to be edited.
+    expect(blocks()[0]!.querySelector('[data-testid="standard-text-edit"]')).toBeNull();
+
+    blocks()[1]!.querySelector<HTMLButtonElement>('[data-testid="standard-text-remove"]')!.click();
+    expect((emitted.at(-1) as { content: unknown[] }).content).toHaveLength(1);
+    input.remove();
+  });
+
+  it('shows the values of a new answer without changing the value', async () => {
+    const { input, emitted } = await mounted((i) => {
+      i.value = {
+        type: 'doc',
+        content: [{ type: 'standardText', attrs: { text: 'granted' }, content: granted.content }],
+      };
+      i.texts = [granted];
+    });
+    expect(input.textContent).toContain('We agree, Jan');
+    input.texts = [
+      {
+        ...granted,
+        content: [
+          paragraph(words('We agree, '), {
+            type: 'field',
+            attrs: { id: 'name', label: 'Name', value: 'Piet' },
+          }),
+        ],
+      },
+    ];
+    await input.updateComplete;
+    expect(input.textContent).toContain('We agree, Piet');
+    expect(emitted).toEqual([]);
+    input.remove();
+  });
+
+  it('offers no text without texts, and no toolbar outside block-v2 or when read-only', async () => {
+    const { input: plain } = await mounted(() => {});
     expect(plain.querySelector('[data-testid="rich-text-toolbar"]')).not.toBeNull();
-    expect(plain.querySelector('[data-testid="rich-text-insert-field"]')).toBeNull();
     expect(plain.querySelector('[data-testid="rich-text-insert-text"]')).toBeNull();
     plain.remove();
+
+    const { input: notOffered } = await mounted((i) => {
+      i.texts = [granted];
+      i.offersTexts = false;
+    });
+    expect(notOffered.querySelector('[data-testid="rich-text-insert-text"]')).toBeNull();
+    notOffered.remove();
 
     for (const setUp of [
       (i: EpistolaRichTextInput) => (i.mode = 'block'),
       (i: EpistolaRichTextInput) => (i.readOnly = true),
     ]) {
-      const input = new EpistolaRichTextInput();
-      input.mode = 'block-v2';
-      input.placeholders = [{ path: 'applicant', label: 'Applicant' }];
-      setUp(input);
-      document.body.append(input);
-      await input.updateComplete;
+      const { input } = await mounted((i) => {
+        i.texts = [granted];
+        setUp(i);
+      });
       expect(input.querySelector('[data-testid="rich-text-toolbar"]')).toBeNull();
       input.remove();
     }
+  });
+});
+
+describe("EpistolaRichTextInput for a standard text's own content (text-content)", () => {
+  it('inserts placeholders with ids unique in the text, a value without its label', async () => {
+    const input = new EpistolaRichTextInput();
+    input.mode = 'text-content';
+    const emitted: unknown[] = [];
+    const selected: unknown[] = [];
+    input.addEventListener('rich-text-change', (e) =>
+      emitted.push((e as CustomEvent).detail.value),
+    );
+    input.addEventListener('placeholder-select', (e) =>
+      selected.push((e as CustomEvent).detail.attrs),
+    );
+    document.body.append(input);
+    await input.updateComplete;
+
+    expect(input.insertPlaceholder({ path: 'applicant.name', label: 'Name' })).toBe(
+      'applicant-name',
+    );
+    expect(input.insertPlaceholder({ path: 'applicant.name', label: 'Name' })).toBe(
+      'applicant-name-2',
+    );
+    expect(input.insertPlaceholder({ label: 'Reason' })).toBe('reason');
+    expect(
+      input.insertPlaceholder({ label: 'Shout', expression: '$uppercase(x)', optional: true }),
+    ).toBe('shout');
+    expect(input.insertPlaceholder({})).toBeNull();
+
+    expect(
+      (emitted.at(-1) as { content: Array<{ content: unknown[] }> }).content[0]!.content,
+    ).toEqual([
+      { type: 'field', attrs: { id: 'applicant-name', path: 'applicant.name' } },
+      { type: 'field', attrs: { id: 'applicant-name-2', path: 'applicant.name' } },
+      { type: 'field', attrs: { id: 'reason', label: 'Reason' } },
+      {
+        type: 'field',
+        attrs: { id: 'shout', expression: '$uppercase(x)', optional: true, label: 'Shout' },
+      },
+    ]);
+    expect(input.querySelector('[data-field-id="applicant-name"]')?.textContent).toBe('Name');
+    expect(input.querySelector('[data-field-id="reason"]')?.classList).toContain('ep-field-blank');
+    expect(selected.length).toBeGreaterThan(0);
+    input.remove();
   });
 });

@@ -81,7 +81,7 @@ if (page) {
     data: JSON.parse(dataField.value || '{}'),
     problems,
     submitted: page.dataset.submitted === 'true',
-    // What a rich-text field offers (standard texts, the fields to insert), from this form's own route;
+    // The standard texts a rich-text field offers, filled in from the data, from this form's own route;
     // anything but an answer offers no choice.
     textOptions: async (field, data) => {
       const response = await fetch(`/forms/${requestId}/text-options`, {
@@ -95,7 +95,10 @@ if (page) {
     textLabels: {
       chooseText: page.dataset.textChooseText,
       loadingTexts: page.dataset.textLoadingTexts,
-      insertPlaceholder: page.dataset.textInsertPlaceholder,
+      missing: page.dataset.textMissing,
+      edit: page.dataset.textEdit,
+      remove: page.dataset.textRemove,
+      edited: page.dataset.textEdited,
     },
     onChange: (data) => {
       dataField.value = JSON.stringify(data);

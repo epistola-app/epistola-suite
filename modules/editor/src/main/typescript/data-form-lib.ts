@@ -71,6 +71,9 @@ export interface DataFormInstance {
   revealProblems(): void;
 }
 
+/** How long the form waits after a change before it asks for its standard texts again. */
+const TEXT_REFRESH_MS = 600;
+
 export function mountDataForm(options: DataFormOptions): DataFormInstance {
   if (options.definition.kind !== 'generated') {
     throw new Error(`Unknown form definition: ${options.definition.kind}`);
@@ -86,6 +89,23 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
     textLabels: { ...DEFAULT_STANDARD_TEXT_LABELS, ...options.textLabels },
   };
   const textOptions = options.textOptions;
+  // The texts are filled in from the data: a change elsewhere asks again, once the person pauses.
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  const refreshTexts = () => {
+    if (!textOptions) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      for (const [pointer, answer] of texts) {
+        if (answer === 'loading' || answer === null) continue;
+        textOptions(dataPathOf(pointer), state.data)
+          .catch(() => answer)
+          .then((next) => {
+            texts.set(pointer, next ?? answer);
+            draw();
+          });
+      }
+    }, TEXT_REFRESH_MS);
+  };
 
   const draw = () => {
     render(
@@ -103,6 +123,7 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
               state.problems.delete(path);
           }
           options.onChange(state.data);
+          if (!texts.has(pointer)) refreshTexts();
           draw();
         },
         touch(pointer: string) {

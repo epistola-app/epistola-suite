@@ -7,9 +7,11 @@
  *
  * The editor on a standard text's page (ADR 0059, docs/standard-texts.md): its wording per language,
  * a tab for each, named as a person names the language, with a choice to add one and a button to
- * remove the one shown; each wording rich text with placeholders. Beside it, a panel of what can be
- * put in the text: the fields of the text's data type, each a chip that is inserted where the cursor
- * is, and a blank, which the person writing the letter fills in.
+ * remove the one shown; each wording a text-content-v1 document with placeholders. Beside it, a panel
+ * of what can be put in the text: the fields of the text's data type, each a chip inserted as a value
+ * where the cursor is; an expression, which Epistola works out, named by a label; and a blank, which
+ * the person writing the letter fills in. Each placeholder gets an id unique in its wording, which a
+ * letter's marks refer to. A value selected in the text can be given a format.
  *
  * Public API:
  *   mountTextEditor(options) → TextEditorInstance
@@ -18,11 +20,13 @@
 import './schema-editor/sections/EpistolaRichTextInput.js';
 import type {
   EpistolaRichTextInput,
+  PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
+import { kindOf } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
-/** One wording of a text: its language (BCP 47) and its content, a richtext-block-v2 document. */
+/** One wording of a text: its language (BCP 47) and its content, a text-content-v1 document. */
 export interface TextAlternative {
   language: string;
   content: JsonValue | null;
@@ -53,7 +57,31 @@ export interface TextEditorLabels {
   blankHint?: string;
   blankLabel?: string;
   insertBlank?: string;
+  expression?: string;
+  expressionHint?: string;
+  /** The field for what the expression is called. */
+  expressionLabel?: string;
+  /** The field for the expression itself. */
+  expressionText?: string;
+  /** The choice that lets the expression give nothing. */
+  expressionOptional?: string;
+  /** Above what can be changed of the placeholder selected. */
+  selected?: string;
+  /** The field for a value's format. */
+  format?: string;
+  formatHint?: string;
 }
+
+/** Formats a value may be written with: text casing, and common date and number patterns. */
+export const FORMAT_SUGGESTIONS = [
+  'uppercase',
+  'lowercase',
+  'capitalized',
+  'd MMMM yyyy',
+  'dd-MM-yyyy',
+  'd MMMM yyyy HH:mm',
+  '#,##0.00',
+];
 
 export interface TextEditorOptions {
   container: HTMLElement;
@@ -227,7 +255,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   function add(language: string, content: JsonValue | null): void {
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
-    input.mode = 'block-v2';
+    input.mode = 'text-content';
     input.value = labelled(content, new Map(placeholders.map((f) => [f.path, f.label])));
     input.readOnly = readOnly;
     input.dataset.language = language;
@@ -342,7 +370,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   const fields = element('div', 'stdtext-fields');
   fields.dataset.testid = 'text-fields';
 
-  function insert(attrs: { path?: string; label: string }): void {
+  function insert(attrs: PlaceholderAttrs): void {
     wordings[shown]?.input.insertPlaceholder(attrs);
   }
 
@@ -421,8 +449,104 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     });
     row.append(blankInput, blankButton);
     blank.append(blankLabel, blankHint, row);
-    panel.replaceChildren(fields, blank);
+    panel.replaceChildren(fields, expressionPanel(), blank, selectedPanel());
     renderFields();
+  }
+
+  /** An expression to insert: what it is called, the expression, and whether it may give nothing. */
+  function expressionPanel(): HTMLElement {
+    const box = element('div', 'stdtext-blank stdtext-expression');
+    box.append(
+      element('span', 'ep-label', labels.expression ?? 'An expression'),
+      element(
+        'span',
+        'form-hint',
+        labels.expressionHint ??
+          'Worked out from the data when the letter is written, such as $uppercase(applicant.name).',
+      ),
+    );
+    const label = element('input', 'ep-input ep-input-sm');
+    label.type = 'text';
+    label.maxLength = 200;
+    label.placeholder = labels.expressionLabel ?? 'What it is called';
+    label.setAttribute('aria-label', label.placeholder);
+    label.dataset.expressionLabel = '';
+    const text = element('input', 'ep-input ep-input-sm');
+    text.type = 'text';
+    text.maxLength = 2000;
+    text.placeholder = labels.expressionText ?? 'Expression';
+    text.setAttribute('aria-label', text.placeholder);
+    text.dataset.expressionText = '';
+    const optionalLabel = element('label', 'ep-checkbox-label');
+    const optional = element('input', 'ep-checkbox');
+    optional.type = 'checkbox';
+    optional.dataset.expressionOptional = '';
+    optionalLabel.append(optional, ' ', labels.expressionOptional ?? 'May give nothing');
+    const button = element(
+      'button',
+      'ep-btn ep-btn-sm ep-btn-outline',
+      labels.insertBlank ?? 'Insert',
+    );
+    button.type = 'button';
+    button.dataset.testid = 'text-insert-expression';
+    button.addEventListener('click', () => {
+      if (!label.value.trim()) return label.focus();
+      if (!text.value.trim()) return text.focus();
+      insert({
+        label: label.value.trim(),
+        expression: text.value.trim(),
+        optional: optional.checked || null,
+      });
+      label.value = '';
+      text.value = '';
+      optional.checked = false;
+    });
+    box.append(label, text, optionalLabel, button);
+    return box;
+  }
+
+  /** What can be changed of the value selected in the text: its format. Hidden while none is selected. */
+  function selectedPanel(): HTMLElement {
+    const box = element('div', 'stdtext-blank stdtext-selected');
+    box.dataset.testid = 'text-selected-placeholder';
+    box.hidden = true;
+    const title = element('span', 'ep-label', labels.selected ?? 'Selected value');
+    const id = element('code', 'stdtext-tag');
+    const formatId = `stdtext-format-${Math.random().toString(36).slice(2, 8)}`;
+    const formatLabel = element(
+      'label',
+      'form-hint',
+      labels.formatHint ?? labels.format ?? 'Format',
+    );
+    formatLabel.htmlFor = formatId;
+    const format = element('input', 'ep-input ep-input-sm');
+    format.type = 'text';
+    format.id = formatId;
+    format.maxLength = 50;
+    format.dataset.placeholderFormat = '';
+    const list = element('datalist', '');
+    list.id = `${formatId}-list`;
+    for (const suggestion of FORMAT_SUGGESTIONS) {
+      const option = element('option', '');
+      option.value = suggestion;
+      list.append(option);
+    }
+    format.setAttribute('list', list.id);
+    let selectedId: string | null = null;
+    format.addEventListener('change', () => {
+      if (selectedId === null) return;
+      wordings[shown]?.input.updatePlaceholder(selectedId, { format: format.value.trim() || null });
+    });
+    box.append(title, id, formatLabel, format, list);
+    editors.addEventListener('placeholder-select', (event) => {
+      const attrs = (event as CustomEvent<{ attrs: Record<string, unknown> | null }>).detail.attrs;
+      box.hidden = !attrs || kindOf(attrs) !== 'value';
+      selectedId = attrs && !box.hidden ? String(attrs.id ?? '') : null;
+      if (selectedId === null || !attrs) return;
+      id.textContent = selectedId;
+      format.value = typeof attrs.format === 'string' ? attrs.format : '';
+    });
+    return box;
   }
 
   for (const alternative of options.alternatives) add(alternative.language, alternative.content);

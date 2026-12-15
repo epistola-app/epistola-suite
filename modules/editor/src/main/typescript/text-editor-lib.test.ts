@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { NodeSelection } from 'prosemirror-state';
 import { languageName, mountTextEditor } from './text-editor-lib.js';
 
 const doc = (text: string) => ({
@@ -140,7 +141,7 @@ describe('the standard text editor', () => {
     clear();
   });
 
-  it('puts a field of the data type, and a blank, in the wording shown, and offers other fields when the data type changes', async () => {
+  it('puts a value of the data type, an expression and a blank in the wording shown, each with an id', async () => {
     const { panel, editor, clear } = mount();
     await settle();
 
@@ -150,14 +151,23 @@ describe('the standard text editor', () => {
     ]);
     chips()[0]!.click();
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"path":"applicant.name","label":"Name"}}',
+      '{"type":"field","attrs":{"id":"applicant-name","path":"applicant.name"}}',
     );
     expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('"field"');
+
+    panel.querySelector<HTMLInputElement>('[data-expression-label]')!.value = 'Name in capitals';
+    panel.querySelector<HTMLInputElement>('[data-expression-text]')!.value =
+      '$uppercase(applicant.name)';
+    panel.querySelector<HTMLInputElement>('[data-expression-optional]')!.checked = true;
+    panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-expression"]')!.click();
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '{"type":"field","attrs":{"id":"name-in-capitals","expression":"$uppercase(applicant.name)","optional":true,"label":"Name in capitals"}}',
+    );
 
     panel.querySelector<HTMLInputElement>('[data-blank-label]')!.value = 'Reason';
     panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-blank"]')!.click();
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"label":"Reason"}}',
+      '{"type":"field","attrs":{"id":"reason","label":"Reason"}}',
     );
 
     editor.setPlaceholders([{ path: 'reference', label: 'Reference' }]);
@@ -165,6 +175,41 @@ describe('the standard text editor', () => {
     editor.setPlaceholders([]);
     expect(chips()).toHaveLength(0);
     expect(panel.querySelector('[data-testid="text-fields"]')!.textContent).not.toBe('');
+    clear();
+  });
+
+  it('gives the value selected in the text a format', async () => {
+    const { container, panel, editor, clear } = mount();
+    await settle();
+    const selected = panel.querySelector<HTMLElement>('[data-testid="text-selected-placeholder"]')!;
+    expect(selected.hidden).toBe(true);
+
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    // Inserting leaves the cursor after the value: select it, as a click on it does.
+    const chip = container.querySelector<HTMLElement>('[data-field-id="applicant-name"]')!;
+    const input = chip.closest('epistola-rich-text-input') as unknown as {
+      _view: {
+        state: {
+          doc: { descendants: (f: (n: { type: { name: string } }, pos: number) => void) => void };
+          tr: { setSelection: (s: unknown) => unknown };
+        };
+        dispatch: (tr: unknown) => void;
+      };
+    };
+    const view = input._view;
+    let at = -1;
+    view.state.doc.descendants((n, pos) => {
+      if (n.type.name === 'field') at = pos;
+    });
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc as never, at)));
+    expect(selected.hidden).toBe(false);
+
+    const format = panel.querySelector<HTMLInputElement>('[data-placeholder-format]')!;
+    format.value = 'uppercase';
+    format.dispatchEvent(new Event('change'));
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '{"type":"field","attrs":{"id":"applicant-name","path":"applicant.name","format":"uppercase"}}',
+    );
     clear();
   });
 

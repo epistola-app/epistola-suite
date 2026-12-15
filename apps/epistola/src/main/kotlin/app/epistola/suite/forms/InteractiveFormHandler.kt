@@ -178,6 +178,7 @@ class InteractiveFormHandler(
                             mapOf(
                                 "key" to it.key,
                                 "catalog" to it.catalog,
+                                "about" to it.about,
                                 "name" to it.name,
                                 "description" to it.description,
                                 "tags" to it.tags,

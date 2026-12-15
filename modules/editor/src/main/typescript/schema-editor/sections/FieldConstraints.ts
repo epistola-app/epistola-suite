@@ -59,15 +59,15 @@ export function renderTypeConstraints(
   if ((field.type === 'richTextBlock' || field.type === 'richTextInline') && uiState.textFields) {
     // The plain rich-text types offer no standard texts; someone looking for them is told where they are.
     return html`<p class="dc-detail-hint" data-testid="dc-texts-elsewhere">
-      To let people pick standard texts for this field, change its type to Rich text with
-      placeholders.
+      To let people pick standard texts for this field, change its type to Rich text with standard
+      texts.
     </p>`;
   }
   return nothing;
 }
 
 // =============================================================================
-// Rich text with placeholders (standard texts)
+// Rich text with standard texts
 // =============================================================================
 
 /** The strings of [raw] (a list), each once. */
@@ -77,11 +77,12 @@ function stringsOf(raw: unknown): string[] {
     : [];
 }
 
-function textOfferOf(field: SchemaField): TextOffer {
+/** What [field] offers; null when it offers no standard texts. */
+function textOfferOf(field: SchemaField): TextOffer | null {
   const raw = field.extraKeywords?.[TEXT_OFFERS_KEYWORD];
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { tags: [], texts: [] };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const offer = raw as JsonObject;
-  return { tags: stringsOf(offer.tags), texts: stringsOf(offer.texts) };
+  return { tags: stringsOf(offer.tags), from: stringsOf(offer.from) };
 }
 
 /** [text] split on commas and lines, trimmed, each once. */
@@ -97,12 +98,12 @@ function listOf(text: string): string[] {
 }
 
 /**
- * What a rich-text field offers (ADR 0059): the standard texts of this catalog carrying one of its
- * tags, and those it names by key. A text is offered where the contract has a field of the text's
- * data type, with wording in the letter's language.
+ * What a rich-text field offers (ADR 0059): the standard texts carrying one of its tags, or every
+ * text when it names none, of this catalog and of the catalogs it names by alias. A text is offered
+ * where the contract has a field of the text's data type, with wording in the letter's language.
  *
- * With the catalog's texts at hand the tags and texts are chosen from them, and what the field then
- * offers is listed; without, they are typed.
+ * With this catalog's texts at hand the tags are chosen from theirs and what the field then offers
+ * from this catalog is listed; without, the tags are typed.
  */
 function renderTextFieldConstraints(
   field: PrimitiveField,
@@ -110,12 +111,61 @@ function renderTextFieldConstraints(
   emitUpdate: (updates: SchemaFieldUpdate) => void,
 ): unknown {
   const offer = textOfferOf(field);
-  return uiState.texts
-    ? renderTextOfferChoice(offer, uiState.texts, uiState, emitUpdate)
-    : renderTextOfferTyped(offer, uiState, emitUpdate);
+  const readOnly = uiState.readOnly;
+  return html`
+    <div class="dc-detail-section-label">Standard texts</div>
+    <div class="dc-detail-row">
+      <label class="dc-form-checkbox-label">
+        <input
+          type="checkbox"
+          class="ep-checkbox"
+          data-testid="dc-offers-texts"
+          .checked=${offer !== null}
+          ?disabled=${readOnly}
+          @change=${(e: Event) =>
+            emitUpdate({
+              textOffer: (e.target as HTMLInputElement).checked ? { tags: [], from: [] } : null,
+            })}
+        />
+        Offers standard texts
+      </label>
+    </div>
+    ${
+      offer === null
+        ? nothing
+        : html`
+            ${
+              uiState.texts
+                ? renderTagChoice(offer, uiState.texts, uiState, emitUpdate)
+                : renderTagsTyped(offer, uiState, emitUpdate)
+            }
+            <div class="dc-detail-row">
+              <label class="dc-detail-label" for="dc-detail-offer-from">Also from catalogs</label>
+              <input
+                id="dc-detail-offer-from"
+                class="ep-input dc-detail-input"
+                data-testid="dc-offer-from"
+                maxlength="2000"
+                placeholder="shared"
+                .value=${offer.from.join(', ')}
+                ?disabled=${readOnly}
+                @change=${(e: Event) =>
+                  emitUpdate({
+                    textOffer: { ...offer, from: listOf((e.target as HTMLInputElement).value) },
+                  })}
+              />
+            </div>
+            <p class="dc-detail-hint">
+              The aliases of catalogs this catalog depends on, separated by commas: their texts with
+              one of the tags are offered too. This catalog's own texts always are.
+            </p>
+            ${uiState.texts ? renderOffered(offer, uiState.texts, uiState) : nothing}
+          `
+    }
+  `;
 }
 
-/** One chosen tag or text, with a button that takes it out of the offer. */
+/** One chosen tag, with a button that takes it out of the offer. */
 function renderOfferChip(
   label: string,
   title: string,
@@ -163,7 +213,7 @@ function renderOfferAdd(
   </select>`;
 }
 
-function renderTextOfferChoice(
+function renderTagChoice(
   offer: TextOffer,
   texts: OfferableText[],
   uiState: SchemaUiState,
@@ -171,8 +221,6 @@ function renderTextOfferChoice(
 ): unknown {
   const readOnly = uiState.readOnly;
   const update = (next: TextOffer) => emitUpdate({ textOffer: next });
-  const byKey = new Map(texts.map((t) => [t.key, t]));
-
   const tagCount = new Map<string, number>();
   for (const text of texts) {
     for (const tag of text.tags) tagCount.set(tag, (tagCount.get(tag) ?? 0) + 1);
@@ -184,45 +232,29 @@ function renderTextOfferChoice(
       const count = tagCount.get(tag) ?? 0;
       return { value: tag, label: `${tag} (${count} ${count === 1 ? 'text' : 'texts'})` };
     });
-
-  const offered = texts
-    .filter((t) => offer.texts.includes(t.key) || t.tags.some((tag) => offer.tags.includes(tag)))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const textsToAdd = texts
-    .filter((t) => !offered.includes(t))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((t) => ({ value: t.key, label: t.name }));
-  const missing = offer.texts.filter((key) => !byKey.has(key));
-
-  // A data type is the same one whatever alias names it: its page tells them apart.
-  const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
-  const has = new Set((uiState.dataTypeRefs ?? []).map(typeOf));
-  const why = (text: OfferableText) => {
-    const tags = text.tags.filter((tag) => offer.tags.includes(tag));
-    return tags.length > 0 ? `tag ${tags.join(', ')}` : 'chosen by name';
-  };
-
   return html`
-    <div class="dc-detail-section-label">Standard texts</div>
     ${
       texts.length === 0
         ? html`<p class="dc-detail-hint" data-testid="dc-offer-none">
-            This catalog has no standard texts yet. Add them under Standard texts, then choose here
-            which of them this field offers.
+            This catalog has no standard texts yet. Add them under Standard texts.
           </p>`
         : nothing
     }
     <div class="dc-detail-row">
-      <span class="dc-detail-label">Every text tagged</span>
+      <span class="dc-detail-label">Texts tagged</span>
       <div class="dc-offer-chips" data-testid="dc-offered-tags">
-        ${offer.tags.map((tag) =>
-          renderOfferChip(
-            tag,
-            tagCount.has(tag) ? tag : `${tag}: no text has this tag yet`,
-            readOnly,
-            () => update({ ...offer, tags: offer.tags.filter((t) => t !== tag) }),
-          ),
-        )}
+        ${
+          offer.tags.length === 0
+            ? html`<span class="dc-detail-hint">any tag: every text</span>`
+            : offer.tags.map((tag) =>
+                renderOfferChip(
+                  tag,
+                  tagCount.has(tag) ? tag : `${tag}: no text of this catalog has this tag yet`,
+                  readOnly,
+                  () => update({ ...offer, tags: offer.tags.filter((t) => t !== tag) }),
+                ),
+              )
+        }
         ${
           readOnly
             ? nothing
@@ -232,29 +264,52 @@ function renderTextOfferChoice(
         }
       </div>
     </div>
+  `;
+}
+
+function renderTagsTyped(
+  offer: TextOffer,
+  uiState: SchemaUiState,
+  emitUpdate: (updates: SchemaFieldUpdate) => void,
+): unknown {
+  return html`
     <div class="dc-detail-row">
-      <span class="dc-detail-label">And these texts</span>
-      <div class="dc-offer-chips" data-testid="dc-offered-texts">
-        ${offer.texts.map((key) =>
-          renderOfferChip(byKey.get(key)?.name ?? key, key, readOnly, () =>
-            update({ ...offer, texts: offer.texts.filter((k) => k !== key) }),
-          ),
-        )}
-        ${
-          readOnly
-            ? nothing
-            : renderOfferAdd('dc-offer-add-text', 'Add a text', textsToAdd, (key) =>
-                update({ ...offer, texts: [...offer.texts, key] }),
-              )
-        }
-      </div>
+      <label class="dc-detail-label" for="dc-detail-offered-tags">Tags</label>
+      <input
+        id="dc-detail-offered-tags"
+        class="ep-input dc-detail-input"
+        data-testid="dc-offered-tags"
+        maxlength="2000"
+        placeholder="decision"
+        .value=${offer.tags.join(', ')}
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) =>
+          emitUpdate({
+            textOffer: { ...offer, tags: listOf((e.target as HTMLInputElement).value) },
+          })}
+      />
     </div>
+    <p class="dc-detail-hint">
+      The texts carrying one of these tags, separated by commas; none offers every text.
+    </p>
+  `;
+}
+
+/** What the field offers of this catalog's texts, each saying whether this contract can take it. */
+function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: SchemaUiState): unknown {
+  const offered = texts
+    .filter((t) => offer.tags.length === 0 || t.tags.some((tag) => offer.tags.includes(tag)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  // A data type is the same one whatever alias names it: its page tells them apart.
+  const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
+  const has = new Set((uiState.dataTypeRefs ?? []).map(typeOf));
+  return html`
     <div class="dc-detail-row">
       <span class="dc-detail-label">
         ${
           offered.length === 0
-            ? 'This field offers no text yet'
-            : `This field offers ${offered.length} ${offered.length === 1 ? 'text' : 'texts'}`
+            ? 'This field offers no text of this catalog yet'
+            : `This field offers ${offered.length} ${offered.length === 1 ? 'text' : 'texts'} of this catalog`
         }
       </span>
       <ul class="dc-offer-list" data-testid="dc-offer-result">
@@ -262,7 +317,7 @@ function renderTextOfferChoice(
           const fits = text.dataType === null || has.has(typeOf(text.dataType));
           return html`<li class=${fits ? '' : 'dc-offer-unfit'} data-text=${text.key}>
             <span class="dc-offer-name">${text.name}</span>
-            <span class="dc-offer-why">${why(text)} · ${text.languages.join(', ')}</span>
+            <span class="dc-offer-why">${text.languages.join(', ')}</span>
             ${
               fits
                 ? nothing
@@ -273,69 +328,11 @@ function renderTextOfferChoice(
             }
           </li>`;
         })}
-        ${missing.map(
-          (key) =>
-            html`<li class="dc-offer-unfit" data-text=${key}>
-              <span class="dc-offer-name">${key}</span>
-              <span class="dc-offer-warning" data-testid="dc-offer-missing">
-                This catalog has no text with this key.
-              </span>
-            </li>`,
-        )}
       </ul>
     </div>
     <p class="dc-detail-hint">
       A person writing a letter picks from these, in the letter's language. A new text with one of
       the tags is offered from the catalog's next release, without changing this template.
-    </p>
-  `;
-}
-
-function renderTextOfferTyped(
-  offer: TextOffer,
-  uiState: SchemaUiState,
-  emitUpdate: (updates: SchemaFieldUpdate) => void,
-): unknown {
-  const readOnly = uiState.readOnly;
-  return html`
-    <div class="dc-detail-section-label">Standard texts</div>
-    <div class="dc-detail-row">
-      <label class="dc-detail-label" for="dc-detail-offered-tags">Tags</label>
-      <input
-        id="dc-detail-offered-tags"
-        class="ep-input dc-detail-input"
-        data-testid="dc-offered-tags"
-        maxlength="2000"
-        placeholder="decision"
-        .value=${offer.tags.join(', ')}
-        ?disabled=${readOnly}
-        @change=${(e: Event) =>
-          emitUpdate({
-            textOffer: { ...offer, tags: listOf((e.target as HTMLInputElement).value) },
-          })}
-      />
-    </div>
-    <div class="dc-detail-row">
-      <label class="dc-detail-label" for="dc-detail-offered-texts">Texts</label>
-      <textarea
-        id="dc-detail-offered-texts"
-        class="ep-textarea dc-detail-input"
-        data-testid="dc-offered-texts"
-        rows="3"
-        maxlength="5000"
-        placeholder="objection-granted"
-        .value=${offer.texts.join('\n')}
-        ?disabled=${readOnly}
-        @change=${(e: Event) =>
-          emitUpdate({
-            textOffer: { ...offer, texts: listOf((e.target as HTMLTextAreaElement).value) },
-          })}
-      ></textarea>
-    </div>
-    <p class="dc-detail-hint">
-      The texts of this catalog carrying one of these tags, separated by commas, and the texts named
-      by key, one per line. A text is offered where this contract has a field of its data type, in
-      letters of a language it has wording in.
     </p>
   `;
 }

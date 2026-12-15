@@ -16,27 +16,28 @@ import { dataPathOf } from './standard-texts.js';
 import { RICH_TEXT_FIELDS_SCHEMA_REF, type JsonObject } from '../schema-editor/types.js';
 
 const granted = {
-  type: 'doc',
+  key: 'granted',
+  name: 'Granted',
   content: [
     {
       type: 'paragraph',
       content: [
         { type: 'text', text: 'Dear ' },
-        { type: 'field', attrs: { path: 'case.applicant', label: 'Applicant', value: 'Ann' } },
+        { type: 'field', attrs: { id: 'applicant', label: 'Applicant', value: 'Ann' } },
       ],
     },
   ],
+  missing: [],
+  block: { type: 'standardText', attrs: { text: 'granted' } },
 };
 
-const answer: TextOptionsAnswer = {
-  placeholders: [{ path: 'case.applicant', label: 'Applicant', value: 'Ann' }],
-  texts: [{ key: 'granted', name: 'Granted', field: 'case', content: granted }],
-};
+const answer: TextOptionsAnswer = { total: 1, texts: [granted] };
 
 function schema() {
   return {
     type: 'object' as const,
     properties: {
+      applicant: { type: 'string' },
       decisions: {
         type: 'array',
         items: {
@@ -90,21 +91,65 @@ describe('a rich-text field on the form', () => {
       '[data-testid="rich-text-insert-text"]',
     )!;
     expect([...choice.options].map((o) => o.textContent?.trim())).toEqual([
-      'Insert a standard text…',
+      'Add a standard text…',
       'Granted',
     ]);
     choice.value = '0';
     choice.dispatchEvent(new Event('change'));
 
-    expect(latest()).toEqual({ decisions: [{ note: granted }] });
-    const fields = container.querySelector<HTMLSelectElement>(
-      '[data-testid="rich-text-insert-field"]',
+    expect(latest()).toEqual({
+      decisions: [
+        { note: { type: 'doc', content: [{ type: 'standardText', attrs: { text: 'granted' } }] } },
+      ],
+    });
+    expect(container.querySelector('[data-testid="standard-text"]')?.textContent).toContain(
+      'Dear Ann',
+    );
+  });
+
+  it('asks again when another field changes, and shows the values the data has then', async () => {
+    let name = 'Ann';
+    const textOptions = vi.fn(async () => ({
+      total: 1,
+      texts: [
+        {
+          ...granted,
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                { type: 'field', attrs: { id: 'applicant', label: 'Applicant', value: name } },
+              ],
+            },
+          ],
+        },
+      ],
+    }));
+    const { container } = mount(textOptions);
+    await settle();
+    const choice = container.querySelector<HTMLSelectElement>(
+      '[data-testid="rich-text-insert-text"]',
     )!;
-    expect([...fields.options].map((o) => o.value)).toEqual(['', 'case.applicant']);
+    choice.value = '0';
+    choice.dispatchEvent(new Event('change'));
+    expect(textOptions).toHaveBeenCalledTimes(1);
+
+    name = 'Bob';
+    const applicant = container.querySelector<HTMLInputElement>(
+      'input[type="text"], input:not([type])',
+    )!;
+    applicant.value = 'Bob';
+    applicant.dispatchEvent(new Event('input', { bubbles: true }));
+    applicant.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await settle();
+
+    expect(textOptions).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[data-testid="standard-text"]')?.textContent).toContain('Bob');
   });
 
   it('offers no choice when the page offers none, the answer has no texts, or the answer is none', async () => {
-    const noTexts = async () => ({ placeholders: answer.placeholders, texts: [] });
+    const noTexts = async () => ({ total: 0, texts: [] });
     for (const { container } of [mount(), mount(noTexts), mount(async () => null)]) {
       await settle();
       expect(container.querySelector('epistola-rich-text-input')).not.toBeNull();

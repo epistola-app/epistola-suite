@@ -5,59 +5,125 @@
 import { describe, expect, it } from 'vitest';
 import { Node as ProsemirrorNode } from 'prosemirror-model';
 import {
-  PLACEHOLDER_PATH_PATTERN,
-  placeholderPathsIn,
+  fromData,
+  markText,
   richTextBlockV2Schema,
-  withoutEmptyFieldAttrs,
+  standardTextNode,
+  toData,
+  type OfferedText,
 } from './richTextBlockV2Schema.js';
 
-const doc = {
-  type: 'doc',
-  content: [
-    {
-      type: 'paragraph',
-      content: [
-        { type: 'text', text: 'Dear ' },
-        { type: 'field', attrs: { path: 'case.applicant.name' } },
-        { type: 'text', text: ', ' },
-        {
-          type: 'field',
-          attrs: { path: 'amount', format: '#,##0.00', label: 'Amount', value: '€ 12' },
-        },
-        { type: 'field', attrs: { label: 'Reason' } },
-        { type: 'field', attrs: { path: 'case.applicant.name' } },
-      ],
-    },
-  ],
+const paragraph = (...content: unknown[]) => ({ type: 'paragraph', content });
+const words = (text: string) => ({ type: 'text', text });
+const mark = (id: string, label: string, value?: string) => ({
+  type: 'field',
+  attrs: value === undefined ? { id, label } : { id, label, value },
+});
+
+/** A text as the form's route answers it: filled in, a mark for each placeholder. */
+const upheld: OfferedText = {
+  key: 'upheld',
+  name: 'Objection upheld',
+  content: [paragraph(words('Dear '), mark('name', 'Name', 'Jan'), words(', we agree.'))],
+  missing: [],
+  block: { type: 'standardText', attrs: { text: 'upheld' } },
+};
+const reasoned: OfferedText = {
+  key: 'reasoned',
+  catalog: 'shared',
+  name: 'With a reason',
+  content: [paragraph(words('Because '), mark('reason', 'Reason'))],
+  missing: [{ id: 'reason', label: 'Reason', reason: 'blank' }],
+  block: { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
 };
 
-describe('rich text with placeholders', () => {
-  it('reads a stored document and writes it back with only the attributes it had', () => {
-    const node = ProsemirrorNode.fromJSON(richTextBlockV2Schema, doc);
-
-    expect(withoutEmptyFieldAttrs(node.toJSON())).toEqual(doc);
+describe("a letter's rich text with standard texts", () => {
+  it('shows a text named without content as the text filled in, and sends back its name only', () => {
+    const data = {
+      type: 'doc',
+      content: [paragraph(words('Hello')), { type: 'standardText', attrs: { text: 'upheld' } }],
+    };
+    const shown = fromData(data, [upheld]) as { content: Array<Record<string, unknown>> };
+    expect(shown.content[1]).toEqual({
+      type: 'standardText',
+      attrs: { text: 'upheld', edited: false, name: 'Objection upheld' },
+      content: upheld.content,
+    });
+    const node = ProsemirrorNode.fromJSON(richTextBlockV2Schema, shown as never);
+    expect(node.textContent).toBe('HelloDear Jan, we agree.');
+    expect(toData(node.toJSON())).toEqual(data);
   });
 
-  it('names each path once, in order, and a blank none', () => {
-    expect(placeholderPathsIn(doc)).toEqual(['case.applicant.name', 'amount']);
+  it("keeps a person's version as written, its marks showing the values the data has now and sending their ids", () => {
+    const data = {
+      type: 'doc',
+      content: [
+        {
+          type: 'standardText',
+          attrs: { text: 'upheld' },
+          content: [paragraph(words('Dear '), mark('name', 'Name', 'old'), words('!'))],
+        },
+      ],
+    };
+    const shown = fromData(data, [upheld]);
+    const node = ProsemirrorNode.fromJSON(richTextBlockV2Schema, shown as never);
+    expect(node.textContent).toBe('Dear Jan!');
+    expect(node.firstChild?.attrs.edited).toBe(true);
+    expect(toData(node.toJSON())).toEqual({
+      type: 'doc',
+      content: [
+        {
+          type: 'standardText',
+          attrs: { text: 'upheld' },
+          content: [paragraph(words('Dear '), mark('name', 'Name'), words('!'))],
+        },
+      ],
+    });
   });
 
-  it('takes a path as the wire schema does', () => {
-    expect(PLACEHOLDER_PATH_PATTERN.test('case.applicant_name2')).toBe(true);
-    expect(PLACEHOLDER_PATH_PATTERN.test('decisions[].term')).toBe(true);
-    expect(PLACEHOLDER_PATH_PATTERN.test('2nd')).toBe(false);
-    expect(PLACEHOLDER_PATH_PATTERN.test('case..name')).toBe(false);
-    expect(PLACEHOLDER_PATH_PATTERN.test('decisions[0].term')).toBe(false);
+  it('shows a text it does not know (yet) by its key', () => {
+    const shown = fromData(
+      { type: 'doc', content: [{ type: 'standardText', attrs: { text: 'gone' } }] },
+      [],
+    );
+    const node = ProsemirrorNode.fromJSON(richTextBlockV2Schema, shown as never);
+    expect(node.textContent).toBe('gone');
+    expect(toData(node.toJSON())).toEqual({
+      type: 'doc',
+      content: [{ type: 'standardText', attrs: { text: 'gone' } }],
+    });
   });
 
-  it('shows a placeholder as its value, else its label, else its path', () => {
-    const field = richTextBlockV2Schema.nodes.field;
-    const shown = (attrs: Record<string, string>) =>
-      (field.spec.toDOM!(field.create(attrs)) as [string, unknown, string])[2];
+  it('tells texts of the same key apart by their catalog', () => {
+    const own = {
+      ...reasoned,
+      catalog: null,
+      name: 'Own',
+      block: { type: 'standardText', attrs: { text: 'reasoned' } },
+    };
+    const shown = fromData(
+      {
+        type: 'doc',
+        content: [{ type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } }],
+      },
+      [own, reasoned],
+    ) as { content: Array<{ attrs: Record<string, unknown> }> };
+    expect(shown.content[0]!.attrs.name).toBe('With a reason');
+  });
 
-    expect(shown({ path: 'case.reference' })).toBe('case.reference');
-    expect(shown({ path: 'amount', label: 'Amount' })).toBe('Amount');
-    expect(shown({ path: 'amount', label: 'Amount', value: '€ 12' })).toBe('€ 12');
-    expect(shown({ label: 'Reason' })).toBe('Reason');
+  it("inserts a chosen text as it is, named by the offer's block", () => {
+    const node = richTextBlockV2Schema.nodeFromJSON(standardTextNode(reasoned));
+    expect(node.attrs).toMatchObject({ text: 'reasoned', catalog: 'shared', edited: false });
+    expect(toData(node.toJSON())).toEqual({
+      type: 'standardText',
+      attrs: { text: 'reasoned', catalog: 'shared' },
+    });
+  });
+
+  it('shows a mark as its value, or its label as a placeholder when the data has none', () => {
+    expect(markText({ id: 'name', label: 'Name', value: 'Jan' })).toBe('Jan');
+    expect(markText({ id: 'name', label: 'Name', value: '' })).toBe('');
+    expect(markText({ id: 'reason', label: 'Reason', value: null })).toBe('[Reason]');
+    expect(markText({ id: 'reason', label: null, value: null })).toBe('[reason]');
   });
 });

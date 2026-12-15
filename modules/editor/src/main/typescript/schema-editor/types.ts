@@ -69,19 +69,20 @@ export const RICH_TEXT_INLINE_SCHEMA_REF = 'https://epistola.app/schemas/richtex
 /** Canonical $ref URL for block rich text (paragraphs, lists, marks). */
 export const RICH_TEXT_BLOCK_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v1.json';
 
-/** Canonical $ref URL for rich text with placeholders (block rich text whose placeholders name data, standard texts). */
+/** Canonical $ref URL for rich text that may name standard texts (richtext-block-v2, ADR 0059). */
 export const RICH_TEXT_FIELDS_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v2.json';
 
 /**
- * The keyword of a rich-text field that offers standard texts (ADR 0059): `{tags, texts}`, the texts
- * carrying one of the tags and the texts named by key.
+ * The keyword of a rich-text field that offers standard texts (ADR 0059): `{tags, from}`, the texts
+ * carrying one of the tags (every text, when it names none), of the template's own catalog and of the
+ * catalogs named by alias in `from`.
  */
 export const TEXT_OFFERS_KEYWORD = 'x-epistola-texts';
 
-/** What a rich-text field offers: the texts with one of [tags], and those named in [texts]. */
+/** What a rich-text field offers: the texts with one of [tags] (every text for none), of its own catalog and [from]. */
 export interface TextOffer {
   tags: string[];
-  texts: string[];
+  from: string[];
 }
 
 /**
@@ -232,8 +233,8 @@ export interface SchemaFieldUpdate {
   ref?: string;
   /** The data type each item of a list of `dataType` is. */
   itemRef?: string;
-  /** The standard texts a `richTextFields` field offers (`x-epistola-texts`); empty removes it. */
-  textOffer?: TextOffer | undefined;
+  /** The standard texts a `richTextFields` field offers (`x-epistola-texts`); null removes it. */
+  textOffer?: TextOffer | null | undefined;
 }
 
 // =============================================================================

@@ -36,7 +36,7 @@ export const inlineExpressionPathDisabled: PathDisabledPredicate = (fp) => {
     return 'This is a Rich text (block) field — drop a Rich Text Variable component to bind it instead of an inline expression.';
   }
   if (isRefType(fp.ref, 'richTextFields')) {
-    return 'This is a Rich text with placeholders field — drop a Rich Text Variable component to bind it instead of an inline expression.';
+    return 'This is a Rich text with standard texts field — drop a Rich Text Variable component to bind it instead of an inline expression.';
   }
   if (fp.type === 'array' || fp.type === 'object') {
     return `Inline expressions cannot bind to ${fp.type} fields directly.`;

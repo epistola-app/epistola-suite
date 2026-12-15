@@ -711,7 +711,7 @@ const KEYWORD_OF_UPDATE: Partial<Record<keyof SchemaFieldUpdate, string>> = {
 
 /**
  * [extras] with what a rich-text field offers as [updates] set it: kept in its kept keywords, where
- * the contract has it, each list left out when empty and the keyword when both are.
+ * the contract has it, each list left out when empty, and the keyword when the field offers none.
  */
 function withTextFieldKeywords(
   extras: JsonObject | undefined,
@@ -720,12 +720,12 @@ function withTextFieldKeywords(
 ): JsonObject | undefined {
   if (type !== 'richTextFields' || !('textOffer' in updates)) return extras;
   const next: JsonObject = { ...extras };
-  const tags = updates.textOffer?.tags ?? [];
-  const texts = updates.textOffer?.texts ?? [];
-  if (tags.length > 0 || texts.length > 0) {
+  const offer = updates.textOffer;
+  if (offer) {
+    // No tags offers every text; the keyword itself says the field offers texts.
     next[TEXT_OFFERS_KEYWORD] = {
-      ...(tags.length > 0 ? { tags } : {}),
-      ...(texts.length > 0 ? { texts } : {}),
+      ...(offer.tags.length > 0 ? { tags: offer.tags } : {}),
+      ...(offer.from.length > 0 ? { from: offer.from } : {}),
     };
   } else {
     delete next[TEXT_OFFERS_KEYWORD];

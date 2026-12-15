@@ -30,7 +30,6 @@ import {
 import { findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { scalarFromJsonSchema } from '../field-types.js';
 import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
-import { placeholdersFor } from '../schema/placeholder-fields.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
 import { schemaAllowsNull } from '../schema/validation.js';
@@ -994,7 +993,7 @@ function renderOwnValue(
               ?readOnly=${readOnly}
               .placeholder=${name}
               .mode=${richTextMode(type)}
-              .placeholders=${type === 'richTextFields' ? placeholdersFor(rootSchema, path) : []}
+              .offersTexts=${false}
               @rich-text-change=${(e: CustomEvent<{ value: JsonValue }>) =>
                 onChange(path, e.detail.value)}
             ></epistola-rich-text-input>

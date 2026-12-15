@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Rich text with placeholders (richtext-block-v2, ADR 0059) in the data contract editor: a field of
+ * Rich text with standard texts (richtext-block-v2, ADR 0059) in the data contract editor: a field of
  * that type is read and written back with what it offers, the panel's edits set it, and a type change
  * drops it, since it means nothing on another type.
  */
@@ -24,7 +24,7 @@ import { ARRAY_ITEM_FIELD_TYPES, CONTRACT_FIELD_TYPES } from '../field-types.js'
 const decision = {
   $ref: RICH_TEXT_FIELDS_SCHEMA_REF,
   title: 'Decision',
-  'x-epistola-texts': { tags: ['decision'], texts: ['granted', 'refused'] },
+  'x-epistola-texts': { tags: ['decision'], from: ['shared'] },
   'x-custom': true,
 };
 
@@ -37,7 +37,7 @@ function written(field: SchemaField): JsonObject {
   return (schema.properties as JsonObject).decision as JsonObject;
 }
 
-describe('rich text with placeholders', () => {
+describe('rich text with standard texts', () => {
   it('is read as its own type and written back with what it offers', () => {
     const field = read(decision);
 
@@ -50,14 +50,15 @@ describe('rich text with placeholders', () => {
     expect(ARRAY_ITEM_FIELD_TYPES).not.toContain('richTextFields');
   });
 
-  it('takes the tags and texts the panel sets, and leaves out what is emptied', () => {
-    const field = applyFieldUpdate(read(decision), { textOffer: { tags: [], texts: ['granted'] } });
+  it('takes the tags and catalogs the panel sets, leaving out an empty list, and none offers no text', () => {
+    const field = applyFieldUpdate(read(decision), { textOffer: { tags: [], from: ['shared'] } });
+    expect(written(field)).toEqual({ ...decision, 'x-epistola-texts': { from: ['shared'] } });
 
-    expect(written(field)).toEqual({ ...decision, 'x-epistola-texts': { texts: ['granted'] } });
+    const every = applyFieldUpdate(field, { textOffer: { tags: [], from: [] } });
+    expect(written(every)).toEqual({ ...decision, 'x-epistola-texts': {} });
 
-    const emptied = applyFieldUpdate(field, { textOffer: { tags: [], texts: [] } });
-    expect(written(emptied)).not.toHaveProperty('x-epistola-texts');
-    expect(written(emptied)['x-custom']).toBe(true);
+    const none = applyFieldUpdate(field, { textOffer: null });
+    expect(written(none)).not.toHaveProperty('x-epistola-texts');
   });
 
   it('drops what it offers on a type change, keeping other extensions', () => {

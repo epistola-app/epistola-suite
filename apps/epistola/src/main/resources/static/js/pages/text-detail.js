@@ -72,6 +72,13 @@
         blankHint: data.blankHint,
         blankLabel: data.blankLabel,
         insertBlank: data.insertBlank,
+        expression: data.expression,
+        expressionHint: data.expressionHint,
+        expressionLabel: data.expressionLabel,
+        expressionText: data.expressionText,
+        expressionOptional: data.expressionOptional,
+        selected: data.selected,
+        formatHint: data.formatHint,
       },
     });
     if (readOnly) return;

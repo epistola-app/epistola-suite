@@ -95,7 +95,7 @@ export const REF_TYPES: ReadonlyArray<RefType> = [
     // Block rich text whose placeholders name fields of the data (standard texts, ADR 0059).
     id: 'richTextFields',
     url: RICH_TEXT_FIELDS_SCHEMA_REF,
-    label: 'Rich text with placeholders',
+    label: 'Rich text with standard texts',
     defaultValue: () => ({ ...(EMPTY_RICH_TEXT_BLOCK_DOC as unknown as JsonObject) }),
     shallowShapeCheck: blockDocCheck,
   },
