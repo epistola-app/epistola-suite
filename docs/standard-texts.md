@@ -4,22 +4,25 @@
 > may change in a minor release; the CHANGELOG says so when they do. The design is ADR 0059.
 
 A standard text is a piece of rich text a catalog keeps for reuse, such as the paragraph that
-explains why an objection was rejected. A template offers it for one of its rich-text fields. Whoever
-prepares the document picks one, edits it for the case, and sends it as that field's data. Rendering
-fills in its placeholders from the document's data.
+explains why an objection was rejected. A template offers texts for one of its rich-text fields. The
+letter's data names a text by its key, as it is or as a person edited it, and Epistola fills it in
+from the letter's data when the letter is sent in.
 
-Three rules hold it together:
+Four rules hold it together:
 
-1. **A text is written against a data type.** Its placeholders are paths into that type.
-2. **A template offers a text when its data contract has a field of that type.** Nothing is mapped;
+1. **A text is written against a data type.** Its placeholders are values of that type, expressions
+   read against it, or blanks.
+2. **A template offers texts when its data contract has a field of that type.** Nothing is mapped;
    Epistola finds the field by its type.
 3. **The letter's language picks the wording.** A text is one item with wording per language.
+4. **Epistola fills a text in; the data only names it.** Formatting happens on the server, so any
+   expression is allowed. Data never holds a path or an expression.
 
 ## A text
 
 A text is a catalog resource (`text`): a key, a name, a description, tags, an optional data type,
 and its wording per language (`alternatives`). Each alternative has a language (BCP 47, such as `nl`
-or `nl-NL`) and content, a `richtext-block-v2` document. All alternatives share the key, name, tags
+or `nl-NL`) and content, a `text-content-v1` document. All alternatives share the key, name, tags
 and data type.
 
 ```json
@@ -36,58 +39,57 @@ and data type.
 }
 ```
 
-In the content a placeholder is a node naming a path into the data type:
+In the content a placeholder is a `field` node with an `id`, unique in that content, that a letter's
+data refers to it by. It is one of three kinds:
 
 ```json
-{ "type": "field", "attrs": { "path": "applicant.name" } }
+{ "type": "field", "attrs": { "id": "name", "path": "applicant.name" } }
+{ "type": "field", "attrs": { "id": "received", "path": "receivedOn", "format": "d MMMM" } }
+{ "type": "field", "attrs": { "id": "shout", "expression": "$uppercase(reference)", "label": "Reference in capitals" } }
+{ "type": "field", "attrs": { "id": "reason", "label": "Reason" } }
 ```
 
-- **A placeholder's label and type come from the data type**: its field's `title` and `format`.
-- **A value is formatted by its type and the letter's language**: a `date` prints as
-  `2 October 2026` in an English letter and `2 oktober 2026` in a Dutch one. A placeholder may carry
-  a pattern of its own (`"format": "d MMMM"`), with the patterns `$formatDate` and
-  `$formatLocaleNumber` take.
-- **A blank is a placeholder without a path**: `{ "type": "field", "attrs": { "label": "Reason" } }`.
-  The person preparing the document replaces it with words.
+- **A value** has a `path` into the data type: a simple field (a string, number, integer or
+  boolean), not inside a list. Its label is the field's `title`. It is written by its type and the
+  letter's language: a `date` prints as `2 October 2026` in an English letter and `2 oktober 2026` in
+  a Dutch one. A `format` writes it otherwise: for a date the tokens of `$formatDate`, for a number
+  the picture of `$formatLocaleNumber`, for text one of `uppercase`, `lowercase`, `capitalized`.
+- **An expression** has an `expression` in the language of a template's expressions, read against
+  the data type, and a `label`. Its result is printed as text. Without `"optional": true` it must
+  give a value.
+- **A blank** has only a `label`. The person writing the letter replaces it with words.
 - **A text without placeholders needs no data type**, and fits every field that offers it.
-- A text's data type is one of its own catalog, or of a catalog its catalog declares. A placeholder
-  names a simple field of it (a string, number, integer or boolean, not inside a list).
-
-A placeholder node may also carry `label` and `value`. Editors use them for display; rendering
-ignores them.
+- A text's data type is one of its own catalog, or of a catalog its catalog declares.
 
 ## Offering texts
 
-A rich-text field says which texts it offers, by tag and by key:
+A field of type `richtext-block-v2` offers texts with `x-epistola-texts`:
 
 ```json
 "case": { "$ref": "epistola:dataType/objection-case" },
 "explanation": {
   "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
-  "x-epistola-texts": { "tags": ["decision"], "texts": ["objection-hearing"] }
+  "x-epistola-texts": { "tags": ["decision", "hearing"], "from": ["shared"] }
 }
 ```
 
-A text of the template's catalog is offered for the field when:
+The field offers the texts carrying one of `tags`, or every text when it names none, of the
+template's own catalog and of the catalogs `from` names by alias. Of those, a text is offered when:
 
-- it is named in `texts` or carries one of `tags`; and
 - it has no data type, **or the contract has a field of its data type** (the same catalog and key,
-  whatever alias each side uses); and
+  whatever alias each side uses) that the field can reach; and
 - it has wording in the letter's language.
 
-**When a text is picked**, the path of the field of its data type is put before each placeholder's
-path: `applicant.name` becomes `case.applicant.name`. From then on a placeholder is a path into the
-document's own data, and that is what the client sends back.
+Only a template's own data contract may offer texts: in a data type or a stencil's parameters the
+keyword is refused (`TEXT_OFFER_MISPLACED`).
 
-| The contract                                             | A placeholder `applicant.name` becomes  |
-| -------------------------------------------------------- | --------------------------------------- |
-| has `case` of the type                                   | `case.applicant.name`                   |
-| is based on the type (the type's fields are at its root) | `applicant.name`                        |
-| has `applicant` and `representative`, both a `person`    | the text is offered once for each field |
+**Which field fills a text in.** A text's values are read from the field of its data type. When the
+contract has one such field, that is the one. When it has more (`applicant` and `representative`,
+both a `person`), the text is offered once for each, and the block that names it says which with
+`about`. A contract _based on_ the type (its fields at its root) is `about: ""`.
 
-**In a list.** A text field inside a list (`decisions[].note`) can use a field of the type in the
-same list item (`decisions[].case`, "the item this field is in"), or one outside any list. A field of
-the type inside another list is not used.
+**In a list.** A field inside a list (`decisions[].note`) can use a field of the type in the same
+list item, or one outside any list.
 
 ## The letter's language
 
@@ -99,116 +101,180 @@ the type inside another list is not used.
 The letter's language is the variant's, resolved as rendering resolves it: its `system.locale`
 attribute, else the tenant's default ([locale](locale.md)).
 
+## In a letter's data
+
+The value of a field that offers texts is rich text in which a `standardText` block names a text:
+
+```json
+{
+  "type": "doc",
+  "content": [
+    { "type": "paragraph", "content": [{ "type": "text", "text": "Our own words." }] },
+    { "type": "standardText", "attrs": { "text": "objection-upheld" } },
+    {
+      "type": "standardText",
+      "attrs": { "text": "objection-rejected", "catalog": "shared", "about": "case" },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "We received your objection on " },
+            { "type": "field", "attrs": { "id": "received", "label": "Objection received on" } },
+            { "type": "text", "text": " and checked the floor area again." }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- **Without `content`** the block is the text as it is, in the letter's language.
+- **With `content`** it is a person's version. A `field` node in it is a _mark_ for one of the text's
+  placeholders by its `id`. Only the id counts; a `label` or `value` is for the screen. A blank is
+  filled in by replacing its mark with words.
+- `catalog` names a text of a catalog in `from`; `about` the field that fills it in, when more than
+  one could.
+- A mark outside a `standardText` block is refused.
+
 ## Asking for a field's options
 
 `POST /tenants/{tenantId}/documents/text-options` names the template, the variant or the attributes
 that choose it, the field by its place in the data (`explanation`, `decisions[1].note`) and the data
-known so far. The answer:
+known so far. It may narrow the texts by `tags` (each one carried), a `query` on the name or
+description, and a `limit` (100 by default, at most 500). The answer:
 
 ```json
 {
   "release": "1.4.0",
   "variant": "default",
   "language": "en",
-  "placeholders": [
-    { "path": "case.applicant.name", "label": "Full name", "value": "Jane Jansen" },
-    { "path": "case.receivedOn", "label": "Objection received on", "value": "2 October 2026" }
-  ],
+  "total": 2,
   "texts": [
     {
-      "key": "objection-upheld",
-      "name": "Objection upheld",
+      "key": "objection-rejected",
+      "name": "Objection rejected",
       "tags": ["objection", "decision"],
-      "field": "case",
-      "content": { "type": "doc", "content": ["…"] }
+      "about": "case",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "We received your objection on " },
+            {
+              "type": "field",
+              "attrs": {
+                "id": "received",
+                "label": "Objection received on",
+                "value": "2 October 2026"
+              }
+            },
+            { "type": "text", "text": ". We keep the assessment, because " },
+            { "type": "field", "attrs": { "id": "checked", "label": "What was checked again" } }
+          ]
+        }
+      ],
+      "missing": [{ "id": "checked", "label": "What was checked again", "reason": "blank" }],
+      "block": { "type": "standardText", "attrs": { "text": "objection-rejected" } }
     }
   ]
 }
 ```
 
-- **`placeholders`** is what the person may insert: the simple fields of the contract the field can
-  reach, each with its value for the data sent, when it has one.
-- **`texts`** holds the fitting wording of each offered text, its paths already those of the
-  document's data, each placeholder carrying its label and value for display. `field` is the field
-  of the data type the text was put under; absent for a text without a data type. A text offered
-  for two fields appears twice.
+- **`content`** is the wording in the letter's language, filled in from the data sent: each
+  placeholder a mark with its id, label and, when the data gives one, its value.
+- **`missing`** lists what is still to fill: a value or expression the data does not give
+  (`missing`), or a blank (`blank`).
+- **`block`** is the `standardText` block that names the text, to put in the field's value as it is,
+  or with the person's version as its `content`.
+- **`total`** counts every text the field offers for these criteria; `texts` holds at most `limit`.
 - The answer names the release and the variant. Generating with the same two is the client's
   responsibility. The interactive form does it by itself: a request keeps its variant and release.
 
-The client sends the edited rich text as the field's data.
+## Filling in, and what is refused
 
-## Rendering and missing values
+When a letter is sent in — generated, in a batch, or submitted on the interactive form — Epistola
+fills in each `standardText` block, and refuses the letter when it cannot:
 
-When a document renders, each placeholder is replaced by the value at its path, formatted by its
-field's type and the letter's language. Inside a list, `[]` is the item the rich text is in.
+- **`STANDARD_TEXT_INVALID`**: the block names no text, a text the field does not offer, a catalog
+  not in `from`, a text without wording in the letter's language, or an `about` that is no field of
+  the text's data type, or is needed and missing; or a mark outside a block.
+- **`STANDARD_TEXTS_UNAVAILABLE`**: the letter names a text while standard texts are off.
+- **`STANDARD_TEXT_INCOMPLETE`**: a value the data does not give, unless its field is not required
+  in the data type; an expression that gives nothing, unless it is `optional`; a blank left in; a
+  mark for an id the text does not have.
 
-- **A final document** is refused when a placeholder has no value or a blank is left: the job fails,
-  naming the label. The interactive form refuses the submit instead and shows at the field what is
-  still to replace, so a person never meets the failed job.
-- **A preview** (the template editor, the interactive form, a release preview) shows the label in
-  brackets instead, such as `[Reason]`, so the person sees what is still to fill in.
+What is stored is the letter filled in: each block replaced by its words, so the document renders
+what was accepted, even after the text changes. The request records the texts it used
+(`document_generation_requests.standard_texts`: field, catalog, text, `about`, and whether edited).
+A block or mark that reaches drawing unfilled fails it rather than being left out.
 
-## What is checked
+**A preview** (the template editor, the interactive form, a release preview) fills in the same way
+but refuses nothing: a missing value or a blank shows its label in brackets, such as `[Reason]`.
+
+## What is checked when saving and releasing
 
 - **Saving a text** refuses a language that is not a BCP 47 tag, two alternatives in one language,
-  a data type that is not a data type reference, a placeholder naming no simple field of the data
-  type, and a placeholder with a path on a text without a data type (`CATALOG_TEXT_*` codes).
+  a data type that is not a data type reference, two placeholders with one id, a path naming no
+  simple field of the data type, a path on a text without a data type, a format that does not fit
+  its field, and an expression that cannot be read (`CATALOG_TEXT_*` codes).
 - **Releasing a catalog** runs the same checks against the released data types, including those of
-  declared catalogs, and refuses a contract whose offer of texts is malformed or sits on a field that
-  is not `richtext-block-v2`.
-- **Validating data**, for generation and previews, refuses a placeholder whose path is not a simple
-  field of the contract the rich-text field can reach (keyword `placeholder`).
+  declared catalogs, and refuses a contract whose offer is malformed, sits on a field that is not
+  `richtext-block-v2`, or sits outside a template's own contract.
 - **Moving or renaming a text** ([relocation](catalog-resource-relocation.md)) renames it in the
-  offer of every template that names it by key. A template offers only texts of its own catalog, so
-  a text and a template naming it move to another catalog together or not at all
-  (`text-leaves-its-template`, a blocker). A text reached only by a tag moves freely. A text that
-  moves away from its data type names it through the catalog it is in.
+  data examples of every template that names it. A move cannot add a catalog to the texts a field
+  takes, so a text a template's example names and that template move to another catalog together, or
+  the text leaves the examples first (`text-leaves-its-template`, a blocker).
 
 ## Where it is used
 
-| Surface               | What it offers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REST                  | `POST /tenants/{tenantId}/documents/text-options` for one field, as above. Selection as for generation; a key that may only generate may ask.                                                                                                                                                                                                                                                                                                                                                                 |
-| Web UI: catalog       | _Standard texts_ in a catalog's side nav. The create dialog asks a name, a key and the first language, chosen from the installation's languages with the tenant's document language first. A text's page is its wording, with a formatting toolbar and a tab per language (a choice adds one, a button removes the one shown); beside it the data type, whose fields are chips that a click puts where the cursor is, a blank to insert by saying what goes there, and the text's name, tags and description. |
-| Web UI: data contract | The type _Rich text with placeholders_. What the field offers is chosen from the catalog's tags and texts, and the texts it then offers are listed, with a note on one whose data type the contract has no field of. The read-only view shows the tags and keys. Its examples hold placeholders; the example form offers the fields to insert, and the canvas shows a placeholder as a chip.                                                                                                                  |
-| Interactive form      | The field is edited as rich text with a toolbar: formatting, a choice of the texts it offers, and a choice of the values it may name. A chosen text is put where the cursor is, beside what is already written. Both choices come from `POST /forms/{id}/text-options`, at the release or draft the request was bound to ([interactive generation](interactive-generation.md)).                                                                                                                               |
-| MCP                   | `list_texts`, `get_text`, `create_text`, `update_text` (which keeps what it is not given); a contract offers texts through `update_data_contract` ([MCP](mcp.md)).                                                                                                                                                                                                                                                                                                                                            |
+| Surface               | What it offers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REST                  | `POST /tenants/{tenantId}/documents/text-options` for one field, as above. Selection as for generation; a key that may only generate may ask. Generation fills texts in and refuses as above.                                                                                                                                                                                                                                                                                                 |
+| Web UI: catalog       | _Standard texts_ in a catalog's side nav. A text's page is its wording, with a formatting toolbar and a tab per language; beside it the data type, whose fields are chips that a click puts where the cursor is as a value; an expression to insert with what it is called; a blank to insert by saying what goes there; and, for the value selected in the text, its format. Each placeholder gets an id made from its path or label.                                                        |
+| Web UI: data contract | The type _Rich text with standard texts_. A checkbox makes the field offer texts; its tags are chosen from the catalog's, and the catalogs in `from` typed by alias. The texts it then offers of this catalog are listed, with a note on one whose data type the contract has no field of. Its examples show the texts they name, by key.                                                                                                                                                     |
+| Interactive form      | The field is edited as rich text with a toolbar: formatting, and a choice of the texts it offers, each saying how many values it still lacks. A chosen text is added after what is written, shown filled in from the data. _Edit_ makes it the person's own; _Remove_ takes it out. The texts come from `POST /forms/{id}/text-options`, at the release or draft the request was bound to, and are asked again when other data changes ([interactive generation](interactive-generation.md)). |
+| MCP                   | `list_texts`, `get_text`, `create_text`, `update_text` (which keeps what it is not given); a contract offers texts through `update_data_contract` ([MCP](mcp.md)). MCP previews; it never generates.                                                                                                                                                                                                                                                                                          |
 
-Every surface refuses or hides standard texts while the toggle is off. Only rendering does not check
-it: a document whose data holds rich text with placeholders renders the same either way.
+Every surface refuses or hides standard texts while the toggle is off, and a letter that names a text
+is refused then.
 
 ## Trying it in the demo
 
 The demo turns the toggle on. Its data type _Objection case_ holds a case's reference, applicant and
-date received; the objection decision's `case` field is of that type. Its optional _Explanation_
-field offers the texts tagged `decision`, written on the data type in English and Dutch (the rejected
-one has a blank), and _About the hearing_ by key, a text without a data type or placeholders. The
-example _With a standard text, edited_ renders an edited text. Generate the template interactively
-to pick a text on the form.
+date received; the objection decision's `case` field is of that type. Its _Explanation_ field offers
+the texts tagged `decision` or `hearing`: _Objection upheld_ (values, and an expression), _Objection
+rejected_ (a date with a format, and a blank), both in English and Dutch, and _About the hearing_, a
+text without a data type or placeholders. The example _With standard texts, one edited_ names one
+text edited for the case and one as it is. Generate the template interactively to pick texts on the
+form.
 
 ## Still open
 
 Left out of the alpha on purpose, until it shows how people write and pick texts:
 
-- **Previewing offered texts in the template editor.** Today an example can hold a text as the
-  field's value, and the canvas and PDF preview show it with the example's values. There is no
-  quick switch between the texts a field offers.
-- **Editing or creating a text from a field.** Today a text is edited on its own page. A text is
-  shared: other fields and templates may offer it, so an edit from one template's editor changes it
-  for all of them.
+- **Adding a text to a data example.** The contract editor's example form shows the texts an
+  example names, and lets them be edited or removed, but offers none to add.
+- **Previewing offered texts in the template editor.** There is no quick switch between the texts a
+  field offers.
+- **Editing or creating a text from a field.** A text is shared: other fields and templates may
+  offer it, so an edit from one template's editor changes it for all of them.
 - **Texts in a catalog's overview.** The overview's contents and the catalog browser do not list
   texts yet; they are reached through _Standard texts_ in the side nav.
+- **Paging the options in the database.** The texts are narrowed by catalog, tags and words in SQL;
+  which fit the contract and the language is decided after.
 
 ## Where the code is
 
-- Generation: `RichTextFields` (`modules/generation`) fills placeholders in, formats values and
-  refuses or marks missing ones.
-- Core: `texts/` (resource type, commands, queries, `TextChecks`, `ReleaseTextCheck`, `TextOffer`,
-  `TextOptionsReader`, `ListTextDataTypes`), the data check in
-  `templates/validation/RichTextPlaceholders.kt`, and `documents/queries/GetFormTextOptions.kt`.
-- Editor: `prosemirror/richTextBlockV2Schema.ts`, the `block-v2` mode of `EpistolaRichTextInput`,
-  `schema-editor/schema/placeholder-fields.ts`, the contract editor's `richTextFields` type,
-  `data-form/standard-texts.ts` and `text-editor-lib.ts`.
+- Generation: `StandardTextFilling` (`modules/generation`) fills a text in, as marks for a screen or
+  as words for a document, and says what is missing; `ProseMirrorConverter` refuses an unfilled one.
+- Core: `texts/` (resource type, commands, queries, `TextChecks`, `ReleaseTextCheck`, `TextStore`,
+  `TextReferences`, and `StandardTexts`, which offers texts for a field and fills a letter in), and
+  the calls to it in `documents/commands/` and the previews.
+- Editor: `prosemirror/richTextBlockV2Schema.ts` (a letter's rich text) and
+  `prosemirror/textContentSchema.ts` (a text's own), the `block-v2` and `text-content` modes of
+  `EpistolaRichTextInput`, the contract editor's `richTextFields` type, `data-form/standard-texts.ts`
+  and `text-editor-lib.ts`.
 
 ## Related
 

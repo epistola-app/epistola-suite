@@ -145,7 +145,7 @@ that implement it live in [`modules/rest-api`](../modules/rest-api).
 | [Collect](collect.md)                                                       | Current  | How the collect feed delivers every result once, and the lock it uses.                                    |
 | [Collect performance](collect-performance.md)                               | Record   | Measured limits of the v0.3 collect mechanism.                                                            |
 | [Interactive generation](interactive-generation.md)                         | Alpha    | A person completes a document's data in a form before it renders: the flow, the form, the UI, settings.   |
-| [Standard texts](standard-texts.md)                                         | Alpha    | Rich text a template offers for a field, picked and edited per document; values filled in when rendering. |
+| [Standard texts](standard-texts.md)                                         | Alpha    | Rich text a template offers for a field, named in a letter's data and filled in when the letter is sent in. |
 | [Interactive generation load impact](interactive-generation-load-impact.md) | Record   | What forms cost the pipeline, with and without them; what to fix.                                         |
 | [Adaptive batch polling logs](adaptive-batch-logging.md)                    | Record   | Sample log output showing the shape of adaptive-poll logging.                                             |
 | [v0.4 coordinated rebalance](v04-coordinated-rebalance.md)                  | Proposed | Closing the collect affinity gap with a coordinated ring handover.                                        |
