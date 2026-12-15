@@ -6,6 +6,7 @@ package app.epistola.suite.texts
 
 import app.epistola.catalog.migration.CatalogWireSchema
 import app.epistola.catalog.protocol.ResourceDetail
+import app.epistola.catalog.protocol.TextFields
 import app.epistola.catalog.protocol.TextResource
 import app.epistola.catalog.validation.CatalogValidationCodes
 import app.epistola.catalog.validation.CatalogValidationFinding
@@ -13,6 +14,7 @@ import app.epistola.catalog.validation.ResourceResolution
 import app.epistola.catalog.validation.ResourceValidationContext
 import app.epistola.catalog.validation.ResourceValidator
 import app.epistola.catalog.validation.ValidationSeverity
+import app.epistola.generation.StandardTextFilling
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.datatypes.DataTypeScopes
 import app.epistola.suite.validation.ValidationCode
@@ -23,8 +25,9 @@ import org.springframework.stereotype.Component
 /**
  * What saving and releasing a text check (ADR 0059, "What is checked"), by the catalog validator's own
  * rules, in the scope of the version it is in ([DataTypeScopes]): each alternative's content a
- * `richtext-block-v2` document and its language a BCP 47 tag no other alternative has, and every
- * placeholder's path a simple field of the text's data type, outside any list.
+ * `text-content-v1` document and its language a BCP 47 tag no other alternative has, every value's
+ * path a simple field of the text's data type outside any list, with a format that fits it, and
+ * every expression one that can be read.
  *
  * A data type that is not there, and one through an alias the version does not declare, are left to
  * [app.epistola.suite.catalog.revisions.DraftReferenceGuard], as for every other reference: the text
@@ -55,9 +58,26 @@ class TextChecks(private val scopes: DataTypeScopes) {
             dependencyResolver = { ResourceResolution.PRESENT },
             dataTypeScope = scopes.of(handle, at),
         )
-        return ResourceValidator.validate(ResourceDetail(CatalogWireSchema.CURRENT_VERSION, resource), context, PATH).findings
+        val catalog = ResourceValidator.validate(ResourceDetail(CatalogWireSchema.CURRENT_VERSION, resource), context, PATH).findings
             .filter { it.severity == ValidationSeverity.ERROR && it.code !in LEFT_TO_THE_GUARD }
-            .sortedBy { it.path }
+        return (catalog + expressionProblems(resource)).sortedBy { it.path }
+    }
+
+    /**
+     * An expression that cannot be read: what the catalog's rules leave to whoever evaluates it, here
+     * the suite's JSONata ([StandardTextFilling.expressionProblem]).
+     */
+    private fun expressionProblems(resource: TextResource): List<CatalogValidationFinding> = resource.alternatives.flatMapIndexed { index, alternative ->
+        TextFields.placeholdersIn(alternative.content).mapNotNull { placeholder ->
+            val expression = placeholder.expression ?: return@mapNotNull null
+            val problem = StandardTextFilling.expressionProblem(expression) ?: return@mapNotNull null
+            CatalogValidationFinding(
+                code = CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
+                severity = ValidationSeverity.ERROR,
+                path = "$PATH.resource.alternatives[$index].content",
+                message = "placeholder '${placeholder.id}' has an expression that cannot be read: $problem",
+            )
+        }
     }
 
     /** The code a refusal for [finding] carries. */

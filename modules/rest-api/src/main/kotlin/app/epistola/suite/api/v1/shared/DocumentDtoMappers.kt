@@ -199,21 +199,38 @@ internal fun app.epistola.api.model.TextOptionsRequest.toQuery(
         versionRange = versionRange,
         environmentKey = environmentKey?.let { EnvironmentKey.of(it) },
         data = data,
+        tags = tags.orEmpty(),
+        query = query,
+        limit = limit ?: app.epistola.suite.texts.queries.GetTextOptions.DEFAULT_LIMIT,
     )
 }
 
 internal fun app.epistola.suite.texts.queries.TextOptions.toDto(objectMapper: ObjectMapper) = app.epistola.api.model.TextOptionsResponse(
     variant = variantKey.value,
     language = language,
-    placeholders = placeholders.map { app.epistola.api.model.TextPlaceholder(path = it.path, label = it.label, value = it.value) },
+    total = total,
     texts = texts.map {
         app.epistola.api.model.TextOption(
             key = it.key,
             name = it.name,
             tags = it.tags,
-            content = objectMapper.valueToTree(it.content),
+            content = it.content.map { node -> objectMapper.valueToTree<tools.jackson.databind.node.ObjectNode>(node) },
+            missing = it.missing.map { missing ->
+                app.epistola.api.model.TextOptionMissing(
+                    id = missing.id,
+                    label = missing.label,
+                    // An unknown id only comes from a person's version, which an option never is.
+                    reason = if (missing.reason == app.epistola.generation.MissingReason.BLANK) {
+                        app.epistola.api.model.TextOptionMissing.Reason.BLANK
+                    } else {
+                        app.epistola.api.model.TextOptionMissing.Reason.MISSING
+                    },
+                )
+            },
+            block = objectMapper.valueToTree(it.block),
+            catalog = it.catalog,
+            about = it.about,
             description = it.description,
-            field = it.field,
         )
     },
     release = release,

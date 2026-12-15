@@ -16,7 +16,7 @@ import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.SystemInternal
 import app.epistola.suite.security.SystemUser
-import app.epistola.suite.texts.TextOptionsReader
+import app.epistola.suite.texts.StandardTexts
 import app.epistola.suite.texts.queries.GetTextOptions
 import app.epistola.suite.texts.queries.TextOptions
 import app.epistola.suite.validation.ValidationCode
@@ -36,7 +36,7 @@ sealed interface FormTextOptionsOutcome {
 /**
  * What rich-text [field] offers on [requestId]'s form (docs/standard-texts.md), for a person
  * holding [session], in the release or draft the request was bound to (contract ADR 0011: never
- * resolved again), with what each value would show for [data]. Null when the session is not a live
+ * resolved again), each text filled in from [data]. Null when the session is not a live
  * session on this form.
  *
  * [SystemInternal]: the session is the authority, as for [PreviewInteractiveForm]; the texts are
@@ -63,7 +63,7 @@ class GetFormTextOptionsHandler(
     private val jdbi: Jdbi,
     private val forms: InteractiveForms,
     private val links: InteractiveFormLinks,
-    private val reader: TextOptionsReader,
+    private val standardTexts: StandardTexts,
 ) : QueryHandler<GetFormTextOptions, FormTextOptionsOutcome?> {
     override fun handle(query: GetFormTextOptions): FormTextOptionsOutcome? {
         if (!links.isSession(query.requestId, query.session)) return null
@@ -74,9 +74,9 @@ class GetFormTextOptionsHandler(
             ?: request.draftId?.let { CatalogReleaseRef(request.catalogId, DraftRef.Id(it)) }
             ?: error("A request bound to neither a release nor a draft predates 2.0 and has no form")
         return SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) {
-            reader.requireAvailable(request.tenantKey)
-            val options = reader.read(TemplateId(request.templateKey, request.catalogId), request.variantKey, at, request.releaseVersion, query.field, query.data)
-            FormTextOptionsOutcome.Offered(options)
+            standardTexts.requireAvailable(request.tenantKey)
+            val offered = standardTexts.offered(TemplateId(request.templateKey, request.catalogId), request.variantKey, at, query.field, query.data)
+            FormTextOptionsOutcome.Offered(TextOptions(request.releaseVersion, request.variantKey, offered.language, offered.total, offered.texts))
         }
     }
 }

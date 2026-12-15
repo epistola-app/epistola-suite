@@ -239,19 +239,33 @@ enum class ValidationCode(val wire: String) {
     TEXT_DATA_TYPE_INVALID("CATALOG_TEXT_DATA_TYPE_INVALID"),
     TEXT_PLACEHOLDER_INVALID("CATALOG_TEXT_PLACEHOLDER_INVALID"),
     TEMPLATE_TEXT_FIELD_INVALID("CATALOG_TEMPLATE_TEXT_FIELD_INVALID"),
-    TEMPLATE_TEXT_PLACEHOLDER_INVALID("CATALOG_TEMPLATE_TEXT_PLACEHOLDER_INVALID"),
+    TEMPLATE_TEXT_VALUE_INVALID("CATALOG_TEMPLATE_TEXT_VALUE_INVALID"),
+    TEXT_OFFER_MISPLACED("CATALOG_TEXT_OFFER_MISPLACED"),
 
     /**
-     * Text options were asked for while the tenant has the standard-texts feature off. Suite's own
-     * code, not one the contract registers, so the API sends the entry without it.
+     * Text options were asked for, or a letter named a standard text, while the tenant has the
+     * standard-texts feature off. Suite's own code, not one the contract registers, so the API sends
+     * the entry without it.
      */
     STANDARD_TEXTS_UNAVAILABLE("STANDARD_TEXTS_UNAVAILABLE"),
 
     /**
-     * Text options were asked for a field that is not rich text with fields in the template's data
-     * contract. Suite's own code, not one the contract registers.
+     * Text options were asked for a field that offers no texts in the template's data contract.
+     * Suite's own code, not one the contract registers.
      */
     TEXT_FIELD_INVALID("TEXT_FIELD_INVALID"),
+
+    /**
+     * A letter names a standard text its field does not offer, or marks a placeholder outside one.
+     * Suite's own code, not one the contract registers.
+     */
+    STANDARD_TEXT_INVALID("STANDARD_TEXT_INVALID"),
+
+    /**
+     * A standard text in a letter misses a value it must have, or still has a blank. Suite's own
+     * code, not one the contract registers.
+     */
+    STANDARD_TEXT_INCOMPLETE("STANDARD_TEXT_INCOMPLETE"),
     RESOURCE_METADATA_INVALID("CATALOG_RESOURCE_METADATA_INVALID"),
 
     // Cluster operations.

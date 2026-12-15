@@ -144,8 +144,8 @@ class InteractiveFormHandler(
     }
 
     /**
-     * `POST …/text-options` — what one rich-text field offers (ADR 0059, docs/standard-texts.md): the
-     * placeholders a person may insert and the texts, for the data the person has filled in so far:
+     * `POST …/text-options` — the texts one rich-text field offers (ADR 0059, docs/standard-texts.md),
+     * each filled in from the data the person has filled in so far, its values marked:
      * `{ "field": "decision", "data": { … } }`. A field
      * that offers nothing, or standard texts being off, answers 404 like anything else not there: the
      * page then offers no choice.
@@ -173,8 +173,19 @@ class InteractiveFormHandler(
                 .headers(::privatePage)
                 .body(
                     mapOf(
-                        "placeholders" to outcome.options.placeholders.map { mapOf("path" to it.path, "label" to it.label, "value" to it.value) },
-                        "texts" to outcome.options.texts.map { mapOf("key" to it.key, "name" to it.name, "description" to it.description, "field" to it.field, "content" to it.content) },
+                        "total" to outcome.options.total,
+                        "texts" to outcome.options.texts.map {
+                            mapOf(
+                                "key" to it.key,
+                                "catalog" to it.catalog,
+                                "name" to it.name,
+                                "description" to it.description,
+                                "tags" to it.tags,
+                                "content" to it.content,
+                                "missing" to it.missing.map { missing -> mapOf("id" to missing.id, "label" to missing.label, "reason" to missing.reason.name.lowercase()) },
+                                "block" to it.block,
+                            )
+                        },
                     ),
                 )
         }

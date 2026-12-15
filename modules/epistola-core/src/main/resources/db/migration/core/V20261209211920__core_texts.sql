@@ -5,9 +5,9 @@
 -- it a storage type too.
 --
 -- rollback-compatible: true
--- reason: Adds two lookup rows and a view, which code predating them never reads. What the previous
--- release cannot read is data, not schema: a catalog version holding a text, which it refuses
--- (VersionResourceReader), as with data types.
+-- reason: Adds two lookup rows, a view and a nullable column on generation requests, which code
+-- predating them never reads or writes. What the previous release cannot read is data, not schema:
+-- a catalog version holding a text, which it refuses (VersionResourceReader), as with data types.
 
 INSERT INTO catalog_resource_types (resource_type) VALUES ('text');
 INSERT INTO resource_content_kinds (kind) VALUES ('text');
@@ -30,3 +30,9 @@ FROM (
 ) u;
 
 COMMENT ON VIEW version_texts IS 'The standard texts of every catalog version, each as its JSON content (payload: resource, the wire form); a statement filters it by the version it means.';
+
+-- Which standard texts a letter used (ADR 0059, rule 5): one entry per standardText block, filled
+-- in when the letter was sent in. On the request, so it is dropped with it by retention.
+ALTER TABLE document_generation_requests ADD COLUMN standard_texts JSONB;
+
+COMMENT ON COLUMN document_generation_requests.standard_texts IS 'The standard texts the letter used, filled in when it was sent in: [{field, block, catalog, text, about, edited}]. NULL when it used none, and until a form is submitted.';

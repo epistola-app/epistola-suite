@@ -42,7 +42,7 @@ import tools.jackson.databind.node.ArrayNode
 /**
  * Standard texts over MCP (ADR 0059, docs/standard-texts.md, alpha, behind the standard-texts
  * feature): rich text with placeholders, written against a data type with wording per language, that
- * a template's richtext-block-v2 field offers by key or tag (`x-epistola-texts`). The data contract
+ * a template's richtext-block-v2 field offers by tag (`x-epistola-texts`). The data contract
  * tools write that keyword; these write the texts.
  */
 @Component
@@ -101,9 +101,9 @@ class TextMcpTools(
     @McpTool(
         name = "create_text",
         description = "Create a standard text (alpha) in a catalog that can be changed here, written against a " +
-            "data type, with its wording per language. Each placeholder's path must be a simple field of the data " +
-            "type outside any list. A template offers it from a rich-text field whose `x-epistola-texts` names its " +
-            "key or one of its tags, when the template's contract has a field of the same data type. " +
+            "data type, with its wording per language. A value's path must be a simple field of the data type " +
+            "outside any list. A template offers it from a rich-text field whose `x-epistola-texts` names one of its " +
+            "tags (or none), when the template's contract has a field of the same data type. " +
             "Requires the REFERENCE_EDIT permission.",
         annotations = McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false),
     )
@@ -196,15 +196,18 @@ class TextMcpTools(
 
     private companion object {
         const val PAGE_SIZE = 100
-        const val DATA_TYPE_DESCRIPTION = "The data type its placeholders' paths are into, as a reference: " +
+        const val DATA_TYPE_DESCRIPTION = "The data type its values and expressions are read from, as a reference: " +
             "`epistola:dataType/case`, or `epistola:dataType/{alias}/case` for one of a declared catalog. " +
             "Without one a text has only blanks."
         const val ALTERNATIVES_DESCRIPTION = "Its wording per language, a JSON array string of " +
             "`{\"language\": \"nl\", \"content\": {...}}`, one per BCP 47 language (offered in letters whose " +
             "language is that or starts with it, `nl` fits `nl-NL`). Each content is a richtext-block-v2 document: " +
             "`{\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Dear \"}, " +
-            "{\"type\": \"field\", \"attrs\": {\"path\": \"applicant.name\"}}]}]}`; a placeholder with a `label` and " +
-            "no `path` is a blank the person fills in, and `format` gives a date or number pattern."
+            "{\"type\": \"field\", \"attrs\": {\"id\": \"name\", \"path\": \"applicant.name\"}}]}]}` (text-content-v1). " +
+            "Each placeholder is a `field` node with an `id` unique in its content: a value (`path` into the data type, " +
+            "optional `format`: a date pattern, a number picture, or uppercase/lowercase/capitalized for text), an " +
+            "expression (`expression` in JSONata over the data type, with a `label`, and `optional: true` when it may " +
+            "give nothing), or a blank (`label` only), which the person replaces with words."
         val ALTERNATIVES = object : TypeReference<List<TextAlternative>>() {}
     }
 }

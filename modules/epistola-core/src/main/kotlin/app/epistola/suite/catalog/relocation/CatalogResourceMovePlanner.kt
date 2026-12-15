@@ -181,9 +181,10 @@ class CatalogResourceMovePlanner(
     }
 
     /**
-     * A template offers only texts of its own catalog (ADR 0059), naming them by key without an alias.
-     * So a text and a template naming it must be in one catalog after the move too: each such pair the
-     * batch would part is a blocker, on the member that moves.
+     * A template names a text in a data example (ADR 0059), and its field takes texts only from its own
+     * catalog and the catalogs its offer lists, which a move cannot add to. So a text and a template
+     * naming it must be in one catalog after the move too: each such pair the batch would part is a
+     * blocker, on the member that moves.
      */
     private fun textsPartedFromTemplates(graph: app.epistola.suite.catalog.graph.TenantResourceGraph, relocations: List<ResourceRelocation>): List<ResourceMoveBlocker> {
         val destinations = relocations.associate { it.source to it.target }
@@ -196,8 +197,8 @@ class CatalogResourceMovePlanner(
             if (templateLands == textLands) return@mapNotNull null
             blocker(
                 "text-leaves-its-template",
-                "Template '${template.key}' offers text '${text.key}' by name, and a template offers only texts of its own catalog: " +
-                    "move both to the same catalog, or take the text out of the template's data contract first",
+                "Template '${template.key}' names text '${text.key}' in a data example, and a move cannot add a catalog to the texts its field takes: " +
+                    "move both to the same catalog, or take the text out of the template's data examples first",
                 if (text in destinations) text else template,
             )
         }

@@ -8,64 +8,63 @@ import app.epistola.catalog.protocol.TextFields
 import app.epistola.suite.catalog.revisions.ContentReference
 import app.epistola.suite.datatypes.DataTypeReferences
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
-import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 
 /**
  * What texts refer to and what refers to texts, for the reference index (ADR 0059): a template refers
- * to each text its data contract names by key in an offer ([TextFields.TEXTS]), never to the texts a
- * tag reaches; a text refers to its data type.
+ * to each text a `standardText` block in its data examples names, never to the texts an offer's tags
+ * reach; a text refers to its data type.
  */
 object TextReferences {
-    private val mapper = JsonMapper.builder().build()
-
     /**
-     * The texts [schema] (a data contract, null for none) names by key: a text is always its
-     * template's own catalog's, so a reference names no alias. A text reached by a tag is not one:
-     * deleting it leaves the offer meaning fewer texts, not a dangling name.
+     * The texts [examples] (a template's data examples, `{key, name, data}`, null for none) name in a
+     * `standardText` block: by its key, in the catalog its `catalog` alias names (null for the
+     * template's own). A text an offer reaches by a tag is not one: deleting it leaves the offer
+     * meaning fewer texts, not a dangling name.
      */
-    fun inSchema(schema: JsonNode?): Set<ContentReference> {
-        if (schema == null || !schema.isObject) return emptySet()
-
-        @Suppress("UNCHECKED_CAST")
-        val map = mapper.convertValue(schema, Map::class.java) as Map<String, Any?>
-        return TextFields.inSchema(map).flatMap { field -> field.offer.texts.map { ContentReference(null, TextStore.TEXT, it) } }.toSet()
+    fun inExamples(examples: JsonNode?): Set<ContentReference> = buildSet {
+        blocks(examples).forEach { attrs ->
+            val key = attrs.text("text") ?: return@forEach
+            add(ContentReference(attrs.text("catalog"), TextStore.TEXT, key))
+        }
     }
 
     /**
-     * Renames in [schema] (a data contract) the texts it names by key that [to] moves, and says whether
-     * any was. Only a text that stays in the template's own catalog can be followed: an offer holds a
-     * key and no alias, so one [to] answers with an alias is left as it is (the move planner refuses
-     * to part a text from a template naming it).
+     * Points each `standardText` block in [examples] (changed in place) for which [to] gives another
+     * text at that one, as relocation does to what names a moved resource (ADR 0042). True when one
+     * changed.
      */
-    fun repointSchema(schema: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean {
+    fun repointExamples(examples: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean {
         var changed = false
-        fun walk(node: JsonNode?) {
-            when {
-                node == null -> return
-
-                node.isArray -> node.forEach(::walk)
-
-                node.isObject -> {
-                    val texts = node.get(TextFields.TEXTS)?.get("texts") as? ArrayNode
-                    if (texts != null) {
-                        for (index in 0 until texts.size()) {
-                            val key = texts.get(index).takeIf { it.isString }?.asString() ?: continue
-                            val moved = to(ContentReference(null, TextStore.TEXT, key)) ?: continue
-                            if (moved.alias == null && moved.key != key) {
-                                texts.set(index, moved.key)
-                                changed = true
-                            }
-                        }
-                    }
-                    node.properties().forEach { (name, child) -> if (name != TextFields.TEXTS) walk(child) }
-                }
-            }
+        blocks(examples).forEach { attrs ->
+            val key = attrs.text("text") ?: return@forEach
+            val moved = to(ContentReference(attrs.text("catalog"), TextStore.TEXT, key)) ?: return@forEach
+            attrs.put("text", moved.key)
+            if (moved.alias == null) attrs.remove("catalog") else attrs.put("catalog", moved.alias)
+            changed = true
         }
-        walk(schema)
         return changed
     }
 
     /** The data type a text (its wire form, as stored) is written against, when it has one. */
     fun ofText(text: JsonNode): Set<ContentReference> = DataTypeReferences.inSchema(text.get("dataType"))
+
+    /** The `attrs` of every `standardText` block in [node], at any depth. */
+    private fun blocks(node: JsonNode?): List<ObjectNode> = buildList {
+        fun walk(current: JsonNode?) {
+            when {
+                current == null -> return
+
+                current.isArray -> current.forEach(::walk)
+
+                current.isObject -> {
+                    if (current.text("type") == TextFields.STANDARD_TEXT) (current.get("attrs") as? ObjectNode)?.let(::add)
+                    current.properties().forEach { (_, child) -> walk(child) }
+                }
+            }
+        }
+        walk(node)
+    }
+
+    private fun JsonNode.text(field: String): String? = get(field)?.takeIf { it.isString }?.asString()?.takeIf { it.isNotBlank() }
 }

@@ -31,9 +31,9 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 
 /**
- * Moving and renaming standard texts (ADR 0059, ADR 0042). A template names the texts it offers by
- * key, without an alias, and they are its own catalog's: a rename follows in the offer, a text and a
- * template naming it move together or not at all, and a text reached only by a tag moves freely.
+ * Moving and renaming standard texts (ADR 0059, ADR 0042). A template names a text in a data example,
+ * by key: a rename follows in the example, a text and a template naming it move together or not at
+ * all, and a text a template only offers by a tag moves freely.
  */
 class TextRelocationTest : RelocationTestSupport() {
     private val json = ObjectMapper()
@@ -50,7 +50,7 @@ class TextRelocationTest : RelocationTestSupport() {
         testAddress(tenant, CatalogResourceType.TEXT, catalog.value, key)
     }
 
-    /** A template of [catalog] whose `decision` field offers [texts] by key and [tags]. */
+    /** A template of [catalog] whose `decision` field offers [tags], with an example naming each of [texts] in it. */
     private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList()): ResourceAddress = withMediator {
         val templateId = TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog))
         CreateDocumentTemplate(templateId, "Decision letter", catalogVersion = null).execute()
@@ -58,22 +58,27 @@ class TextRelocationTest : RelocationTestSupport() {
             """
             {"type": "object", "properties": {"decision": {
               "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-              "x-epistola-texts": ${json.writeValueAsString(mapOf("tags" to tags, "texts" to texts))}
+              "x-epistola-texts": ${json.writeValueAsString(mapOf("tags" to tags))}
             }}}
             """.trimIndent(),
         ) as ObjectNode
-        UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("e1", "Empty", json.createObjectNode())), catalogVersion = null).execute()
+        val example = json.valueToTree<ObjectNode>(mapOf("decision" to mapOf("type" to "doc", "content" to texts.map { mapOf("type" to "standardText", "attrs" to mapOf("text" to it)) })))
+        UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("e1", "Named", example)), catalogVersion = null).execute()
         testAddress(tenant, CatalogResourceType.TEMPLATE, catalog.value, "decision-letter")
     }
 
+    /** The texts the template's example names, each with the catalog alias it gives, if any. */
     private fun offeredKeys(tenant: TenantKey, catalog: CatalogKey): List<String> = withMediator {
-        val model = GetDataContract(TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog)), catalogVersion = null).query()!!.dataModel!!
-        val texts = model.path("properties").path("decision").path("x-epistola-texts").path("texts")
-        (0 until texts.size()).map { texts[it].asString() }
+        val examples = GetDataContract(TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog)), catalogVersion = null).query()!!.dataExamples
+        val blocks = examples.single().data.path("decision").path("content")
+        (0 until blocks.size()).map { index ->
+            val attrs = blocks[index].path("attrs")
+            listOfNotNull(attrs.path("catalog").takeIf { it.isString }?.asString(), attrs.path("text").asString()).joinToString("/")
+        }
     }
 
     @Test
-    fun `renaming a text renames it in the offer of the template that names it`() {
+    fun `renaming a text renames it in the example of the template that names it`() {
         val tenant = tenantWith("Text rename")
         val granted = text(tenant, letters, "granted")
         text(tenant, letters, "refused")

@@ -4,8 +4,8 @@
 
 package app.epistola.suite.documents.interactive
 
-import app.epistola.generation.MissingValues
 import app.epistola.generation.pdf.PdfMetadata
+import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.generation.DocumentPreviewRenderer
 import app.epistola.suite.generation.DraftDocumentRenderer
@@ -20,6 +20,7 @@ import app.epistola.suite.security.SystemUser
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.tenants.TenantNotFoundException
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.texts.StandardTexts
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -44,6 +45,7 @@ class InteractiveFormPreview(
     private val localeResolver: TenantLocaleResolver,
     private val objectMapper: ObjectMapper,
     private val mediator: Mediator,
+    private val standardTexts: StandardTexts,
     properties: InteractiveGenerationProperties,
 ) {
     private val limits = PreviewLimits(PREVIEWS_PER_MINUTE, properties.previewConcurrency)
@@ -53,10 +55,12 @@ class InteractiveFormPreview(
         SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) { renderNow(request, data) }
     }
 
-    private fun renderNow(request: DocumentGenerationRequest, data: ObjectNode): ByteArray {
+    private fun renderNow(request: DocumentGenerationRequest, given: ObjectNode): ByteArray {
+        // Each standard text filled in as submitting would, with what is missing shown as its label (ADR 0059).
+        val data = standardTexts.fill(TemplateId(request.templateKey, request.catalogId), request.variantKey, StandardTexts.at(request), given).data
         val draftId = request.draftId
         if (draftId != null) {
-            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext(), MissingValues.MARK).pdf
+            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext()).pdf
         }
         val version = requireNotNull(request.releaseVersion) { "A request bound to neither a release nor a draft predates 2.0 and has no form" }
         val tenant = mediator.query(GetTenant(id = request.tenantKey)) ?: throw TenantNotFoundException(request.tenantKey)
@@ -73,7 +77,6 @@ class InteractiveFormPreview(
             metadata = PdfMetadata(title = inputs.templateName, author = tenant.name),
             culture = localeResolver.resolveCulture(tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
-            missingValues = MissingValues.MARK,
         )
         return out.toByteArray()
     }

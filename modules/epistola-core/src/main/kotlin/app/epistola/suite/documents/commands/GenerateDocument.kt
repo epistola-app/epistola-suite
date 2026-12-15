@@ -46,6 +46,8 @@ import app.epistola.suite.templates.services.VariantResolver
 import app.epistola.suite.templates.services.VariantSelectionCriteria
 import app.epistola.suite.templates.validation.MissingDataField
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
+import app.epistola.suite.texts.FilledLetter
+import app.epistola.suite.texts.StandardTexts
 import app.epistola.suite.time.EpistolaClock
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -130,6 +132,7 @@ class GenerateDocumentHandler(
     private val returnUrls: ReturnUrlPolicy,
     private val formLinks: InteractiveFormLinks,
     private val objectMapper: ObjectMapper,
+    private val standardTexts: StandardTexts,
 ) : CommandHandler<GenerateDocument, DocumentGenerationRequest> {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -151,9 +154,13 @@ class GenerateDocumentHandler(
 
         log.info("Generating single document tenant={} template={} variant={} catalog={} version={}", command.tenantId, command.templateId, target.variantKey, command.catalogKey, target.releaseVersion ?: target.draft?.label)
 
-        val interactive = command.interactive?.let { requested -> honoured(command, target, requested) }
-        val form = interactive?.let { planForm(command, target, it) }
+        // Each standard text the letter names, filled in from its data (ADR 0059, rule 5). A form that
+        // asks a person fills them when it is submitted instead.
+        val letter = standardTexts.fill(TemplateId(command.templateId, command.catalog), target.variantKey, StandardTexts.at(command.catalog, target), command.data)
+        val interactive = command.interactive?.let { requested -> honoured(command, target, requested, letter) }
+        val form = interactive?.let { planForm(command, target, it, letter) }
         val application = DocumentVisibility.submittingApplication()
+        val accepted = if (form?.asks == true) null else letter.requireComplete()
 
         return jdbi.inTransaction<DocumentGenerationRequest, Exception> { handle ->
             if (interactive != null) returnUrls.check(handle, command.tenantKey, application, interactive)
@@ -163,7 +170,7 @@ class GenerateDocumentHandler(
                 INSERT INTO document_generation_requests (
                     id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key,
                     environment_key, release_version, draft_id, draft_label, catalog_version_id, template_resource_id, data, filename, correlation_id, routing_key, document_key, status,
-                    application_id, is_interactive, context
+                    application_id, is_interactive, context, standard_texts
                 )
                 VALUES (:id, NULL, :tenantId, :catalogKey,
                         (SELECT registry FROM catalogs WHERE tenant_key = :tenantId AND catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey)),
@@ -173,7 +180,7 @@ class GenerateDocumentHandler(
                         COALESCE(:draftId, (SELECT r.version_key FROM catalog_versions r JOIN catalogs c ON c.tenant_key = r.tenant_key AND c.catalog_id = r.catalog_id
                          WHERE r.state = 'released' AND c.tenant_key = :tenantId AND c.catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey) AND r.version = :releaseVersion)),
                         :templateResourceId, :data::jsonb, :filename, :correlationId, :routingKey, NULL, :status,
-                        :applicationId, :isInteractive, :context::jsonb)
+                        :applicationId, :isInteractive, :context::jsonb, :standardTexts::jsonb)
                 RETURNING id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key, environment_key,
                           release_version, draft_id, draft_label, catalog_version_id, data, filename, correlation_id, routing_key, document_key, status, claimed_by,
                           claimed_at, error_message, created_at, started_at, completed_at, expires_at, is_interactive, context
@@ -189,7 +196,8 @@ class GenerateDocumentHandler(
                 .bind("draftId", target.draft?.draftId)
                 .bind("draftLabel", target.draft?.label)
                 .bind("templateResourceId", target.templateResourceId)
-                .bind("data", command.data.toString())
+                .bind("data", (accepted?.data ?: command.data).toString())
+                .bind("standardTexts", accepted?.uses?.takeIf { it.isNotEmpty() }?.let(objectMapper::writeValueAsString))
                 .bind("filename", command.filename)
                 .bind("correlationId", command.correlationId)
                 .bind("routingKey", command.routingKey)
@@ -201,13 +209,13 @@ class GenerateDocumentHandler(
                 .mapTo<DocumentGenerationRequest>()
                 .one()
 
-            val accepted = if (interactive != null && form != null) {
+            val created = if (interactive != null && form != null) {
                 request.copy(interactive = insertForm(handle, request, interactive, form, command.data))
             } else {
                 request
             }
-            log.info("Created generation request request={} tenant={} status={}", request.id, command.tenantId, accepted.status)
-            accepted
+            log.info("Created generation request request={} tenant={} status={}", request.id, command.tenantId, created.status)
+            created
         }.also {
             // How much the deployed version is used, for deciding when to undeploy it.
             val version = target.releaseVersion
@@ -221,13 +229,13 @@ class GenerateDocumentHandler(
      * `incomplete` with incomplete data), and one that does not is dropped, so it renders from the
      * caller's data.
      */
-    private fun honoured(command: GenerateDocument, target: GenerationTarget, requested: InteractiveGeneration): InteractiveGeneration? {
+    private fun honoured(command: GenerateDocument, target: GenerationTarget, requested: InteractiveGeneration, letter: FilledLetter): InteractiveGeneration? {
         val unavailable = when {
             !interactiveProperties.configured -> "this installation has no public address for forms (epistola.generation.interactive.public-base-url)"
             mediator.query(ResolveFeatureToggles(command.tenantKey))[KnownFeatures.INTERACTIVE_GENERATION] != true -> "the interactive-generation feature is off for this tenant"
             else -> return requested
         }
-        val needsPerson = requested.trigger == InteractiveTrigger.ALWAYS || !analyze(command, target).valid
+        val needsPerson = requested.trigger == InteractiveTrigger.ALWAYS || !analyze(command, target).valid || letter.problems.isNotEmpty()
         if (needsPerson) {
             log.warn("Interactive generation refused, a person must complete the data but no form can be served trigger={} reason=\"{}\"", requested.trigger, unavailable)
             throw ValidationException(
@@ -250,13 +258,14 @@ class GenerateDocumentHandler(
     )
 
     /** What the form will be: whether it asks, what for, and until when. Refuses an expiry above the maximum. */
-    private fun planForm(command: GenerateDocument, target: GenerationTarget, interactive: InteractiveGeneration): PlannedForm {
+    private fun planForm(command: GenerateDocument, target: GenerationTarget, interactive: InteractiveGeneration, letter: FilledLetter): PlannedForm {
         val maxMinutes = interactiveProperties.maxExpiry.toMinutes()
         val minutes = interactive.expiresInMinutes?.toLong() ?: interactiveProperties.defaultExpiry.toMinutes()
         validate("interactive.expiresInMinutes", minutes <= maxMinutes, ValidationCode.MAXIMUM) { "at most $maxMinutes minutes" }
 
         val analysis = analyze(command, target)
-        val callerDataIncomplete = !analysis.valid
+        // A standard text that cannot be filled in is for the person to complete, as a missing field is.
+        val callerDataIncomplete = !analysis.valid || letter.problems.isNotEmpty()
         // As the column `asked` computes it from the same two facts.
         val asks = interactive.trigger == InteractiveTrigger.ALWAYS || callerDataIncomplete
         return PlannedForm(asks, callerDataIncomplete, if (asks) analysis.missingFields else emptyList(), minutes)

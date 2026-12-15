@@ -64,7 +64,7 @@ class DeleteTextHandler(
                 .list()
                 .distinct()
             if (users.isNotEmpty()) {
-                throw TextInUseException(command.id.key, "this version still offers it: " + users.take(5).joinToString() + if (users.size > 5) ", and ${users.size - 5} more" else "")
+                throw TextInUseException(command.id.key, "a template's data example in this version names it: " + users.take(5).joinToString() + if (users.size > 5) ", and ${users.size - 5} more" else "")
             }
             texts.delete(handle, at, command.id)
         }

@@ -8,6 +8,7 @@ import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.catalog.releases.versionOf
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
@@ -31,6 +32,7 @@ import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDocumentValidator
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.texts.StandardTexts
 import app.epistola.template.model.TemplateDocument
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
@@ -78,6 +80,7 @@ class PreviewVariantHandler(
     private val renderer: DocumentPreviewRenderer,
     private val localeResolver: TenantLocaleResolver,
     private val templateDocumentValidator: TemplateDocumentValidator,
+    private val standardTexts: StandardTexts,
 ) : QueryHandler<PreviewVariant, ByteArray> {
 
     override fun handle(query: PreviewVariant): ByteArray {
@@ -117,16 +120,19 @@ class PreviewVariantHandler(
         val attributes = mediator.query(GetVariant(variantId, catalogVersion = query.catalogVersion))?.attributes ?: emptyMap()
         val culture = localeResolver.resolveCulture(tenant, attributes)
 
-        // 5. Render — always live theme cascade for drafts (no snapshot)
+        // 5. Each standard text filled in, with what is missing shown as its label (ADR 0059)
+        val version = query.catalogVersion ?: CatalogReleaseRef(catalogId, DraftRef.Next)
+        val filled = standardTexts.fill(templateId, query.variantId, version, effectiveData).data
+
+        // 6. Render — always live theme cascade for drafts (no snapshot)
         return renderer.render(
             at = at,
             templateModel = templateModel,
             template = template,
             tenant = tenant,
-            data = effectiveData,
+            data = filled,
             culture = culture,
             resolvedThemeOverride = query.resolvedTheme,
-            contract = contract,
         )
     }
 }

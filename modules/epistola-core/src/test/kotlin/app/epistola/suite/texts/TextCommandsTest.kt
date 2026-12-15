@@ -77,16 +77,14 @@ class TextCommandsTest : IntegrationTestBase() {
 
     private fun id(tenant: TenantKey, key: String) = TextId(TextKey.of(key), testCatalog(tenant, letters))
 
-    /** A paragraph of [words], with a placeholder for each of [paths] after it. */
-    private fun content(words: String, vararg paths: String): Map<String, Any?> = mapOf(
-        "type" to "doc",
-        "content" to listOf(
-            mapOf(
-                "type" to "paragraph",
-                "content" to listOf(mapOf("type" to "text", "text" to words)) + paths.map { mapOf("type" to "field", "attrs" to mapOf("path" to it)) },
-            ),
-        ),
+    /** A paragraph of [words], with a value placeholder for each of [paths] after it, its id `p1`, `p2`, …. */
+    private fun content(words: String, vararg paths: String): Map<String, Any?> = paragraphOf(
+        listOf(mapOf("type" to "text", "text" to words)) + paths.mapIndexed { index, path -> mapOf("type" to "field", "attrs" to mapOf("id" to "p${index + 1}", "path" to path)) },
     )
+
+    private fun paragraphOf(nodes: List<Map<String, Any?>>): Map<String, Any?> = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to nodes)))
+
+    private fun placeholder(vararg attrs: Pair<String, Any?>): TextAlternative = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "field", "attrs" to mapOf(*attrs)))))
 
     private fun nl(vararg paths: String) = TextAlternative("nl", content("Wij hebben besloten. ", *paths))
 
@@ -102,10 +100,12 @@ class TextCommandsTest : IntegrationTestBase() {
 
     private fun refused(block: () -> Unit): ValidationException = assertThrows<ValidationException> { block() }
 
-    /** A template of [tenant]'s letters whose `decision` field offers [texts] by key and [tags]. */
-    private fun offering(tenant: TenantKey, texts: List<String>, tags: List<String> = emptyList()): TemplateId {
+    /** A template of [tenant]'s letters whose `decision` field offers [tags], with an example naming each of [named] in that field. */
+    private fun offering(tenant: TenantKey, named: List<String>, tags: List<String> = emptyList()): TemplateId {
         val templateId = TemplateId(TemplateKey.of("decision-letter"), testCatalog(tenant, letters))
-        val offer = json.writeValueAsString(mapOf("tags" to tags, "texts" to texts))
+        val offer = json.writeValueAsString(mapOf("tags" to tags))
+        val decision = mapOf("type" to "doc", "content" to named.map { mapOf("type" to "standardText", "attrs" to mapOf("text" to it)) })
+        val example = json.valueToTree<ObjectNode>(mapOf("case" to mapOf("applicant" to mapOf("name" to "Jane")), "decision" to decision))
         val contract = json.readTree(
             """
             { "type": "object", "properties": {
@@ -116,7 +116,7 @@ class TextCommandsTest : IntegrationTestBase() {
         ) as ObjectNode
         withMediator {
             CreateDocumentTemplate(id = templateId, name = "Decision letter", catalogVersion = null).execute()
-            UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("jane", "Jane", json.readTree("""{ "case": { "applicant": { "name": "Jane" } } }""") as ObjectNode)), catalogVersion = null).execute()
+            UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("jane", "Jane", example)), catalogVersion = null).execute()
         }
         return templateId
     }
@@ -161,7 +161,7 @@ class TextCommandsTest : IntegrationTestBase() {
         assertThat(twice.code).isEqualTo(ValidationCode.TEXT_LANGUAGE_DUPLICATE)
         assertThat(twice.field).isEqualTo("alternatives[1].language")
 
-        // An expression is what a text must never carry (#1564): only a placeholder naming a path.
+        // The template editor's expression node is not a placeholder: a text's expression is a field that names one.
         val expression = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "expression", "attrs" to mapOf("expression" to "applicant"))))))
         assertThat(refused { create(tenant, "expression", alternatives = listOf(TextAlternative("nl", expression))) }.code).isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
     }
@@ -172,15 +172,31 @@ class TextCommandsTest : IntegrationTestBase() {
 
         assertThat(refused { create(tenant, "unknown", alternatives = listOf(nl("salary"))) }.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
         assertThat(refused { create(tenant, "object", alternatives = listOf(nl("applicant"))) }.code).`as`("an object is not a simple field").isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
-        assertThat(refused { create(tenant, "listed", alternatives = listOf(nl("earlier[].date"))) }.code).`as`("one in a list").isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
+        assertThat(refused { create(tenant, "listed", alternatives = listOf(nl("earlier[].date"))) }.code).`as`("one in a list, which a path cannot even say").isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
         val without = refused { create(tenant, "without", dataType = null, alternatives = listOf(nl("reference"))) }
         assertThat(without.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
         assertThat(without.message).contains("no data type")
         assertThat(refused { create(tenant, "not-a-type", dataType = "epistola:theme/case") }.field).isEqualTo("dataType")
 
-        val blank = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "field", "attrs" to mapOf("label" to "Reason"))))))
-        assertThat(create(tenant, "blank", dataType = null, alternatives = listOf(TextAlternative("nl", blank))).dataType).`as`("a text without one has blanks").isNull()
+        assertThat(create(tenant, "blank", dataType = null, alternatives = listOf(placeholder("id" to "reason", "label" to "Reason"))).dataType).`as`("a text without one has blanks").isNull()
         assertThat(create(tenant, "fits", alternatives = listOf(nl("applicant.name", "decisionDate", "reference"))).key.value).isEqualTo("fits")
+    }
+
+    @Test
+    fun `saving refuses an expression that cannot be read or has no data type, a format that does not fit, and an id used twice`() {
+        val tenant = tenant("text-expressions")
+
+        val unreadable = refused { create(tenant, "unreadable", alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.(", "label" to "X"))) }
+        assertThat(unreadable.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
+        assertThat(unreadable.message).contains("cannot be read")
+        assertThat(refused { create(tenant, "untyped", dataType = null, alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.name", "label" to "X"))) }.message).contains("no data type")
+        assertThat(refused { create(tenant, "unlabelled", alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.name"))) }.code).`as`("an expression is named by its label").isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
+        assertThat(refused { create(tenant, "shouting-date", alternatives = listOf(placeholder("id" to "x", "path" to "reference", "format" to "dd-MM-yyyy"))) }.message).contains("uppercase")
+        val twice = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "field", "attrs" to mapOf("id" to "x", "path" to "reference")), mapOf("type" to "field", "attrs" to mapOf("id" to "x", "label" to "Again")))))
+        assertThat(refused { create(tenant, "twice", alternatives = listOf(twice)) }.message).contains("used twice")
+
+        val fine = create(tenant, "computed", alternatives = listOf(placeholder("id" to "loud", "expression" to "\$uppercase(applicant.name)", "label" to "Name, loud", "optional" to true)))
+        assertThat(fine.key.value).isEqualTo("computed")
     }
 
     @Test
@@ -191,11 +207,11 @@ class TextCommandsTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `a text a template names by key is not deleted, one it offers by tag is`() {
+    fun `a text a template's example names is not deleted, one it offers by tag is`() {
         val tenant = tenant("text-offered")
-        create(tenant, "granted")
+        create(tenant, "granted", tags = listOf("decision"))
         create(tenant, "tagged", tags = listOf("decision"))
-        offering(tenant, texts = listOf("granted"), tags = listOf("decision"))
+        offering(tenant, named = listOf("granted"), tags = listOf("decision"))
 
         withMediator {
             val refusal = assertThrows<TextInUseException> { DeleteText(id(tenant, "granted"), catalogVersion = null).execute() }
@@ -273,7 +289,7 @@ class TextCommandsTest : IntegrationTestBase() {
         val a = tenant("text-export")
         val b = createTenant("text-install").id
         create(a, "granted", alternatives = listOf(nl("applicant.name"), TextAlternative("en", content("We decided. "))))
-        offering(a, texts = listOf("granted"))
+        offering(a, named = listOf("granted"))
         release(a)
         val zip = withMediator { ExportCatalogZip(testCatalog(a, letters), "1.0.0").execute().zipBytes }
 
@@ -281,7 +297,7 @@ class TextCommandsTest : IntegrationTestBase() {
             ImportCatalogZip(tenantKey = b, zipBytes = zip, provenance = ReleaseProvenance(ReleaseChannel.UPLOAD)).execute()
             val installed = GetText(id(b, "granted"), catalogVersion = null).query()!!
             assertThat(installed.resource).isEqualTo(GetText(id(a, "granted"), catalogVersion = null).query()!!.resource)
-            // The reference index knows the template offers it, as at home.
+            // The reference index knows the template's example names it, as at home.
             assertThrows<Exception> { DeleteText(id(b, "granted"), catalogVersion = null).execute() }
         }
     }

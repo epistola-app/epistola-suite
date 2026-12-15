@@ -545,15 +545,17 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `a blank left in a text is refused at submit, where a document would be refused later`() = withReleasedTemplate { setup ->
+    fun `a mark outside a standard text is refused at submit, where no document could draw it`() = withReleasedTemplate { setup ->
+        execute(SaveFeatureToggle(setup.tenant.id, KnownFeatures.STANDARD_TEXTS, true))
         val request = execute(setup.generate("{}", incomplete))
         val session = sessionOn(request)
         fun remark(node: String) = json("""{"customer": {"name": "Ada"}, "invoiceDate": "2026-11-19", "remark": {"type": "doc", "content": [{"type": "paragraph", "content": [$node]}]}}""")
 
-        val outcome = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "field", "attrs": {"label": "Reason"}}""")))
+        val outcome = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "field", "attrs": {"id": "reason", "label": "Reason"}}""")))
 
         assertThat(outcome).isInstanceOf(SubmitFormOutcome.Invalid::class.java)
-        assertThat((outcome as SubmitFormOutcome.Invalid).analysis.invalidFields.map { it.path to it.message }).containsExactly("/remark" to "Replace 'Reason' with your own words")
+        assertThat((outcome as SubmitFormOutcome.Invalid).analysis.invalidFields.map { it.path to it.message })
+            .containsExactly("/remark" to "'remark': a mark for a placeholder is only allowed inside a standard text")
         assertThat(job(request).status).isEqualTo(RequestStatus.AWAITING_INPUT)
 
         val replaced = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "text", "text": "No permit was needed."}""")))

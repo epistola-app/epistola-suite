@@ -15,6 +15,7 @@ import app.epistola.suite.common.PageRequest
 import app.epistola.suite.common.Paging
 import app.epistola.suite.common.ResultPage
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.TextId
 import app.epistola.suite.common.ids.TextKey
 import org.jdbi.v3.core.Handle
@@ -119,6 +120,32 @@ class TextStore(
             .also { q -> if (!searchTerm.isNullOrBlank()) q.bind("search", "%$searchTerm%") }
             .also { q -> if (!tag.isNullOrBlank()) q.bind("tag", tag) }
     }
+
+    /**
+     * The texts [versions] hold (each a catalog version by its id) that carry one of [anyTag] (any
+     * text when empty), every one of [everyTag], and [words] in their name or description when given;
+     * by name, filtered and sorted in SQL. What a field's offer is read from (ADR 0059, rule 2).
+     */
+    fun offered(handle: Handle, tenantKey: TenantKey, versions: Map<UUID, CatalogId>, anyTag: List<String>, everyTag: List<String>, words: String?): List<Text> {
+        if (versions.isEmpty()) return emptyList()
+        val sql = buildString {
+            append("SELECT $COLUMNS, t.version_id FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = ANY(:versions)")
+            if (anyTag.isNotEmpty()) append(" AND jsonb_exists_any(COALESCE(t.resource -> 'tags', '[]'::jsonb), CAST(:anyTag AS TEXT[]))")
+            if (everyTag.isNotEmpty()) append(" AND jsonb_exists_all(COALESCE(t.resource -> 'tags', '[]'::jsonb), CAST(:everyTag AS TEXT[]))")
+            if (!words.isNullOrBlank()) append(" AND (t.display_name ILIKE :search OR t.description ILIKE :search)")
+            append(" ORDER BY t.display_name, t.id, array_position(:versions, t.version_id)")
+        }
+        return handle.createQuery(sql)
+            .bind("t", tenantKey)
+            .bindArray("versions", UUID::class.java, versions.keys.toList())
+            .also { q -> if (anyTag.isNotEmpty()) q.bindArray("anyTag", String::class.java, anyTag) }
+            .also { q -> if (everyTag.isNotEmpty()) q.bindArray("everyTag", String::class.java, everyTag) }
+            .also { q -> if (!words.isNullOrBlank()) q.bind("search", "%${escapeLike(words.trim())}%") }
+            .map { rs, _ -> row(rs, versions.getValue(rs.getObject("version_id", UUID::class.java))) }
+            .list()
+    }
+
+    private fun escapeLike(words: String): String = words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     private fun row(rs: ResultSet, catalog: CatalogId): Text = Text(
         id = TextId(TextKey.of(rs.getString("id")), catalog),

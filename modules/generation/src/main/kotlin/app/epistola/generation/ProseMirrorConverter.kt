@@ -101,9 +101,16 @@ class ProseMirrorConverter(
         val face = FaceContext.from(resolvedStyles)
         return when (type) {
             "paragraph" -> convertParagraph(node, data, loopContext, fontCache, resolvedStyles, face)
+
             "heading" -> convertHeading(node, data, loopContext, fontCache, resolvedStyles, bookmarkCollector, face)
+
             "bulletList", "bullet_list" -> listOf(convertBulletList(node, data, loopContext, fontCache, resolvedStyles, face))
+
             "orderedList", "ordered_list" -> listOf(convertOrderedList(node, data, loopContext, fontCache, resolvedStyles, face))
+
+            // A standard text is filled in before a document is drawn (ADR 0059); one that reaches here would be left out unseen.
+            STANDARD_TEXT -> throw UnfilledStandardTextException()
+
             else -> emptyList()
         }
     }
@@ -462,6 +469,8 @@ class ProseMirrorConverter(
             val type = child["type"] as? String ?: continue
 
             when (type) {
+                FIELD -> throw UnfilledStandardTextException()
+
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
                     // Template text evaluates `{{…}}` in it with the default language; a supplied value
@@ -658,6 +667,10 @@ class ProseMirrorConverter(
     companion object {
         private val log = org.slf4j.LoggerFactory.getLogger(ProseMirrorConverter::class.java)
 
+        /** A standard text in a letter's data, and a mark for one of its placeholders (`richtext-block-v2`). */
+        private const val STANDARD_TEXT = "standardText"
+        private const val FIELD = "field"
+
         /** Standard link color (blue) used for hyperlinks in PDF output. */
         private val LINK_COLOR = DeviceRgb(0, 0, 238)
 
@@ -713,3 +726,10 @@ class ProseMirrorConverter(
         null
     }
 }
+
+/**
+ * Rich text holds a standard text, or a mark for one of its placeholders, that was not filled in. A
+ * text is filled in from the letter's data before a document is drawn (ADR 0059); drawing it as it is
+ * would leave the text out without anyone seeing.
+ */
+class UnfilledStandardTextException : IllegalStateException("Rich text names a standard text that was not filled in before the document was drawn")

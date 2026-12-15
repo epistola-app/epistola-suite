@@ -122,8 +122,8 @@ class TemplateResourceType(
         // The data types its contract includes and its examples take values from (contract ADR 0009).
         addAll(DataTypeReferences.inSchema(resource.get("dataModel")))
         addAll(DataTypeReferences.inExamples(resource.get("dataExamples")))
-        // The texts its contract offers, which are its own catalog's (x-epistola-texts).
-        addAll(TextReferences.inSchema(resource.get("dataModel")))
+        // The texts its examples name in a standardText block (ADR 0059).
+        addAll(TextReferences.inExamples(resource.get("dataExamples")))
         resource.path("variants").forEach { variant ->
             variant.path("attributes").properties().map { it.key }.forEach { name ->
                 val alias = name.substringBefore('.', missingDelimiterValue = "").ifEmpty { null }
@@ -156,8 +156,8 @@ class TemplateResourceType(
         }
         if (DataTypeReferences.repointSchema(resource.get("dataModel"), to)) changed = true
         if (DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
-        // A text its contract names by key, renamed in its own catalog.
-        if (TextReferences.repointSchema(resource.get("dataModel"), to)) changed = true
+        // A text its examples name in a standardText block.
+        if (TextReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
         return changed
     }
 
