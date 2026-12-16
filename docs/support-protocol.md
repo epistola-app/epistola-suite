@@ -160,7 +160,10 @@ contacting Epistola first; nothing needs to send it. Before registering, the sui
 installation administrator to check the company name and e-mail address it sends, and says Epistola
 may contact that address.
 Staff can revoke a registration at any time, and the installation can disconnect it itself
-([Disconnecting](#disconnecting)).
+([Disconnecting](#disconnecting)). Either way, unless another registration of the same installation id is
+`PENDING` or `ACTIVE`, the service deletes the installation's catalog mirror at once and its support
+requests after a retention period, counted from the latest disconnect or revocation, as
+[Disconnecting](#disconnecting) describes.
 
 | Status         | Token endpoint                | Service endpoints        |
 | -------------- | ----------------------------- | ------------------------ |
@@ -327,7 +330,7 @@ refused like a revoked one (`401 invalid_client` at the token endpoint, `401` wi
 repeat gets `401`. Unless another registration of the same installation id is `PENDING` or
 `ACTIVE`, the service deletes the installation's catalog mirror at once and keeps its support requests for a
 retention period (the service's `epistola.support.retention.requests-after-disconnect`, 90 days by
-default) counted from its latest disconnect, then deletes it. An installation that registers again
+default) counted from its latest disconnect or revocation, then deletes them. An installation that registers again
 within that time keeps its support requests, as they are keyed by installation id, and its changes
 feed carries on after what it acknowledged.
 
