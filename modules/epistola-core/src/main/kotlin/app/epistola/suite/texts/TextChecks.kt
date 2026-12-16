@@ -14,7 +14,6 @@ import app.epistola.catalog.validation.ResourceResolution
 import app.epistola.catalog.validation.ResourceValidationContext
 import app.epistola.catalog.validation.ResourceValidator
 import app.epistola.catalog.validation.ValidationSeverity
-import app.epistola.generation.StandardTextFilling
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.datatypes.DataTypeScopes
 import app.epistola.suite.validation.ValidationCode
@@ -60,24 +59,7 @@ class TextChecks(private val scopes: DataTypeScopes) {
         )
         val catalog = ResourceValidator.validate(ResourceDetail(CatalogWireSchema.CURRENT_VERSION, resource), context, PATH).findings
             .filter { it.severity == ValidationSeverity.ERROR && it.code !in LEFT_TO_THE_GUARD }
-        return (catalog + expressionProblems(resource)).sortedBy { it.path }
-    }
-
-    /**
-     * An expression that cannot be read: what the catalog's rules leave to whoever evaluates it, here
-     * the suite's JSONata ([StandardTextFilling.expressionProblem]).
-     */
-    private fun expressionProblems(resource: TextResource): List<CatalogValidationFinding> = resource.alternatives.flatMapIndexed { index, alternative ->
-        TextFields.placeholdersIn(alternative.content).mapNotNull { placeholder ->
-            val expression = placeholder.expression ?: return@mapNotNull null
-            val problem = StandardTextFilling.expressionProblem(expression) ?: return@mapNotNull null
-            CatalogValidationFinding(
-                code = CatalogValidationCodes.TEXT_PLACEHOLDER_INVALID,
-                severity = ValidationSeverity.ERROR,
-                path = "$PATH.resource.alternatives[$index].content",
-                message = "placeholder '${placeholder.id}' has an expression that cannot be read: $problem",
-            )
-        }
+        return catalog.sortedBy { it.path }
     }
 
     /** The code a refusal for [finding] carries. */

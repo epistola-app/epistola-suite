@@ -7,14 +7,11 @@
  * (https://epistola.app/schemas/text-content-v1.json, ADR 0059, docs/standard-texts.md).
  *
  * The v1 block schema plus one inline atom, `field`: a placeholder with an `id` unique in the
- * content. With a `path` it is a value of the text's data type, written with an optional `format`;
- * with an `expression` it is what that gives, named by its `label` and `optional` when it may give
- * nothing; with neither it is a blank, which the person writing the letter fills in. The author sees a
+ * content. An `expression` is JSONata over the matched data-type object, with an explicit label,
+ * optionality and formatting. Without an expression it is a labelled blank. The author sees a
  * chip and can move or delete it, never type in it.
  */
 
-import { Plugin } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
 import { Schema, type NodeSpec, type Node as ProsemirrorNode } from 'prosemirror-model';
 import { richTextBlockSchema } from './richTextBlockSchema.js';
 
@@ -23,22 +20,20 @@ export const PLACEHOLDER_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const PLACEHOLDER_ID_MAX_LENGTH = 50;
 
 /** What a placeholder is. */
-export type PlaceholderKind = 'value' | 'expression' | 'blank';
+export type PlaceholderKind = 'expression' | 'blank';
+export interface PlaceholderFormat {
+  type: 'date' | 'date-time' | 'number' | 'boolean' | 'uppercase' | 'lowercase' | 'capitalized';
+  pattern?: string;
+}
 
 export function kindOf(attrs: Record<string, unknown>): PlaceholderKind {
-  if (typeof attrs.path === 'string' && attrs.path) return 'value';
   if (typeof attrs.expression === 'string' && attrs.expression) return 'expression';
   return 'blank';
 }
 
-/** What a placeholder shows: its label, else its path, else its id. */
+/** What a placeholder shows: its label, else its id. */
 export function placeholderText(attrs: Record<string, unknown>): string {
-  return (
-    (attrs.label as string | null) ??
-    (attrs.path as string | null) ??
-    (attrs.id as string | null) ??
-    '…'
-  );
+  return (attrs.label as string | null) ?? (attrs.id as string | null) ?? '…';
 }
 
 const field: NodeSpec = {
@@ -49,7 +44,6 @@ const field: NodeSpec = {
   draggable: true,
   attrs: {
     id: { default: null },
-    path: { default: null },
     format: { default: null },
     expression: { default: null },
     optional: { default: null },
@@ -60,7 +54,6 @@ const field: NodeSpec = {
     const classes = ['ep-field-chip'];
     if (kind === 'blank') classes.push('ep-field-blank');
     if (kind === 'expression') classes.push('ep-field-expression');
-    const format = node.attrs.format as string | null;
     return [
       'span',
       {
@@ -68,9 +61,7 @@ const field: NodeSpec = {
         'data-field-id': (node.attrs.id as string | null) ?? '',
         'data-field-kind': kind,
         title:
-          kind === 'expression'
-            ? String(node.attrs.expression)
-            : [node.attrs.path, format].filter(Boolean).join(' · '),
+          kind === 'expression' ? String(node.attrs.expression) : String(node.attrs.label ?? ''),
         contenteditable: 'false',
       },
       placeholderText(node.attrs),
@@ -124,48 +115,53 @@ export function placeholderId(name: string, taken: ReadonlySet<string>): string 
   }
 }
 
-/**
- * Marks each value whose path is not in [known] (the simple fields of the text's data type), with
- * the class `ep-field-unknown`: a value left from another data type, which saving refuses. [known]
- * null checks nothing.
- */
-export function unknownValuesPlugin(known: () => ReadonlySet<string> | null): Plugin {
-  return new Plugin({
-    props: {
-      decorations(state) {
-        const paths = known();
-        if (!paths) return null;
-        const marks: Decoration[] = [];
-        state.doc.descendants((node, pos) => {
-          if (node.type.name !== 'field' || kindOf(node.attrs) !== 'value') return;
-          if (paths.has(node.attrs.path as string)) return;
-          marks.push(Decoration.node(pos, pos + node.nodeSize, { class: 'ep-field-unknown' }));
-        });
-        return DecorationSet.create(state.doc, marks);
-      },
-    },
-  });
-}
-
-/** The values in [content] (a text-content-v1 document) whose path is not in [known], each once by path. */
-export function unknownValuesIn(
+/** Read compatibility for local, unreleased author content. New writes contain expressions only. */
+export function upgradeLegacyContent(
   content: unknown,
-  known: ReadonlySet<string>,
-): Array<{ path: string; label: string }> {
-  const found = new Map<string, string>();
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      node.forEach(walk);
-      return;
-    }
-    if (!node || typeof node !== 'object') return;
-    const n = node as { type?: unknown; attrs?: Record<string, unknown>; content?: unknown };
-    if (n.type === 'field' && n.attrs && kindOf(n.attrs) === 'value') {
-      const path = n.attrs.path as string;
-      if (!known.has(path) && !found.has(path)) found.set(path, placeholderText(n.attrs));
-    }
-    walk(n.content);
-  };
-  walk(content);
-  return [...found].map(([path, label]) => ({ path, label }));
+  fields: ReadonlyArray<{
+    path: string;
+    label: string;
+    type?: string | null;
+    format?: string | null;
+    required?: boolean;
+  }>,
+): unknown {
+  if (Array.isArray(content)) return content.map((node) => upgradeLegacyContent(node, fields));
+  if (!content || typeof content !== 'object') return content;
+  const node = content as Record<string, any>;
+  if (node.type === 'field' && typeof node.attrs?.path === 'string') {
+    const { path, format, ...attrs } = node.attrs;
+    const field = fields.find((candidate) => candidate.path === path);
+    const type = ['uppercase', 'lowercase', 'capitalized'].includes(format)
+      ? format
+      : field?.format === 'date' || field?.format === 'date-time'
+        ? field.format
+        : field?.type === 'number' || field?.type === 'integer'
+          ? 'number'
+          : field?.type === 'boolean'
+            ? 'boolean'
+            : null;
+    return {
+      ...node,
+      attrs: {
+        ...attrs,
+        label: field?.label ?? attrs.label ?? path,
+        expression: path,
+        optional: field?.required !== true,
+        ...(type
+          ? {
+              format: {
+                type,
+                ...(format && !['uppercase', 'lowercase', 'capitalized'].includes(format)
+                  ? { pattern: format }
+                  : {}),
+              },
+            }
+          : {}),
+      },
+    };
+  }
+  return node.content === undefined
+    ? node
+    : { ...node, content: upgradeLegacyContent(node.content, fields) };
 }

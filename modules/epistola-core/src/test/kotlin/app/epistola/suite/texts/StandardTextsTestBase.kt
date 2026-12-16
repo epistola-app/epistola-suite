@@ -56,7 +56,18 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
 
     protected fun words(text: String): Map<String, Any?> = mapOf("type" to "text", "text" to text)
 
-    protected fun value(id: String, path: String): Map<String, Any?> = mapOf("type" to "field", "attrs" to mapOf("id" to id, "path" to path))
+    protected fun value(id: String, path: String): Map<String, Any?> = mapOf(
+        "type" to "field",
+        "attrs" to buildMap {
+            put("id", id)
+            put("expression", path)
+            put("label", if (path == "applicant.name") "Naam" else "decisionDate")
+            if (path == "decisionDate") {
+                put("format", mapOf("type" to "date"))
+                put("optional", true)
+            }
+        },
+    )
 
     protected fun blank(id: String, label: String): Map<String, Any?> = mapOf("type" to "field", "attrs" to mapOf("id" to id, "label" to label))
 

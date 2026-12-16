@@ -267,12 +267,8 @@ describe("EpistolaRichTextInput for a standard text's own content (text-content)
     document.body.append(input);
     await input.updateComplete;
 
-    expect(input.insertPlaceholder({ path: 'applicant.name', label: 'Name' })).toBe(
-      'applicant-name',
-    );
-    expect(input.insertPlaceholder({ path: 'applicant.name', label: 'Name' })).toBe(
-      'applicant-name-2',
-    );
+    expect(input.insertPlaceholder({ expression: 'applicant.name', label: 'Name' })).toBe('name');
+    expect(input.insertPlaceholder({ expression: 'applicant.name', label: 'Name' })).toBe('name-2');
     expect(input.insertPlaceholder({ label: 'Reason' })).toBe('reason');
     expect(
       input.insertPlaceholder({ label: 'Shout', expression: '$uppercase(x)', optional: true }),
@@ -282,15 +278,15 @@ describe("EpistolaRichTextInput for a standard text's own content (text-content)
     expect(
       (emitted.at(-1) as { content: Array<{ content: unknown[] }> }).content[0]!.content,
     ).toEqual([
-      { type: 'field', attrs: { id: 'applicant-name', path: 'applicant.name' } },
-      { type: 'field', attrs: { id: 'applicant-name-2', path: 'applicant.name' } },
+      { type: 'field', attrs: { id: 'name', expression: 'applicant.name', label: 'Name' } },
+      { type: 'field', attrs: { id: 'name-2', expression: 'applicant.name', label: 'Name' } },
       { type: 'field', attrs: { id: 'reason', label: 'Reason' } },
       {
         type: 'field',
         attrs: { id: 'shout', expression: '$uppercase(x)', optional: true, label: 'Shout' },
       },
     ]);
-    expect(input.querySelector('[data-field-id="applicant-name"]')?.textContent).toBe('Name');
+    expect(input.querySelector('[data-field-id="name"]')?.textContent).toBe('Name');
     expect(input.querySelector('[data-field-id="reason"]')?.classList).toContain('ep-field-blank');
     expect(selected.length).toBeGreaterThan(0);
     input.remove();

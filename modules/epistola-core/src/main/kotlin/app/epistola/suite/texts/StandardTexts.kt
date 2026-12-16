@@ -176,34 +176,32 @@ class StandardTexts(
      */
     fun fill(templateId: TemplateId, variantKey: VariantKey, at: CatalogReleaseRef, data: ObjectNode): FilledLetter {
         if (!namesAText(data)) return FilledLetter(data, emptyList(), emptyList())
-        if (!available(templateId.tenantKey)) {
-            return FilledLetter(data, emptyList(), listOf(TextProblem("", 0, null, "This letter names a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)))
-        }
         return asSystem(templateId.tenantKey) {
             val site = site(templateId, variantKey, at)
 
             @Suppress("UNCHECKED_CAST")
             val values = mapper.convertValue(data, Map::class.java) as Map<String, Any?>
+            val fields = site.fields().flatMap { field -> TextFields.valuesAt(values, field.dataPath).map { (path, value) -> Triple(field, path, value) } }
+                .filter { (_, _, value) -> namesInRichText(mapper.valueToTree(value)) }
+            if (fields.isEmpty()) return@asSystem FilledLetter(data, emptyList(), emptyList())
+            if (!available(templateId.tenantKey)) return@asSystem FilledLetter(data, emptyList(), listOf(TextProblem(fields.first().second, 0, null, "This letter names a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)))
             val uses = mutableListOf<TextUse>()
             val problems = mutableListOf<TextProblem>()
             val replaced = jdbi.withHandle<Map<String, Any?>, Exception> { handle ->
                 val reading = Reading(handle, site)
                 var result: Any? = values
-                site.fields().forEach { field ->
-                    TextFields.valuesAt(values, field.dataPath).forEach { (dataPath, value) ->
-                        val doc = value as? Map<*, *> ?: return@forEach
-                        if (TextFields.standardTextsIn(doc).isEmpty() && TextFields.dataProblems(doc).isEmpty()) return@forEach
-                        val filled = reading.fillField(field, dataPath, doc, values, uses, problems)
-                        result = replaceAt(result, steps(dataPath), filled)
+                fields.forEach { (field, dataPath, value) ->
+                    val doc = value as? Map<*, *> ?: return@forEach
+                    val filled = reading.fillField(field, dataPath, doc, values, uses, problems)
+                    if (namesInRichText(mapper.valueToTree(filled)) && problems.none { it.field == dataPath }) {
+                        problems += TextProblem(dataPath, 0, null, "A standard text or mark is not allowed at this place in '$dataPath'", ValidationCode.STANDARD_TEXT_INVALID)
                     }
+                    result = replaceAt(result, steps(dataPath), filled)
                 }
                 @Suppress("UNCHECKED_CAST")
                 result as Map<String, Any?>
             }
             val filled: ObjectNode = mapper.valueToTree(replaced)
-            // A block or a mark that no field's rule above named (one outside any rich-text field): nothing
-            // filled it, and no document can draw it.
-            if (problems.isEmpty() && namesAText(filled)) problems += TextProblem("", 0, null, "A standard text or a mark for a placeholder is only allowed in a rich-text field that offers texts", ValidationCode.STANDARD_TEXT_INVALID)
             FilledLetter(filled, uses, problems)
         }
     }
@@ -402,7 +400,7 @@ class StandardTexts(
             },
         )
 
-        /** Whether [data] holds a `standardText` block or a mark anywhere: what makes filling it worth reading anything. */
+        /** A cheap prefilter only. Business data must never be interpreted from this result alone. */
         fun namesAText(data: tools.jackson.databind.JsonNode?): Boolean {
             if (data == null) return false
             if (data.isObject) {
@@ -410,6 +408,15 @@ class StandardTexts(
                 if (type == TextFields.STANDARD_TEXT || type == TextFields.FIELD) return true
             }
             return (data.isObject || data.isArray) && data.any { namesAText(it) }
+        }
+
+        /** Inspect ProseMirror nodes through content only, never arbitrary business objects or attrs. */
+        private fun namesInRichText(node: tools.jackson.databind.JsonNode?): Boolean {
+            if (node == null) return false
+            if (node.isArray) return node.any(::namesInRichText)
+            if (!node.isObject) return false
+            val type = node.get("type")?.takeIf { it.isString }?.asString()
+            return type == TextFields.FIELD || type == TextFields.STANDARD_TEXT || namesInRichText(node.get("content"))
         }
 
         /**

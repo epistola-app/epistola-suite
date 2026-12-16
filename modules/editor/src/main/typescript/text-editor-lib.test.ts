@@ -51,11 +51,11 @@ function mount(readOnly = false, confirm: (message: string) => boolean = () => t
 
 /** Selects the value in the wording of [container], as a click on it does in a browser. */
 function selectValue(container: HTMLElement): void {
-  const chip = container.querySelector<HTMLElement>('[data-field-kind="value"]')!;
+  const chip = container.querySelector<HTMLElement>('[data-field-kind="expression"]')!;
   const view = (chip.closest('epistola-rich-text-input') as unknown as { _view: EditorView })._view;
   let at = -1;
   view.state.doc.descendants((n, pos) => {
-    if (n.type.name === 'field' && n.attrs.path) at = pos;
+    if (n.type.name === 'field' && n.attrs.expression) at = pos;
   });
   view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
 }
@@ -163,7 +163,7 @@ describe('the standard text editor', () => {
     ]);
     chips()[0]!.click();
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"applicant-name","path":"applicant.name"}}',
+      '{"type":"field","attrs":{"id":"name","expression":"applicant.name","optional":true,"label":"Name"}}',
     );
     expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('"field"');
 
@@ -190,37 +190,17 @@ describe('the standard text editor', () => {
     clear();
   });
 
-  it('marks and names the values left from another data type, which saving would refuse', async () => {
-    const { container, panel, editor, clear } = mount();
-    await settle();
-    const warning = () => panel.querySelector<HTMLElement>('[data-testid="text-unknown-values"]')!;
-    const marked = () =>
-      [...container.querySelectorAll<HTMLElement>('.ep-field-unknown')].map(
-        (el) => el.dataset.fieldId,
-      );
-    expect(warning().hidden).toBe(true);
-
-    // A value of the first data type, then the data type switched and a value of the second.
-    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
-    await settle();
-    expect(warning().hidden).toBe(true);
-    expect(marked()).toEqual([]);
-    editor.setPlaceholders([{ path: 'reference', label: 'Reference' }]);
+  it('keeps explicit expression settings when the data type picker changes', async () => {
+    const { panel, editor, clear } = mount();
     await settle();
     panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    const before = editor.getAlternatives();
+    editor.setPlaceholders([{ path: 'reference', label: 'Reference', required: true }]);
     await settle();
-
-    expect(marked()).toEqual(['applicant-name']);
-    expect(warning().hidden).toBe(false);
-    expect(warning().textContent).toContain('applicant.name');
-    expect(warning().textContent).not.toContain('reference');
-
-    // Back to the data type the value belongs to: the reference is now the one left over.
-    editor.setPlaceholders([{ path: 'applicant.name', label: 'Name' }]);
-    await settle();
-    expect(marked()).toEqual(['reference']);
-    expect(warning().textContent).toContain('reference');
-    expect(warning().textContent).not.toContain('applicant.name');
+    expect(editor.getAlternatives()).toEqual(before);
+    expect(panel.querySelector<HTMLElement>('[data-testid="text-unknown-values"]')!.hidden).toBe(
+      true,
+    );
     clear();
   });
 
@@ -253,7 +233,7 @@ describe('the standard text editor', () => {
     const format = panel.querySelector<HTMLInputElement>('[data-placeholder-format]')!;
     format.value = 'uppercase';
     expect(enter(format)).toBe(true);
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"format":"uppercase"');
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"format":{"type":"uppercase"}');
     expect(submitted).toHaveLength(0);
     form.remove();
     clear();
@@ -267,7 +247,7 @@ describe('the standard text editor', () => {
 
     panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
     // Inserting leaves the cursor after the value: select it, as a click on it does.
-    const chip = container.querySelector<HTMLElement>('[data-field-id="applicant-name"]')!;
+    const chip = container.querySelector<HTMLElement>('[data-field-id="name"]')!;
     const input = chip.closest('epistola-rich-text-input') as unknown as {
       _view: {
         state: {
@@ -289,7 +269,7 @@ describe('the standard text editor', () => {
     format.value = 'uppercase';
     format.dispatchEvent(new Event('change'));
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"applicant-name","path":"applicant.name","format":"uppercase"}}',
+      '{"type":"field","attrs":{"id":"name","format":{"type":"uppercase"},"expression":"applicant.name","optional":true,"label":"Name"}}',
     );
     clear();
   });

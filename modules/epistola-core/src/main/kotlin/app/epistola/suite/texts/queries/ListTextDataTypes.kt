@@ -47,7 +47,7 @@ data class TextDataType(
 )
 
 /** A field a placeholder may name: its [path] in the data type, and what a person sees, its [label]. */
-data class TextPlaceholderField(val path: String, val label: String)
+data class TextPlaceholderField(val path: String, val label: String, val type: String? = null, val format: String? = null, val required: Boolean = false)
 
 @Component
 class ListTextDataTypesHandler(
@@ -64,7 +64,7 @@ class ListTextDataTypesHandler(
             reached.dataTypes.sortedBy { it.name.lowercase() }.map { dataType ->
                 val reference = SchemaReferences.DATA_TYPE_PREFIX + listOfNotNull(alias, dataType.key).joinToString("/")
                 val view = DataContracts.fieldView(mapOf("\$ref" to reference), scope)
-                TextDataType(reference, dataType.name, alias, TextFields.simpleFields(view, throughLists = false).map { TextPlaceholderField(it.path, it.label) })
+                TextDataType(reference, dataType.name, alias, TextFields.simpleFields(view, throughLists = false).map { TextPlaceholderField(it.path, it.label, it.type, it.format, it.required) })
             }
         }
     }

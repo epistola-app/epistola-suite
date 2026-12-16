@@ -10,7 +10,7 @@ import {
   kindOf,
   placeholderId,
   textContentSchema,
-  unknownValuesIn,
+  upgradeLegacyContent,
 } from './textContentSchema.js';
 
 const doc = {
@@ -20,8 +20,16 @@ const doc = {
       type: 'paragraph',
       content: [
         { type: 'text', text: 'Dear ' },
-        { type: 'field', attrs: { id: 'name', path: 'applicant.name' } },
-        { type: 'field', attrs: { id: 'date', path: 'decisionDate', format: 'd MMMM yyyy' } },
+        { type: 'field', attrs: { id: 'name', expression: 'applicant.name', label: 'Name' } },
+        {
+          type: 'field',
+          attrs: {
+            id: 'date',
+            expression: 'decisionDate',
+            label: 'Date',
+            format: { type: 'date', pattern: 'd MMMM yyyy' },
+          },
+        },
         {
           type: 'field',
           attrs: { id: 'shout', expression: '$uppercase(x)', label: 'X', optional: true },
@@ -39,9 +47,9 @@ describe("a standard text's own content", () => {
     node.descendants((n) => {
       if (n.type.name === 'field') kinds.push(kindOf(n.attrs));
     });
-    expect(kinds).toEqual(['value', 'value', 'expression', 'blank']);
+    expect(kinds).toEqual(['expression', 'expression', 'expression', 'blank']);
     expect([...idsIn(node)]).toEqual(['name', 'date', 'shout', 'reason']);
-    expect(node.textContent).toBe('Dear [applicant.name][decisionDate][X][Reason]');
+    expect(node.textContent).toBe('Dear [Name][Date][X][Reason]');
   });
 
   it('makes an id from a path or label, as the wire schema takes one, numbered when taken', () => {
@@ -59,32 +67,32 @@ describe("a standard text's own content", () => {
   });
 });
 
-describe('the values a text holds that are no field of its data type', () => {
-  const field = (attrs: Record<string, unknown>) => ({ type: 'field', attrs });
-  const content = {
-    type: 'doc',
-    content: [
+describe('legacy content at the read boundary', () => {
+  it('converts an old field into explicit settings once, preserving its id', () => {
+    const old = {
+      type: 'field',
+      attrs: { id: 'date', path: 'decisionDate', format: 'dd-MM-yyyy' },
+    };
+    const converted = upgradeLegacyContent(old, [
       {
-        type: 'paragraph',
-        content: [
-          field({ id: 'name', path: 'applicant.name', label: 'Name' }),
-          field({ id: 'ref', path: 'reference' }),
-          field({ id: 'ref-2', path: 'reference', format: 'uppercase' }),
-          field({ id: 'why', label: 'Reason' }),
-          field({ id: 'sum', expression: '$sum(x)', label: 'Total' }),
-        ],
+        path: 'decisionDate',
+        label: 'Decision date',
+        type: 'string',
+        format: 'date',
+        required: true,
       },
-    ],
-  };
-
-  it('are the values whose path is no field, each once, named by label or else path', () => {
-    expect(unknownValuesIn(content, new Set(['applicant.name']))).toEqual([
-      { path: 'reference', label: 'reference' },
     ]);
-  });
-
-  it('never count blanks or expressions, and are none when every path is a field', () => {
-    expect(unknownValuesIn(content, new Set(['applicant.name', 'reference']))).toEqual([]);
-    expect(unknownValuesIn(null, new Set())).toEqual([]);
+    expect(converted).toEqual({
+      type: 'field',
+      attrs: {
+        id: 'date',
+        expression: 'decisionDate',
+        label: 'Decision date',
+        optional: false,
+        format: { type: 'date', pattern: 'dd-MM-yyyy' },
+      },
+    });
+    expect(upgradeLegacyContent(converted, [])).toEqual(converted);
+    expect(old.attrs.path).toBe('decisionDate');
   });
 });

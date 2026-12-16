@@ -23,7 +23,7 @@ import type {
   PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
-import { kindOf, unknownValuesIn } from './prosemirror/textContentSchema.js';
+import { kindOf, upgradeLegacyContent } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
 /** One wording of a text: its language (BCP 47) and its content, a text-content-v1 document. */
@@ -72,18 +72,15 @@ export interface TextEditorLabels {
   /** The field for a value's format. */
   format?: string;
   formatHint?: string;
+  asReturned?: string;
+  date?: string;
+  dateTime?: string;
+  number?: string;
+  boolean?: string;
+  uppercase?: string;
+  lowercase?: string;
+  capitalized?: string;
 }
-
-/** Formats a value may be written with: text casing, and common date and number patterns. */
-export const FORMAT_SUGGESTIONS = [
-  'uppercase',
-  'lowercase',
-  'capitalized',
-  'd MMMM yyyy',
-  'dd-MM-yyyy',
-  'd MMMM yyyy HH:mm',
-  '#,##0.00',
-];
 
 export interface TextEditorOptions {
   container: HTMLElement;
@@ -141,24 +138,6 @@ function hasContent(content: JsonValue | null): boolean {
   if (node.type === 'field') return true;
   if (typeof node.text === 'string' && node.text.trim().length > 0) return true;
   return hasContent(node.content ?? null);
-}
-
-/** [content] with each placeholder labelled as its field is now called. */
-function labelled(
-  content: JsonValue | null,
-  labels: ReadonlyMap<string, string>,
-): JsonValue | null {
-  if (!content || typeof content !== 'object') return content;
-  if (Array.isArray(content)) return content.map((child) => labelled(child, labels)) as JsonValue;
-  const node = content as Record<string, JsonValue>;
-  if (node.type === 'field') {
-    const attrs = (node.attrs ?? {}) as Record<string, JsonValue>;
-    const label = typeof attrs.path === 'string' ? labels.get(attrs.path) : undefined;
-    return label ? { ...node, attrs: { ...attrs, label } } : node;
-  }
-  return node.content === undefined
-    ? node
-    : ({ ...node, content: labelled(node.content, labels) } as JsonValue);
 }
 
 function element<K extends keyof HTMLElementTagNameMap>(
@@ -261,8 +240,8 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   function add(language: string, content: JsonValue | null): void {
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
     input.mode = 'text-content';
-    input.value = labelled(content, new Map(placeholders.map((f) => [f.path, f.label])));
-    input.knownPaths = placeholders.map((f) => f.path);
+    content = upgradeLegacyContent(content, placeholders) as JsonValue | null;
+    input.value = content;
     input.readOnly = readOnly;
     input.dataset.language = language;
     input.lang = language;
@@ -381,20 +360,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   unknown.hidden = true;
 
   function renderUnknown(): void {
-    const known = new Set(placeholders.map((f) => f.path));
-    const found = new Map<string, string>();
-    for (const wording of wordings) {
-      for (const value of unknownValuesIn(wording.content, known))
-        found.set(value.path, value.label);
-    }
-    unknown.hidden = found.size === 0;
-    unknown.textContent =
-      found.size === 0
-        ? ''
-        : (
-            labels.unknownValues ??
-            'Not a field of this data type, so the text cannot be saved: {0}. Remove them, or choose the data type they belong to.'
-          ).replace('{0}', [...found.values()].join(', '));
+    unknown.hidden = true;
   }
 
   function insert(attrs: PlaceholderAttrs): void {
@@ -420,7 +386,22 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       chip.dataset.path = field.path;
       // Keeps the cursor where it is in the text.
       chip.addEventListener('mousedown', (event) => event.preventDefault());
-      chip.addEventListener('click', () => insert({ path: field.path, label: field.label }));
+      chip.addEventListener('click', () => {
+        const type =
+          field.format === 'date' || field.format === 'date-time'
+            ? field.format
+            : field.type === 'number' || field.type === 'integer'
+              ? 'number'
+              : field.type === 'boolean'
+                ? 'boolean'
+                : null;
+        insert({
+          expression: field.path,
+          label: field.label,
+          optional: field.required !== true,
+          format: type ? { type } : null,
+        });
+      });
       chips.append(chip);
     }
     fields.replaceChildren(
@@ -555,39 +536,93 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       labels.formatHint ?? labels.format ?? 'Format',
     );
     formatLabel.htmlFor = formatId;
-    const format = element('input', 'ep-input ep-input-sm');
-    format.type = 'text';
+    const format = element('select', 'ep-select ep-select-sm');
     format.id = formatId;
-    format.maxLength = 50;
     format.dataset.placeholderFormat = '';
-    const list = element('datalist', '');
-    list.id = `${formatId}-list`;
-    for (const suggestion of FORMAT_SUGGESTIONS) {
-      const option = element('option', '');
-      option.value = suggestion;
-      list.append(option);
+    for (const value of [
+      '',
+      'date',
+      'date-time',
+      'number',
+      'boolean',
+      'uppercase',
+      'lowercase',
+      'capitalized',
+    ]) {
+      const names: Record<string, string> = {
+        '': labels.asReturned ?? 'As returned',
+        date: labels.date ?? 'Date',
+        'date-time': labels.dateTime ?? 'Date and time',
+        number: labels.number ?? 'Number',
+        boolean: labels.boolean ?? 'Yes/no',
+        uppercase: labels.uppercase ?? 'Capitals',
+        lowercase: labels.lowercase ?? 'Lower case',
+        capitalized: labels.capitalized ?? 'First letter capital',
+      };
+      const option = element('option', '', names[value]);
+      option.value = value;
+      format.append(option);
     }
-    format.setAttribute('list', list.id);
+    const pattern = element('input', 'ep-input ep-input-sm');
+    pattern.type = 'text';
+    pattern.maxLength = 50;
+    pattern.dataset.placeholderPattern = '';
+    pattern.setAttribute('aria-label', labels.formatHint ?? 'Date pattern or number picture');
+    const label = element('input', 'ep-input ep-input-sm');
+    label.type = 'text';
+    label.maxLength = 200;
+    label.setAttribute('aria-label', labels.expressionLabel ?? 'What it is called');
+    label.dataset.selectedLabel = '';
+    const expression = element('input', 'ep-input ep-input-sm');
+    expression.type = 'text';
+    expression.maxLength = 2000;
+    expression.setAttribute('aria-label', labels.expressionText ?? 'Expression');
+    expression.dataset.selectedExpression = '';
+    const optional = element('input', 'ep-checkbox');
+    optional.type = 'checkbox';
+    optional.dataset.selectedOptional = '';
+    const optionalLabel = element('label', 'ep-checkbox-label');
+    optionalLabel.append(optional, ' ', labels.expressionOptional ?? 'May give nothing');
     let selectedId: string | null = null;
-    const applyFormat = () => {
-      if (selectedId === null) return;
-      wordings[shown]?.input.updatePlaceholder(selectedId, { format: format.value.trim() || null });
+    const apply = () => {
+      if (selectedId === null || !label.value.trim() || !expression.value.trim()) return;
+      const type =
+        format.value as import('./prosemirror/textContentSchema.js').PlaceholderFormat['type'];
+      pattern.hidden = !['date', 'date-time', 'number'].includes(type);
+      wordings[shown]?.input.updatePlaceholder(selectedId, {
+        label: label.value.trim(),
+        expression: expression.value.trim(),
+        optional: optional.checked,
+        format: type
+          ? {
+              type,
+              ...(!pattern.hidden && pattern.value.trim() ? { pattern: pattern.value.trim() } : {}),
+            }
+          : null,
+      });
     };
-    format.addEventListener('change', applyFormat);
-    // Enter applies it, and does not send the page's form, which would save the text.
-    format.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      applyFormat();
-    });
-    box.append(title, id, formatLabel, format, list);
+    for (const input of [format, pattern, label, expression, optional]) {
+      input.addEventListener('change', apply);
+      input.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key === 'Enter') {
+          event.preventDefault();
+          apply();
+        }
+      });
+    }
+    box.append(title, id, label, expression, optionalLabel, formatLabel, format, pattern);
     editors.addEventListener('placeholder-select', (event) => {
-      const attrs = (event as CustomEvent<{ attrs: Record<string, unknown> | null }>).detail.attrs;
-      box.hidden = !attrs || kindOf(attrs) !== 'value';
+      const attrs = (event as CustomEvent<{ attrs: Record<string, any> | null }>).detail.attrs;
+      box.hidden = !attrs || kindOf(attrs) !== 'expression';
       selectedId = attrs && !box.hidden ? String(attrs.id ?? '') : null;
-      if (selectedId === null || !attrs) return;
+      if (!attrs || selectedId === null) return;
       id.textContent = selectedId;
-      format.value = typeof attrs.format === 'string' ? attrs.format : '';
+      label.value = attrs.label ?? '';
+      expression.value = attrs.expression ?? '';
+      optional.checked = attrs.optional === true;
+      format.value = attrs.format?.type ?? '';
+      pattern.value = attrs.format?.pattern ?? '';
+      pattern.hidden = !['date', 'date-time', 'number'].includes(format.value);
     });
     return box;
   }
@@ -600,7 +635,6 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     getAlternatives,
     setPlaceholders: (next) => {
       placeholders = next;
-      for (const wording of wordings) wording.input.knownPaths = next.map((f) => f.path);
       renderFields();
       renderUnknown();
     },

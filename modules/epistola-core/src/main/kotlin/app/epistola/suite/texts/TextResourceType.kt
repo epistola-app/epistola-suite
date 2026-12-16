@@ -4,6 +4,7 @@
 
 package app.epistola.suite.texts
 
+import app.epistola.catalog.protocol.TextFields
 import app.epistola.catalog.protocol.TextResource
 import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.releases.ChangeKind
@@ -58,6 +59,21 @@ class TextResourceType : ResourceType<TextResource> {
         val newLanguages = new.alternatives.map { it.language.lowercase() }.toSet()
         (oldLanguages - newLanguages).sorted().forEach { add(ResourceChange(ChangeKind.BREAKING, "its wording in '$it' was removed")) }
         (newLanguages - oldLanguages).sorted().forEach { add(ResourceChange(ChangeKind.ADDITIVE, "it is worded in '$it' too")) }
+        val wordings = new.alternatives.associateBy { it.language.lowercase() }
+        old.alternatives.forEach { before ->
+            val after = wordings[before.language.lowercase()] ?: return@forEach
+            val previous = TextFields.placeholdersIn(before.content).associateBy { it.id }
+            val current = TextFields.placeholdersIn(after.content).associateBy { it.id }
+            (previous.keys - current.keys).forEach { id -> add(ResourceChange(ChangeKind.BREAKING, "placeholder '$id' in '${before.language}' was removed")) }
+            current.forEach { (id, placeholder) ->
+                val was = previous[id]
+                when {
+                    was == null && (placeholder.expression == null || !placeholder.optional) -> add(ResourceChange(ChangeKind.BREAKING, "placeholder '$id' in '${before.language}' adds a required input"))
+                    was != null && was.expression != placeholder.expression -> add(ResourceChange(ChangeKind.BREAKING, "placeholder '$id' in '${before.language}' changed meaning"))
+                    was != null && was.optional && !placeholder.optional -> add(ResourceChange(ChangeKind.BREAKING, "placeholder '$id' in '${before.language}' must now give a value"))
+                }
+            }
+        }
         (old.tags.toSet() - new.tags.toSet()).sorted().forEach { add(ResourceChange(ChangeKind.BREAKING, "tag '$it' removed, so fields offering it no longer offer the text")) }
         (new.tags.toSet() - old.tags.toSet()).sorted().forEach { add(ResourceChange(ChangeKind.ADDITIVE, "tag '$it' added")) }
     }

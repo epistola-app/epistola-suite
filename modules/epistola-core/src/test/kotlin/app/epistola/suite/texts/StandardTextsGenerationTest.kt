@@ -52,6 +52,18 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
     }
 
     @Test
+    fun `business objects named field are preserved with the feature on and off`() {
+        for (toggle in listOf(true, false)) {
+            val tenant = released("texts-business-$toggle", toggle = toggle)
+            val data = letter(doc(paragraph(words("Own words"))))
+            data.set("location", json.readTree("""{"type":"field","name":"North meadow"}"""))
+            val request = generate(tenant, data)
+            assertThat(request.data).isEqualTo(data)
+            assertThat(usesOf(request)).isNull()
+        }
+    }
+
+    @Test
     fun `a text used as it is, and a person's version, are filled in from the letter's data and recorded`() {
         val tenant = released("texts-generate")
         val edited = listOf(paragraph(words("Wij hoorden "), mapOf("type" to "field", "attrs" to mapOf("id" to "name", "label" to "stale", "value" to "stale")), words(" gisteren.")))

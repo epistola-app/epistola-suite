@@ -10,4 +10,7 @@
 export interface PlaceholderField {
   path: string;
   label: string;
+  type?: string | null;
+  format?: string | null;
+  required?: boolean;
 }

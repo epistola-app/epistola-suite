@@ -91,18 +91,38 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
   const textOptions = options.textOptions;
   // The texts are filled in from the data: a change elsewhere asks again, once the person pauses.
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  let dataRevision = 0;
+  const requestIds = new Map<string, number>();
+  const pending = new Set<string>();
+  const requestTexts = (pointer: string) => {
+    if (!textOptions) return;
+    const revision = dataRevision;
+    const id = (requestIds.get(pointer) ?? 0) + 1;
+    requestIds.set(pointer, id);
+    pending.delete(pointer);
+    const previous = texts.get(pointer);
+    return textOptions(dataPathOf(pointer), state.data)
+      .catch(() => null)
+      .then((answer) => {
+        if (requestIds.get(pointer) !== id) return;
+        if (revision !== dataRevision || pending.has(pointer)) {
+          void requestTexts(pointer);
+          return;
+        }
+        texts.set(pointer, answer ?? (previous === 'loading' ? null : (previous ?? null)));
+        draw();
+      });
+  };
   const refreshTexts = () => {
     if (!textOptions) return;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => {
       for (const [pointer, answer] of texts) {
-        if (answer === 'loading' || answer === null) continue;
-        textOptions(dataPathOf(pointer), state.data)
-          .catch(() => answer)
-          .then((next) => {
-            texts.set(pointer, next ?? answer);
-            draw();
-          });
+        if (answer === 'loading') {
+          pending.add(pointer);
+          continue;
+        }
+        void requestTexts(pointer);
       }
     }, TEXT_REFRESH_MS);
   };
@@ -123,7 +143,10 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
               state.problems.delete(path);
           }
           options.onChange(state.data);
-          if (!texts.has(pointer)) refreshTexts();
+          if (!texts.has(pointer)) {
+            dataRevision++;
+            refreshTexts();
+          }
           draw();
         },
         touch(pointer: string) {
@@ -137,12 +160,7 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
                 if (texts.has(pointer)) return;
                 texts.set(pointer, 'loading');
                 draw();
-                textOptions(dataPathOf(pointer), state.data)
-                  .catch(() => null)
-                  .then((answer) => {
-                    texts.set(pointer, answer);
-                    draw();
-                  });
+                void requestTexts(pointer);
               },
             }
           : {}),

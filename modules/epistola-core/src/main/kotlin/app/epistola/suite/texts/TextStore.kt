@@ -4,7 +4,12 @@
 
 package app.epistola.suite.texts
 
+import app.epistola.catalog.protocol.TextFields
 import app.epistola.catalog.protocol.TextResource
+import app.epistola.catalog.schema.DataContracts
+import app.epistola.generation.PlaceholderField
+import app.epistola.generation.PlaceholderFields
+import app.epistola.generation.StandardTextFilling
 import app.epistola.suite.catalog.bindVersion
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.revisions.DraftResources
@@ -18,6 +23,7 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.TextId
 import app.epistola.suite.common.ids.TextKey
+import app.epistola.suite.datatypes.DataTypeScopes
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.mapper.RowMapper
 import org.springframework.stereotype.Component
@@ -37,6 +43,7 @@ import java.util.UUID
 class TextStore(
     private val objectMapper: ObjectMapper,
     private val contents: ResourceContentStore,
+    private val scopes: DataTypeScopes,
 ) {
     /** The content of text [key]. */
     fun payload(key: String, text: TextContent): JsonNode = objectMapper.createObjectNode().set("resource", objectMapper.valueToTree<JsonNode>(text.resource(key)))
@@ -77,7 +84,7 @@ class TextStore(
         .bind("t", id.tenantKey)
         .bindVersion("v", at.versionId)
         .bind("key", id.key.value)
-        .map { rs, _ -> row(rs, at.catalog) }
+        .map { rs, _ -> row(rs, at.catalog, handle) }
         .findOne()
         .orElse(null)
 
@@ -86,7 +93,7 @@ class TextStore(
         .createQuery("SELECT $COLUMNS FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = :v ORDER BY t.display_name, t.id")
         .bind("t", at.tenantKey)
         .bindVersion("v", at.versionId)
-        .map { rs, _ -> row(rs, at.catalog) }
+        .map { rs, _ -> row(rs, at.catalog, handle) }
         .list()
 
     /** The texts with [keys] version [at] holds, by key; a key it does not hold is left out. */
@@ -97,7 +104,7 @@ class TextStore(
             .bind("t", at.tenantKey)
             .bindVersion("v", at.versionId)
             .bind("keys", keys.distinct().toTypedArray())
-            .map { rs, _ -> row(rs, at.catalog) }
+            .map { rs, _ -> row(rs, at.catalog, handle) }
             .list()
             .associateBy { it.key.value }
     }
@@ -106,7 +113,7 @@ class TextStore(
      * One [page] of the texts version [at] holds, by name, paged in SQL: those whose name or
      * description contains [searchTerm] and that carry [tag], each when given.
      */
-    fun page(handle: Handle, at: ContentVersion, searchTerm: String?, tag: String?, page: PageRequest): ResultPage<Text> = Paging.read(page, RowMapper { rs, _ -> row(rs, at.catalog) }) {
+    fun page(handle: Handle, at: ContentVersion, searchTerm: String?, tag: String?, page: PageRequest): ResultPage<Text> = Paging.read(page, RowMapper { rs, _ -> row(rs, at.catalog, handle) }) {
         val sql = buildString {
             append("SELECT $COLUMNS, ${Paging.TOTAL} FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = :v")
             if (!searchTerm.isNullOrBlank()) append(" AND (t.display_name ILIKE :search OR t.description ILIKE :search)")
@@ -131,7 +138,7 @@ class TextStore(
         val taking = selections.filter { it.versions.isNotEmpty() }
         if (versions.isEmpty() || taking.isEmpty()) return emptyList()
         val sql = buildString {
-            append("SELECT $COLUMNS, t.version_id FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = ANY(:versions) AND (")
+            append("SELECT $COLUMNS FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = ANY(:versions) AND (")
             taking.forEachIndexed { i, selection ->
                 if (i > 0) append(" OR ")
                 append("(t.version_id = ANY(:in$i)")
@@ -160,27 +167,37 @@ class TextStore(
             }
             .also { q -> if (everyTag.isNotEmpty()) q.bindArray("everyTag", String::class.java, everyTag) }
             .also { q -> if (!words.isNullOrBlank()) q.bind("search", "%${escapeLike(words.trim())}%") }
-            .map { rs, _ -> row(rs, versions.getValue(rs.getObject("version_id", UUID::class.java))) }
+            .map { rs, _ -> row(rs, versions.getValue(rs.getObject("version_id", UUID::class.java)), handle) }
             .list()
     }
 
     private fun escapeLike(words: String): String = words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-    private fun row(rs: ResultSet, catalog: CatalogId): Text = Text(
+    private fun row(rs: ResultSet, catalog: CatalogId, handle: Handle): Text = Text(
         id = TextId(TextKey.of(rs.getString("id")), catalog),
-        resource = resourceOf(rs.getString("payload")),
+        resource = resourceOf(rs.getString("payload"), handle, ContentVersion(catalog, rs.getObject("version_id", UUID::class.java))),
         revision = rs.getLong("revision"),
         createdAt = rs.getObject("created_at", OffsetDateTime::class.java),
         updatedAt = rs.getObject("updated_at", OffsetDateTime::class.java),
     )
 
-    private fun resourceOf(payload: String): TextResource = objectMapper.treeToValue(StoredContent.resourceOf(objectMapper.readTree(payload)), TextResource::class.java)
+    private fun resourceOf(payload: String, handle: Handle, at: ContentVersion): TextResource {
+        val raw = StoredContent.resourceOf(objectMapper.readTree(payload))
+        val text = objectMapper.treeToValue(raw, TextResource::class.java)
+        fun legacy(node: JsonNode): Boolean = (node.isObject && node.get("type")?.asString() == "field" && node.get("attrs")?.has("path") == true) || ((node.isObject || node.isArray) && node.any(::legacy))
+        if (!legacy(raw)) return text
+        val fields = text.dataType?.let {
+            val view = DataContracts.fieldView(mapOf("\$ref" to it.ref), scopes.of(handle, at))
+            PlaceholderFields(TextFields.simpleFields(view, throughLists = false).associate { field -> field.path to PlaceholderField(field.type, field.format, field.required, field.label) })
+        } ?: PlaceholderFields.NONE
+        return text.copy(alternatives = text.alternatives.map { it.copy(content = StandardTextFilling.upgradeLegacyContent(it.content, fields)) })
+    }
 
     companion object {
         /** The resource type, and content kind, of a standard text. */
         const val TEXT = "text"
 
-        private const val COLUMNS = "t.id, t.payload::text AS payload, t.revision, t.created_at, t.updated_at"
+        private const val COLUMNS = "t.id, t.version_id, t.payload::text AS payload, t.revision, t.created_at, t.updated_at"
     }
 }
 

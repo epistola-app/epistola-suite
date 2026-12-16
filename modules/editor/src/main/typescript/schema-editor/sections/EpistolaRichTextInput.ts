@@ -46,12 +46,7 @@ import {
   toData,
   type OfferedText,
 } from '../../prosemirror/richTextBlockV2Schema.js';
-import {
-  idsIn,
-  placeholderId,
-  textContentSchema,
-  unknownValuesPlugin,
-} from '../../prosemirror/textContentSchema.js';
+import { idsIn, placeholderId, textContentSchema } from '../../prosemirror/textContentSchema.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import type { PlaceholderField } from '../schema/placeholder-fields.js';
 
@@ -67,16 +62,14 @@ export type RichTextInputMode = 'inline' | 'block' | 'block-v2' | 'text-content'
 /** A placeholder of a standard text's own content, as [EpistolaRichTextInput.insertPlaceholder] takes it. */
 export interface PlaceholderAttrs {
   id?: string | null;
-  path?: string | null;
-  format?: string | null;
+  format?: import('../../prosemirror/textContentSchema.js').PlaceholderFormat | null;
   expression?: string | null;
   optional?: boolean | null;
   label?: string | null;
 }
 
 /**
- * [json] with each placeholder's empty attributes left out, as the wire schema wants them. A value's
- * label is left out too: it shows the data type's title, which the text takes from there.
+ * [json] with each placeholder's empty attributes left out, as the wire schema wants them. Labels are always retained as explicit text settings.
  */
 export function withoutEmptyFieldAttrs(json: unknown): unknown {
   if (Array.isArray(json)) return json.map(withoutEmptyFieldAttrs);
@@ -87,10 +80,7 @@ export function withoutEmptyFieldAttrs(json: unknown): unknown {
     if (key === 'attrs' && node.type === 'field' && value && typeof value === 'object') {
       const attrs = value as Record<string, unknown>;
       out[key] = Object.fromEntries(
-        Object.entries(attrs).filter(
-          ([k, v]) =>
-            v !== null && v !== undefined && v !== false && !(k === 'label' && attrs.path),
-        ),
+        Object.entries(attrs).filter(([, v]) => v !== null && v !== undefined && v !== false),
       );
     } else {
       out[key] = withoutEmptyFieldAttrs(value);
@@ -292,13 +282,6 @@ export class EpistolaRichTextInput extends LitElement {
   @property({ type: Boolean }) offersTexts = true;
   /** The words of the toolbar, in the reader's language; English by default. */
   @property({ attribute: false }) placeholderLabels: PlaceholderLabels = {};
-  /**
-   * In `text-content`, the paths a value may name (the simple fields of the text's data type): a
-   * value naming another is marked. Null checks nothing.
-   */
-  @property({ attribute: false }) knownPaths: ReadonlyArray<string> | null = null;
-  private _knownPaths: ReadonlySet<string> | null = null;
-
   /** Accept programmatic focus (e.g. from a label's for attribute) and forward to ProseMirror. */
   override focus(): void {
     this._view?.focus();
@@ -339,11 +322,6 @@ export class EpistolaRichTextInput extends LitElement {
     } else if (changed.has('texts') && this._view && this.mode === 'block-v2') {
       this._refreshTexts();
     }
-    if (changed.has('knownPaths')) {
-      this._knownPaths = this.knownPaths ? new Set(this.knownPaths) : null;
-      // Draws the marks again; the text does not change.
-      if (this._view) this._view.dispatch(this._view.state.tr);
-    }
     if (changed.has('readOnly') && this._view) {
       this._view.setProps({ editable: () => !this.readOnly });
       this._mountFormatButtons();
@@ -381,11 +359,10 @@ export class EpistolaRichTextInput extends LitElement {
     const view = this._view;
     const type = view?.state.schema.nodes.field;
     if (!view || !type || this.mode !== 'text-content') return null;
-    if (!attrs.path && !attrs.label) return null;
-    const id = attrs.id ?? placeholderId(attrs.path ?? attrs.label ?? '', idsIn(view.state.doc));
+    if (!attrs.label?.trim()) return null;
+    const id = attrs.id ?? placeholderId(attrs.label ?? '', idsIn(view.state.doc));
     const node = type.create({
       id,
-      path: attrs.path ?? null,
       format: attrs.format ?? null,
       expression: attrs.expression ?? null,
       optional: attrs.optional ? true : null,
@@ -603,9 +580,7 @@ export class EpistolaRichTextInput extends LitElement {
       () => !this.readOnly,
       !this._hasToolbar,
     );
-    return this.mode === 'text-content'
-      ? [...plugins, unknownValuesPlugin(() => this._knownPaths)]
-      : plugins;
+    return plugins;
   }
 
   override render() {

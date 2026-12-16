@@ -43,7 +43,35 @@ class StandardTextFillingTest {
 
     private fun field(vararg attrs: Pair<String, Any?>, marks: List<Any?>? = null): Map<String, Any?> = buildMap {
         put("type", "field")
-        put("attrs", mapOf(*attrs))
+        put(
+            "attrs",
+            buildMap {
+                putAll(attrs)
+                val path = remove("path") as? String
+                if (path != null && !containsKey("expression")) {
+                    val source = fields.byPath[path]!!
+                    put("expression", path)
+                    put("label", source.label)
+                    put("optional", !source.required)
+                    val pattern = remove("format") as? String
+                    val type = when {
+                        pattern in setOf("uppercase", "lowercase", "capitalized") -> pattern
+                        source.format != null -> source.format
+                        source.type == "number" || source.type == "boolean" -> source.type
+                        else -> null
+                    }
+                    if (type != null) {
+                        put(
+                            "format",
+                            buildMap {
+                                put("type", type)
+                                if (pattern != null && pattern != type) put("pattern", pattern)
+                            },
+                        )
+                    }
+                }
+            },
+        )
         marks?.let { put("marks", it) }
     }
 
@@ -53,6 +81,22 @@ class StandardTextFillingTest {
     private fun FilledText.printed(): String = inline().joinToString("") { it["text"] as String }
 
     private fun printed(culture: RenderCulture, vararg inline: Map<String, Any?>, source: Map<String, Any?>? = case) = StandardTextFilling.fill(doc(*inline), source, fields, culture, FillOutput.PRINTED)
+
+    @Test
+    fun `legacy local definitions are converted once without changing their identity`() {
+        val content = doc(mapOf("type" to "field", "attrs" to mapOf("id" to "name", "path" to "applicant.name")))
+        val upgraded = StandardTextFilling.upgradeLegacyContent(content, fields)
+        assertEquals("jane Jansen", StandardTextFilling.fill(upgraded, case, PlaceholderFields.NONE, english, FillOutput.PRINTED).printed())
+        assertEquals(upgraded, StandardTextFilling.upgradeLegacyContent(upgraded, PlaceholderFields.NONE))
+    }
+
+    @Test
+    fun `computed formatting and optionality are independent of data type fields`() {
+        val filled = StandardTextFilling.fill(doc(field("id" to "fee", "label" to "Total", "expression" to "fee * 2", "format" to mapOf("type" to "number", "pattern" to "#,##0.00"))), case, PlaceholderFields.NONE, dutch, FillOutput.PRINTED)
+        assertEquals("2.469,00", filled.printed())
+        val missing = StandardTextFilling.fill(doc(field("id" to "name", "label" to "Name", "expression" to "applicant.nickname")), case, fields, english, FillOutput.PRINTED)
+        assertEquals(listOf("name"), missing.missing.map { it.id })
+    }
 
     @Test
     fun `a value is written by its type and the letter's language, or by its own format`() {

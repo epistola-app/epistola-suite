@@ -4,7 +4,9 @@
 
 package app.epistola.suite.templates.contracts
 
+import app.epistola.catalog.protocol.TextFields
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.JsonNodeFactory
 import tools.jackson.databind.node.ObjectNode
@@ -147,6 +149,18 @@ class SchemaCompatibilityChecker {
             // no change on it, or within it, is certain to refuse a value.
             val opaque = at.uncertain || isOpaque(o)
             at = at.copy(uncertain = opaque)
+
+            val previousTexts = o.get(TextFields.TEXTS)
+            if (previousTexts != null && previousTexts != n.get(TextFields.TEXTS)) {
+                fun offer(raw: JsonNode?): TextFields.Offer? {
+                    if (raw == null) return null
+                    val value = JsonMapper.builder().build().convertValue(raw, Any::class.java)
+                    return TextFields.at(mapOf("\$ref" to TextFields.FIELD_SCHEMA, TextFields.TEXTS to value), "")?.offer
+                }
+                val previous = offer(previousTexts)
+                val next = offer(n.get(TextFields.TEXTS))
+                if (previous == null || next == null || !next.covers(previous)) narrowed(at, "permits fewer standard text selections", certain = previous != null && next != null)
+            }
 
             var uncomparedChanged = false
             for (keyword in UNCOMPARED) {

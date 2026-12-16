@@ -64,9 +64,9 @@ enum class FillOutput {
  * catalogs or templates: it is given a text's content, the object of the text's data type, and what
  * that data type says of its values.
  *
- * A placeholder is a `field` node with an `id`. With a `path` it prints the value there, written by
- * its type and the document's culture, or by its own `format`. With an `expression` it prints what
- * that gives, read against the object. With neither it is a blank.
+ * A placeholder is a `field` node with an `id` and a label. Its JSONata `expression` is read
+ * against the matched object, with explicit optionality and formatting. Without an expression it
+ * is a blank.
  *
  * | The placeholder | [FillOutput.MARKED] | [FillOutput.PRINTED] |
  * | --- | --- | --- |
@@ -75,8 +75,8 @@ enum class FillOutput {
  * | has none, and must have one | a mark without a value, [MissingReason.VALUE] | `[label]`, the same |
  * | is a blank | a mark without a value, [MissingReason.BLANK] | `[label]`, the same |
  *
- * A value "may be empty" when its field is not required in the data type; an expression when it says
- * `optional`.
+ * Optionality, labels and formatting belong to the placeholder. The data type supplies the
+ * subject only; every computed placeholder is evaluated as JSONata.
  */
 object StandardTextFilling {
     /** The pattern a `date` value is written with when its placeholder names none. */
@@ -117,6 +117,50 @@ object StandardTextFilling {
         culture: RenderCulture,
         output: FillOutput,
     ): FilledText = Filler(definitions(text), source, fields, culture, output).fill(blocks)
+
+    /** Convert the former unreleased author format on read, without mutating content-addressed storage. */
+    @Suppress("UNCHECKED_CAST")
+    fun upgradeLegacyContent(content: Map<String, Any?>, fields: PlaceholderFields): Map<String, Any?> {
+        fun visit(node: Any?): Any? = when (node) {
+            is List<*> -> node.map(::visit)
+
+            is Map<*, *> -> LinkedHashMap(node).apply {
+                if (node["type"] == FIELD) (node["attrs"] as? Map<*, *>)?.let { put("attrs", upgradeLegacyDefinition(it, fields)) }
+                if (node.containsKey("content")) put("content", visit(node["content"]))
+            }
+
+            else -> node
+        }
+        return visit(content) as Map<String, Any?>
+    }
+
+    private fun upgradeLegacyDefinition(attrs: Map<*, *>, fields: PlaceholderFields): Map<*, *> {
+        val path = attrs["path"] as? String ?: return attrs
+        val field = fields.byPath[path]
+        val oldFormat = attrs["format"] as? String
+        val type = when {
+            oldFormat in setOf(UPPERCASE, LOWERCASE, CAPITALIZED) -> oldFormat
+            field?.format == "date" || field?.format == "date-time" -> field.format
+            field?.type == "number" || field?.type == "integer" -> "number"
+            field?.type == "boolean" -> "boolean"
+            else -> null
+        }
+        return buildMap {
+            put("id", attrs["id"])
+            put("label", field?.label ?: attrs["label"] ?: path)
+            put("expression", path)
+            put("optional", field?.required != true)
+            if (type != null) {
+                put(
+                    "format",
+                    buildMap {
+                        put("type", type)
+                        oldFormat?.takeUnless { it in setOf(UPPERCASE, LOWERCASE, CAPITALIZED) }?.let { put("pattern", it) }
+                    },
+                )
+            }
+        }
+    }
 
     /** Why [expression] cannot be read as an expression, or null when it can. */
     fun expressionProblem(expression: String): String? = try {
@@ -207,70 +251,41 @@ object StandardTextFilling {
         }
 
         private fun resolve(attrs: Map<*, *>): Result {
-            val path = attrs["path"] as? String
-            val expression = attrs["expression"] as? String
+            // Compatibility boundary for locally stored, unreleased path-based texts. New authored
+            // content is checked against text-content-v1 and cannot contain a path. Both old and
+            // new definitions go through the same expression evaluator below.
+            val definition = upgradeLegacy(attrs)
+            val expression = definition["expression"] as? String
+                ?: return Result.Missing(labelOf(definition, null), MissingReason.BLANK)
+            val value = evaluator.evaluate(expression, source.orEmpty())
+            val text = value?.let { write(it, definition["format"] as? Map<*, *>) }.orEmpty()
             return when {
-                path != null -> {
-                    val field = fields.byPath[path]
-                    val text = valueAt(path)?.let { write(it, field, (attrs["format"] as? String)?.takeIf(String::isNotEmpty)) }.orEmpty()
-                    when {
-                        text.isNotEmpty() -> Result.Value(text)
-                        field?.required == true -> Result.Missing(labelOf(attrs, null), MissingReason.VALUE)
-                        else -> Result.Nothing
-                    }
-                }
-
-                expression != null -> {
-                    val text = ExpressionEvaluator.valueToString(evaluator.evaluate(expression, source.orEmpty()))
-                    when {
-                        text.isNotBlank() -> Result.Value(text)
-                        attrs["optional"] == true -> Result.Nothing
-                        else -> Result.Missing(labelOf(attrs, null), MissingReason.VALUE)
-                    }
-                }
-
-                else -> Result.Missing(labelOf(attrs, null), MissingReason.BLANK)
+                text.isNotBlank() -> Result.Value(text)
+                definition["optional"] == true -> Result.Nothing
+                else -> Result.Missing(labelOf(definition, null), MissingReason.VALUE)
             }
         }
 
-        /** What a person knows the placeholder by: the data type's title for a value, else its own label. */
-        private fun labelOf(attrs: Map<*, *>?, own: Map<*, *>?): String {
-            val path = attrs?.get("path") as? String
-            return path?.let { fields.byPath[it]?.label }
-                ?: (attrs?.get("label") as? String)?.takeIf { it.isNotBlank() }
-                ?: (own?.get("label") as? String)?.takeIf { it.isNotBlank() }
-                ?: path?.substringAfterLast('.')
-                ?: (attrs?.get("id") as? String ?: own?.get("id") as? String).orEmpty()
-        }
+        private fun upgradeLegacy(attrs: Map<*, *>): Map<*, *> = upgradeLegacyDefinition(attrs, fields)
 
-        private fun valueAt(path: String): Any? {
-            var current: Any? = source
-            for (name in path.split('.')) current = (current as? Map<*, *>)?.get(name) ?: return null
-            return current
-        }
+        private fun labelOf(attrs: Map<*, *>?, own: Map<*, *>?): String = (attrs?.let(::upgradeLegacy)?.get("label") as? String)?.takeIf { it.isNotBlank() }
+            ?: (own?.get("label") as? String)?.takeIf { it.isNotBlank() }
+            ?: (attrs?.get("id") as? String ?: own?.get("id") as? String).orEmpty()
 
-        /** [value] as text: by [format] when given, else by [field]'s type, in the culture. */
-        private fun write(value: Any, field: PlaceholderField?, format: String?): String = when (value) {
-            is String -> when {
-                field?.format == "date" -> DateFormatting.format(value, format ?: DATE_PATTERN, culture.locale, culture.timeZone)
-                field?.format == "date-time" -> DateFormatting.format(value, format ?: DATE_TIME_PATTERN, culture.locale, culture.timeZone)
-                field?.type == "number" || field?.type == "integer" -> NumberFormatting.format(value, format ?: NUMBER_PICTURE, culture.locale)
-                else -> cased(value, format)
+        /** One formatting path for every expression; settings are explicit, never inferred from its source field. */
+        private fun write(value: Any, format: Map<*, *>?): String {
+            val raw = ExpressionEvaluator.valueToString(value)
+            val pattern = format?.get("pattern") as? String
+            return when (format?.get("type")) {
+                "date" -> DateFormatting.format(raw, pattern ?: DATE_PATTERN, culture.locale, culture.timeZone)
+                "date-time" -> DateFormatting.format(raw, pattern ?: DATE_TIME_PATTERN, culture.locale, culture.timeZone)
+                "number" -> NumberFormatting.format(value, pattern ?: NUMBER_PICTURE, culture.locale)
+                "boolean" -> (value as? Boolean)?.let { yes -> YES_NO[culture.locale.language]?.let { if (yes) it.first else it.second } ?: if (yes) "yes" else "no" } ?: raw
+                UPPERCASE -> raw.uppercase(culture.locale)
+                LOWERCASE -> raw.lowercase(culture.locale)
+                CAPITALIZED -> raw.replaceFirstChar { it.titlecase(culture.locale) }
+                else -> raw
             }
-
-            is Number -> NumberFormatting.format(value, format ?: NUMBER_PICTURE, culture.locale)
-
-            is Boolean -> YES_NO[culture.locale.language]?.let { if (value) it.first else it.second } ?: if (value) "yes" else "no"
-
-            // An object or a list is no single value; saving a text refuses such a path.
-            else -> ""
-        }
-
-        private fun cased(value: String, format: String?): String = when (format) {
-            UPPERCASE -> value.uppercase(culture.locale)
-            LOWERCASE -> value.lowercase(culture.locale)
-            CAPITALIZED -> value.replaceFirstChar { it.titlecase(culture.locale) }
-            else -> value
         }
 
         private fun marks(node: Map<*, *>): List<*>? = (node["marks"] as? List<*>)?.takeIf { it.isNotEmpty() }

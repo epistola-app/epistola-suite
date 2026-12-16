@@ -40,23 +40,22 @@ and data type.
 ```
 
 In the content a placeholder is a `field` node with an `id`, unique in that content, that a letter's
-data refers to it by. It is one of three kinds:
+data refers to it by. It is computed or blank:
 
 ```json
-{ "type": "field", "attrs": { "id": "name", "path": "applicant.name" } }
-{ "type": "field", "attrs": { "id": "received", "path": "receivedOn", "format": "d MMMM" } }
+{ "type": "field", "attrs": { "id": "name", "expression": "applicant.name", "label": "Applicant" } }
+{ "type": "field", "attrs": { "id": "received", "expression": "receivedOn", "label": "Received on", "format": {"type": "date", "pattern": "d MMMM"} } }
 { "type": "field", "attrs": { "id": "shout", "expression": "$uppercase(reference)", "label": "Reference in capitals" } }
 { "type": "field", "attrs": { "id": "reason", "label": "Reason" } }
 ```
 
-- **A value** has a `path` into the data type: a simple field (a string, number, integer or
-  boolean), not inside a list. Its label is the field's `title`. It is written by its type and the
-  letter's language: a `date` prints as `2 October 2026` in an English letter and `2 oktober 2026` in
-  a Dutch one. A `format` writes it otherwise: for a date the tokens of `$formatDate`, for a number
-  the picture of `$formatLocaleNumber`, for text one of `uppercase`, `lowercase`, `capitalized`.
-- **An expression** has an `expression` in the language of a template's expressions, read against
-  the data type, and a `label`. Its result is printed as text. Without `"optional": true` it must
-  give a value.
+- **A computed placeholder** has one JSONata `expression`, evaluated on the server against the
+  matched data-type object. Picking a field inserts a simple expression and copies its label,
+  optionality and formatting once. These are then explicit text settings, independent of later
+  changes to the data type. Without `optional: true` an empty result is incomplete.
+- **Formatting** is an object with `type` (`date`, `date-time`, `number`, `boolean`, `uppercase`,
+  `lowercase` or `capitalized`). Dates and numbers accept a `pattern`. Formatting uses the letter's
+  culture; without it the expression result is printed as text. There is no direct-path form.
 - **A blank** has only a `label`. The person writing the letter replaces it with words.
 - **A text without placeholders needs no data type**, and fits every field that offers it.
 - A text's data type is one of its own catalog, or of a catalog its catalog declares.
@@ -234,9 +233,9 @@ but refuses nothing: a missing value or a blank shows its label in brackets, suc
 ## What is checked when saving and releasing
 
 - **Saving a text** refuses a language that is not a BCP 47 tag, two alternatives in one language,
-  a data type that is not a data type reference, two placeholders with one id, a path naming no
-  simple field of the data type, a path on a text without a data type, a format that does not fit
-  its field, and an expression that cannot be read (`CATALOG_TEXT_*` codes).
+  a data type that is not a data type reference, two placeholders with one id, missing labels, an
+  expression on a text without a data type, malformed formatting settings, and an expression that
+  cannot be parsed (`CATALOG_TEXT_*` codes).
 - **Releasing a catalog** runs the same checks against the released data types, including those of
   declared catalogs, and refuses a contract whose offer is malformed (the earlier `{tags, from}`
   included), names a catalog it does not declare, lists a text by key that is not there, sits on a
@@ -252,7 +251,7 @@ but refuses nothing: a missing value or a blank shows its label in brackets, suc
 | Surface               | What it offers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | REST                  | `POST /tenants/{tenantId}/documents/text-options` for one field, as above. Selection as for generation; a key that may only generate may ask. Generation fills texts in and refuses as above.                                                                                                                                                                                                                                                                                                              |
-| Web UI: catalog       | _Standard texts_ in a catalog's side nav. A text's page is its wording, with a formatting toolbar and a tab per language; beside it the data type, whose fields are chips that a click puts where the cursor is as a value; an expression to insert with what it is called; a blank to insert by saying what goes there; and, for the value selected in the text, its format. Each placeholder gets an id made from its path or label.                                                                     |
+| Web UI: catalog       | _Standard texts_ in a catalog's side nav. A text's page is its wording, with a formatting toolbar and a tab per language; beside it the data type, whose fields are chips that a click puts where the cursor is as a value; an expression to insert with what it is called; a blank to insert by saying what goes there; and, for the value selected in the text, its format. Each placeholder gets an id made from its label; selecting it edits its label, expression, optionality and explicit format.  |
 | Web UI: data contract | The type _Rich text with standard texts_. A checkbox makes the field offer texts, from this catalog to start with. Each source is a row: its catalog (this one, one it depends on, or this one and every one it depends on), texts chosen by name, and tags chosen from those its texts carry. The texts the sources offer together are listed, with a note on one whose data type the contract has no field of. The contract's own view lists each source. Its examples show the texts they name, by key. |
 | Interactive form      | The field is edited as rich text with a toolbar: formatting, and a choice of the texts it offers, each saying how many values it still lacks. A chosen text is added after what is written, shown filled in from the data. _Edit_ makes it the person's own; _Remove_ takes it out. The texts come from `POST /forms/{id}/text-options`, at the release or draft the request was bound to, and are asked again when other data changes ([interactive generation](interactive-generation.md)).              |
 | MCP                   | `list_texts`, `get_text`, `create_text`, `update_text` (which keeps what it is not given); a contract offers texts through `update_data_contract` ([MCP](mcp.md)). MCP previews; it never generates.                                                                                                                                                                                                                                                                                                       |
@@ -308,3 +307,5 @@ Left out of the alpha on purpose, until it shows how people write and pick texts
 - [Data contracts](data-contracts.md)
 - [Interactive generation](interactive-generation.md)
 - [Feature toggles](feature-toggles.md)
+
+Release compatibility treats narrowed text sources and changes to placeholder identity or required inputs as breaking. Business data outside typed rich-text fields is never interpreted as a text instruction.

@@ -80,6 +80,14 @@
         expressionOptional: data.expressionOptional,
         selected: data.selected,
         formatHint: data.formatHint,
+        asReturned: data.formatAsReturned,
+        date: data.formatDate,
+        dateTime: data.formatDateTime,
+        number: data.formatNumber,
+        boolean: data.formatBoolean,
+        uppercase: data.formatUppercase,
+        lowercase: data.formatLowercase,
+        capitalized: data.formatCapitalized,
       },
     });
     if (readOnly) return;

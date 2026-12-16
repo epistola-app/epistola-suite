@@ -63,8 +63,8 @@ class ListTextDataTypesTest : IntegrationTestBase() {
         val listed = ListTextDataTypes(testCatalog(tenant, letters), catalogVersion = null).query().filter { it.alias == null || it.alias == "shared" }
 
         assertThat(listed).containsExactly(
-            TextDataType("epistola:dataType/case", "Case", null, listOf(TextPlaceholderField("applicant.name", "Name"), TextPlaceholderField("reference", "reference"))),
-            TextDataType("epistola:dataType/shared/person", "Person", "shared", listOf(TextPlaceholderField("name", "Name"))),
+            TextDataType("epistola:dataType/case", "Case", null, listOf(TextPlaceholderField("applicant.name", "Name", type = "string"), TextPlaceholderField("reference", "reference", type = "string"))),
+            TextDataType("epistola:dataType/shared/person", "Person", "shared", listOf(TextPlaceholderField("name", "Name", type = "string"))),
         )
     }
 }

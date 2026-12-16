@@ -5,7 +5,10 @@
     "key": "objection-rejected",
     "name": "Objection rejected",
     "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
-    "tags": ["objection", "decision"],
+    "tags": [
+      "objection",
+      "decision"
+    ],
     "dataType": {
       "$ref": "epistola:dataType/objection-case"
     },
@@ -26,8 +29,12 @@
                   "type": "field",
                   "attrs": {
                     "id": "received-on",
-                    "path": "receivedOn",
-                    "format": "d MMMM yyyy"
+                    "expression": "receivedOn",
+                    "label": "Received on",
+                    "format": {
+                      "type": "date",
+                      "pattern": "d MMMM yyyy"
+                    }
                   }
                 },
                 {
@@ -38,7 +45,8 @@
                   "type": "field",
                   "attrs": {
                     "id": "reference",
-                    "path": "reference"
+                    "expression": "reference",
+                    "label": "Case reference"
                   }
                 },
                 {
@@ -102,8 +110,12 @@
                   "type": "field",
                   "attrs": {
                     "id": "received-on",
-                    "path": "receivedOn",
-                    "format": "d MMMM yyyy"
+                    "expression": "receivedOn",
+                    "label": "Ontvangen op",
+                    "format": {
+                      "type": "date",
+                      "pattern": "d MMMM yyyy"
+                    }
                   }
                 },
                 {
@@ -114,7 +126,8 @@
                   "type": "field",
                   "attrs": {
                     "id": "reference",
-                    "path": "reference"
+                    "expression": "reference",
+                    "label": "Zaaknummer"
                   }
                 },
                 {

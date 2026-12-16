@@ -5,6 +5,7 @@
 package app.epistola.suite.ui
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextFields
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
@@ -87,8 +88,7 @@ class TextPageUiTest : BasePlaywrightTest() {
 
         // A value selected in the text takes a format.
         wording.locator(".ep-field-chip[data-field-id='applicant']").click()
-        page.locator("input[data-placeholder-format]").fill("uppercase")
-        page.locator("input[data-placeholder-format]").press("Enter")
+        page.locator("select[data-placeholder-format]").selectOption("uppercase")
 
         page.locator("[data-testid='text-add-language']").selectOption("nl")
         assertThat(page.locator("[role='tab'][aria-selected='true']")).hasText("Dutch nl")
@@ -110,9 +110,14 @@ class TextPageUiTest : BasePlaywrightTest() {
         Assertions.assertThat(stored.dataType).isEqualTo("epistola:dataType/case")
         Assertions.assertThat(stored.resource.tags).containsExactly("decision")
         Assertions.assertThat(stored.alternatives[0].content.toString()).contains("We agree with you, ")
-            .contains("{id=applicant, path=applicant, format=uppercase}")
             .contains("{id=reason, label=Reason}")
             .contains("{id=shouted, label=Shouted, expression=${'$'}uppercase(applicant)}")
+
+        val placeholder = TextFields.placeholdersIn(stored.alternatives[0].content).single { it.id == "applicant" }
+        Assertions.assertThat(placeholder.expression).isEqualTo("applicant")
+        Assertions.assertThat(placeholder.label).isEqualTo("Applicant")
+        Assertions.assertThat(placeholder.optional).isTrue()
+        Assertions.assertThat(placeholder.format).containsEntry("type", "uppercase")
 
         // Opened again, it shows what was stored.
         gotoAndReady(path)
@@ -121,34 +126,15 @@ class TextPageUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `switching the data type marks the values of the one before and says so, until the text is theirs again`() {
+    fun `switching the data type preserves authored expression settings`() {
         val tenant = tenantWithText()
         gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
-        val wording = page.locator("epistola-rich-text-input[data-language='en'] .ProseMirror")
-        val warning = page.locator("[data-testid='text-unknown-values']")
-        wording.click()
-
-        // One data type holds one text's values: switching it leaves the values of the one before.
         page.locator("#text-data-type").selectOption("epistola:dataType/case")
         page.locator(".stdtext-chip[data-path='applicant']").click()
-        assertThat(warning).isHidden()
         page.locator("#text-data-type").selectOption("epistola:dataType/person")
-        page.locator(".stdtext-chip[data-path='name']").click()
-
-        assertThat(wording.locator(".ep-field-unknown")).hasText(arrayOf("Applicant"))
-        assertThat(warning).isVisible()
-        assertThat(warning).containsText("applicant")
-
-        // Saving it anyway is refused, and says which value.
-        page.locator("[data-testid='text-save']").click()
-        assertThat(page.locator("#text-save-status")).containsText("applicant")
-
-        // Removing the leftover value makes the text one of a single data type again.
-        wording.locator(".ep-field-unknown").click()
-        page.keyboard().press("Delete")
-        assertThat(wording.locator(".ep-field-unknown")).hasCount(0)
-        assertThat(warning).isHidden()
         page.locator("[data-testid='text-save']").click()
         assertThat(page.locator("#text-save-status")).hasText("Saved")
+        val stored = withMediator { GetText(TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query()!! }
+        Assertions.assertThat(stored.alternatives[0].content.toString()).contains("expression=applicant", "label=Applicant", "optional=true").doesNotContain("path=")
     }
 }

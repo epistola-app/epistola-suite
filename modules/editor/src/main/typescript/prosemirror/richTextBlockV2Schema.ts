@@ -123,7 +123,7 @@ function names(block: Json, text: OfferedText): boolean {
   return (
     attrs.text === blockAttrs.text &&
     (attrs.catalog ?? null) === (blockAttrs.catalog ?? null) &&
-    ((attrs.about ?? null) === (blockAttrs.about ?? null) || attrs.about == null)
+    ((attrs.about ?? null) === (text.about ?? blockAttrs.about ?? null) || attrs.about == null)
   );
 }
 
