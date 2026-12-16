@@ -142,8 +142,9 @@ class StandardTexts(
 
         jdbi.withHandle<OfferedTexts, Exception> { handle ->
             val reading = Reading(handle, site)
-            val catalogs = reading.catalogsOf(offer)
-            val candidates = texts.offered(handle, templateId.tenantKey, catalogs.mapValues { it.value.catalog }, offer.tags, tags, words)
+            val reached = reading.reach(offer)
+            val catalogs = reached.catalogs
+            val candidates = texts.offered(handle, templateId.tenantKey, catalogs.mapValues { it.value.catalog }, reached.selections, tags, words)
             val options = candidates.flatMap { text ->
                 val alias = catalogs.entries.firstOrNull { it.value.catalog == text.id.catalogId }?.value?.alias
                 val wording = alternative(text.resource, site.language) ?: return@flatMap emptyList()
@@ -225,6 +226,9 @@ class StandardTexts(
     /** One catalog a field takes texts from: [alias] null for the template's own. */
     private data class Source(val catalog: CatalogId, val alias: String?)
 
+    /** The catalog versions an offer reaches, by version id, the template's own first; and what each of its sources selects in them. */
+    private class Reach(val catalogs: Map<UUID, Source>, val selections: List<TextSelection>)
+
     /** A text's data type and where the contract has it: [places] are the paths of its fields, or one null for a text without a data type. */
     private class Fits(val places: List<String?>, val fields: PlaceholderFields)
 
@@ -236,10 +240,25 @@ class StandardTexts(
         private val typeFields by lazy { site.stored?.let { DataContracts.dataTypeFields(it, ownScope) }.orEmpty() }
         private val versionsByAlias = mutableMapOf<String?, ContentVersion?>()
 
-        /** The catalog versions [offer] takes texts from, by version id: the template's own, then each alias in `from` it declares. */
-        fun catalogsOf(offer: TextFields.Offer): Map<UUID, Source> = buildMap {
-            own.versionId?.let { put(it, Source(own.catalog, null)) }
-            offer.from.forEach { alias -> declared[alias]?.let { put(it.versionId, Source(it.catalog, alias)) } }
+        /**
+         * What [offer] reaches (ADR 0059, rule 2): each source's catalog versions, the template's own
+         * for a source without a catalog, the one its alias declares, or for `*` the own and every
+         * declared one; and what the source selects there. The own catalog is reached only when a
+         * source names it; an alias the catalog does not declare reaches nothing.
+         */
+        fun reach(offer: TextFields.Offer): Reach {
+            val ownSource = own.versionId?.let { it to Source(own.catalog, null) }
+            val declaredSources = declared.map { (alias, version) -> version.versionId to Source(version.catalog, alias) }
+            val selections = offer.sources.mapNotNull { source ->
+                val versions = when (source.catalog) {
+                    null -> listOfNotNull(ownSource)
+                    ANY_TEXT_CATALOG -> listOfNotNull(ownSource) + declaredSources
+                    else -> declaredSources.filter { it.second.alias == source.catalog }
+                }
+                versions.takeIf { it.isNotEmpty() }?.let { found -> found to TextSelection(found.map { it.first }, source.texts, source.tags) }
+            }
+            val catalogs = (listOfNotNull(ownSource) + declaredSources).filter { (id, _) -> selections.any { id in it.second.versions } }.toMap()
+            return Reach(catalogs, selections.map { it.second })
         }
 
         private fun versionOf(alias: String?): ContentVersion? = versionsByAlias.getOrPut(alias) {
@@ -305,10 +324,10 @@ class StandardTexts(
             val offer = field.offer ?: return refuse("this field offers no standard texts")
             val key = block.text ?: return refuse("a standard text block names no text")
             val named = block.catalog?.let { "'$key' of catalog '$it'" } ?: "'$key'"
-            if (block.catalog != null && block.catalog !in offer.from) return refuse("the field takes no texts from catalog '${block.catalog}'")
+            if (!offer.includes(block.catalog)) return refuse(block.catalog?.let { "the field takes no texts from catalog '$it'" } ?: "the field takes no texts from the template's own catalog")
             val version = versionOf(block.catalog) ?: return refuse("catalog '${block.catalog}' is not declared")
             val text = texts.byKeys(handle, version, listOf(key))[key] ?: return refuse("there is no standard text $named")
-            if (!offer.takes(text.resource.tags)) return refuse("the field does not offer the standard text $named")
+            if (!offer.takes(block.catalog, key, text.resource.tags)) return refuse("the field does not offer the standard text $named")
             val wording = alternative(text.resource, site.language) ?: return refuse("the standard text $named has no wording in '${site.language}'")
             val schemaPath = inSchema(dataPath)
             val fits = fieldsFor(text.resource, block.catalog, schemaPath) ?: return refuse("the data contract has no field of the data type of the standard text $named")

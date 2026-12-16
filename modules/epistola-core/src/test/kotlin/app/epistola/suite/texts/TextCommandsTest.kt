@@ -100,10 +100,19 @@ class TextCommandsTest : IntegrationTestBase() {
 
     private fun refused(block: () -> Unit): ValidationException = assertThrows<ValidationException> { block() }
 
-    /** A template of [tenant]'s letters whose `decision` field offers [tags], with an example naming each of [named] in that field. */
-    private fun offering(tenant: TenantKey, named: List<String>, tags: List<String> = emptyList()): TemplateId {
+    /** A template of [tenant]'s letters whose `decision` field offers [tags] and the texts [listed] by key, with an example naming each of [named] in that field. */
+    private fun offering(tenant: TenantKey, named: List<String>, tags: List<String> = emptyList(), listed: List<String> = emptyList()): TemplateId {
         val templateId = TemplateId(TemplateKey.of("decision-letter"), testCatalog(tenant, letters))
-        val offer = json.writeValueAsString(mapOf("tags" to tags))
+        val offer = json.writeValueAsString(
+            mapOf(
+                "sources" to listOf(
+                    buildMap {
+                        if (tags.isNotEmpty()) put("tags", tags)
+                        if (listed.isNotEmpty()) put("texts", listed)
+                    },
+                ),
+            ),
+        )
         val decision = mapOf("type" to "doc", "content" to named.map { mapOf("type" to "standardText", "attrs" to mapOf("text" to it)) })
         val example = json.valueToTree<ObjectNode>(mapOf("case" to mapOf("applicant" to mapOf("name" to "Jane")), "decision" to decision))
         val contract = json.readTree(
@@ -218,6 +227,26 @@ class TextCommandsTest : IntegrationTestBase() {
             assertThat(refusal.message).contains("template decision-letter")
             assertThat(DeleteText(id(tenant, "tagged"), catalogVersion = null).execute()).isTrue()
         }
+    }
+
+    @Test
+    fun `a text an offer lists by key is not deleted, though no example names it`() {
+        val tenant = tenant("text-listed")
+        create(tenant, "listed")
+        offering(tenant, named = emptyList(), listed = listOf("listed"))
+
+        withMediator {
+            val refusal = assertThrows<TextInUseException> { DeleteText(id(tenant, "listed"), catalogVersion = null).execute() }
+            assertThat(refusal.message).contains("template decision-letter")
+        }
+    }
+
+    @Test
+    fun `an offer that lists a text by key that is not there is refused, as every reference is`() {
+        val tenant = tenant("text-listed-missing")
+
+        val refusal = assertThrows<ValidationException> { offering(tenant, named = emptyList(), listed = listOf("absent")) }
+        assertThat(refusal.message).contains("uses text absent")
     }
 
     @Test

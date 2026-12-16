@@ -60,3 +60,9 @@ class TextNotFoundException(val textId: TextKey) : RuntimeException("Text not fo
 
 /** Thrown when deleting a text a template still offers. */
 class TextInUseException(val textId: TextKey, reason: String) : RuntimeException("Cannot delete text $textId: $reason")
+
+/**
+ * The catalog of an offer's source (`x-epistola-texts.sources[].catalog`) that stands for the
+ * template's own catalog and every catalog it declares, at the versions it pins (ADR 0059, rule 2).
+ */
+const val ANY_TEXT_CATALOG: String = "*"

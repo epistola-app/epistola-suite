@@ -64,7 +64,12 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
 
     protected fun doc(vararg blocks: Map<String, Any?>): Map<String, Any?> = mapOf("type" to "doc", "content" to blocks.toList())
 
-    protected fun released(name: String, toggle: Boolean = true): TenantKey {
+    /**
+     * A tenant whose `letters` catalog declares `shared` and holds the template, released, with the
+     * standard texts the test reads; its `decisions[].note` field offers [offer] (`x-epistola-texts`):
+     * by default the texts tagged `decision`, of `letters` and of `shared`.
+     */
+    protected fun released(name: String, toggle: Boolean = true, offer: String = DECISIONS_HERE_AND_SHARED): TenantKey {
         val tenant = createTenant(name).id
         val catalog = testCatalog(tenant, letters)
         val shared = testCatalog(tenant, "shared")
@@ -79,7 +84,7 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
                   "appeal": { "${"$"}ref": "epistola:dataType/case" },
                   "note": {
                     "${"$"}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                    "x-epistola-texts": { "tags": ["decision"], "from": ["shared"] }
+                    "x-epistola-texts": $offer
                   } } } } } }
             """.trimIndent(),
         ) as ObjectNode
@@ -120,5 +125,9 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
             if (toggle) SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, enabled = true).execute()
         }
         return tenant
+    }
+
+    companion object {
+        const val DECISIONS_HERE_AND_SHARED = """{ "sources": [{ "tags": ["decision"] }, { "catalog": "shared", "tags": ["decision"] }] }"""
     }
 }

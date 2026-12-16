@@ -124,6 +124,8 @@ class TemplateResourceType(
         addAll(DataTypeReferences.inExamples(resource.get("dataExamples")))
         // The texts its examples name in a standardText block (ADR 0059).
         addAll(TextReferences.inExamples(resource.get("dataExamples")))
+        // And the texts its contract's offers list by key.
+        addAll(TextReferences.inOffers(resource.get("dataModel")))
         resource.path("variants").forEach { variant ->
             variant.path("attributes").properties().map { it.key }.forEach { name ->
                 val alias = name.substringBefore('.', missingDelimiterValue = "").ifEmpty { null }
@@ -158,6 +160,8 @@ class TemplateResourceType(
         if (DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
         // A text its examples name in a standardText block.
         if (TextReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
+        // A text an offer in its contract lists by key.
+        if (TextReferences.repointOffers(resource.get("dataModel"), to)) changed = true
         return changed
     }
 

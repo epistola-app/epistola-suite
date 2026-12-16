@@ -122,6 +122,20 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
     }
 
     @Test
+    fun `a letter naming a catalog no source names, or a text no source selects, is refused`() {
+        val tenant = released("texts-generate-sources", offer = """{ "sources": [{ "texts": ["plain"] }, { "catalog": "shared", "tags": ["decision"] }] }""")
+
+        assertThat(generate(tenant, letter(doc(standardText(mapOf("text" to "plain")), standardText(mapOf("text" to "shared-note", "catalog" to "shared")))))).isNotNull
+        val notListed = assertThrows<ValidationException> { generate(tenant, letter(doc(standardText(mapOf("text" to "upheld", "about" to "case"))))) }
+        assertThat(notListed.message).contains("does not offer the standard text 'upheld'")
+
+        val sharedOnly = released("texts-generate-shared-only", offer = """{ "sources": [{ "catalog": "shared" }] }""")
+        val own = assertThrows<ValidationException> { generate(sharedOnly, letter(doc(standardText(mapOf("text" to "plain"))))) }
+        assertThat(own.code).isEqualTo(ValidationCode.STANDARD_TEXT_INVALID)
+        assertThat(own.message).contains("takes no texts from the template's own catalog")
+    }
+
+    @Test
     fun `a batch fills each item, and refuses naming the item`() {
         val tenant = released("texts-generate-batch")
         fun item(note: Map<String, Any?>, file: String) = BatchGenerationItem(catalog = testCatalog(tenant, letters), templateId = template, variantId = dutch, data = letter(note), filename = file)

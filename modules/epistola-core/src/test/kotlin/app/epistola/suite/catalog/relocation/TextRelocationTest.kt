@@ -50,15 +50,24 @@ class TextRelocationTest : RelocationTestSupport() {
         testAddress(tenant, CatalogResourceType.TEXT, catalog.value, key)
     }
 
-    /** A template of [catalog] whose `decision` field offers [tags], with an example naming each of [texts] in it. */
-    private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList()): ResourceAddress = withMediator {
+    /** A template of [catalog] whose `decision` field offers [tags] and the texts [listed] by key, with an example naming each of [texts] in it. */
+    private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList(), listed: List<String> = emptyList()): ResourceAddress = withMediator {
         val templateId = TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog))
         CreateDocumentTemplate(templateId, "Decision letter", catalogVersion = null).execute()
         val contract = json.readTree(
             """
             {"type": "object", "properties": {"decision": {
               "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-              "x-epistola-texts": ${json.writeValueAsString(mapOf("tags" to tags))}
+              "x-epistola-texts": ${json.writeValueAsString(
+                mapOf(
+                    "sources" to listOf(
+                        buildMap {
+                            if (tags.isNotEmpty()) put("tags", tags)
+                            if (listed.isNotEmpty()) put("texts", listed)
+                        },
+                    ),
+                ),
+            )}
             }}}
             """.trimIndent(),
         ) as ObjectNode
@@ -88,6 +97,24 @@ class TextRelocationTest : RelocationTestSupport() {
 
         assertThat(offeredKeys(tenant, letters)).containsExactly("upheld", "refused")
         withMediator { assertThat(GetText(TextId(TextKey.of("upheld"), catalogId(tenant, letters)), catalogVersion = null).query()).isNotNull() }
+    }
+
+    /** The source of the template's offer, as its contract has it. */
+    private fun offerSources(tenant: TenantKey, catalog: CatalogKey): String = withMediator {
+        GetDataContract(TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog)), catalogVersion = null).query()!!
+            .dataModel!!.path("properties").path("decision").path("x-epistola-texts").path("sources").toString()
+    }
+
+    @Test
+    fun `renaming a text an offer lists by key renames it there`() {
+        val tenant = tenantWith("Text listed rename")
+        val granted = text(tenant, letters, "granted")
+        text(tenant, letters, "refused")
+        offering(tenant, letters, texts = emptyList(), tags = listOf("decision"), listed = listOf("granted", "refused"))
+
+        move(tenant, granted.renamedTo("upheld"))
+
+        assertThat(offerSources(tenant, letters)).isEqualTo("""[{"tags":["decision"],"texts":["refused","upheld"]}]""")
     }
 
     @Test

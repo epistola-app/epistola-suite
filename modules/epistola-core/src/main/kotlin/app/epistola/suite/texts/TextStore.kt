@@ -122,15 +122,28 @@ class TextStore(
     }
 
     /**
-     * The texts [versions] hold (each a catalog version by its id) that carry one of [anyTag] (any
-     * text when empty), every one of [everyTag], and [words] in their name or description when given;
-     * by name, filtered and sorted in SQL. What a field's offer is read from (ADR 0059, rule 2).
+     * The texts [versions] hold (each a catalog version by its id) that one of [selections] takes,
+     * that carry every one of [everyTag] and hold [words] in their name or description when given;
+     * by name, the versions' order breaking a tie, filtered and sorted in SQL. Each text of a version
+     * comes once, whichever selections take it. What a field's offer is read from (ADR 0059, rule 2).
      */
-    fun offered(handle: Handle, tenantKey: TenantKey, versions: Map<UUID, CatalogId>, anyTag: List<String>, everyTag: List<String>, words: String?): List<Text> {
-        if (versions.isEmpty()) return emptyList()
+    fun offered(handle: Handle, tenantKey: TenantKey, versions: Map<UUID, CatalogId>, selections: List<TextSelection>, everyTag: List<String>, words: String?): List<Text> {
+        val taking = selections.filter { it.versions.isNotEmpty() }
+        if (versions.isEmpty() || taking.isEmpty()) return emptyList()
         val sql = buildString {
-            append("SELECT $COLUMNS, t.version_id FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = ANY(:versions)")
-            if (anyTag.isNotEmpty()) append(" AND jsonb_exists_any(COALESCE(t.resource -> 'tags', '[]'::jsonb), CAST(:anyTag AS TEXT[]))")
+            append("SELECT $COLUMNS, t.version_id FROM version_texts t WHERE t.tenant_key = :t AND t.version_id = ANY(:versions) AND (")
+            taking.forEachIndexed { i, selection ->
+                if (i > 0) append(" OR ")
+                append("(t.version_id = ANY(:in$i)")
+                val selectors = buildList {
+                    if (selection.keys.isNotEmpty()) add("t.id = ANY(:keys$i)")
+                    if (selection.tags.isNotEmpty()) add("jsonb_exists_any(COALESCE(t.resource -> 'tags', '[]'::jsonb), CAST(:tags$i AS TEXT[]))")
+                }
+                // A source with neither keys nor tags takes every text of its catalogs.
+                if (selectors.isNotEmpty()) append(selectors.joinToString(" OR ", prefix = " AND (", postfix = ")"))
+                append(")")
+            }
+            append(")")
             if (everyTag.isNotEmpty()) append(" AND jsonb_exists_all(COALESCE(t.resource -> 'tags', '[]'::jsonb), CAST(:everyTag AS TEXT[]))")
             if (!words.isNullOrBlank()) append(" AND (t.display_name ILIKE :search OR t.description ILIKE :search)")
             append(" ORDER BY t.display_name, t.id, array_position(:versions, t.version_id)")
@@ -138,7 +151,13 @@ class TextStore(
         return handle.createQuery(sql)
             .bind("t", tenantKey)
             .bindArray("versions", UUID::class.java, versions.keys.toList())
-            .also { q -> if (anyTag.isNotEmpty()) q.bindArray("anyTag", String::class.java, anyTag) }
+            .also { q ->
+                taking.forEachIndexed { i, selection ->
+                    q.bindArray("in$i", UUID::class.java, selection.versions)
+                    if (selection.keys.isNotEmpty()) q.bindArray("keys$i", String::class.java, selection.keys)
+                    if (selection.tags.isNotEmpty()) q.bindArray("tags$i", String::class.java, selection.tags)
+                }
+            }
             .also { q -> if (everyTag.isNotEmpty()) q.bindArray("everyTag", String::class.java, everyTag) }
             .also { q -> if (!words.isNullOrBlank()) q.bind("search", "%${escapeLike(words.trim())}%") }
             .map { rs, _ -> row(rs, versions.getValue(rs.getObject("version_id", UUID::class.java))) }
@@ -164,3 +183,9 @@ class TextStore(
         private const val COLUMNS = "t.id, t.payload::text AS payload, t.revision, t.created_at, t.updated_at"
     }
 }
+
+/**
+ * What one source of a field's offer takes (ADR 0059, rule 2): in the catalog [versions] (by id), the
+ * texts with one of [keys] or carrying one of [tags]; every text of them when it names neither.
+ */
+data class TextSelection(val versions: List<UUID>, val keys: List<String>, val tags: List<String>)

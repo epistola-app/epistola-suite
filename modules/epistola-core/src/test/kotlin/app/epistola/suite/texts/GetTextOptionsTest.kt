@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 /**
- * A template's rich-text field offers the texts carrying one of its tags, of its own catalog and of
- * the catalogs it takes texts from (ADR 0059, rule 2), that have wording in the language of the
+ * A template's rich-text field offers the texts its sources select, each in its own catalogs, by key
+ * or by tag (ADR 0059, rule 2), that have wording in the language of the
  * variant generation would render (rule 3): once for each field of their data type the field can
  * reach, each filled in from the data with its values marked (rule 4), with what is missing and the
  * block to send.
@@ -104,6 +104,46 @@ class GetTextOptionsTest : StandardTextsTestBase() {
         val limited = GetTextOptions(catalog, template, "decisions[0].note", variantKey = dutch, limit = 3).query()
         assertThat(limited.texts.map { it.key }).containsExactly("computed", "computed", "plain")
         assertThat(limited.total).isEqualTo(8)
+    }
+
+    @Test
+    fun `the own catalog is offered only when a source names it`() = test {
+        val tenant = released("text-options-shared-only", offer = """{ "sources": [{ "catalog": "shared" }] }""")
+
+        val options = GetTextOptions(testCatalog(tenant, letters), template, "decisions[0].note", variantKey = dutch).query()
+
+        assertThat(options.texts.map { it.catalog to it.key }).`as`("a source without selectors takes every text of its catalog, and only of it").containsExactly("shared" to "shared-note")
+    }
+
+    @Test
+    fun `a source takes the texts it lists by key beside those carrying one of its tags`() = test {
+        val tenant = released("text-options-keys", offer = """{ "sources": [{ "texts": ["other", "plain"], "tags": ["nothing-carries-this"] }] }""")
+
+        val options = GetTextOptions(testCatalog(tenant, letters), template, "decisions[0].note", variantKey = dutch).query()
+
+        assertThat(options.texts.map { it.key to it.about }).`as`("other carries no offered tag; listing it is enough").containsExactly(
+            "other" to "case",
+            "other" to "decisions[].appeal",
+            "plain" to null,
+        )
+    }
+
+    @Test
+    fun `a source for every catalog reaches the own and each declared one, and a text two sources take is offered once`() = test {
+        val tenant = released("text-options-every", offer = """{ "sources": [{ "catalog": "*", "tags": ["decision"] }, { "tags": ["decision"] }, { "catalog": "shared", "texts": ["shared-note"] }] }""")
+
+        val options = GetTextOptions(testCatalog(tenant, letters), template, "decisions[0].note", variantKey = dutch).query()
+
+        assertThat(options.texts.map { Triple(it.key, it.catalog, it.about) }).containsExactly(
+            Triple("computed", null, "case"),
+            Triple("computed", null, "decisions[].appeal"),
+            Triple("plain", null, null),
+            Triple("reasoned", null, "case"),
+            Triple("reasoned", null, "decisions[].appeal"),
+            Triple("shared-note", "shared", null),
+            Triple("upheld", null, "case"),
+            Triple("upheld", null, "decisions[].appeal"),
+        )
     }
 
     @Test
