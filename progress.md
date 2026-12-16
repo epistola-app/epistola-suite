@@ -4016,3 +4016,40 @@ updated in place (contract `2.2.0-local.texts4`, published locally only).
   - The contract editor's example form cannot add a text to a data example (it shows and edits the
     ones named); its offered texts are this catalog's only, `from` catalogs are typed by alias.
   - The form refreshes texts 600 ms after any other field changes, one request per loaded field.
+
+## Standard texts, offers by source (16 December, feat/standard-texts)
+
+ADR 0059 as amended on 16 December (PR #1584 f4a02e0a7, 02dc160a9) and contract PR #144 145c2dc3:
+`x-epistola-texts` is `{sources: [{catalog?, texts?, tags?}]}`, no implicit own catalog, `*` for the
+own and every declared catalog. Contract published locally as `2.2.0-local.texts5`; the branch now
+sits on PR #1597 (contract 2.2.0-rc.2: caller context, template default theme), since the contract
+branch was rebased onto that main.
+
+- Core: `StandardTexts.reach` resolves sources to catalog versions; `TextStore.offered` selects per
+  source in SQL (one row per text however many sources take it); acceptance holds a block to
+  `Offer.includes`/`takes`. ✅ `GetTextOptionsTest` (own not implicit, keys beside tags, `*` and
+  dedupe), `StandardTextsGenerationTest` (catalog no source names, text no source selects).
+- References: a key a source lists is a template reference (not for `*`); relocation repoints it,
+  moving it to a source of the new catalog and dropping a source left with neither selector.
+  ✅ `TextReferencesTest` (unit), `TextRelocationTest` (rename), `TextCommandsTest` (listed text not
+  deleted; saving a contract listing a missing text is refused by the reference guard).
+- `ListOfferableTexts` (own + declared catalogs' texts by alias). ✅ `ListOfferableTextsTest`.
+- Contract editor: a row per source (catalog select, texts by name, tags), the union listed.
+  ✅ vitest 2630 (`SchemaSection.keywords.test.ts`, `rich-text-fields.test.ts`),
+  `DataContractTextOfferUiTest` (browser: catalogs handed over, tag chosen, saved offer),
+  `ContractTextDataTypeTest` (a declared catalog's data type through its alias).
+- Contract view lists each source. ✅ `SchemaFieldViewTest`, `DataContractTextFieldsHtmxTest`.
+- MCP descriptions; `TextMcpToolsIntegrationTest` had placeholders without ids since the marked
+  design (it was not run then) — fixed. ✅ 2 tests.
+- Demo 6.18.0: Explanation offers `decision` by tag and the hearing text by key. ✅ demo unit +
+  integration, fingerprint regenerated.
+- Noticed, not touched:
+  - The canvas does not edit the offer yet (ADR: one Rich text concept with "Allow standard texts"
+    and a source picker on the component); only the contract editor does.
+  - The contract editor checks no offer rules itself (a repeated source, an undeclared alias, a
+    listed key in a `*` source); saving or releasing does. Once the npm contract carries
+    `textOfferProblems`/`textOfferTakes`, the editor should use them instead of `offerTakes`.
+  - A declared catalog's text whose data type comes from a catalog that one declares is shown as
+    not fitting in the contract editor (it cannot resolve it); options and acceptance are right.
+  - A key listed in a `*` source is no reference, so deleting that text is not blocked; the release
+    check catches it.

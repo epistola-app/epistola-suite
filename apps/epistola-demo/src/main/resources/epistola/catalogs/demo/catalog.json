@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.17.0",
+    "version": "6.18.0",
     "releasedAt": "2026-12-11T00:00:00Z",
-    "fingerprint": "v6:f515cbdb3e9171394597d91e4442b294ea873707edfa35a07e079d303bf8abdc"
+    "fingerprint": "v6:4eb888e6ada935769582f8b4fcdb832e660ae06c05e31f6b0161d280b0a2f94c"
   },
   "catalogDependencies": [
     {

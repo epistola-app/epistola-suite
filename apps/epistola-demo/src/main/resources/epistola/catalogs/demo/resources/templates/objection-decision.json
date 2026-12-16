@@ -107,11 +107,19 @@
         "explanation": {
           "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
           "title": "Explanation",
-          "description": "Standard texts the letter explains the decision with: those tagged 'decision' or 'hearing' are offered, in the letter's language, filled in from the case. A text used as it is names only its key; one edited for this case carries its words, and its values are filled in again when the letter is sent in.",
+          "description": "Standard texts the letter explains the decision with, from this catalog: those tagged 'decision', and the hearing text by its key. They are offered in the letter's language, filled in from the case. A text used as it is names only its key; one edited for this case carries its words, and its values are filled in again when the letter is sent in.",
           "x-epistola-texts": {
-            "tags": [
-              "decision",
-              "hearing"
+            "sources": [
+              {
+                "tags": [
+                  "decision"
+                ]
+              },
+              {
+                "texts": [
+                  "objection-hearing"
+                ]
+              }
             ]
           }
         }

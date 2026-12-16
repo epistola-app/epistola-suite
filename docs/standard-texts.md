@@ -63,18 +63,37 @@ data refers to it by. It is one of three kinds:
 
 ## Offering texts
 
-A field of type `richtext-block-v2` offers texts with `x-epistola-texts`:
+A field of type `richtext-block-v2` offers texts with `x-epistola-texts`, a list of sources
+(`text-offer-v1.json` in the contract):
 
 ```json
 "case": { "$ref": "epistola:dataType/objection-case" },
 "explanation": {
   "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
-  "x-epistola-texts": { "tags": ["decision", "hearing"], "from": ["shared"] }
+  "x-epistola-texts": {
+    "sources": [
+      { "tags": ["decision"] },
+      { "texts": ["objection-hearing"] },
+      { "catalog": "shared", "tags": ["closing"] }
+    ]
+  }
 }
 ```
 
-The field offers the texts carrying one of `tags`, or every text when it names none, of the
-template's own catalog and of the catalogs `from` names by alias. Of those, a text is offered when:
+- **`catalog`** says where a source takes texts from: left out, the template's own catalog; an
+  alias, a catalog the template's catalog declares; `*`, the own catalog and every one it declares,
+  at the versions it pins. Never a catalog it does not declare.
+- **`texts`** lists texts by key, and **`tags`** takes every text carrying one of them. Both may be
+  given; a text either selects is taken. A source with neither takes every text of its catalogs. An
+  empty list is refused.
+- **The sources together** are what the field offers. The own catalog is offered only when a source
+  names it, and a text two sources take is offered once.
+- **A listed key must exist.** Saving a contract that lists a text that is not there is refused, a
+  listed text cannot be deleted, and moving or renaming it changes the key in the source. A key in a
+  `*` source is checked when the catalog is released, against each catalog it reaches.
+- At most 20 sources, each with at most 50 tags and 500 keys.
+
+Of the texts the sources take, a text is offered when:
 
 - it has no data type, **or the contract has a field of its data type** (the same catalog and key,
   whatever alias each side uses) that the field can reach; and
@@ -133,7 +152,7 @@ The value of a field that offers texts is rich text in which a `standardText` bl
 - **With `content`** it is a person's version. A `field` node in it is a _mark_ for one of the text's
   placeholders by its `id`. Only the id counts; a `label` or `value` is for the screen. A blank is
   filled in by replacing its mark with words.
-- `catalog` names a text of a catalog in `from`; `about` the field that fills it in, when more than
+- `catalog` names a text of a catalog one of the field's sources names, by its alias; `about` the field that fills it in, when more than
   one could.
 - A mark outside a `standardText` block is refused.
 
@@ -196,8 +215,8 @@ description, and a `limit` (100 by default, at most 500). The answer:
 When a letter is sent in — generated, in a batch, or submitted on the interactive form — Epistola
 fills in each `standardText` block, and refuses the letter when it cannot:
 
-- **`STANDARD_TEXT_INVALID`**: the block names no text, a text the field does not offer, a catalog
-  not in `from`, a text without wording in the letter's language, or an `about` that is no field of
+- **`STANDARD_TEXT_INVALID`**: the block names no text, a text no source of the field takes, a
+  catalog no source names, a text without wording in the letter's language, or an `about` that is no field of
   the text's data type, or is needed and missing; or a mark outside a block.
 - **`STANDARD_TEXTS_UNAVAILABLE`**: the letter names a text while standard texts are off.
 - **`STANDARD_TEXT_INCOMPLETE`**: a value the data does not give, unless its field is not required
@@ -219,22 +238,24 @@ but refuses nothing: a missing value or a blank shows its label in brackets, suc
   simple field of the data type, a path on a text without a data type, a format that does not fit
   its field, and an expression that cannot be read (`CATALOG_TEXT_*` codes).
 - **Releasing a catalog** runs the same checks against the released data types, including those of
-  declared catalogs, and refuses a contract whose offer is malformed, sits on a field that is not
-  `richtext-block-v2`, or sits outside a template's own contract.
+  declared catalogs, and refuses a contract whose offer is malformed (the earlier `{tags, from}`
+  included), names a catalog it does not declare, lists a text by key that is not there, sits on a
+  field that is not `richtext-block-v2`, or sits outside a template's own contract.
 - **Moving or renaming a text** ([relocation](catalog-resource-relocation.md)) renames it in the
-  data examples of every template that names it. A move cannot add a catalog to the texts a field
+  data examples of every template that names it, and in the sources that list it by key; a text
+  moved to another catalog joins a source of that catalog (a new one when there is none). A move cannot add a catalog to the texts a field
   takes, so a text a template's example names and that template move to another catalog together, or
   the text leaves the examples first (`text-leaves-its-template`, a blocker).
 
 ## Where it is used
 
-| Surface               | What it offers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REST                  | `POST /tenants/{tenantId}/documents/text-options` for one field, as above. Selection as for generation; a key that may only generate may ask. Generation fills texts in and refuses as above.                                                                                                                                                                                                                                                                                                 |
-| Web UI: catalog       | _Standard texts_ in a catalog's side nav. A text's page is its wording, with a formatting toolbar and a tab per language; beside it the data type, whose fields are chips that a click puts where the cursor is as a value; an expression to insert with what it is called; a blank to insert by saying what goes there; and, for the value selected in the text, its format. Each placeholder gets an id made from its path or label.                                                        |
-| Web UI: data contract | The type _Rich text with standard texts_. A checkbox makes the field offer texts; its tags are chosen from the catalog's, and the catalogs in `from` typed by alias. The texts it then offers of this catalog are listed, with a note on one whose data type the contract has no field of. Its examples show the texts they name, by key.                                                                                                                                                     |
-| Interactive form      | The field is edited as rich text with a toolbar: formatting, and a choice of the texts it offers, each saying how many values it still lacks. A chosen text is added after what is written, shown filled in from the data. _Edit_ makes it the person's own; _Remove_ takes it out. The texts come from `POST /forms/{id}/text-options`, at the release or draft the request was bound to, and are asked again when other data changes ([interactive generation](interactive-generation.md)). |
-| MCP                   | `list_texts`, `get_text`, `create_text`, `update_text` (which keeps what it is not given); a contract offers texts through `update_data_contract` ([MCP](mcp.md)). MCP previews; it never generates.                                                                                                                                                                                                                                                                                          |
+| Surface               | What it offers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REST                  | `POST /tenants/{tenantId}/documents/text-options` for one field, as above. Selection as for generation; a key that may only generate may ask. Generation fills texts in and refuses as above.                                                                                                                                                                                                                                                                                                              |
+| Web UI: catalog       | _Standard texts_ in a catalog's side nav. A text's page is its wording, with a formatting toolbar and a tab per language; beside it the data type, whose fields are chips that a click puts where the cursor is as a value; an expression to insert with what it is called; a blank to insert by saying what goes there; and, for the value selected in the text, its format. Each placeholder gets an id made from its path or label.                                                                     |
+| Web UI: data contract | The type _Rich text with standard texts_. A checkbox makes the field offer texts, from this catalog to start with. Each source is a row: its catalog (this one, one it depends on, or this one and every one it depends on), texts chosen by name, and tags chosen from those its texts carry. The texts the sources offer together are listed, with a note on one whose data type the contract has no field of. The contract's own view lists each source. Its examples show the texts they name, by key. |
+| Interactive form      | The field is edited as rich text with a toolbar: formatting, and a choice of the texts it offers, each saying how many values it still lacks. A chosen text is added after what is written, shown filled in from the data. _Edit_ makes it the person's own; _Remove_ takes it out. The texts come from `POST /forms/{id}/text-options`, at the release or draft the request was bound to, and are asked again when other data changes ([interactive generation](interactive-generation.md)).              |
+| MCP                   | `list_texts`, `get_text`, `create_text`, `update_text` (which keeps what it is not given); a contract offers texts through `update_data_contract` ([MCP](mcp.md)). MCP previews; it never generates.                                                                                                                                                                                                                                                                                                       |
 
 Every surface refuses or hides standard texts while the toggle is off, and a letter that names a text
 is refused then.
@@ -242,8 +263,9 @@ is refused then.
 ## Trying it in the demo
 
 The demo turns the toggle on. Its data type _Objection case_ holds a case's reference, applicant and
-date received; the objection decision's `case` field is of that type. Its _Explanation_ field offers
-the texts tagged `decision` or `hearing`: _Objection upheld_ (values, and an expression), _Objection
+date received; the objection decision's `case` field is of that type. Its _Explanation_ field has two
+sources in the demo catalog: the texts tagged `decision`, and _About the hearing_ by its key. That
+offers _Objection upheld_ (values, and an expression), _Objection
 rejected_ (a date with a format, and a blank), both in English and Dutch, and _About the hearing_, a
 text without a data type or placeholders. The example _With standard texts, one edited_ names one
 text edited for the case and one as it is. Generate the template interactively to pick texts on the
@@ -261,8 +283,13 @@ Left out of the alpha on purpose, until it shows how people write and pick texts
   offer it, so an edit from one template's editor changes it for all of them.
 - **Texts in a catalog's overview.** The overview's contents and the catalog browser do not list
   texts yet; they are reached through _Standard texts_ in the side nav.
-- **Paging the options in the database.** The texts are narrowed by catalog, tags and words in SQL;
+- **Paging the options in the database.** The texts are narrowed by source, tags and words in SQL;
   which fit the contract and the language is decided after.
+- **Setting the offer on the template's canvas.** ADR 0059 has the rich-text component on the canvas
+  edit the field's sources too; for now they are set in the data contract editor only.
+- **A declared catalog's text written against a data type that catalog declares in turn.** The
+  contract editor cannot tell whether the contract has a field of it, so it says the contract has
+  none; the options call and sending a letter in decide it correctly.
 
 ## Where the code is
 
