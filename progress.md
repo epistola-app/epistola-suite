@@ -4053,3 +4053,9 @@ branch was rebased onto that main.
     not fitting in the contract editor (it cannot resolve it); options and acceptance are right.
   - A key listed in a `*` source is no reference, so deleting that text is not blocked; the release
     check catches it.
+- Text editor (reported 16 December): switching a text's data type kept the values of the one
+  before, refused only at save. They are now marked and named. ✅ `text-editor-lib.test.ts` and
+  `textContentSchema.test.ts` (fail without), `TextPageUiTest` (switch, refused save, remove, saved).
+  Enter in the format or expression inputs submitted the form and saved; a late reply said Saved
+  over later edits (made `TextPageUiTest` flaky, 1 of 2 runs). ✅ vitest (fails without), 3/3 runs.
+  A text about several data types stays out of scope (ADR 0059, Later).
