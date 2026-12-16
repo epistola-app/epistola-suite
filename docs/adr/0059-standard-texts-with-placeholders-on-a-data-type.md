@@ -1,7 +1,8 @@
 # ADR 0059: Standard texts with placeholders on a data type
 
-- **Status:** Proposed
-- **Date:** 2026-12-15 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
+> **Status:** Proposed design; the feature remains alpha behind its toggle.
+
+- **Date:** 2026-12-16 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
 - **Deciders:** Epistola team
 - **Tags:** texts, catalog, data-types, variants, rich-text, generation
 - **Related:** [ADR 0062](0062-stencil-parameters-from-a-data-type.md) (finding a field of the same
@@ -81,7 +82,9 @@ Five rules. The first three are those of the second version.
 }
 ```
 
-`{applicant.name}` is shorthand for a node in the text's rich text. A placeholder is one of three:
+`{applicant.name}` is shorthand for a node in the text's rich text (`text-content-v1`). Authored
+content and letter data have separate schemas: only authored content may hold paths and expressions;
+letter data uses `richtext-block-v2` references and marks. A placeholder is one of three:
 
 | Placeholder                     | In the text's content                                                                |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
@@ -126,35 +129,64 @@ is safe because only Epistola ever reads it: it is in the text, and never in a l
 - An expression says whether its result **may be empty**. A value takes that from the data type.
 - Most authors never write one. The text's page offers values by their title and formats from a
   list; an expression is the advanced choice.
+- Both forms are resolved on the server. A direct `path` is retained to identify a schema field
+  for its title, type, formats, existence and requiredness; it is not an instruction for a client.
+  JSONata expressions are evaluated against the same matched data-type object. No client resolves
+  either representation.
 
 ### 2. A template offers a text when its contract has a field of that type
 
-A field of the template's data contract says that it takes texts, and which:
+A field of the template's data contract says that it takes texts, and which. The contract is the
+one authoritative configuration, shared by every variant; the canvas and the contract editor edit
+that same configuration. It is an enforceable input rule, not just a suggestion for the picker.
 
 ```jsonc
 "case": { "$ref": "epistola:dataType/objection-case" },
 "explanation": {
   "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
-  "x-epistola-texts": { "tags": ["explanation"], "from": ["shared"] }
+  "x-epistola-texts": {
+    "sources": [
+      { "catalog": "legal", "texts": ["objection-upheld", "objection-rejected"] },
+      { "catalog": "communications", "tags": ["closing"] },
+      { "tags": ["decision"] }
+    ]
+  }
 }
 ```
 
 The field is an ordinary rich-text field. The offer is what lets its value name texts.
 
-- **`tags`**: the field takes every text that carries one of them. Without tags it takes every
-  text that fits.
-- **`from`**: the catalogs whose texts are taken, by the alias the template's catalog declares
-  them with, beside the template's own catalog.
-- A field does not list texts by key. A text meant for one field gets a tag of its own.
+- **Each source has its own selectors.** `catalog` is a declared catalog alias; omit it for the
+  template's own catalog. That catalog is not included implicitly.
+- **`texts`** lists explicit text keys. Each must exist, even when no data example uses it. Adding
+  another key requires changing the contract.
+- **`tags`** takes any text carrying at least one of them. A category may gain texts without
+  changing the contract. A tag no text carries is allowed.
+- **Keys and tags are additive within a source:** a listed text or a matching tag selects it.
+  Neither selector means all eligible texts of that source. An explicitly empty selector is an
+  error, never shorthand for all texts.
+- **Sources form a union.** A text selected by several sources appears once per resolved catalog,
+  text and subject. Several rules may name the same catalog; an identical repeated source is an
+  error. Listing a key never bypasses data-type or language compatibility.
+- `sources` has 1 to 20 entries. Each source lists at most 50 tags (1 to 50 nonblank characters)
+  and 500 text keys, each once. Nulls, unknown members and the earlier `{tags, from}` shape are
+  refused. `text-offer-v1.json` is the published schema for this configuration, not a field-value
+  schema.
 - The offer is allowed on a field of a template's own data contract only, not inside a data type
-  or a stencil's parameters.
+  or a stencil's parameters. Removing the extension disables standard-text selections for it.
 
 A text is offered for the field when:
 
-- it carries one of the tags; and
+- one of its sources selects it; and
 - it has no data type, **or the contract has a field of its data type** (the same catalog and key,
   whatever alias each side uses, as in ADR 0062); and
 - it has content for the letter's language (rule 3).
+
+Clients recognise the capability from the data contract and ask the text-options endpoint for
+resolved choices. They do not load catalogs, implement source selection, match data types or
+resolve placeholders. A client offering only ordinary rich text can still submit that where the
+contract allows it. A standard-text-aware client needs the options operation in addition to the
+contract; the contract does not embed an evolving library of paragraphs.
 
 | The contract                                             | The text's `applicant.name` reads                           |
 | -------------------------------------------------------- | ----------------------------------------------------------- |
@@ -174,6 +206,11 @@ content; all share the text's key, name, tags and data type.
 - An alternative **fits** when its language is the letter's language, or the letter's language
   starts with it (`nl` fits `nl-NL`). When two fit, the longer language tag wins.
 - When none fits, the text **is not offered**. There is no fallback to another language.
+
+Variants share the same source policy and permitted text identities. Their resolved language can
+change the available wording; a missing alternative is visible through options, and a submitted
+reference without applicable wording is refused. Attributes selecting other wording of the same
+text identity, such as a brand, are a possible extension (Later), not variant-specific allowlists.
 
 ### 4. The letter names its texts
 
@@ -238,8 +275,8 @@ beside the person's own paragraphs:
 - **The key stays when the person edits the text**, so Epistola still knows which text it was.
 - A `standardText` block stands between the document's paragraphs and lists. It is not allowed
   inside a list or inside another standard text, and a field without an offer refuses it.
-- A text of another catalog adds that catalog's alias:
-  `"attrs": { "text": "…", "catalog": "shared" }`.
+- A text of another catalog adds that catalog's alias, which one of the field's sources names:
+  `"attrs": { "text": "…", "catalog": "legal" }`.
 - When the contract has two fields of the text's data type, the block says which:
   `"attrs": { "text": "contact-line", "about": "representative" }`.
 - **A blank is a mark that the data cannot fill.** The person replaces it by their words. A
@@ -304,14 +341,23 @@ button that inserts a value of the data type by its title, or a blank. Clicking 
 formats for its type, and whether the value may be missing in a letter. They never see a path or
 a schema. Whoever wants more than a value and a format writes an expression and gives it a label.
 
-**The template's author**, on a field of the data contract: "takes texts", the tags, and the
-catalogs. Below it, the texts the field offers now, and those that carry a tag but do not fit,
-each with the reason.
+**The template's author**, selecting the rich-text component on the canvas: one **Rich text**
+concept, with **Allow standard texts** and a source picker. Each source row chooses the catalog,
+explicit texts and/or tags. The editor writes the underlying contract field and selects the
+appropriate versioned rich-text schema. Existing contracts keep their schema until deliberately
+changed; authors do not choose schema version numbers. A developer writing a contract directly
+uses v1 for the original format and v2 when standard-text references are needed and supported.
+
+The contract editor exposes the same settings. Both show the texts offered now and why a selected
+text cannot fit. A field used by two components shares its rules, as do the template's variants;
+independent rules need independent data fields. There is no hidden canvas or variant policy.
 
 **A developer of a client**:
 
 - A system without a person sends rich text with one block:
   `{ "type": "standardText", "attrs": { "text": "objection-upheld" } }`.
+- A client discovers the capability in `x-epistola-texts` on the shared data contract. Source
+  selection is evaluated by Epistola for discovery and acceptance, not reimplemented by clients.
 - A client with a screen of its own asks for the field's texts with the data it has
   (`POST /tenants/{tenantId}/documents/text-options`). The answer holds each offered text filled
   in with its values marked, its tags, what is missing, and the block to send for it. The client
@@ -324,7 +370,8 @@ each with the reason.
 - **Saving a text:** every path exists in its data type and ends at a single value; a format fits
   the value's type; an expression can be read and has a label; a placeholder's id is unique in
   its alternative; each alternative has a language (BCP 47) that no other alternative has.
-- **Releasing a catalog:** the same for every text, each named in one message.
+- **Releasing a catalog:** the same for every text, each named in one message; offers have valid
+  sources, aliases are declared, and every explicitly listed text exists even without examples.
 - **Sending a letter in:** rule 5.
 
 ## Considered options
@@ -343,6 +390,18 @@ each with the reason.
 | Formats from a list only, no expressions                                   | Needed while a text travelled in data. Now only Epistola reads a text, so the limit buys nothing and rules out lists and wording that depends on a value.                           |
 | A mapping between a template's data and a text's data type                 | A mapping to maintain and to check, before anyone has asked for it. It can be added on the field's offer without changing a text.                                                   |
 
+## Scope boundaries
+
+The template controls document structure, layout, conditions and repetition. A business choice
+such as payment method is an enum in the data contract with conditional template/stencil content;
+it does not ask a customer to choose a stencil key. Selecting arbitrary stencils to assemble a
+letter is outside this feature: approved sections alone do not control their combinations.
+
+Preview rendering can fill texts already named in an example. Temporary example overrides,
+including choosing texts in the template editor without changing the saved example, are a
+separate ticket and are not required by this change. Such a preview must reuse the options and
+filling services rather than implement their rules again.
+
 ## Later
 
 Each of these can be added without changing a text that exists.
@@ -352,7 +411,9 @@ Each of these can be added without changing a text that exists.
 - **A field that takes texts as they are only**, for wording that may not be edited.
 - **A mapping** for a template whose data has another shape.
 - **A text about two data types at once.**
-- **Alternatives per brand** or another attribute, beside language.
+- **Alternatives per brand** or another attribute, beside language, selecting wording of the same
+  text identity using the document's resolved attributes. This does not introduce per-variant
+  allowed-text policies.
 - **A page that shows where a text was used**, from what rule 5 records.
 - **Seeing what a changed data type left behind** before a release refuses it (issue #1581).
 
@@ -362,7 +423,8 @@ Four things are hard to change later, so they are fixed now:
 2. A text is one item with its languages inside it.
 3. The letter's data names a text by key and a placeholder by id; it never holds a path or an
    expression.
-4. A field's offer is tags and catalogs.
+4. A field's offer is an explicit union of catalog sources, each with its own text keys and tags,
+   stored once in the shared data contract and discoverable through it.
 
 ## Consequences
 
@@ -377,14 +439,15 @@ Four things are hard to change later, so they are fixed now:
   still marks. That letter is refused, naming it.
 - **The contract's wire forms change**, all of them unreleased:
   - rich text gets a `standardText` block, allowed only in the value of a field with an offer;
-  - `x-epistola-texts` is tags and catalogs;
+  - `x-epistola-texts` is `{sources: [...]}`, with per-source keys and tags and no implicit own
+    catalog; the earlier `{tags, from}` shape is replaced, not accepted as a second form;
   - the answer of the options call holds filled texts with marked values, and the block to send
     for each;
   - a `field` node gets `id` and `expression`, and formats for text. In a letter's data it is a
     mark: only its `id` counts, and it is allowed only inside a `standardText` block.
 - **In the suite:** filling moves from the renderer to where a letter is accepted; the form's
-  editor shows a picked text as one block, filled in; the data check for placeholders, and the handling of texts
-  named by key in an offer, go; texts appear in the catalog's overview.
+  editor shows a picked text as one block, filled in. Discovery, acceptance and reference tracking
+  must all use the source rules, including explicitly listed texts that no example names.
 - **Texts of an organisation's data model belong in the catalog that holds the data types**, and
   are offered from there.
 - The feature stays alpha behind its toggle.
@@ -392,11 +455,6 @@ Four things are hard to change later, so they are fixed now:
 ## Open questions
 
 - **The block's name**: `standardText` is a working name. `text` is taken by rich text itself.
-- **One schema or two.** A `standardText` block is valid only in a letter's data, and a path or
-  an expression only in a text's content. Is that `richtext-block-v2` with two rules, or a schema
-  for each?
 - **Tags are free words.** Is a list of known tags per catalog needed, so a mistyped tag is seen?
-- **How a block names a text of another catalog**: a `catalog` beside the key, as a stencil
-  instance does, or one string.
 - **A text with a blank, used by a system without a person**: the system sends the text's
   content with the blank replaced. Named inputs (Later) would make that simpler.
