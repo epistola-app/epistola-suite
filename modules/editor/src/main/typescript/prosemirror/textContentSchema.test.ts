@@ -10,6 +10,7 @@ import {
   kindOf,
   placeholderId,
   textContentSchema,
+  unknownValuesIn,
 } from './textContentSchema.js';
 
 const doc = {
@@ -55,5 +56,35 @@ describe("a standard text's own content", () => {
     for (const id of ['applicant-name', 'decision-date', 'een', 'name-3', long]) {
       expect(PLACEHOLDER_ID_PATTERN.test(id)).toBe(true);
     }
+  });
+});
+
+describe('the values a text holds that are no field of its data type', () => {
+  const field = (attrs: Record<string, unknown>) => ({ type: 'field', attrs });
+  const content = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          field({ id: 'name', path: 'applicant.name', label: 'Name' }),
+          field({ id: 'ref', path: 'reference' }),
+          field({ id: 'ref-2', path: 'reference', format: 'uppercase' }),
+          field({ id: 'why', label: 'Reason' }),
+          field({ id: 'sum', expression: '$sum(x)', label: 'Total' }),
+        ],
+      },
+    ],
+  };
+
+  it('are the values whose path is no field, each once, named by label or else path', () => {
+    expect(unknownValuesIn(content, new Set(['applicant.name']))).toEqual([
+      { path: 'reference', label: 'reference' },
+    ]);
+  });
+
+  it('never count blanks or expressions, and are none when every path is a field', () => {
+    expect(unknownValuesIn(content, new Set(['applicant.name', 'reference']))).toEqual([]);
+    expect(unknownValuesIn(null, new Set())).toEqual([]);
   });
 });

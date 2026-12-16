@@ -46,7 +46,12 @@ import {
   toData,
   type OfferedText,
 } from '../../prosemirror/richTextBlockV2Schema.js';
-import { idsIn, placeholderId, textContentSchema } from '../../prosemirror/textContentSchema.js';
+import {
+  idsIn,
+  placeholderId,
+  textContentSchema,
+  unknownValuesPlugin,
+} from '../../prosemirror/textContentSchema.js';
 import type { JsonObject, JsonValue } from '../types.js';
 import type { PlaceholderField } from '../schema/placeholder-fields.js';
 
@@ -287,6 +292,12 @@ export class EpistolaRichTextInput extends LitElement {
   @property({ type: Boolean }) offersTexts = true;
   /** The words of the toolbar, in the reader's language; English by default. */
   @property({ attribute: false }) placeholderLabels: PlaceholderLabels = {};
+  /**
+   * In `text-content`, the paths a value may name (the simple fields of the text's data type): a
+   * value naming another is marked. Null checks nothing.
+   */
+  @property({ attribute: false }) knownPaths: ReadonlyArray<string> | null = null;
+  private _knownPaths: ReadonlySet<string> | null = null;
 
   /** Accept programmatic focus (e.g. from a label's for attribute) and forward to ProseMirror. */
   override focus(): void {
@@ -327,6 +338,11 @@ export class EpistolaRichTextInput extends LitElement {
       this._syncFromExternal();
     } else if (changed.has('texts') && this._view && this.mode === 'block-v2') {
       this._refreshTexts();
+    }
+    if (changed.has('knownPaths')) {
+      this._knownPaths = this.knownPaths ? new Set(this.knownPaths) : null;
+      // Draws the marks again; the text does not change.
+      if (this._view) this._view.dispatch(this._view.state.tr);
     }
     if (changed.has('readOnly') && this._view) {
       this._view.setProps({ editable: () => !this.readOnly });
@@ -581,12 +597,15 @@ export class EpistolaRichTextInput extends LitElement {
   }
 
   private _buildPlugins(): Plugin[] {
-    return buildRichTextInputPlugins(
+    const plugins = buildRichTextInputPlugins(
       this.mode,
       this._schema,
       () => !this.readOnly,
       !this._hasToolbar,
     );
+    return this.mode === 'text-content'
+      ? [...plugins, unknownValuesPlugin(() => this._knownPaths)]
+      : plugins;
   }
 
   override render() {

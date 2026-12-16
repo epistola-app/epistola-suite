@@ -244,6 +244,13 @@
     font-style: italic;
   }
 
+  /* A value that is no field of the text's data type, as switching the data type leaves it. */
+  .ep-field-chip.ep-field-unknown {
+    border-color: var(--ep-red-600, #b42318);
+    color: var(--ep-red-700, #912018);
+    text-decoration: line-through;
+  }
+
   /* A standard text in a letter: named, filled in, and only changed once made the person's own. */
   .ep-standard-text {
     margin: var(--ep-space-2) 0;

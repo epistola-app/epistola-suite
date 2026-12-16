@@ -13,6 +13,8 @@
  * chip and can move or delete it, never type in it.
  */
 
+import { Plugin } from 'prosemirror-state';
+import { Decoration, DecorationSet } from 'prosemirror-view';
 import { Schema, type NodeSpec, type Node as ProsemirrorNode } from 'prosemirror-model';
 import { richTextBlockSchema } from './richTextBlockSchema.js';
 
@@ -120,4 +122,50 @@ export function placeholderId(name: string, taken: ReadonlySet<string>): string 
     const id = `${base}-${n}`;
     if (!taken.has(id)) return id;
   }
+}
+
+/**
+ * Marks each value whose path is not in [known] (the simple fields of the text's data type), with
+ * the class `ep-field-unknown`: a value left from another data type, which saving refuses. [known]
+ * null checks nothing.
+ */
+export function unknownValuesPlugin(known: () => ReadonlySet<string> | null): Plugin {
+  return new Plugin({
+    props: {
+      decorations(state) {
+        const paths = known();
+        if (!paths) return null;
+        const marks: Decoration[] = [];
+        state.doc.descendants((node, pos) => {
+          if (node.type.name !== 'field' || kindOf(node.attrs) !== 'value') return;
+          if (paths.has(node.attrs.path as string)) return;
+          marks.push(Decoration.node(pos, pos + node.nodeSize, { class: 'ep-field-unknown' }));
+        });
+        return DecorationSet.create(state.doc, marks);
+      },
+    },
+  });
+}
+
+/** The values in [content] (a text-content-v1 document) whose path is not in [known], each once by path. */
+export function unknownValuesIn(
+  content: unknown,
+  known: ReadonlySet<string>,
+): Array<{ path: string; label: string }> {
+  const found = new Map<string, string>();
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const n = node as { type?: unknown; attrs?: Record<string, unknown>; content?: unknown };
+    if (n.type === 'field' && n.attrs && kindOf(n.attrs) === 'value') {
+      const path = n.attrs.path as string;
+      if (!known.has(path) && !found.has(path)) found.set(path, placeholderText(n.attrs));
+    }
+    walk(n.content);
+  };
+  walk(content);
+  return [...found].map(([path, label]) => ({ path, label }));
 }

@@ -45,6 +45,12 @@ class TextPageUiTest : BasePlaywrightTest() {
             schema = mapOf("type" to "object", "properties" to mapOf("applicant" to mapOf("type" to "string", "title" to "Applicant"))),
             catalogVersion = null,
         ).execute()
+        CreateDataType(
+            DataTypeId(DataTypeKey.of("person"), catalog),
+            "Person",
+            schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string", "title" to "Name"))),
+            catalogVersion = null,
+        ).execute()
         CreateText(
             id = TextId(TextKey.of("granted"), catalog),
             name = "Granted",
@@ -112,5 +118,37 @@ class TextPageUiTest : BasePlaywrightTest() {
         gotoAndReady(path)
         assertThat(page.locator("[role='tab']")).hasText(arrayOf("English en", "Dutch nl"))
         assertThat(page.locator("epistola-rich-text-input[data-language='en'] .ep-field-chip")).hasText(arrayOf("Applicant", "Reason", "Shouted"))
+    }
+
+    @Test
+    fun `switching the data type marks the values of the one before and says so, until the text is theirs again`() {
+        val tenant = tenantWithText()
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
+        val wording = page.locator("epistola-rich-text-input[data-language='en'] .ProseMirror")
+        val warning = page.locator("[data-testid='text-unknown-values']")
+        wording.click()
+
+        // One data type holds one text's values: switching it leaves the values of the one before.
+        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.locator(".stdtext-chip[data-path='applicant']").click()
+        assertThat(warning).isHidden()
+        page.locator("#text-data-type").selectOption("epistola:dataType/person")
+        page.locator(".stdtext-chip[data-path='name']").click()
+
+        assertThat(wording.locator(".ep-field-unknown")).hasText(arrayOf("Applicant"))
+        assertThat(warning).isVisible()
+        assertThat(warning).containsText("applicant")
+
+        // Saving it anyway is refused, and says which value.
+        page.locator("[data-testid='text-save']").click()
+        assertThat(page.locator("#text-save-status")).containsText("applicant")
+
+        // Removing the leftover value makes the text one of a single data type again.
+        wording.locator(".ep-field-unknown").click()
+        page.keyboard().press("Delete")
+        assertThat(wording.locator(".ep-field-unknown")).hasCount(0)
+        assertThat(warning).isHidden()
+        page.locator("[data-testid='text-save']").click()
+        assertThat(page.locator("#text-save-status")).hasText("Saved")
     }
 }

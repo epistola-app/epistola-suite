@@ -23,7 +23,7 @@ import type {
   PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
-import { kindOf } from './prosemirror/textContentSchema.js';
+import { kindOf, unknownValuesIn } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
 /** One wording of a text: its language (BCP 47) and its content, a text-content-v1 document. */
@@ -53,6 +53,8 @@ export interface TextEditorLabels {
   fieldsHint?: string;
   /** In their place when the text has no data type, or the data type no simple field. */
   noFields?: string;
+  /** Above the fields when the text holds values that are no field of its data type; `{0}` lists them. */
+  unknownValues?: string;
   blank?: string;
   blankHint?: string;
   blankLabel?: string;
@@ -191,7 +193,10 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   const editors = element('div', 'stdtext-wordings');
   container.replaceChildren(bar, editors);
 
-  const changed = () => options.onChange?.(getAlternatives());
+  const changed = () => {
+    renderUnknown();
+    options.onChange?.(getAlternatives());
+  };
 
   function getAlternatives(): TextAlternative[] {
     return wordings.map(({ language, content }) => ({ language, content }));
@@ -257,6 +262,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
     input.mode = 'text-content';
     input.value = labelled(content, new Map(placeholders.map((f) => [f.path, f.label])));
+    input.knownPaths = placeholders.map((f) => f.path);
     input.readOnly = readOnly;
     input.dataset.language = language;
     input.lang = language;
@@ -369,6 +375,27 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   const fields = element('div', 'stdtext-fields');
   fields.dataset.testid = 'text-fields';
+  // The values the text holds that are no field of its data type, as switching it leaves them.
+  const unknown = element('p', 'form-error');
+  unknown.dataset.testid = 'text-unknown-values';
+  unknown.hidden = true;
+
+  function renderUnknown(): void {
+    const known = new Set(placeholders.map((f) => f.path));
+    const found = new Map<string, string>();
+    for (const wording of wordings) {
+      for (const value of unknownValuesIn(wording.content, known))
+        found.set(value.path, value.label);
+    }
+    unknown.hidden = found.size === 0;
+    unknown.textContent =
+      found.size === 0
+        ? ''
+        : (
+            labels.unknownValues ??
+            'Not a field of this data type, so the text cannot be saved: {0}. Remove them, or choose the data type they belong to.'
+          ).replace('{0}', [...found.values()].join(', '));
+  }
 
   function insert(attrs: PlaceholderAttrs): void {
     wordings[shown]?.input.insertPlaceholder(attrs);
@@ -449,8 +476,9 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     });
     row.append(blankInput, blankButton);
     blank.append(blankLabel, blankHint, row);
-    panel.replaceChildren(fields, expressionPanel(), blank, selectedPanel());
+    panel.replaceChildren(unknown, fields, expressionPanel(), blank, selectedPanel());
     renderFields();
+    renderUnknown();
   }
 
   /** An expression to insert: what it is called, the expression, and whether it may give nothing. */
@@ -501,6 +529,14 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       text.value = '';
       optional.checked = false;
     });
+    // Enter inserts it, and does not send the page's form, which would save the text.
+    for (const input of [label, text]) {
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        button.click();
+      });
+    }
     box.append(label, text, optionalLabel, button);
     return box;
   }
@@ -533,9 +569,16 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     }
     format.setAttribute('list', list.id);
     let selectedId: string | null = null;
-    format.addEventListener('change', () => {
+    const applyFormat = () => {
       if (selectedId === null) return;
       wordings[shown]?.input.updatePlaceholder(selectedId, { format: format.value.trim() || null });
+    };
+    format.addEventListener('change', applyFormat);
+    // Enter applies it, and does not send the page's form, which would save the text.
+    format.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      applyFormat();
     });
     box.append(title, id, formatLabel, format, list);
     editors.addEventListener('placeholder-select', (event) => {
@@ -557,7 +600,9 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     getAlternatives,
     setPlaceholders: (next) => {
       placeholders = next;
+      for (const wording of wordings) wording.input.knownPaths = next.map((f) => f.path);
       renderFields();
+      renderUnknown();
     },
     addLanguage,
     removeLanguage,

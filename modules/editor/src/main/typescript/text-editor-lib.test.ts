@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { NodeSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
 import { languageName, mountTextEditor } from './text-editor-lib.js';
 
 const doc = (text: string) => ({
@@ -46,6 +47,17 @@ function mount(readOnly = false, confirm: (message: string) => boolean = () => t
     panel.remove();
   };
   return { container, panel, editor, changes, clear };
+}
+
+/** Selects the value in the wording of [container], as a click on it does in a browser. */
+function selectValue(container: HTMLElement): void {
+  const chip = container.querySelector<HTMLElement>('[data-field-kind="value"]')!;
+  const view = (chip.closest('epistola-rich-text-input') as unknown as { _view: EditorView })._view;
+  let at = -1;
+  view.state.doc.descendants((n, pos) => {
+    if (n.type.name === 'field' && n.attrs.path) at = pos;
+  });
+  view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
 }
 
 describe('the standard text editor', () => {
@@ -175,6 +187,75 @@ describe('the standard text editor', () => {
     editor.setPlaceholders([]);
     expect(chips()).toHaveLength(0);
     expect(panel.querySelector('[data-testid="text-fields"]')!.textContent).not.toBe('');
+    clear();
+  });
+
+  it('marks and names the values left from another data type, which saving would refuse', async () => {
+    const { container, panel, editor, clear } = mount();
+    await settle();
+    const warning = () => panel.querySelector<HTMLElement>('[data-testid="text-unknown-values"]')!;
+    const marked = () =>
+      [...container.querySelectorAll<HTMLElement>('.ep-field-unknown')].map(
+        (el) => el.dataset.fieldId,
+      );
+    expect(warning().hidden).toBe(true);
+
+    // A value of the first data type, then the data type switched and a value of the second.
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    await settle();
+    expect(warning().hidden).toBe(true);
+    expect(marked()).toEqual([]);
+    editor.setPlaceholders([{ path: 'reference', label: 'Reference' }]);
+    await settle();
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    await settle();
+
+    expect(marked()).toEqual(['applicant-name']);
+    expect(warning().hidden).toBe(false);
+    expect(warning().textContent).toContain('applicant.name');
+    expect(warning().textContent).not.toContain('reference');
+
+    // Back to the data type the value belongs to: the reference is now the one left over.
+    editor.setPlaceholders([{ path: 'applicant.name', label: 'Name' }]);
+    await settle();
+    expect(marked()).toEqual(['reference']);
+    expect(warning().textContent).toContain('reference');
+    expect(warning().textContent).not.toContain('applicant.name');
+    clear();
+  });
+
+  it("takes Enter in its inputs as applying or inserting, never as sending the page's form", async () => {
+    const form = document.createElement('form');
+    const submitted: Event[] = [];
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submitted.push(event);
+    });
+    const { container, panel, editor, clear } = mount();
+    form.append(container, panel);
+    document.body.append(form);
+    await settle();
+    const enter = (input: HTMLInputElement) => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    panel.querySelector<HTMLInputElement>('[data-expression-label]')!.value = 'Shouted';
+    const expression = panel.querySelector<HTMLInputElement>('[data-expression-text]')!;
+    expression.value = '$uppercase(applicant.name)';
+    expect(enter(expression)).toBe(true);
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"label":"Shouted"');
+
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    await settle();
+    selectValue(container);
+    const format = panel.querySelector<HTMLInputElement>('[data-placeholder-format]')!;
+    format.value = 'uppercase';
+    expect(enter(format)).toBe(true);
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"format":"uppercase"');
+    expect(submitted).toHaveLength(0);
+    form.remove();
     clear();
   });
 
