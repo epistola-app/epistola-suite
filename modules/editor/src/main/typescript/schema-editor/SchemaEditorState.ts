@@ -17,6 +17,7 @@ import type {
   JsonObject,
   JsonSchema,
   OfferableText,
+  TextCatalog,
   SaveCallbacks,
   SaveExamplesResult,
   SaveSchemaResult,
@@ -55,6 +56,8 @@ export interface SchemaRules {
    * out, the field's tags and text keys are typed.
    */
   texts?: OfferableText[];
+  /** The catalogs a source can name, the template's own first; given with {@link texts}. */
+  textCatalogs?: TextCatalog[];
 }
 
 export class SchemaEditorState extends EventTarget {
@@ -73,6 +76,7 @@ export class SchemaEditorState extends EventTarget {
   private readonly _rootTypes: RootTypes;
   private readonly _textFields: boolean;
   private readonly _texts: OfferableText[] | undefined;
+  private readonly _textCatalogs: TextCatalog[] | undefined;
   private readonly _offersFormatChecks: boolean;
   /** A schema that did not exist yet when the editor opened checks formats from its first save. */
   private readonly _newSchema: boolean;
@@ -90,6 +94,7 @@ export class SchemaEditorState extends EventTarget {
     this._rootTypes = rules.rootTypes ?? OBJECT_ROOT;
     this._textFields = rules.textFields ?? false;
     this._texts = rules.texts;
+    this._textCatalogs = rules.textCatalogs;
     this._offersFormatChecks = rules.checkFormats !== undefined;
     this._newSchema = initialSchema === null;
     this._committedCheckFormats = rules.checkFormats ?? null;
@@ -153,6 +158,11 @@ export class SchemaEditorState extends EventTarget {
   /** The catalog's standard texts, when the host gave them; see {@link SchemaRules.texts}. */
   get texts(): OfferableText[] | undefined {
     return this._texts;
+  }
+
+  /** The catalogs a source can name, when the host gave them; see {@link SchemaRules.textCatalogs}. */
+  get textCatalogs(): TextCatalog[] | undefined {
+    return this._textCatalogs;
   }
 
   /** Whether rich text with fields is offered; see {@link SchemaRules.textFields}. */

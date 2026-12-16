@@ -711,7 +711,7 @@ const KEYWORD_OF_UPDATE: Partial<Record<keyof SchemaFieldUpdate, string>> = {
 
 /**
  * [extras] with what a rich-text field offers as [updates] set it: kept in its kept keywords, where
- * the contract has it, each list left out when empty, and the keyword when the field offers none.
+ * the contract has it, each source's empty lists left out, and the keyword when the field offers none.
  */
 function withTextFieldKeywords(
   extras: JsonObject | undefined,
@@ -722,10 +722,14 @@ function withTextFieldKeywords(
   const next: JsonObject = { ...extras };
   const offer = updates.textOffer;
   if (offer) {
-    // No tags offers every text; the keyword itself says the field offers texts.
+    // A source names no catalog for the template's own, and leaves out a selector it does not use:
+    // an empty list is refused, and a source with neither takes every text of its catalogs.
     next[TEXT_OFFERS_KEYWORD] = {
-      ...(offer.tags.length > 0 ? { tags: offer.tags } : {}),
-      ...(offer.from.length > 0 ? { from: offer.from } : {}),
+      sources: offer.sources.map((source) => ({
+        ...(source.catalog ? { catalog: source.catalog } : {}),
+        ...(source.texts && source.texts.length > 0 ? { texts: source.texts } : {}),
+        ...(source.tags && source.tags.length > 0 ? { tags: source.tags } : {}),
+      })),
     };
   } else {
     delete next[TEXT_OFFERS_KEYWORD];

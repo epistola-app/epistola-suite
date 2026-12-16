@@ -42,8 +42,8 @@ import tools.jackson.databind.node.ArrayNode
 /**
  * Standard texts over MCP (ADR 0059, docs/standard-texts.md, alpha, behind the standard-texts
  * feature): rich text with placeholders, written against a data type with wording per language, that
- * a template's richtext-block-v2 field offers by tag (`x-epistola-texts`). The data contract
- * tools write that keyword; these write the texts.
+ * a template's richtext-block-v2 field offers from the sources of its `x-epistola-texts`, by key or
+ * tag. The data contract tools write that keyword; these write the texts.
  */
 @Component
 class TextMcpTools(
@@ -102,8 +102,9 @@ class TextMcpTools(
         name = "create_text",
         description = "Create a standard text (alpha) in a catalog that can be changed here, written against a " +
             "data type, with its wording per language. A value's path must be a simple field of the data type " +
-            "outside any list. A template offers it from a rich-text field whose `x-epistola-texts` names one of its " +
-            "tags (or none), when the template's contract has a field of the same data type. " +
+            "outside any list. A template offers it from a rich-text field whose `x-epistola-texts` has a source for its " +
+            "catalog that lists its key, names one of its tags, or names neither, when the template's contract has a " +
+            "field of the same data type. " +
             "Requires the REFERENCE_EDIT permission.",
         annotations = McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = false),
     )
@@ -121,7 +122,7 @@ class TextMcpTools(
         dataType: String?,
         @McpToolParam(description = "Optional description.", required = false)
         description: String?,
-        @McpToolParam(description = "Tags a template's field offers it by.", required = false)
+        @McpToolParam(description = "Tags a source of a template's field may offer it by.", required = false)
         tags: List<String>?,
         @McpToolParam(description = CATALOG_VERSION_DESCRIPTION, required = false)
         catalogVersion: String? = null,

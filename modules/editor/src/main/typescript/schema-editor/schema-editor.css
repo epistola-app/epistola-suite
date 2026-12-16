@@ -425,7 +425,18 @@
     color: var(--ep-stone-600);
   }
 
-  /* What a rich-text field offers: the chosen tags and texts as chips, and the texts that gives. */
+  /* What a rich-text field offers: its sources, each a catalog with chosen texts and tags as chips,
+     and the texts that gives. */
+  .dc-offer-source {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-2);
+    margin-bottom: var(--ep-space-2);
+    padding: var(--ep-space-2) var(--ep-space-3);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+  }
+
   .dc-offer-chips {
     display: flex;
     flex-wrap: wrap;

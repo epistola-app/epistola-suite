@@ -45,7 +45,7 @@ function schema() {
           properties: {
             note: {
               $ref: RICH_TEXT_FIELDS_SCHEMA_REF,
-              'x-epistola-texts': { tags: ['decision'] },
+              'x-epistola-texts': { sources: [{ tags: ['decision'] }] },
             },
           },
         },

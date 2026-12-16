@@ -867,6 +867,7 @@ export class EpistolaSchemaEditor extends LitElement {
       rootTypes: state.rootTypes,
       textFields: state.textFields,
       texts: state.texts,
+      textCatalogs: state.textCatalogs,
       dataTypeRefs: dataTypeRefsOf(this._visualSchema),
       valueRoot: this._valueRoot,
       subject: this._subject,

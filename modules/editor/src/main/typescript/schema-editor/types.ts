@@ -73,25 +73,46 @@ export const RICH_TEXT_BLOCK_SCHEMA_REF = 'https://epistola.app/schemas/richtext
 export const RICH_TEXT_FIELDS_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v2.json';
 
 /**
- * The keyword of a rich-text field that offers standard texts (ADR 0059): `{tags, from}`, the texts
- * carrying one of the tags (every text, when it names none), of the template's own catalog and of the
- * catalogs named by alias in `from`.
+ * The keyword of a rich-text field that offers standard texts (ADR 0059, rule 2): `{sources}`, a
+ * union of sources, each a catalog with the texts it lists by key and the tags it takes
+ * (`text-offer-v1.json`).
  */
 export const TEXT_OFFERS_KEYWORD = 'x-epistola-texts';
 
-/** What a rich-text field offers: the texts with one of [tags] (every text for none), of its own catalog and [from]. */
+/** The catalog of a source that stands for the template's own and every catalog it declares. */
+export const ANY_TEXT_CATALOG = '*';
+
+/**
+ * One source of a field's offer: [catalog] is a declared alias, {@link ANY_TEXT_CATALOG}, or absent
+ * for the template's own catalog. It takes the texts it lists in [texts] and those carrying one of
+ * [tags]; with neither, every text of its catalogs. An empty list is never written.
+ */
+export interface TextSource {
+  catalog?: string;
+  texts?: string[];
+  tags?: string[];
+}
+
+/** What a rich-text field offers: the union of its sources; the own catalog only when one names it. */
 export interface TextOffer {
-  tags: string[];
-  from: string[];
+  sources: TextSource[];
+}
+
+/** A catalog a source can name: by [alias], null for the template's own, with its [name]. */
+export interface TextCatalog {
+  alias: string | null;
+  name: string;
 }
 
 /**
- * A standard text of the template's catalog, as the contract editor offers it for a rich-text
- * field: what it is called, its tags, the data type it is written against (null for none) and the
- * languages it has wording in.
+ * A standard text a rich-text field can offer, of the template's catalog or one it declares, as the
+ * contract editor shows it: what it is called, its tags, the data type it is written against as the
+ * template's catalog reaches it (null for none) and the languages it has wording in.
  */
 export interface OfferableText {
   key: string;
+  /** The alias of the catalog it is in; null for the template's own. */
+  catalog: string | null;
   name: string;
   tags: string[];
   /** The reference of its data type, `epistola:dataType/[{alias}/]{key}`; null for none. */

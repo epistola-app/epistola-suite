@@ -99,7 +99,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
                 "case": { "${"$"}ref": "epistola:dataType/case" },
                 "decision": {
                   "${"$"}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                  "x-epistola-texts": {}
+                  "x-epistola-texts": { "sources": [{}] }
                 } } }
             """.trimIndent(),
         ) as ObjectNode

@@ -18,9 +18,11 @@ import type {
   SchemaField,
   SchemaFieldUpdate,
   StringFormat,
+  TextCatalog,
   TextOffer,
+  TextSource,
 } from '../types.js';
-import { TEXT_OFFERS_KEYWORD } from '../types.js';
+import { ANY_TEXT_CATALOG, TEXT_OFFERS_KEYWORD } from '../types.js';
 import { TEXT_FIELD_KEYWORDS } from '../schema/schema-keywords.js';
 import { pathToErrorId } from '../validation-display.js';
 import type { SchemaUiState } from './SchemaSection.js';
@@ -77,12 +79,41 @@ function stringsOf(raw: unknown): string[] {
     : [];
 }
 
-/** What [field] offers; null when it offers no standard texts. */
+/** What [field] offers; null when it offers no standard texts. A source it cannot read is left out. */
 function textOfferOf(field: SchemaField): TextOffer | null {
   const raw = field.extraKeywords?.[TEXT_OFFERS_KEYWORD];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const offer = raw as JsonObject;
-  return { tags: stringsOf(offer.tags), from: stringsOf(offer.from) };
+  const sources = (raw as JsonObject).sources;
+  if (!Array.isArray(sources)) return { sources: [] };
+  return {
+    sources: sources
+      .filter((s): s is JsonObject => !!s && typeof s === 'object' && !Array.isArray(s))
+      .map((s) => ({
+        ...(typeof s.catalog === 'string' ? { catalog: s.catalog } : {}),
+        ...(Array.isArray(s.texts) ? { texts: stringsOf(s.texts) } : {}),
+        ...(Array.isArray(s.tags) ? { tags: stringsOf(s.tags) } : {}),
+      })),
+  };
+}
+
+/**
+ * Whether [offer] takes the text [key] carrying [tags] of the catalog [catalog] (null for the
+ * template's own), as `textOfferTakes` of the contract's npm module decides: a source of its catalog,
+ * or of every catalog, that lists it, takes one of its tags, or names neither.
+ */
+export function offerTakes(
+  offer: TextOffer,
+  catalog: string | null,
+  key: string,
+  tags: readonly string[],
+): boolean {
+  return offer.sources.some(
+    (source) =>
+      (source.catalog === ANY_TEXT_CATALOG || (source.catalog ?? null) === catalog) &&
+      ((!source.texts?.length && !source.tags?.length) ||
+        (source.texts ?? []).includes(key) ||
+        (source.tags ?? []).some((tag) => tags.includes(tag))),
+  );
 }
 
 /** [text] split on commas and lines, trimmed, each once. */
@@ -97,13 +128,24 @@ function listOf(text: string): string[] {
   ];
 }
 
+/** The most sources an offer may have (`text-offer-v1.json`). */
+const MAX_TEXT_SOURCES = 20;
+
+/** The texts a source of [catalog] can take: of the template's own catalog, of the alias, or of every one. */
+function textsIn(catalog: string | undefined, texts: OfferableText[]): OfferableText[] {
+  if (catalog === ANY_TEXT_CATALOG) return texts;
+  return texts.filter((t) => t.catalog === (catalog ?? null));
+}
+
 /**
- * What a rich-text field offers (ADR 0059): the standard texts carrying one of its tags, or every
- * text when it names none, of this catalog and of the catalogs it names by alias. A text is offered
- * where the contract has a field of the text's data type, with wording in the letter's language.
+ * What a rich-text field offers (ADR 0059, rule 2): a union of sources. Each names a catalog (this
+ * one, one it declares, or this one and every one it declares) and takes the texts it lists and those
+ * carrying one of its tags, or every text of it when it names neither. This catalog is offered only
+ * when a source names it. A text is offered where the contract has a field of the text's data type,
+ * with wording in the letter's language.
  *
- * With this catalog's texts at hand the tags are chosen from theirs and what the field then offers
- * from this catalog is listed; without, the tags are typed.
+ * With the texts at hand, keys and tags are chosen from them and what the field then offers is
+ * listed; without, they are typed.
  */
 function renderTextFieldConstraints(
   field: PrimitiveField,
@@ -112,6 +154,7 @@ function renderTextFieldConstraints(
 ): unknown {
   const offer = textOfferOf(field);
   const readOnly = uiState.readOnly;
+  const update = (next: TextOffer | null) => emitUpdate({ textOffer: next });
   return html`
     <div class="dc-detail-section-label">Standard texts</div>
     <div class="dc-detail-row">
@@ -123,9 +166,7 @@ function renderTextFieldConstraints(
           .checked=${offer !== null}
           ?disabled=${readOnly}
           @change=${(e: Event) =>
-            emitUpdate({
-              textOffer: (e.target as HTMLInputElement).checked ? { tags: [], from: [] } : null,
-            })}
+            update((e.target as HTMLInputElement).checked ? { sources: [{}] } : null)}
         />
         Offers standard texts
       </label>
@@ -134,30 +175,23 @@ function renderTextFieldConstraints(
       offer === null
         ? nothing
         : html`
+            ${offer.sources.map((_, index) => renderSource(offer, index, uiState, update))}
             ${
-              uiState.texts
-                ? renderTagChoice(offer, uiState.texts, uiState, emitUpdate)
-                : renderTagsTyped(offer, uiState, emitUpdate)
+              readOnly || offer.sources.length >= MAX_TEXT_SOURCES
+                ? nothing
+                : html`<button
+                    type="button"
+                    class="ep-btn ep-btn-ghost ep-btn-sm"
+                    data-testid="dc-offer-add-source"
+                    @click=${() => update({ sources: [...offer.sources, {}] })}
+                  >
+                    + Add a source
+                  </button>`
             }
-            <div class="dc-detail-row">
-              <label class="dc-detail-label" for="dc-detail-offer-from">Also from catalogs</label>
-              <input
-                id="dc-detail-offer-from"
-                class="ep-input dc-detail-input"
-                data-testid="dc-offer-from"
-                maxlength="2000"
-                placeholder="shared"
-                .value=${offer.from.join(', ')}
-                ?disabled=${readOnly}
-                @change=${(e: Event) =>
-                  emitUpdate({
-                    textOffer: { ...offer, from: listOf((e.target as HTMLInputElement).value) },
-                  })}
-              />
-            </div>
             <p class="dc-detail-hint">
-              The aliases of catalogs this catalog depends on, separated by commas: their texts with
-              one of the tags are offered too. This catalog's own texts always are.
+              Each source takes texts from one catalog: those it lists and those with one of its
+              tags, or every text when it names neither. This catalog's texts are offered only when
+              a source names it.
             </p>
             ${uiState.texts ? renderOffered(offer, uiState.texts, uiState) : nothing}
           `
@@ -165,7 +199,115 @@ function renderTextFieldConstraints(
   `;
 }
 
-/** One chosen tag, with a button that takes it out of the offer. */
+/** One source of [offer], at [index]: its catalog, the texts it lists and its tags. */
+function renderSource(
+  offer: TextOffer,
+  index: number,
+  uiState: SchemaUiState,
+  update: (next: TextOffer) => void,
+): unknown {
+  const source = offer.sources[index] as TextSource;
+  const readOnly = uiState.readOnly;
+  const change = (next: TextSource) =>
+    update({ sources: offer.sources.map((s, i) => (i === index ? next : s)) });
+  const remove = () => update({ sources: offer.sources.filter((_, i) => i !== index) });
+  const keys = source.texts ?? [];
+  const tags = source.tags ?? [];
+  return html`
+    <div class="dc-offer-source" data-testid="dc-offer-source">
+      <div class="dc-detail-row">
+        <span class="dc-detail-label">From</span>
+        ${renderSourceCatalog(source, uiState, change)}
+        ${
+          readOnly || offer.sources.length === 1
+            ? nothing
+            : html`<button
+                type="button"
+                class="ep-btn ep-btn-ghost ep-btn-sm"
+                data-testid="dc-offer-remove-source"
+                aria-label="Remove this source"
+                @click=${remove}
+              >
+                Remove
+              </button>`
+        }
+      </div>
+      ${
+        uiState.texts
+          ? renderSourceChoice(source, uiState.texts, uiState, change)
+          : renderSourceTyped(source, uiState, change)
+      }
+      ${
+        keys.length === 0 && tags.length === 0
+          ? html`<p class="dc-detail-hint" data-testid="dc-offer-every-text">
+              Neither texts nor tags: every text of
+              ${source.catalog === ANY_TEXT_CATALOG ? 'these catalogs' : 'this catalog'} is offered.
+            </p>`
+          : nothing
+      }
+    </div>
+  `;
+}
+
+/** The catalog a source names: chosen from those it can name, or typed as an alias without them. */
+function renderSourceCatalog(
+  source: TextSource,
+  uiState: SchemaUiState,
+  change: (next: TextSource) => void,
+): unknown {
+  const set = (catalog: string) => {
+    const { catalog: _old, ...rest } = source;
+    change(catalog ? { ...rest, catalog } : rest);
+  };
+  const catalogs = uiState.textCatalogs;
+  if (!catalogs) {
+    return html`<input
+      class="ep-input dc-detail-input"
+      data-testid="dc-offer-catalog"
+      maxlength="50"
+      aria-label="Catalog alias; empty for this catalog, * for this and every catalog it depends on"
+      placeholder="this catalog"
+      .value=${source.catalog ?? ''}
+      ?disabled=${uiState.readOnly}
+      @change=${(e: Event) => set((e.target as HTMLInputElement).value.trim())}
+    />`;
+  }
+  const own = catalogs.find((c) => c.alias === null);
+  const declared = catalogs.filter((c): c is TextCatalog & { alias: string } => c.alias !== null);
+  const known =
+    source.catalog === undefined ||
+    source.catalog === ANY_TEXT_CATALOG ||
+    declared.some((c) => c.alias === source.catalog);
+  return html`<select
+    class="ep-select dc-detail-select"
+    data-testid="dc-offer-catalog"
+    aria-label="Catalog"
+    ?disabled=${uiState.readOnly}
+    @change=${(e: Event) => set((e.target as HTMLSelectElement).value)}
+  >
+    <option value="" ?selected=${source.catalog === undefined}>
+      This catalog${own ? ` (${own.name})` : ''}
+    </option>
+    ${declared.map(
+      (c) =>
+        html`<option value=${c.alias} ?selected=${source.catalog === c.alias}>
+          ${c.name} (${c.alias})
+        </option>`,
+    )}
+    <option value=${ANY_TEXT_CATALOG} ?selected=${source.catalog === ANY_TEXT_CATALOG}>
+      This catalog and every catalog it depends on
+    </option>
+    ${
+      known
+        ? nothing
+        : html`<option value=${source.catalog} selected>
+            ${source.catalog} (not a catalog this one depends on)
+          </option>`
+    }
+  </select>`;
+}
+
+/** One chosen key or tag, with a button that takes it out of the source. */
 function renderOfferChip(
   label: string,
   title: string,
@@ -213,20 +355,28 @@ function renderOfferAdd(
   </select>`;
 }
 
-function renderTagChoice(
-  offer: TextOffer,
+/** A source's texts and tags, chosen from the texts of its catalog. */
+function renderSourceChoice(
+  source: TextSource,
   texts: OfferableText[],
   uiState: SchemaUiState,
-  emitUpdate: (updates: SchemaFieldUpdate) => void,
+  change: (next: TextSource) => void,
 ): unknown {
   const readOnly = uiState.readOnly;
-  const update = (next: TextOffer) => emitUpdate({ textOffer: next });
+  const inScope = textsIn(source.catalog, texts);
+  const keys = source.texts ?? [];
+  const tags = source.tags ?? [];
+  const byKey = new Map(inScope.map((t) => [t.key, t]));
   const tagCount = new Map<string, number>();
-  for (const text of texts) {
+  for (const text of inScope) {
     for (const tag of text.tags) tagCount.set(tag, (tagCount.get(tag) ?? 0) + 1);
   }
+  const textsToAdd = [...new Map(inScope.map((t) => [t.key, t])).values()]
+    .filter((t) => !keys.includes(t.key))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((t) => ({ value: t.key, label: `${t.name} (${t.key})` }));
   const tagsToAdd = [...tagCount.keys()]
-    .filter((tag) => !offer.tags.includes(tag))
+    .filter((tag) => !tags.includes(tag))
     .sort((a, b) => a.localeCompare(b))
     .map((tag) => {
       const count = tagCount.get(tag) ?? 0;
@@ -234,32 +384,48 @@ function renderTagChoice(
     });
   return html`
     ${
-      texts.length === 0
+      inScope.length === 0
         ? html`<p class="dc-detail-hint" data-testid="dc-offer-none">
             This catalog has no standard texts yet. Add them under Standard texts.
           </p>`
         : nothing
     }
     <div class="dc-detail-row">
-      <span class="dc-detail-label">Texts tagged</span>
-      <div class="dc-offer-chips" data-testid="dc-offered-tags">
+      <span class="dc-detail-label">Texts</span>
+      <div class="dc-offer-chips" data-testid="dc-offered-texts">
+        ${keys.map((key) =>
+          renderOfferChip(
+            byKey.get(key)?.name ?? key,
+            byKey.has(key) ? key : `${key}: there is no such text here`,
+            readOnly,
+            () => change({ ...source, texts: keys.filter((k) => k !== key) }),
+          ),
+        )}
         ${
-          offer.tags.length === 0
-            ? html`<span class="dc-detail-hint">any tag: every text</span>`
-            : offer.tags.map((tag) =>
-                renderOfferChip(
-                  tag,
-                  tagCount.has(tag) ? tag : `${tag}: no text of this catalog has this tag yet`,
-                  readOnly,
-                  () => update({ ...offer, tags: offer.tags.filter((t) => t !== tag) }),
-                ),
+          readOnly
+            ? nothing
+            : renderOfferAdd('dc-offer-add-text', 'Add a text', textsToAdd, (key) =>
+                change({ ...source, texts: [...keys, key] }),
               )
         }
+      </div>
+    </div>
+    <div class="dc-detail-row">
+      <span class="dc-detail-label">Tagged</span>
+      <div class="dc-offer-chips" data-testid="dc-offered-tags">
+        ${tags.map((tag) =>
+          renderOfferChip(
+            tag,
+            tagCount.has(tag) ? tag : `${tag}: no text here has this tag yet`,
+            readOnly,
+            () => change({ ...source, tags: tags.filter((t) => t !== tag) }),
+          ),
+        )}
         ${
           readOnly
             ? nothing
             : renderOfferAdd('dc-offer-add-tag', 'Add a tag', tagsToAdd, (tag) =>
-                update({ ...offer, tags: [...offer.tags, tag] }),
+                change({ ...source, tags: [...tags, tag] }),
               )
         }
       </div>
@@ -267,39 +433,51 @@ function renderTagChoice(
   `;
 }
 
-function renderTagsTyped(
-  offer: TextOffer,
+/** A source's texts and tags, typed: without the texts at hand. */
+function renderSourceTyped(
+  source: TextSource,
   uiState: SchemaUiState,
-  emitUpdate: (updates: SchemaFieldUpdate) => void,
+  change: (next: TextSource) => void,
 ): unknown {
   return html`
     <div class="dc-detail-row">
-      <label class="dc-detail-label" for="dc-detail-offered-tags">Tags</label>
+      <label class="dc-detail-label">Texts</label>
       <input
-        id="dc-detail-offered-tags"
+        class="ep-input dc-detail-input"
+        data-testid="dc-offered-texts"
+        maxlength="2000"
+        aria-label="Text keys, separated by commas"
+        placeholder="objection-upheld"
+        .value=${(source.texts ?? []).join(', ')}
+        ?disabled=${uiState.readOnly}
+        @change=${(e: Event) =>
+          change({ ...source, texts: listOf((e.target as HTMLInputElement).value) })}
+      />
+    </div>
+    <div class="dc-detail-row">
+      <label class="dc-detail-label">Tagged</label>
+      <input
         class="ep-input dc-detail-input"
         data-testid="dc-offered-tags"
         maxlength="2000"
+        aria-label="Tags, separated by commas"
         placeholder="decision"
-        .value=${offer.tags.join(', ')}
+        .value=${(source.tags ?? []).join(', ')}
         ?disabled=${uiState.readOnly}
         @change=${(e: Event) =>
-          emitUpdate({
-            textOffer: { ...offer, tags: listOf((e.target as HTMLInputElement).value) },
-          })}
+          change({ ...source, tags: listOf((e.target as HTMLInputElement).value) })}
       />
     </div>
-    <p class="dc-detail-hint">
-      The texts carrying one of these tags, separated by commas; none offers every text.
-    </p>
   `;
 }
 
-/** What the field offers of this catalog's texts, each saying whether this contract can take it. */
+/** What the field offers of the texts at hand, each saying whether this contract can take it. */
 function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: SchemaUiState): unknown {
   const offered = texts
-    .filter((t) => offer.tags.length === 0 || t.tags.some((tag) => offer.tags.includes(tag)))
+    .filter((t) => offerTakes(offer, t.catalog, t.key, t.tags))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const catalogName = (alias: string) =>
+    uiState.textCatalogs?.find((c) => c.alias === alias)?.name ?? alias;
   // A data type is the same one whatever alias names it: its page tells them apart.
   const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
   const has = new Set((uiState.dataTypeRefs ?? []).map(typeOf));
@@ -308,15 +486,23 @@ function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: Schema
       <span class="dc-detail-label">
         ${
           offered.length === 0
-            ? 'This field offers no text of this catalog yet'
-            : `This field offers ${offered.length} ${offered.length === 1 ? 'text' : 'texts'} of this catalog`
+            ? 'This field offers no text yet'
+            : `This field offers ${offered.length} ${offered.length === 1 ? 'text' : 'texts'}`
         }
       </span>
       <ul class="dc-offer-list" data-testid="dc-offer-result">
         ${offered.map((text) => {
           const fits = text.dataType === null || has.has(typeOf(text.dataType));
-          return html`<li class=${fits ? '' : 'dc-offer-unfit'} data-text=${text.key}>
+          return html`<li
+            class=${fits ? '' : 'dc-offer-unfit'}
+            data-text=${text.catalog ? `${text.catalog}/${text.key}` : text.key}
+          >
             <span class="dc-offer-name">${text.name}</span>
+            ${
+              text.catalog
+                ? html`<span class="dc-offer-why">${catalogName(text.catalog)}</span>`
+                : nothing
+            }
             <span class="dc-offer-why">${text.languages.join(', ')}</span>
             ${
               fits
@@ -331,8 +517,8 @@ function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: Schema
       </ul>
     </div>
     <p class="dc-detail-hint">
-      A person writing a letter picks from these, in the letter's language. A new text with one of
-      the tags is offered from the catalog's next release, without changing this template.
+      A person writing a letter picks from these, in the letter's language. A new text with one of a
+      source's tags is offered from its catalog's next release, without changing this template.
     </p>
   `;
 }

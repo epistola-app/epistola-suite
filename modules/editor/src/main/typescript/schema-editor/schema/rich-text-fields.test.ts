@@ -24,7 +24,9 @@ import { ARRAY_ITEM_FIELD_TYPES, CONTRACT_FIELD_TYPES } from '../field-types.js'
 const decision = {
   $ref: RICH_TEXT_FIELDS_SCHEMA_REF,
   title: 'Decision',
-  'x-epistola-texts': { tags: ['decision'], from: ['shared'] },
+  'x-epistola-texts': {
+    sources: [{ tags: ['decision'] }, { catalog: 'shared', texts: ['upheld'] }],
+  },
   'x-custom': true,
 };
 
@@ -50,12 +52,17 @@ describe('rich text with standard texts', () => {
     expect(ARRAY_ITEM_FIELD_TYPES).not.toContain('richTextFields');
   });
 
-  it('takes the tags and catalogs the panel sets, leaving out an empty list, and none offers no text', () => {
-    const field = applyFieldUpdate(read(decision), { textOffer: { tags: [], from: ['shared'] } });
-    expect(written(field)).toEqual({ ...decision, 'x-epistola-texts': { from: ['shared'] } });
+  it('takes the sources the panel sets, leaving out a list it leaves empty, and none offers no text', () => {
+    const field = applyFieldUpdate(read(decision), {
+      textOffer: { sources: [{ catalog: 'shared', texts: [], tags: ['decision'] }] },
+    });
+    expect(written(field)).toEqual({
+      ...decision,
+      'x-epistola-texts': { sources: [{ catalog: 'shared', tags: ['decision'] }] },
+    });
 
-    const every = applyFieldUpdate(field, { textOffer: { tags: [], from: [] } });
-    expect(written(every)).toEqual({ ...decision, 'x-epistola-texts': {} });
+    const every = applyFieldUpdate(field, { textOffer: { sources: [{ texts: [], tags: [] }] } });
+    expect(written(every)).toEqual({ ...decision, 'x-epistola-texts': { sources: [{}] } });
 
     const none = applyFieldUpdate(field, { textOffer: null });
     expect(written(none)).not.toHaveProperty('x-epistola-texts');

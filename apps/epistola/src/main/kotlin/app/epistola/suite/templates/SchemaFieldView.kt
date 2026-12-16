@@ -18,10 +18,19 @@ data class SchemaFieldView(
     val required: Boolean,
     val description: String?,
     val depth: Int,
-    /** The standard texts a rich-text field offers, by tag ([offeredTags]) and by key ([offeredTexts]); empty for any other field. */
-    val offeredTags: List<String> = emptyList(),
-    val offeredTexts: List<String> = emptyList(),
+    /** The sources a rich-text field offers standard texts from (`x-epistola-texts`); empty for any other field. */
+    val offerSources: List<OfferSourceView> = emptyList(),
 )
+
+/**
+ * One source of a field's offer: its [catalog] (null for the template's own, `*` for the own and every
+ * one it declares, else an alias), the texts it lists by key and the tags it takes; every text of
+ * its catalogs when it names neither.
+ */
+data class OfferSourceView(val catalog: String?, val texts: List<String>, val tags: List<String>) {
+    val everyCatalog: Boolean get() = catalog == "*"
+    val everyText: Boolean get() = texts.isEmpty() && tags.isEmpty()
+}
 
 /**
  * The contract's fields in order, each nested field after its parent with a [SchemaFieldView.depth]
@@ -42,8 +51,7 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
             required = name in required,
             description = prop.get("description")?.asString(),
             depth = depth,
-            offeredTags = offered(prop, "tags"),
-            offeredTexts = offered(prop, "texts"),
+            offerSources = offerSources(prop),
         )
         val items = prop.get("items") as? ObjectNode
         val children = when (prop.schemaType()) {
@@ -55,8 +63,14 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
     }
 }
 
-/** What [prop] offers of standard texts under [name] (`tags` or `texts` of `x-epistola-texts`). */
-private fun offered(prop: ObjectNode, name: String): List<String> = (prop.get("x-epistola-texts") as? ObjectNode)?.get(name)?.mapNotNull { it.asString() }.orEmpty()
+/** The sources [prop] offers standard texts from (`x-epistola-texts.sources`), as written. */
+private fun offerSources(prop: ObjectNode): List<OfferSourceView> = (prop.get("x-epistola-texts") as? ObjectNode)?.get("sources")
+    ?.filterIsInstance<ObjectNode>()
+    ?.map { source ->
+        fun strings(name: String) = source.get(name)?.filter { it.isString }?.map { it.asString() }.orEmpty()
+        OfferSourceView(source.get("catalog")?.takeIf { it.isString }?.asString(), strings("texts"), strings("tags"))
+    }
+    .orEmpty()
 
 /** The contract editor's name for [prop]'s type (field-types.ts), with a list's item type in it. */
 private fun fieldType(prop: ObjectNode): UiText {

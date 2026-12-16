@@ -183,7 +183,7 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
             templateId = variant.templateId,
             dataModel = json(
                 """{"type": "object", "properties": {"case": {"${'$'}ref": "epistola:dataType/case"},
-                   "motivation": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json", "x-epistola-texts": {}}},
+                   "motivation": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json", "x-epistola-texts": {"sources": [{}]}}},
                    "required": ["case", "motivation"]}""",
             ),
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"case": {"name": "Ada"}, "motivation": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "An example."}]}]}}"""))),

@@ -38,7 +38,7 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
 
     @Autowired private lateinit var templateTools: TemplateMcpTools
 
-    private fun doc(words: String, path: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"path":"$path"}}]}]}"""
+    private fun doc(words: String, path: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"id":"${path.replace(Regex("[^a-z0-9]+"), "-")}","path":"$path"}}]}]}"""
 
     private val alternatives = """[{"language":"nl","content":${doc("Beste ", "applicant")}},{"language":"en","content":${doc("Dear ", "applicant")}}]"""
 
@@ -133,7 +133,7 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
             val contract = contractTools.updateDataContract(
                 catalogId = "default",
                 templateId = "letter",
-                dataModel = """{"type":"object","properties":{"case":{"${'$'}ref":"epistola:dataType/case"},"decision":{"${'$'}ref":"https://epistola.app/schemas/richtext-block-v2.json","x-epistola-texts":{"tags":["decision"]}}}}""",
+                dataModel = """{"type":"object","properties":{"case":{"${'$'}ref":"epistola:dataType/case"},"decision":{"${'$'}ref":"https://epistola.app/schemas/richtext-block-v2.json","x-epistola-texts":{"sources":[{"tags":["decision"]}]}}}}""",
                 dataExamples = """[{"key":"first","name":"First","data":{"case":{"applicant":"Ann"}}}]""",
             )
             assertThat(contract.dataModel.toString()).contains("x-epistola-texts")

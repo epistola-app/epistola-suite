@@ -136,7 +136,7 @@
     const initialExamples = parseJsonScript('data-contract-examples', []);
     // The data types the contract's references resolve in (ADR 0061 section 5); null without them.
     const dataTypes = parseJsonScript('data-contract-data-types', null);
-    // The catalog's standard texts, to choose what a rich-text field offers from; null without them.
+    // The catalogs a rich-text field's sources can name, and their standard texts; null without them.
     const texts = parseJsonScript('data-contract-texts', null);
     const { mountSchemaEditor } = await import('/editor/schema-editor.js');
 
@@ -171,7 +171,9 @@
       rules: {
         checkFormats,
         textFields: container.dataset.textFields === 'true',
-        ...(Array.isArray(texts) ? { texts } : {}),
+        ...(texts && Array.isArray(texts.texts)
+          ? { texts: texts.texts, textCatalogs: texts.catalogs }
+          : {}),
       },
       saveControlsContainer: document.getElementById('contract-save-controls'),
       validationAlertContainer: document.getElementById('contract-validation-alert'),

@@ -312,7 +312,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             """
             {"type": "object", "properties": {"name": {"type": "string"},
               "decision": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                "x-epistola-texts": {}}},
+                "x-epistola-texts": {"sources": [{}]}}},
              "required": ["name"]}
             """.trimIndent(),
         )

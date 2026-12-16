@@ -38,7 +38,7 @@ describe('the dialect where a data type is involved (contract ADR 0009 part 2)',
         case: { $ref: 'epistola:dataType/case' },
         explanation: {
           $ref: 'https://epistola.app/schemas/richtext-block-v2.json',
-          'x-epistola-texts': { tags: ['decision'], texts: [] },
+          'x-epistola-texts': { sources: [{ tags: ['decision'] }] },
         },
       },
     } as unknown as JsonSchema;

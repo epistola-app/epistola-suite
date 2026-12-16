@@ -31,7 +31,7 @@ class SchemaFieldViewTest {
             "bio": { "${'$'}ref": "https://epistola.app/schemas/richtext-block-v1.json" },
             "explanation": {
               "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-              "x-epistola-texts": { "tags": ["decision"], "texts": ["hearing"] }
+              "x-epistola-texts": { "sources": [{ "tags": ["decision"], "texts": ["hearing"] }, { "catalog": "shared" }, { "catalog": "*", "tags": ["closing"] }] }
             }
           }
         }
@@ -60,10 +60,16 @@ class SchemaFieldViewTest {
     }
 
     @Test
-    fun `a rich-text field says which standard texts it offers`() {
-        assertThat(fields.getValue("explanation").offeredTags).containsExactly("decision")
-        assertThat(fields.getValue("explanation").offeredTexts).containsExactly("hearing")
-        assertThat(fields.getValue("bio").offeredTags + fields.getValue("bio").offeredTexts).isEmpty()
+    fun `a rich-text field says which sources it offers standard texts from`() {
+        val sources = fields.getValue("explanation").offerSources
+        assertThat(sources).containsExactly(
+            OfferSourceView(null, listOf("hearing"), listOf("decision")),
+            OfferSourceView("shared", emptyList(), emptyList()),
+            OfferSourceView("*", emptyList(), listOf("closing")),
+        )
+        assertThat(sources.map { it.everyText }).containsExactly(false, true, false)
+        assertThat(sources.map { it.everyCatalog }).containsExactly(false, false, true)
+        assertThat(fields.getValue("bio").offerSources).isEmpty()
     }
 
     @Test
