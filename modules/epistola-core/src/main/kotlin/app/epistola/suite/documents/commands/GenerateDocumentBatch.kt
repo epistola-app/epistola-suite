@@ -17,6 +17,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.CallerContexts
 import app.epistola.suite.documents.DefaultVariantNotFoundException
 import app.epistola.suite.documents.DocumentVisibility
 import app.epistola.suite.documents.EnvironmentNotFoundException
@@ -37,6 +38,7 @@ import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.kotlin.mapTo
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 
 /**
@@ -46,7 +48,9 @@ import tools.jackson.databind.node.ObjectNode
  * via [variantSelectionCriteria]. Exactly one of the two must be set.
  *
  * The release is chosen as for [GenerateDocument]: [releaseVersion] is a version selector, and
- * [environmentId] limits the candidates to the releases that environment serves.
+ * [environmentId] limits the candidates to the releases that environment serves. [context] is the
+ * caller's own, stored and returned as for [GenerateDocument]; [GenerateDocumentBatch] checks it,
+ * because only the batch knows the item's place in it.
  */
 data class BatchGenerationItem(
     /** The template's catalog, by its address (ADR 0034, section 9). */
@@ -60,6 +64,7 @@ data class BatchGenerationItem(
     val filename: String?,
     val correlationId: String? = null,
     val routingKey: String? = null,
+    val context: Map<String, String>? = null,
 ) {
     val catalogKey: CatalogKey get() = catalog.key
 
@@ -118,6 +123,7 @@ data class GenerateDocumentBatch(
     init {
         require(items.isNotEmpty()) { "At least one item is required" }
         require(items.all { it.catalog.tenantKey == tenantId }) { "Every item's catalog is of the tenant" }
+        items.forEachIndexed { index, item -> CallerContexts.validate("items[$index].context", item.context) }
         validateUniqueness()
     }
 
@@ -138,6 +144,7 @@ class GenerateDocumentBatchHandler(
     private val jdbi: Jdbi,
     private val releaseTargetResolver: ReleaseTargetResolver,
     private val usage: DeploymentUsage,
+    private val objectMapper: ObjectMapper,
 ) : CommandHandler<GenerateDocumentBatch, BatchKey> {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -184,7 +191,7 @@ class GenerateDocumentBatchHandler(
                 INSERT INTO document_generation_requests (
                     id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key,
                     environment_key, release_version, draft_id, draft_label, catalog_version_id, template_resource_id, data, filename, correlation_id, routing_key, document_key, status,
-                    application_id
+                    application_id, context
                 )
                 VALUES (:id, :batchId, :tenantId, :catalogKey,
                         (SELECT registry FROM catalogs WHERE tenant_key = :tenantId AND catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey)),
@@ -194,7 +201,7 @@ class GenerateDocumentBatchHandler(
                         COALESCE(:draftId, (SELECT r.version_key FROM catalog_versions r JOIN catalogs c ON c.tenant_key = r.tenant_key AND c.catalog_id = r.catalog_id
                          WHERE r.state = 'released' AND c.tenant_key = :tenantId AND c.catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey) AND r.version = :releaseVersion)),
                         :templateResourceId, :data::jsonb, :filename, :correlationId, :routingKey, NULL, :status,
-                        :applicationId)
+                        :applicationId, :context::jsonb)
                 """,
             )
 
@@ -221,6 +228,7 @@ class GenerateDocumentBatchHandler(
                     .bind("applicationId", applicationId)
                     .bind("routingKey", effectiveRoutingKey)
                     .bind("status", RequestStatus.PENDING.name)
+                    .bind("context", item.context?.let { objectMapper.writeValueAsString(it) })
                     .add()
             }
 
