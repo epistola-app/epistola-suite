@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
@@ -51,7 +52,7 @@ class DemoInvoiceSchemaDefaultsIntegrationTest : IntegrationTestBase() {
         assertThat(example.data.has("taxRate")).isFalse()
         assertThat(example.data.get("vendor").has("country")).isFalse()
 
-        val pdf = withMediator { preview(tenant.id, example.data) }
+        val pdf = withMediator { (preview(tenant.id, example.data) as PreviewOutcome.Rendered).pdf }
         assertThat(pdf).isNotEmpty()
     }
 

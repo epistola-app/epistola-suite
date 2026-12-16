@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
@@ -68,7 +69,7 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
             put("decisionDate", "2026-11-20")
         }
 
-        val pdf = withMediator { PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = template, data = completed, catalogVersion = null).query() }
+        val pdf = withMediator { (PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = template, data = completed, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf }
         val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
             (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
         }.replace(Regex("\\s+"), " ")

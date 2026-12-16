@@ -22,6 +22,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
@@ -78,7 +79,7 @@ class SideBySideCatalogsTest : IntegrationTestBase() {
                 assertThat(GetCatalog(catalog).query()!!.namespace).isEqualTo(namespace)
                 assertThat(GetDocumentTemplate(TemplateId(invoice, catalog), catalogVersion = null).query()!!.name).isEqualTo(title)
                 assertThat(ListCatalogReleaseSummaries(catalog).query().map { it.version }).containsExactly("1.0.0")
-                val pdf = PreviewDocument(catalog, invoice, JsonNodeFactory.instance.objectNode(), releaseVersion = "1.0.0", catalogVersion = null).query()
+                val pdf = (PreviewDocument(catalog, invoice, JsonNodeFactory.instance.objectNode(), releaseVersion = "1.0.0", catalogVersion = null).query() as PreviewOutcome.Rendered).pdf
                 assertThat(String(pdf.copyOfRange(0, 4))).isEqualTo("%PDF")
             }
         }

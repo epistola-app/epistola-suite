@@ -14,6 +14,7 @@ import app.epistola.suite.common.ids.EnvironmentId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.environments.DeploymentLogEntry
 import app.epistola.suite.environments.EnvironmentDeploymentRefusedException
 import app.epistola.suite.environments.commands.CreateEnvironment
@@ -422,7 +423,7 @@ class EnvironmentHandler(
         val template = GetReleasedResource(catalog, version, "template", templateKey.value).query() as? TemplateResource
             ?: return detail(request, error = UiText("ep.app.operations.release-no-template", version, catalogKey.value, templateKey.value))
         val data = template.dataExamples?.firstOrNull()?.data?.let { objectMapper.valueToTree<ObjectNode>(it) } ?: objectMapper.createObjectNode()
-        val pdf = try {
+        val outcome = try {
             PreviewDocument(
                 catalog = catalog,
                 templateId = templateKey,
@@ -433,6 +434,10 @@ class EnvironmentHandler(
             ).query()
         } catch (e: RuntimeException) {
             return detail(request, error = UiText("ep.app.operations.document-failed", e.message))
+        }
+        val pdf = when (outcome) {
+            is PreviewOutcome.Rendered -> outcome.pdf
+            is PreviewOutcome.OverBudget -> return detail(request, error = UiText("ep.app.operations.document-failed", outcome.reason))
         }
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_PDF)

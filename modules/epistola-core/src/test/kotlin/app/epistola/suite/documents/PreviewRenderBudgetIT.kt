@@ -10,24 +10,26 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.documents.queries.PreviewVariant
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
-import app.epistola.suite.templates.model.Node
-import app.epistola.suite.templates.model.Slot
-import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.LINE_PER_ITEM
 import app.epistola.suite.testing.TestIdHelpers
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.itemsOverRenderBudget
+import app.epistola.suite.testing.releaseLinePerItemTemplate
 import app.epistola.suite.testing.testCatalog
-import app.epistola.template.model.ThemeRef
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.Duration
 
 /**
@@ -40,25 +42,6 @@ class PreviewRenderBudgetIT : IntegrationTestBase() {
     @Autowired
     private lateinit var objectMapper: ObjectMapper
 
-    private val loopOverItems = TemplateDocument(
-        modelVersion = 1,
-        root = "root",
-        nodes = mapOf(
-            "root" to Node(id = "root", type = "root", slots = listOf("root-slot")),
-            "lines" to Node(id = "lines", type = "loop", slots = listOf("lines-slot"), props = mapOf("expression" to mapOf("raw" to "items", "language" to "simple_path"), "itemAlias" to "item")),
-            "line" to Node(
-                id = "line",
-                type = "text",
-                props = mapOf("content" to mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Line {{item}}")))))),
-            ),
-        ),
-        slots = mapOf(
-            "root-slot" to Slot(id = "root-slot", nodeId = "root", name = "children", children = listOf("lines")),
-            "lines-slot" to Slot(id = "lines-slot", nodeId = "lines", name = "body", children = listOf("line")),
-        ),
-        themeRef = ThemeRef.Inherit,
-    )
-
     private fun preview(items: Int): ByteArray = withMediator {
         val tenant = createTenant("Preview Budget")
         val templateKey = TestIdHelpers.nextTemplateId()
@@ -69,7 +52,7 @@ class PreviewRenderBudgetIT : IntegrationTestBase() {
             templateId = templateKey,
             variantId = VariantKey.INITIAL,
             data = data,
-            templateModel = loopOverItems,
+            templateModel = LINE_PER_ITEM,
             catalogVersion = null,
         ).query()
     }
@@ -78,6 +61,25 @@ class PreviewRenderBudgetIT : IntegrationTestBase() {
     fun `a preview of a loop over a huge data array stops at the render budget`() {
         assertThatThrownBy { assertTimeoutPreemptively(Duration.ofSeconds(60)) { preview(60_000) } }
             .isInstanceOf(RenderLimitExceededException::class.java)
+    }
+
+    @Test
+    fun `a document preview over the render budget says so instead of throwing`() {
+        val outcome = withMediator {
+            val tenant = createTenant("Preview Budget")
+            val templateKey = TestIdHelpers.nextTemplateId()
+            mediator.releaseLinePerItemTemplate(tenant.id, templateKey)
+            PreviewDocument(
+                catalog = testCatalog(tenant.id, CatalogKey.DEFAULT),
+                templateId = templateKey,
+                data = objectMapper.readValue(itemsOverRenderBudget(), ObjectNode::class.java),
+                catalogVersion = null,
+            ).query()
+        }
+
+        assertThat(outcome).isInstanceOfSatisfying(PreviewOutcome.OverBudget::class.java) {
+            assertThat(it.reason).contains("too large to render")
+        }
     }
 
     @Test

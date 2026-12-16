@@ -15,6 +15,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.fonts.commands.ImportFont
 import app.epistola.suite.fonts.commands.ImportFontVariant
 import app.epistola.suite.fonts.model.FontKind
@@ -107,7 +108,7 @@ class CrossCatalogStencilFontRenderTest : IntegrationTestBase() {
         val expected = FontProgramFactory.createFont(bytes, false).fontNames.fontName
         for (workingCopy in listOf(false, true)) {
             val pdf = withMediator {
-                PreviewDocument(catalog = letters, templateId = template.key, data = objectMapper.createObjectNode(), variantId = variant.key, workingCopy = workingCopy, catalogVersion = null).query()
+                (PreviewDocument(catalog = letters, templateId = template.key, data = objectMapper.createObjectNode(), variantId = variant.key, workingCopy = workingCopy, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf
             }
             assertThat(fontsOf(pdf, "PARTS HEADER")).`as`(if (workingCopy) "the draft" else "the release").containsExactly(expected)
         }

@@ -34,6 +34,7 @@ import app.epistola.suite.documents.queries.GetDocument
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.ListGenerationJobs
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.environments.commands.DeployCatalogRelease
 import app.epistola.suite.environments.commands.UndeployCatalogRelease
@@ -225,7 +226,7 @@ class DraftDeploymentTest : IntegrationTestBase() {
         assertThat(withMediator { GetGenerationJob(setup.tenant, stale.id).query()!! }.request.errorMessage).contains("reference")
 
         val preview = withMediator {
-            PreviewDocument(testCatalog(setup.tenant, default), setup.variant.templateId.key, data("reference"), variantId = setup.variant.key, environmentId = test, catalogVersion = null).query()
+            (PreviewDocument(testCatalog(setup.tenant, default), setup.variant.templateId.key, data("reference"), variantId = setup.variant.key, environmentId = test, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf
         }
         assertThat(String(preview, 0, 5)).`as`("previewing through the environment renders the draft").isEqualTo("%PDF-")
     }

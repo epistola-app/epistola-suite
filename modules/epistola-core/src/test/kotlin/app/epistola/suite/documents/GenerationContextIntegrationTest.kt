@@ -24,6 +24,7 @@ import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.ListGenerationJobs
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.environments.commands.DeployCatalogRelease
 import app.epistola.suite.generation.DraftDocumentRenderer
@@ -207,7 +208,7 @@ class GenerationContextIntegrationTest : IntegrationTestBase() {
         val variant = setup("context-preview")
 
         val pdf = withMediator {
-            PreviewDocument(variant.templateId.catalogId, variant.templateId.key, objectMapper.createObjectNode(), variantId = variant.key, environmentId = production, catalogVersion = null).query()
+            (PreviewDocument(variant.templateId.catalogId, variant.templateId.key, objectMapper.createObjectNode(), variantId = variant.key, environmentId = production, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf
         }
         val xmp = xmpOf(pdf)
 

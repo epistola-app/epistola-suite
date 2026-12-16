@@ -7,6 +7,7 @@ package app.epistola.suite.api.v1
 import app.epistola.api.error.KnownValidationCodes
 import app.epistola.api.model.ValidationError
 import app.epistola.suite.api.security.sanitizeForLog
+import app.epistola.suite.api.v1.shared.PreviewOverBudgetException
 import app.epistola.suite.api.v1.shared.UnsupportedSortDirectionException
 import app.epistola.suite.api.v1.shared.UnsupportedSortException
 import app.epistola.suite.assets.AssetInUseException
@@ -368,6 +369,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     @ExceptionHandler(
         UnsupportedSortException::class,
         UnsupportedSortDirectionException::class,
+        PreviewOverBudgetException::class,
         ThemeNotFoundException::class,
         TenantNotFoundException::class,
         AttributeNotFoundException::class,

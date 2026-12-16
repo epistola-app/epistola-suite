@@ -27,9 +27,12 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.model.TemplateDocument
 import app.epistola.suite.tenants.commands.SetTenantDefaultLocale
+import app.epistola.suite.testing.LINE_PER_ITEM
 import app.epistola.suite.testing.TestTemplateBuilder
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.itemsOverRenderBudget
 import app.epistola.suite.testing.publishAndRelease
 import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
@@ -246,6 +249,23 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(unguarded.statusCode()).isEqualTo(404)
     }
 
+    @Test
+    fun `a preview over the render budget says the document is too large instead of a 500`() {
+        val request = waitingRequest(
+            dataModel = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}, "items": {"type": "array", "items": {"type": "integer"}}}, "required": ["name", "motivation"]}"""),
+            templateModel = LINE_PER_ITEM,
+        )
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val data = json(itemsOverRenderBudget()).put("name", "Jane").put("motivation", "Because.")
+
+        val response = postJson("/forms/${request.id.value}/preview", session, guard, data.toString())
+
+        assertThat(response.statusCode()).isEqualTo(422)
+        assertThat(String(response.body())).isEqualTo("""{"tooLarge":true}""")
+        assertPrivateBytes(response)
+    }
+
     // ---------------------------------------------------------------------------------------------
 
     private fun assertPrivate(response: HttpResponse<String>) {
@@ -310,6 +330,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         dataModel: ObjectNode = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
         data: ObjectNode = json("""{"name": "Jane"}"""),
         locale: String? = null,
+        templateModel: TemplateDocument = TestTemplateBuilder.buildMinimal(name = "Letter"),
     ): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformhandlert-${UUID.randomUUID().toString().take(8)}")
         createTenant(tenant, "Form Tenant")
@@ -321,7 +342,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"name": "Ada", "motivation": "An example."}"""))),
             catalogVersion = null,
         ).execute()
-        UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
+        UpdateVariantContent(variant, templateModel, catalogVersion = null).execute()
         mediator.publishAndRelease(variant)
         mediator.releaseNext(variant.templateId.catalogId)
         SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()

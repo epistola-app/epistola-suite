@@ -5,6 +5,7 @@
 package app.epistola.suite.documents.queries
 
 import app.epistola.generation.pdf.PdfMetadata
+import app.epistola.generation.pdf.RenderLimitExceededException
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.DraftRef
@@ -46,6 +47,18 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.io.ByteArrayOutputStream
 
+/** What a preview came to. */
+sealed interface PreviewOutcome {
+    /** The PDF, with the preview watermark. */
+    class Rendered(val pdf: ByteArray) : PreviewOutcome
+
+    /**
+     * The render went over its budget (too many elements, or too slow) and was stopped. The reason
+     * says which limit and what to make smaller. Nothing was rendered.
+     */
+    data class OverBudget(val reason: String) : PreviewOutcome
+}
+
 /**
  * Preview a published version via the REST API.
  *
@@ -78,7 +91,7 @@ data class PreviewDocument(
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
 ) : CatalogReleaseScoped,
-    Query<ByteArray>,
+    Query<PreviewOutcome>,
     RequiresPermission {
     val tenantId: TenantKey get() = catalog.tenantKey
     val catalogKey: CatalogKey get() = catalog.key
@@ -106,9 +119,17 @@ class PreviewDocumentHandler(
     private val variantResolver: VariantResolver,
     private val objectMapper: ObjectMapper,
     private val targetResolver: ReleaseTargetResolver,
-) : QueryHandler<PreviewDocument, ByteArray> {
+) : QueryHandler<PreviewDocument, PreviewOutcome> {
+    private val log = LoggerFactory.getLogger(javaClass)
 
-    override fun handle(query: PreviewDocument): ByteArray {
+    override fun handle(query: PreviewDocument): PreviewOutcome = try {
+        PreviewOutcome.Rendered(render(query))
+    } catch (e: RenderLimitExceededException) {
+        log.info("Preview stopped by its render budget template={} reason=\"{}\"", query.templateId, e.message)
+        PreviewOutcome.OverBudget(e.message.orEmpty())
+    }
+
+    private fun render(query: PreviewDocument): ByteArray {
         if (query.workingCopy) return previewWorkingCopy(query)
         // Through an environment that follows a draft, the preview is that draft, as generation renders it.
         val selection = query.environmentId?.let { targetResolver.select(query.catalog, it, query.releaseVersion) }

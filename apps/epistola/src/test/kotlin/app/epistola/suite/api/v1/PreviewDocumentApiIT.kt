@@ -27,7 +27,9 @@ import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.itemsOverRenderBudget
 import app.epistola.suite.testing.publishAndRelease
+import app.epistola.suite.testing.releaseLinePerItemTemplate
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -174,6 +176,20 @@ class PreviewDocumentApiIT : IntegrationTestBase() {
 
         assertThat(response.statusCode).describedAs(response.body).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(response.body).contains("releaseId")
+    }
+
+    @Test
+    fun `preview over the render budget returns the reason instead of a 500`() {
+        val (tenantKey, apiKey) = seedTenantAndKey()
+        withMediator { mediator.releaseLinePerItemTemplate(tenantKey, TemplateKey.of(TEMPLATE)) }
+
+        val response = preview(tenantKey, apiKey, itemsOverRenderBudget())
+
+        assertThat(response.statusCode).describedAs(response.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
+        val body = response.body!!
+        assertThat(JsonPath.read<String>(body, "$.type")).isEqualTo("https://epistola.app/errors/bad-request")
+        assertThat(JsonPath.read<String>(body, "$.detail")).contains("too large to render")
     }
 
     private fun releaseOf(tenantKey: TenantKey, apiKey: String, release: String): String = restTemplate.exchange(

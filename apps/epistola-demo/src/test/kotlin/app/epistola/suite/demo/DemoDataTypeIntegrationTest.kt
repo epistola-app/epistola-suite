@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.stencils.queries.GetStencilParameters
@@ -49,7 +50,7 @@ class DemoDataTypeIntegrationTest : IntegrationTestBase() {
         val taken = data.path("sender")
         assertThat(listOf("name", "address", "city").map { taken.path(it).asString() }).containsExactly("Jane Smith", "123 Main Street", "Amsterdam")
 
-        val pdf = withMediator { PreviewDocument(catalog = catalog, templateId = TemplateKey.of("simple-letter"), data = data, catalogVersion = null).query() }
+        val pdf = withMediator { (PreviewDocument(catalog = catalog, templateId = TemplateKey.of("simple-letter"), data = data, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf }
         val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
             (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
         }
@@ -68,7 +69,7 @@ class DemoDataTypeIntegrationTest : IntegrationTestBase() {
         assertThat(parameters.parameters!!.path("required").toList().map { it.asString() }).containsExactly("name", "city")
 
         val data = withMediator { ResolveDataContract(TemplateId(TemplateKey.of("simple-letter"), catalog), catalogVersion = null).query() }!!.dataExamples.single().data
-        val pdf = withMediator { PreviewDocument(catalog = catalog, templateId = TemplateKey.of("simple-letter"), data = data, catalogVersion = null).query() }
+        val pdf = withMediator { (PreviewDocument(catalog = catalog, templateId = TemplateKey.of("simple-letter"), data = data, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf }
         val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
             (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
         }

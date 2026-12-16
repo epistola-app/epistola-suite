@@ -11,6 +11,7 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
@@ -38,7 +39,7 @@ class DemoStencilShowcaseIntegrationTest : IntegrationTestBase() {
         withMediator { EnsureSubscribedCatalog(tenantKey = tenant, sourceUrl = demoUrl).execute() }
         val data = withMediator { GetDataContract(TemplateId(showcase, testCatalog(TenantId(tenant), demoCatalog)), catalogVersion = null).query() }!!
             .dataExamples.single { it.name == "Default" }.data
-        val pdf = withMediator { PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = showcase, data = data, catalogVersion = null).query() }
+        val pdf = withMediator { (PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = showcase, data = data, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf }
         return PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
             (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
         }.replace(Regex("\\s+"), " ") // lines wrap where the layout puts them
