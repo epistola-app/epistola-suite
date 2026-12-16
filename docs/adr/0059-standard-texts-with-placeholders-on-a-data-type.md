@@ -158,6 +158,12 @@ The field is an ordinary rich-text field. The offer is what lets its value name 
 
 - **Each source has its own selectors.** `catalog` is a declared catalog alias; omit it for the
   template's own catalog. That catalog is not included implicitly.
+- **`catalog: "*"`** explicitly searches the own catalog plus every dependency the template's
+  catalog declares, at the versions it pins. It never searches unrelated tenant catalogs. Each
+  source's keys and tags apply across that scope; a listed key may match texts in several catalogs.
+  A wildcard-listed key must exist in at least one reachable catalog. Dependency content that is
+  unavailable to the validator remains unknown rather than being reported as missing.
+  Options and submitted blocks identify the concrete catalog alias (omitted for own), never `*`.
 - **`texts`** lists explicit text keys. Each must exist, even when no data example uses it. Adding
   another key requires changing the contract.
 - **`tags`** takes any text carrying at least one of them. A category may gain texts without
