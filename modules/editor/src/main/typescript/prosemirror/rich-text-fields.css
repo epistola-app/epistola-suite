@@ -127,9 +127,36 @@
     padding: var(--ep-space-3) var(--ep-space-5);
 
     > summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--ep-space-1) var(--ep-space-4);
       cursor: pointer;
       font-weight: 500;
     }
+
+    > summary::before {
+      content: '▸';
+      color: var(--ep-stone-500);
+    }
+
+    &[open] > summary::before {
+      content: '▾';
+    }
+
+    > summary::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  /* What the closed settings still say: the data type the text is written against, and its tags. */
+  .stdtext-settings-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ep-space-1) var(--ep-space-4);
+    font-size: var(--ep-text-sm);
+    font-weight: 400;
+    color: var(--ep-stone-700);
   }
 
   .stdtext-settings-grid {
@@ -144,16 +171,23 @@
     }
   }
 
+  /* The data contract's bar, for a text: whether it is saved, and Save. */
   .stdtext-save {
     position: sticky;
     top: calc(var(--ep-sticky-offset) + var(--ep-space-2));
     z-index: var(--ep-z-sticky);
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: var(--ep-space-3);
-    padding: var(--ep-space-2) 0;
+    padding: var(--ep-space-2) var(--ep-space-2) var(--ep-space-2) var(--ep-space-5);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
     background: var(--ep-white);
+
+    > #text-save-status {
+      margin: 0;
+    }
   }
 
   .stdtext-inspector {
@@ -232,6 +266,8 @@
 
   .stdtext-list-key {
     display: block;
+    width: fit-content;
+    max-width: 100%;
     margin-top: var(--ep-space-1);
     overflow: hidden;
     text-overflow: ellipsis;

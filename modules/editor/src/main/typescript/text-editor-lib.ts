@@ -78,6 +78,8 @@ export interface TextEditorLabels {
   capitalized?: string;
   insertPlaceholder?: string;
   dataValue?: string;
+  /** The heading of the data values, naming the data type they come from: `{0}` is its name. */
+  dataValueFrom?: string;
   searchFields?: string;
   noMatches?: string;
   configureData?: string;
@@ -97,6 +99,8 @@ export interface TextEditorOptions {
   placeholders?: PlaceholderField[];
   /** Whether there is a subject for computed expressions, even when it has no simple fields. */
   hasDataType?: boolean;
+  /** The name of the text's data type, said above its values. */
+  dataTypeName?: string | null;
   /** The languages offered to add, as tags (`nl`, `en`); any other is typed. */
   languages?: string[];
   /** The viewer's language, in which languages are named. */
@@ -114,7 +118,11 @@ export interface TextEditorInstance {
   /** Its wording per language as it is now, in tab order. */
   getAlternatives(): TextAlternative[];
   /** The fields a placeholder may name, when the data type changes. */
-  setPlaceholders(placeholders: PlaceholderField[], hasDataType?: boolean): void;
+  setPlaceholders(
+    placeholders: PlaceholderField[],
+    hasDataType?: boolean,
+    dataTypeName?: string | null,
+  ): void;
   /** Adds a wording in [language], empty, and shows it; false when the tag is not valid or taken. */
   addLanguage(language: string): boolean;
   /** Removes the wording shown; false when it is the last. */
@@ -166,6 +174,15 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   const nameOf = (tag: string) => languageName(tag, locale);
   let placeholders = options.placeholders ?? [];
   let hasDataType = options.hasDataType ?? placeholders.length > 0;
+  let dataTypeName = options.dataTypeName ?? null;
+  // Says where the values come from, so a person sees which data type they write against.
+  const valuesHeading = element('span', 'ep-label');
+  const renderValuesHeading = () => {
+    valuesHeading.textContent = dataTypeName
+      ? (labels.dataValueFrom ?? 'Data value from {0}').replace('{0}', dataTypeName)
+      : (labels.dataValue ?? 'Data value');
+  };
+  renderValuesHeading();
   let expressionChoice: HTMLDetailsElement | null = null;
   const wordings: Array<{
     language: string;
@@ -564,12 +581,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     row.append(blankInput, blankButton);
     blank.append(blankLabel, blankHint, row);
     const choices = element('div', 'stdtext-insert-content');
-    choices.append(
-      element('span', 'ep-label', labels.dataValue ?? 'Data value'),
-      search,
-      fields,
-      blank,
-    );
+    choices.append(valuesHeading, search, fields, blank);
     const advanced = element('details', 'stdtext-advanced');
     expressionChoice = advanced;
     advanced.hidden = !hasDataType;
@@ -791,9 +803,11 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   return {
     getAlternatives,
-    setPlaceholders: (next, typed = next.length > 0) => {
+    setPlaceholders: (next, typed = next.length > 0, name = null) => {
       placeholders = next;
       hasDataType = typed;
+      dataTypeName = typed ? name : null;
+      renderValuesHeading();
       if (expressionChoice) expressionChoice.hidden = !hasDataType;
       renderFields();
     },

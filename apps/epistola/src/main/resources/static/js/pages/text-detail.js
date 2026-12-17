@@ -41,11 +41,41 @@
     let revision = form.dataset.revision ? Number(form.dataset.revision) : null;
 
     const data = form.dataset;
+    const saveButton = form.querySelector('[data-testid="text-save"]');
+    // Counts the changes, so a save answered after a later change does not say all is saved.
+    let changes = 0;
     const markUnsaved = () => {
       if (readOnly || !status) return;
+      changes += 1;
       status.textContent = data.unsaved;
       status.className = 'form-hint';
+      if (saveButton) saveButton.disabled = false;
     };
+
+    // The closed settings still say what the text is written against, and its tags.
+    const summary = form.querySelector('[data-settings-summary]');
+    const tagsInput = form.querySelector('#text-tags');
+    const dataTypeName = () =>
+      dataType && dataType.value ? dataType.options[dataType.selectedIndex].text : null;
+    const renderSummary = () => {
+      if (!summary) return;
+      const parts = [];
+      const typeName = dataTypeName();
+      parts.push(typeName ? data.summaryDataType.replace('{0}', typeName) : data.summaryNoDataType);
+      const tags = (tagsInput ? tagsInput.value : '')
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean);
+      if (tags.length) parts.push(data.summaryTags.replace('{0}', tags.join(', ')));
+      summary.replaceChildren(
+        ...parts.map((part) => {
+          const span = document.createElement('span');
+          span.textContent = part;
+          return span;
+        }),
+      );
+    };
+    renderSummary();
 
     const { mountTextEditor } = await import('/editor/text-editor.js');
     const editor = mountTextEditor({
@@ -54,6 +84,7 @@
       alternatives: parseJsonScript('text-alternatives', []),
       placeholders: placeholdersOf(dataType && dataType.value),
       hasDataType: Boolean(dataType && dataType.value),
+      dataTypeName: dataTypeName(),
       languages: parseJsonScript('text-languages', []),
       locale: data.locale,
       readOnly,
@@ -94,6 +125,7 @@
         capitalized: data.formatCapitalized,
         insertPlaceholder: data.insertPlaceholder,
         dataValue: data.dataValue,
+        dataValueFrom: data.dataValueFrom,
         searchFields: data.searchFields,
         noMatches: data.noMatches,
         configureData: data.configureData,
@@ -107,9 +139,15 @@
     if (readOnly) return;
     if (dataType) {
       dataType.addEventListener('change', () =>
-        editor.setPlaceholders(placeholdersOf(dataType.value), Boolean(dataType.value)),
+        editor.setPlaceholders(
+          placeholdersOf(dataType.value),
+          Boolean(dataType.value),
+          dataTypeName(),
+        ),
       );
     }
+    form.addEventListener('input', renderSummary);
+    form.addEventListener('change', renderSummary);
     form.addEventListener('input', markUnsaved);
     form.addEventListener('change', markUnsaved);
 
@@ -130,6 +168,8 @@
       };
       status.textContent = '';
       status.className = '';
+      const sent = changes;
+      if (saveButton) saveButton.disabled = true;
       try {
         const response = await fetch(form.dataset.saveUrl, {
           method: 'PATCH',
@@ -147,11 +187,18 @@
         }
         const result = await response.json();
         if (typeof result.revision === 'number') revision = result.revision;
-        status.textContent = form.dataset.saved;
+        if (changes !== sent) {
+          // Changed while saving: what was sent is stored, what came after is not yet.
+          status.textContent = data.unsaved;
+          if (saveButton) saveButton.disabled = false;
+        } else {
+          status.textContent = form.dataset.saved;
+        }
         status.className = 'form-hint';
       } catch (e) {
         status.textContent = e.message;
         status.className = 'form-error';
+        if (saveButton) saveButton.disabled = false;
       }
     });
   }

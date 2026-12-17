@@ -193,4 +193,37 @@ class TextPageUiTest : BasePlaywrightTest() {
         page.keyboard().press("Escape")
         assertThat(page.locator("[data-testid='resource-row-refactor']")).isHidden()
     }
+
+    @Test
+    fun `the page says whether the text is saved, and its closed settings say its data type and tags`() {
+        val tenant = tenantWithText()
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
+        val status = page.locator("#text-save-status")
+        val save = page.locator("[data-testid='text-save']")
+        val summary = page.locator("#text-settings [data-settings-summary]")
+
+        // Nothing changed yet: nothing to save.
+        assertThat(status).hasText("All changes saved")
+        assertThat(save).isDisabled()
+        assertThat(summary).hasText("No data type")
+
+        // The settings, closed again, follow what was chosen in them.
+        page.locator("#text-settings > summary").click()
+        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.locator("#text-tags").fill("decision, hearing")
+        page.locator("#text-settings > summary").click()
+        assertThat(summary).containsText("Written against Case")
+        assertThat(summary).containsText("Tags: decision, hearing")
+        assertThat(status).hasText("Not saved yet")
+        assertThat(save).isEnabled()
+
+        // The values to insert say which data type they come from.
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
+        assertThat(page.getByText("Data value from Case")).isVisible()
+        page.keyboard().press("Escape")
+
+        save.click()
+        assertThat(status).hasText("Saved")
+        assertThat(save).isDisabled()
+    }
 }

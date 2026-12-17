@@ -56,7 +56,10 @@
                     </td>
                     <td><span th:each="tag : ${t.resource.tags}" class="badge badge-outline" th:text="${tag}"></span></td>
                     <td><span th:each="a : ${t.alternatives}" class="badge badge-default" th:text="${a.language}"></span></td>
-                    <td th:with="typeName=${t.dataType == null ? null : (dataTypeNames[t.dataType] ?: t.dataType)}" th:text="${typeName}" th:title="${typeName}"></td>
+                    <td th:with="typeName=${t.dataType == null ? null : (dataTypeNames[t.dataType] ?: t.dataType)}">
+                        <span th:if="${typeName != null}" th:text="${typeName}" th:title="${typeName}"></span>
+                        <span th:unless="${typeName != null}" class="text-muted" th:text="#{ep.app.texts.data-type-none}">None</span>
+                    </td>
                     <td class="actions">
                         <th:block th:if="${refactoring != null and refactoring.offered(draftSegment.value)}">
                             <button type="button" class="ep-btn ep-btn-sm ep-btn-outline" data-text-menu

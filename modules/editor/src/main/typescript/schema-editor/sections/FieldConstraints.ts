@@ -181,7 +181,7 @@ function renderTextFieldConstraints(
                 ? nothing
                 : html`<button
                     type="button"
-                    class="ep-btn ep-btn-ghost ep-btn-sm"
+                    class="ep-btn ep-btn-outline ep-btn-sm dc-offer-add-source"
                     data-testid="dc-offer-add-source"
                     @click=${() => update({ sources: [...offer.sources, {}] })}
                   >
@@ -215,23 +215,23 @@ function renderSource(
   const tags = source.tags ?? [];
   return html`
     <div class="dc-offer-source" data-testid="dc-offer-source">
-      <div class="dc-detail-row">
+      <div class="dc-offer-source-head">
         <span class="dc-detail-label">From</span>
-        ${renderSourceCatalog(source, uiState, change)}
         ${
           readOnly || offer.sources.length === 1
             ? nothing
             : html`<button
                 type="button"
-                class="ep-btn ep-btn-ghost ep-btn-sm"
+                class="ep-btn ep-btn-outline ep-btn-sm"
                 data-testid="dc-offer-remove-source"
                 aria-label="Remove this source"
                 @click=${remove}
               >
-                Remove
+                Remove source
               </button>`
         }
       </div>
+      ${renderSourceCatalog(source, uiState, change)}
       ${
         uiState.texts
           ? renderSourceChoice(source, uiState.texts, uiState, change)

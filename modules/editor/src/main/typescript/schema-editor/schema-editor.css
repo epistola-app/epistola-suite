@@ -427,6 +427,19 @@
 
   /* What a rich-text field offers: its sources, each a catalog with chosen texts and tags as chips,
      and the texts that gives. */
+  /* A source's label, with its remove button at the end of the line. */
+  .dc-offer-source-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ep-space-2);
+    min-height: 1.75rem;
+  }
+
+  .dc-offer-add-source {
+    align-self: flex-start;
+  }
+
   .dc-offer-source {
     display: flex;
     flex-direction: column;

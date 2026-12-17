@@ -192,6 +192,34 @@ describe('the standard text editor', () => {
     clear();
   });
 
+  it('says which data type its values come from, and follows the data type chosen', async () => {
+    const container = document.createElement('div');
+    const panel = document.createElement('div');
+    document.body.append(container, panel);
+    const editor = mountTextEditor({
+      container,
+      panel,
+      alternatives: [{ language: 'en', content: doc('Dear') }],
+      placeholders: [{ path: 'applicant.name', label: 'Name' }],
+      hasDataType: true,
+      dataTypeName: 'Objection case',
+      labels: { dataValue: 'Data value', dataValueFrom: 'Data value from {0}' },
+    });
+    await settle();
+    const heading = () =>
+      container.querySelector('[data-testid="text-field-search"]')!.previousElementSibling!
+        .textContent;
+    expect(heading()).toBe('Data value from Objection case');
+
+    editor.setPlaceholders([{ path: 'name', label: 'Name' }], true, 'Person');
+    expect(heading()).toBe('Data value from Person');
+    editor.setPlaceholders([], false, null);
+    expect(heading()).toBe('Data value');
+    editor.destroy();
+    container.remove();
+    panel.remove();
+  });
+
   it('keeps explicit expression settings when the data type picker changes', async () => {
     const { panel, editor, clear } = mount();
     await settle();
