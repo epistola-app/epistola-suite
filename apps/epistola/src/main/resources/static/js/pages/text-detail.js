@@ -53,10 +53,15 @@
       panel: form.querySelector('[data-text-panel]'),
       alternatives: parseJsonScript('text-alternatives', []),
       placeholders: placeholdersOf(dataType && dataType.value),
+      hasDataType: Boolean(dataType && dataType.value),
       languages: parseJsonScript('text-languages', []),
       locale: data.locale,
       readOnly,
       onChange: markUnsaved,
+      onConfigureData: () => {
+        form.querySelector('#text-settings').open = true;
+        dataType?.focus();
+      },
       labels: {
         languages: data.languages,
         addLanguage: data.addLanguage,
@@ -68,7 +73,6 @@
         languageInvalid: data.languageInvalid,
         fieldsHint: data.fieldsHint,
         noFields: data.noFields,
-        unknownValues: data.unknownValues,
         blank: data.blank,
         blankHint: data.blankHint,
         blankLabel: data.blankLabel,
@@ -88,12 +92,22 @@
         uppercase: data.formatUppercase,
         lowercase: data.formatLowercase,
         capitalized: data.formatCapitalized,
+        insertPlaceholder: data.insertPlaceholder,
+        dataValue: data.dataValue,
+        searchFields: data.searchFields,
+        noMatches: data.noMatches,
+        configureData: data.configureData,
+        advanced: data.advanced,
+        languageOptions: data.languageOptions,
+        label: data.placeholderLabel,
+        format: data.format,
+        close: data.close,
       },
     });
     if (readOnly) return;
     if (dataType) {
       dataType.addEventListener('change', () =>
-        editor.setPlaceholders(placeholdersOf(dataType.value)),
+        editor.setPlaceholders(placeholdersOf(dataType.value), Boolean(dataType.value)),
       );
     }
     form.addEventListener('input', markUnsaved);
@@ -101,7 +115,11 @@
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!form.reportValidity()) return;
+      if (!form.checkValidity()) {
+        form.querySelector('#text-settings').open = true;
+        form.reportValidity();
+        return;
+      }
       const body = {
         name: form.elements.name.value,
         description: form.elements.description.value,
@@ -137,6 +155,20 @@
       }
     });
   }
+
+  // Popovers escape the table's scrolling region and dismiss on outside click or Escape.
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest?.('[data-text-menu]');
+    const menu = trigger && document.getElementById(trigger.getAttribute('popovertarget'));
+    if (!menu) return;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(288, window.innerWidth - 24);
+    menu.style.width = `${width}px`;
+    menu.style.left = `${Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12))}px`;
+    const above = rect.bottom + 180 > window.innerHeight;
+    menu.style.top = above ? 'auto' : `${rect.bottom + 6}px`;
+    menu.style.bottom = above ? `${window.innerHeight - rect.top + 6}px` : 'auto';
+  });
 
   document.addEventListener('htmx:load', function (event) {
     const root = event.detail.elt;

@@ -112,6 +112,7 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
             .contains("value=\"epistola:dataType/case\"").doesNotContain("text-no-data-types")
             // Where the editor and what can be put in the text go; a boosted form would load the page again on save.
             .contains("data-text-content").contains("data-text-panel").contains("hx-boost=\"false\"")
+            .contains("id=\"text-settings\"").contains("popover=\"auto\"")
             // Renamed and moved like every resource, from its page.
             .contains("resource-rename").contains("resource-move")
         // The languages offered to add: the tenant's own document language first.
@@ -120,7 +121,11 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
         val alternatives = script(page, "text-alternatives")
         assertThat(alternatives[0].get("language").asString()).isEqualTo("nl")
         assertThat(alternatives[0].get("content").get("type").asString()).isEqualTo("doc")
-        assertThat(script(page, "text-placeholders").get("epistola:dataType/case").toString()).isEqualTo("""[{"path":"applicant","label":"Applicant"}]""")
+        val fields = script(page, "text-placeholders").get("epistola:dataType/case")
+        assertThat(fields.size()).isEqualTo(1)
+        assertThat(fields[0].get("path").asString()).isEqualTo("applicant")
+        assertThat(fields[0].get("label").asString()).isEqualTo("Applicant")
+        assertThat(fields[0].get("type").asString()).isEqualTo("string")
     }
 
     @Test
@@ -178,7 +183,7 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
         val body = """
             {"name": "Granted", "description": "When we agree", "tags": [" decision ", ""], "dataType": "epistola:dataType/case",
              "alternatives": [
-               {"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"id": "applicant", "path": "applicant"}}]}]}},
+               {"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"id": "applicant", "expression": "applicant", "label": "Applicant"}}]}]}},
                {"language": "en", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Dear "}, {"type": "field", "attrs": {"id": "name", "label": "Name"}}]}]}}
              ],
              "expectedRevision": 1}
@@ -201,7 +206,7 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
 
         val response = save(
             tenant,
-            """{"name": "Granted", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant", "path": "applicant"}}]}]}}]}""",
+            """{"name": "Granted", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant", "expression": "applicant", "label": "Applicant"}}]}]}}]}""",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)

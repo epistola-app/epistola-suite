@@ -5,13 +5,10 @@
 /**
  * @module @epistola/editor/text-editor
  *
- * The editor on a standard text's page (ADR 0059, docs/standard-texts.md): its wording per language,
- * a tab for each, named as a person names the language, with a choice to add one and a button to
- * remove the one shown; each wording a text-content-v1 document with placeholders. Beside it, a panel
- * of what can be put in the text: the fields of the text's data type, each a chip inserted as a value
- * where the cursor is; an expression, which Epistola works out, named by a label; and a blank, which
- * the person writing the letter fills in. Each placeholder gets an id unique in its wording, which a
- * letter's marks refer to. A value selected in the text can be given a format.
+ * The wording of a standard text, with language tabs, an on-demand insertion picker and settings
+ * for the selected placeholder. The picker copies initial settings from a data-type field once.
+ * Every computed placeholder stores a JSONata expression; authors can edit it under Advanced.
+ * A blank is filled by the letter writer. Each placeholder has an id unique in its wording.
  *
  * Public API:
  *   mountTextEditor(options) → TextEditorInstance
@@ -23,7 +20,8 @@ import type {
   PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
-import { kindOf, upgradeLegacyContent } from './prosemirror/textContentSchema.js';
+import { upgradeLegacyContent } from './prosemirror/textContentSchema.js';
+import type { PlaceholderFormat } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
 /** One wording of a text: its language (BCP 47) and its content, a text-content-v1 document. */
@@ -53,8 +51,6 @@ export interface TextEditorLabels {
   fieldsHint?: string;
   /** In their place when the text has no data type, or the data type no simple field. */
   noFields?: string;
-  /** Above the fields when the text holds values that are no field of its data type; `{0}` lists them. */
-  unknownValues?: string;
   blank?: string;
   blankHint?: string;
   blankLabel?: string;
@@ -80,16 +76,27 @@ export interface TextEditorLabels {
   uppercase?: string;
   lowercase?: string;
   capitalized?: string;
+  insertPlaceholder?: string;
+  dataValue?: string;
+  searchFields?: string;
+  noMatches?: string;
+  configureData?: string;
+  advanced?: string;
+  languageOptions?: string;
+  label?: string;
+  close?: string;
 }
 
 export interface TextEditorOptions {
   container: HTMLElement;
-  /** Where the fields and the blank to insert are shown; none shows neither. */
+  /** Where settings for the selected placeholder are shown; none disables author controls. */
   panel?: HTMLElement | null;
   /** Its wording per language, as stored. */
   alternatives: TextAlternative[];
   /** The fields of its data type a placeholder may name. */
   placeholders?: PlaceholderField[];
+  /** Whether there is a subject for computed expressions, even when it has no simple fields. */
+  hasDataType?: boolean;
   /** The languages offered to add, as tags (`nl`, `en`); any other is typed. */
   languages?: string[];
   /** The viewer's language, in which languages are named. */
@@ -99,13 +106,15 @@ export interface TextEditorOptions {
   /** Asks before a wording with text is removed; the browser's own question by default. */
   confirm?: (message: string) => boolean;
   onChange?: (alternatives: TextAlternative[]) => void;
+  /** Opens the page settings when a text has no fields to pick. */
+  onConfigureData?: () => void;
 }
 
 export interface TextEditorInstance {
   /** Its wording per language as it is now, in tab order. */
   getAlternatives(): TextAlternative[];
   /** The fields a placeholder may name, when the data type changes. */
-  setPlaceholders(placeholders: PlaceholderField[]): void;
+  setPlaceholders(placeholders: PlaceholderField[], hasDataType?: boolean): void;
   /** Adds a wording in [language], empty, and shows it; false when the tag is not valid or taken. */
   addLanguage(language: string): boolean;
   /** Removes the wording shown; false when it is the last. */
@@ -156,12 +165,25 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const nameOf = (tag: string) => languageName(tag, locale);
   let placeholders = options.placeholders ?? [];
+  let hasDataType = options.hasDataType ?? placeholders.length > 0;
+  let expressionChoice: HTMLDetailsElement | null = null;
   const wordings: Array<{
     language: string;
     content: JsonValue | null;
     input: EpistolaRichTextInput;
   }> = [];
   let shown = 0;
+  let clearSelection = () => {};
+  const prefix = `stdtext-${Math.random().toString(36).slice(2, 9)}`;
+  const insertion = element('details', 'stdtext-insert');
+  const insertionTrigger = element(
+    'summary',
+    'ep-btn ep-btn-outline',
+    labels.insertPlaceholder ?? 'Insert placeholder',
+  );
+  insertion.dataset.testid = 'text-insert-menu';
+  insertion.append(insertionTrigger);
+  if (panel) panel.hidden = true;
 
   container.classList.add('ep-rich-text-fields', 'stdtext-editor');
   const bar = element('div', 'stdtext-languages');
@@ -173,7 +195,6 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   container.replaceChildren(bar, editors);
 
   const changed = () => {
-    renderUnknown();
     options.onChange?.(getAlternatives());
   };
 
@@ -185,8 +206,13 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   let addChoice: HTMLSelectElement | null = null;
   let removeButton: HTMLButtonElement | null = null;
+  const languageMenu = element('details', 'stdtext-language-menu');
 
   function render(): void {
+    clearSelection();
+    insertion.open = false;
+    languageMenu.open = false;
+    languageMenu.hidden = wordings.length <= 1;
     tabs.replaceChildren(
       ...wordings.map((wording, index) => {
         const tab = element('button', index === shown ? 'tab-nav-item active' : 'tab-nav-item');
@@ -194,11 +220,31 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', String(index === shown));
         tab.dataset.language = wording.language;
+        tab.tabIndex = index === shown ? 0 : -1;
+        tab.id = `${prefix}-tab-${index}`;
+        tab.setAttribute('aria-controls', `${prefix}-wording-${index}`);
         const name = nameOf(wording.language);
         tab.append(name);
         if (name !== wording.language) {
           tab.append(' ', element('span', 'stdtext-tag', wording.language));
         }
+        tab.addEventListener('keydown', (event) => {
+          const next =
+            event.key === 'ArrowRight'
+              ? (index + 1) % wordings.length
+              : event.key === 'ArrowLeft'
+                ? (index + wordings.length - 1) % wordings.length
+                : event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? wordings.length - 1
+                    : null;
+          if (next === null) return;
+          event.preventDefault();
+          shown = next;
+          render();
+          tabs.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+        });
         tab.addEventListener('click', () => {
           shown = index;
           render();
@@ -208,6 +254,9 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     );
     wordings.forEach((wording, index) => {
       wording.input.hidden = index !== shown;
+      wording.input.id = `${prefix}-wording-${index}`;
+      wording.input.setAttribute('role', 'tabpanel');
+      wording.input.setAttribute('aria-labelledby', `${prefix}-tab-${index}`);
     });
     if (removeButton) {
       const current = wordings[shown];
@@ -333,7 +382,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       }
     });
 
-    removeButton = element('button', 'ep-btn ep-btn-sm ep-btn-ghost stdtext-remove');
+    removeButton = element('button', 'ep-btn ep-btn-sm ep-btn-outline stdtext-remove');
     removeButton.type = 'button';
     removeButton.dataset.testid = 'text-remove-language';
     removeButton.addEventListener('click', () => {
@@ -346,29 +395,67 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       removeLanguage();
     });
 
-    bar.append(addChoice, other, removeButton);
+    languageMenu.append(
+      element(
+        'summary',
+        'ep-btn ep-btn-sm ep-btn-outline',
+        labels.languageOptions ?? 'Language options',
+      ),
+      removeButton,
+    );
+    bar.append(addChoice, other, languageMenu);
     container.append(problem);
   }
 
-  // --- What can be put in the text: the data type's fields, and a blank ---
-
+  // The insertion picker preserves ProseMirror's selection while its controls have focus.
   const fields = element('div', 'stdtext-fields');
   fields.dataset.testid = 'text-fields';
-  // The values the text holds that are no field of its data type, as switching it leaves them.
-  const unknown = element('p', 'form-error');
-  unknown.dataset.testid = 'text-unknown-values';
-  unknown.hidden = true;
-
-  function renderUnknown(): void {
-    unknown.hidden = true;
-  }
-
+  const search = element('input', 'ep-input');
+  search.type = 'search';
+  search.maxLength = 200;
+  search.placeholder = labels.searchFields ?? 'Search data values';
+  search.setAttribute('aria-label', search.placeholder);
+  search.dataset.testid = 'text-field-search';
+  search.addEventListener('input', renderFields);
+  search.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    fields.querySelector<HTMLButtonElement>('.stdtext-chip')?.click();
+  });
+  const closeInsertion = () => {
+    insertion.open = false;
+    search.value = '';
+    renderFields();
+  };
   function insert(attrs: PlaceholderAttrs): void {
-    wordings[shown]?.input.insertPlaceholder(attrs);
+    if (wordings[shown]?.input.insertPlaceholder(attrs)) closeInsertion();
   }
+  const dismissInsertion = (event: PointerEvent) => {
+    if (event.target instanceof Node && !insertion.contains(event.target)) closeInsertion();
+  };
+  const insertionKeys = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !insertion.open) return;
+    event.preventDefault();
+    closeInsertion();
+    insertionTrigger.focus();
+  };
+  insertionTrigger.addEventListener('click', () => {
+    search.value = '';
+    renderFields();
+  });
+  insertion.addEventListener('keydown', insertionKeys);
+  insertion.addEventListener('toggle', () => {
+    document.removeEventListener('pointerdown', dismissInsertion);
+    document.removeEventListener('keydown', insertionKeys);
+    if (!insertion.open) return;
+    document.addEventListener('pointerdown', dismissInsertion);
+    document.addEventListener('keydown', insertionKeys);
+    if (placeholders.length) search.focus();
+  });
 
   function renderFields(): void {
     if (placeholders.length === 0) {
+      search.hidden = true;
       fields.replaceChildren(
         element(
           'p',
@@ -376,10 +463,27 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
           labels.noFields ?? 'Choose a data type to put its fields in the text.',
         ),
       );
+      if (options.onConfigureData) {
+        const configure = element(
+          'button',
+          'ep-btn ep-btn-sm ep-btn-outline',
+          labels.configureData ?? 'Choose data in Text settings',
+        );
+        configure.type = 'button';
+        configure.addEventListener('click', () => {
+          closeInsertion();
+          options.onConfigureData?.();
+        });
+        fields.append(configure);
+      }
       return;
     }
+    search.hidden = false;
     const chips = element('div', 'stdtext-chips');
-    for (const field of placeholders) {
+    const query = search.value.trim().toLocaleLowerCase(locale);
+    for (const field of placeholders.filter((field) =>
+      `${field.label} ${field.path}`.toLocaleLowerCase(locale).includes(query),
+    )) {
       const chip = element('button', 'ep-field-chip stdtext-chip', field.label || field.path);
       chip.type = 'button';
       chip.title = field.path;
@@ -410,7 +514,9 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         'form-hint',
         labels.fieldsHint ?? 'Click one to put it where the cursor is in the text.',
       ),
-      chips,
+      ...(chips.childElementCount
+        ? [chips]
+        : [element('p', 'form-hint', labels.noMatches ?? 'No matching data values.')]),
     );
   }
 
@@ -457,9 +563,22 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     });
     row.append(blankInput, blankButton);
     blank.append(blankLabel, blankHint, row);
-    panel.replaceChildren(unknown, fields, expressionPanel(), blank, selectedPanel());
+    const choices = element('div', 'stdtext-insert-content');
+    choices.append(
+      element('span', 'ep-label', labels.dataValue ?? 'Data value'),
+      search,
+      fields,
+      blank,
+    );
+    const advanced = element('details', 'stdtext-advanced');
+    expressionChoice = advanced;
+    advanced.hidden = !hasDataType;
+    advanced.append(element('summary', '', labels.advanced ?? 'Advanced'), expressionPanel());
+    choices.append(advanced);
+    insertion.append(choices);
+    container.insertBefore(insertion, editors);
+    panel.replaceChildren(selectedPanel());
     renderFields();
-    renderUnknown();
   }
 
   /** An expression to insert: what it is called, the expression, and whether it may give nothing. */
@@ -522,107 +641,146 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     return box;
   }
 
-  /** What can be changed of the value selected in the text: its format. Hidden while none is selected. */
+  /** The selected placeholder's settings. A blank has a label; computed values have explicit settings. */
   function selectedPanel(): HTMLElement {
-    const box = element('div', 'stdtext-blank stdtext-selected');
+    const box = element('div', 'stdtext-selected');
     box.dataset.testid = 'text-selected-placeholder';
     box.hidden = true;
-    const title = element('span', 'ep-label', labels.selected ?? 'Selected value');
+    const heading = element('div', 'stdtext-inspector-heading');
+    const title = element('h2', 'stdtext-card-title', labels.selected ?? 'Placeholder');
+    const close = element('button', 'ep-btn ep-btn-sm ep-btn-outline', labels.close ?? 'Close');
+    close.type = 'button';
+    close.dataset.testid = 'text-close-placeholder';
+    heading.append(title, close);
+    const control = (name: string, input: HTMLElement) => {
+      const wrapper = element('label', 'stdtext-control');
+      wrapper.append(element('span', 'ep-label', name), input);
+      return wrapper;
+    };
+    const label = element('input', 'ep-input');
+    label.type = 'text';
+    label.maxLength = 200;
+    label.dataset.selectedLabel = '';
+    const expression = element('textarea', 'ep-textarea');
+    expression.maxLength = 2000;
+    expression.rows = 3;
+    expression.dataset.selectedExpression = '';
+    const advanced = element('details', 'stdtext-advanced');
     const id = element('code', 'stdtext-tag');
-    const formatId = `stdtext-format-${Math.random().toString(36).slice(2, 8)}`;
-    const formatLabel = element(
-      'label',
-      'form-hint',
-      labels.formatHint ?? labels.format ?? 'Format',
+    advanced.append(
+      element('summary', '', labels.advanced ?? 'Advanced'),
+      control(labels.expressionText ?? 'Expression', expression),
+      id,
     );
-    formatLabel.htmlFor = formatId;
-    const format = element('select', 'ep-select ep-select-sm');
-    format.id = formatId;
+    const format = element('select', 'ep-select');
     format.dataset.placeholderFormat = '';
-    for (const value of [
-      '',
-      'date',
-      'date-time',
-      'number',
-      'boolean',
-      'uppercase',
-      'lowercase',
-      'capitalized',
-    ]) {
-      const names: Record<string, string> = {
-        '': labels.asReturned ?? 'As returned',
-        date: labels.date ?? 'Date',
-        'date-time': labels.dateTime ?? 'Date and time',
-        number: labels.number ?? 'Number',
-        boolean: labels.boolean ?? 'Yes/no',
-        uppercase: labels.uppercase ?? 'Capitals',
-        lowercase: labels.lowercase ?? 'Lower case',
-        capitalized: labels.capitalized ?? 'First letter capital',
-      };
-      const option = element('option', '', names[value]);
+    const names: Record<string, string> = {
+      '': labels.asReturned ?? 'As returned',
+      date: labels.date ?? 'Date',
+      'date-time': labels.dateTime ?? 'Date and time',
+      number: labels.number ?? 'Number',
+      boolean: labels.boolean ?? 'Yes/no',
+      uppercase: labels.uppercase ?? 'Capitals',
+      lowercase: labels.lowercase ?? 'Lower case',
+      capitalized: labels.capitalized ?? 'First letter capital',
+    };
+    for (const [value, name] of Object.entries(names)) {
+      const option = element('option', '', name);
       option.value = value;
       format.append(option);
     }
-    const pattern = element('input', 'ep-input ep-input-sm');
+    const pattern = element('input', 'ep-input');
     pattern.type = 'text';
     pattern.maxLength = 50;
     pattern.dataset.placeholderPattern = '';
-    pattern.setAttribute('aria-label', labels.formatHint ?? 'Date pattern or number picture');
-    const label = element('input', 'ep-input ep-input-sm');
-    label.type = 'text';
-    label.maxLength = 200;
-    label.setAttribute('aria-label', labels.expressionLabel ?? 'What it is called');
-    label.dataset.selectedLabel = '';
-    const expression = element('input', 'ep-input ep-input-sm');
-    expression.type = 'text';
-    expression.maxLength = 2000;
-    expression.setAttribute('aria-label', labels.expressionText ?? 'Expression');
-    expression.dataset.selectedExpression = '';
+    const patternLabel = control(labels.formatHint ?? 'Date or number pattern (optional)', pattern);
     const optional = element('input', 'ep-checkbox');
     optional.type = 'checkbox';
     optional.dataset.selectedOptional = '';
     const optionalLabel = element('label', 'ep-checkbox-label');
-    optionalLabel.append(optional, ' ', labels.expressionOptional ?? 'May give nothing');
+    optionalLabel.append(optional, ' ', labels.expressionOptional ?? 'May be empty');
+    const computedSettings = element('div', 'stdtext-computed-settings');
+    computedSettings.append(
+      control(labels.format ?? 'Format', format),
+      patternLabel,
+      optionalLabel,
+      advanced,
+    );
+    const blankHint = element(
+      'p',
+      'form-hint',
+      labels.blankHint ?? 'The letter writer fills this in.',
+    );
     let selectedId: string | null = null;
+    let computed = false;
+    clearSelection = () => {
+      selectedId = null;
+      box.hidden = true;
+      advanced.open = false;
+      if (panel) panel.hidden = true;
+    };
+    close.addEventListener('click', () => {
+      clearSelection();
+      wordings[shown]?.input.focus();
+    });
     const apply = () => {
-      if (selectedId === null || !label.value.trim() || !expression.value.trim()) return;
-      const type =
-        format.value as import('./prosemirror/textContentSchema.js').PlaceholderFormat['type'];
-      pattern.hidden = !['date', 'date-time', 'number'].includes(type);
+      if (selectedId === null || !label.value.trim() || (computed && !expression.value.trim()))
+        return;
+      const type = format.value as PlaceholderFormat['type'];
+      patternLabel.hidden = !['date', 'date-time', 'number'].includes(type);
       wordings[shown]?.input.updatePlaceholder(selectedId, {
         label: label.value.trim(),
-        expression: expression.value.trim(),
-        optional: optional.checked,
-        format: type
+        ...(computed
           ? {
-              type,
-              ...(!pattern.hidden && pattern.value.trim() ? { pattern: pattern.value.trim() } : {}),
+              expression: expression.value.trim(),
+              optional: optional.checked,
+              format: type
+                ? {
+                    type,
+                    ...(!patternLabel.hidden && pattern.value.trim()
+                      ? { pattern: pattern.value.trim() }
+                      : {}),
+                  }
+                : null,
             }
-          : null,
+          : {}),
       });
     };
     for (const input of [format, pattern, label, expression, optional]) {
       input.addEventListener('change', apply);
       input.addEventListener('keydown', (event) => {
-        if ((event as KeyboardEvent).key === 'Enter') {
+        if (
+          event instanceof KeyboardEvent &&
+          event.key === 'Enter' &&
+          !(event.target instanceof HTMLTextAreaElement)
+        ) {
           event.preventDefault();
           apply();
         }
       });
     }
-    box.append(title, id, label, expression, optionalLabel, formatLabel, format, pattern);
+    box.append(heading, control(labels.label ?? 'Label', label), blankHint, computedSettings);
     editors.addEventListener('placeholder-select', (event) => {
-      const attrs = (event as CustomEvent<{ attrs: Record<string, any> | null }>).detail.attrs;
-      box.hidden = !attrs || kindOf(attrs) !== 'expression';
-      selectedId = attrs && !box.hidden ? String(attrs.id ?? '') : null;
-      if (!attrs || selectedId === null) return;
+      if (event.target !== wordings[shown]?.input) return;
+      const attrs = (event as CustomEvent<{ attrs: PlaceholderAttrs | null }>).detail.attrs;
+      if (!attrs) {
+        clearSelection();
+        return;
+      }
+      if (attrs.id !== selectedId) advanced.open = false;
+      selectedId = attrs.id ?? null;
+      box.hidden = false;
+      if (panel) panel.hidden = false;
+      computed = Boolean(attrs.expression);
+      computedSettings.hidden = !computed;
+      blankHint.hidden = computed;
       id.textContent = selectedId;
       label.value = attrs.label ?? '';
       expression.value = attrs.expression ?? '';
       optional.checked = attrs.optional === true;
       format.value = attrs.format?.type ?? '';
       pattern.value = attrs.format?.pattern ?? '';
-      pattern.hidden = !['date', 'date-time', 'number'].includes(format.value);
+      patternLabel.hidden = !['date', 'date-time', 'number'].includes(format.value);
     });
     return box;
   }
@@ -633,16 +791,20 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   return {
     getAlternatives,
-    setPlaceholders: (next) => {
+    setPlaceholders: (next, typed = next.length > 0) => {
       placeholders = next;
+      hasDataType = typed;
+      if (expressionChoice) expressionChoice.hidden = !hasDataType;
       renderFields();
-      renderUnknown();
     },
     addLanguage,
     removeLanguage,
     destroy: () => {
+      document.removeEventListener('pointerdown', dismissInsertion);
+      document.removeEventListener('keydown', insertionKeys);
       container.replaceChildren();
       panel?.replaceChildren();
+      if (panel) panel.hidden = true;
     },
   };
 }

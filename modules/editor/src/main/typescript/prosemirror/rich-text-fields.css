@@ -90,47 +90,192 @@
     flex: 0 1 14rem;
   }
 
-  /*
-   * A standard text's page: the wording per language in the main column, and beside it what can be
-   * put in the text and the text's details.
-   */
+  /* Writing stays central. Only a selected placeholder opens the adjacent inspector. */
   .stdtext-page {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 22rem;
-    gap: var(--ep-space-6);
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-4);
 
     [hidden] {
       display: none;
     }
   }
 
-  @media (max-width: 1100px) {
-    .stdtext-page {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .stdtext-main,
-  .stdtext-side {
-    display: flex;
-    flex-direction: column;
+  .stdtext-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--ep-space-4);
-    min-width: 0;
+    align-items: start;
+
+    &:has(.stdtext-inspector:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
   }
 
   .stdtext-card {
-    padding: var(--ep-space-4) var(--ep-space-5);
-
-    .form-group:last-child {
-      margin-bottom: 0;
-    }
+    min-width: 0;
+    padding: var(--ep-space-5);
   }
 
   .stdtext-card-title {
-    margin: 0 0 var(--ep-space-3);
+    margin: 0;
     font-size: 1rem;
     font-weight: 600;
+  }
+
+  .stdtext-settings {
+    padding: var(--ep-space-3) var(--ep-space-5);
+
+    > summary {
+      cursor: pointer;
+      font-weight: 500;
+    }
+  }
+
+  .stdtext-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ep-space-4) var(--ep-space-6);
+    padding-top: var(--ep-space-4);
+
+    .form-group {
+      margin: 0;
+      min-width: 0;
+    }
+  }
+
+  .stdtext-save {
+    position: sticky;
+    top: calc(var(--ep-sticky-offset) + var(--ep-space-2));
+    z-index: var(--ep-z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ep-space-3);
+    padding: var(--ep-space-2) 0;
+    background: var(--ep-white);
+  }
+
+  .stdtext-inspector {
+    position: sticky;
+    top: calc(var(--ep-sticky-offset) + 4rem);
+  }
+
+  .stdtext-inspector-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ep-space-3);
+  }
+
+  .stdtext-selected,
+  .stdtext-computed-settings,
+  .stdtext-control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-3);
+    min-width: 0;
+  }
+
+  .stdtext-control {
+    gap: var(--ep-space-1);
+  }
+
+  .stdtext-insert {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: var(--ep-space-3);
+  }
+
+  .stdtext-insert-content {
+    position: absolute;
+    top: calc(100% + var(--ep-space-2));
+    left: 0;
+    z-index: var(--ep-z-dropdown);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-3);
+    width: min(30rem, calc(100vw - 5rem));
+    max-height: 65vh;
+    overflow-y: auto;
+    padding: var(--ep-space-4);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+    box-shadow: var(--ep-shadow-lg);
+    background: var(--ep-white);
+  }
+
+  .stdtext-advanced {
+    > summary {
+      cursor: pointer;
+      color: var(--ep-stone-600);
+    }
+    > :not(summary) {
+      margin-top: var(--ep-space-3);
+    }
+  }
+
+  .stdtext-language-menu {
+    position: relative;
+
+    &[open] > button {
+      position: absolute;
+      right: 0;
+      top: calc(100% + var(--ep-space-2));
+      z-index: var(--ep-z-dropdown);
+      white-space: nowrap;
+      background: var(--ep-white);
+      box-shadow: var(--ep-shadow-md);
+    }
+  }
+
+  .stdtext-list-key {
+    display: block;
+    margin-top: var(--ep-space-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ep-stone-500);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  .stdtext-actions-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: calc(100vw - 1.5rem);
+    padding: var(--ep-space-3);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+    background: var(--ep-white);
+    box-shadow: var(--ep-shadow-lg);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ep-space-2);
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .stdtext-workspace:has(.stdtext-inspector:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stdtext-inspector {
+      position: static;
+      order: -1;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .stdtext-settings-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stdtext-card {
+      padding: var(--ep-space-3);
+    }
   }
 
   .stdtext-languages {
@@ -167,23 +312,11 @@
   }
 
   .stdtext-editor .dc-rich-text-container {
-    min-height: 16rem;
+    min-height: 24rem;
 
     .ProseMirror {
-      min-height: 15rem;
+      min-height: 23rem;
     }
-  }
-
-  .stdtext-save {
-    display: flex;
-    align-items: center;
-    gap: var(--ep-space-3);
-  }
-
-  .stdtext-panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ep-space-4);
   }
 
   .stdtext-chips {
@@ -237,18 +370,6 @@
 
   .ProseMirror-selectednode.ep-field-chip {
     outline: 2px solid var(--ep-terracotta-400, #b6684e);
-  }
-
-  /* An expression: worked out from the data, not a value of it. */
-  .ep-field-chip.ep-field-expression {
-    font-style: italic;
-  }
-
-  /* A value that is no field of the text's data type, as switching the data type leaves it. */
-  .ep-field-chip.ep-field-unknown {
-    border-color: var(--ep-red-600, #b42318);
-    color: var(--ep-red-700, #912018);
-    text-decoration: line-through;
   }
 
   /* A standard text in a letter: named, filled in, and only changed once made the person's own. */
@@ -306,9 +427,5 @@
   .stdtext-expression .ep-input {
     width: 100%;
     margin-top: var(--ep-space-2);
-  }
-
-  .stdtext-selected code {
-    margin-left: var(--ep-space-2);
   }
 }

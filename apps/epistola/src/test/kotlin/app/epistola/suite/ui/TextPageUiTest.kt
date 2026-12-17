@@ -75,12 +75,18 @@ class TextPageUiTest : BasePlaywrightTest() {
         wording.click()
         page.keyboard().type("We agree with you, ")
 
-        // The data type's fields appear once it is chosen; a click puts one where the cursor is.
+        // Choose the data in settings; insertion controls stay closed until asked for.
+        assertThat(page.locator("[data-text-panel]")).isHidden()
         assertThat(page.locator(".stdtext-chip")).hasCount(0)
+        page.locator("#text-settings > summary").click()
         page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
         page.locator(".stdtext-chip[data-path='applicant']").click()
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
         page.locator("input[data-blank-label]").fill("Reason")
         page.locator("[data-testid='text-insert-blank']").click()
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
+        page.locator("[data-testid='text-insert-menu'] .stdtext-advanced > summary").click()
         page.locator("input[data-expression-label]").fill("Shouted")
         page.locator("input[data-expression-text]").fill("${'$'}uppercase(applicant)")
         page.locator("[data-testid='text-insert-expression']").click()
@@ -88,6 +94,7 @@ class TextPageUiTest : BasePlaywrightTest() {
 
         // A value selected in the text takes a format.
         wording.locator(".ep-field-chip[data-field-id='applicant']").click()
+        assertThat(page.locator("[data-selected-expression]")).isHidden()
         page.locator("select[data-placeholder-format]").selectOption("uppercase")
 
         page.locator("[data-testid='text-add-language']").selectOption("nl")
@@ -129,12 +136,61 @@ class TextPageUiTest : BasePlaywrightTest() {
     fun `switching the data type preserves authored expression settings`() {
         val tenant = tenantWithText()
         gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
+        page.locator("#text-settings > summary").click()
         page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
         page.locator(".stdtext-chip[data-path='applicant']").click()
         page.locator("#text-data-type").selectOption("epistola:dataType/person")
         page.locator("[data-testid='text-save']").click()
         assertThat(page.locator("#text-save-status")).hasText("Saved")
         val stored = withMediator { GetText(TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query()!! }
         Assertions.assertThat(stored.alternatives[0].content.toString()).contains("expression=applicant", "label=Applicant", "optional=true").doesNotContain("path=")
+    }
+
+    @Test
+    fun `inserting keeps the cursor, search and Escape work, and the inspector follows selection`() {
+        val tenant = tenantWithText()
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
+        page.getByText("Choose data in Text settings", com.microsoft.playwright.Page.GetByTextOptions().setExact(true)).click()
+        assertThat(page.locator("#text-data-type")).isFocused()
+        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.locator("#text-settings > summary").click()
+        val wording = page.locator(".ProseMirror")
+        wording.click()
+        page.keyboard().type("Dear , welcome.")
+        repeat(", welcome.".length) { page.keyboard().press("ArrowLeft") }
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
+        page.locator("[data-testid='text-field-search']").fill("unavailable")
+        assertThat(page.locator(".stdtext-chip")).hasCount(0)
+        page.locator("[data-testid='text-field-search']").fill("applicant")
+        page.locator("[data-testid='text-field-search']").press("Enter")
+        assertThat(wording).hasText("Dear Applicant, welcome.")
+        assertThat(page.locator("[data-testid='text-insert-menu']")).not().hasAttribute("open", "")
+        wording.locator(".ep-field-chip").click()
+        assertThat(page.locator("[data-text-panel]")).isVisible()
+        assertThat(page.locator("[data-selected-expression]")).isHidden()
+        page.locator("[data-selected-label]").fill("Full name")
+        page.locator("[data-selected-label]").press("Tab")
+        assertThat(wording).hasText("Dear Full name, welcome.")
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(java.nio.file.Paths.get("build/reports/text-ux-editor.png")).setFullPage(true))
+        page.setViewportSize(740, 900)
+        assertThat(page.locator("[data-selected-label]")).isVisible()
+        page.screenshot(com.microsoft.playwright.Page.ScreenshotOptions().setPath(java.nio.file.Paths.get("build/reports/text-ux-editor-narrow.png")).setFullPage(true))
+        page.locator("[data-testid='text-close-placeholder']").click()
+        assertThat(page.locator("[data-text-panel]")).isHidden()
+        page.locator("[data-testid='text-insert-menu'] > summary").click()
+        page.locator("[data-testid='text-field-search']").press("Escape")
+        assertThat(page.locator("[data-testid='text-insert-menu']")).not().hasAttribute("open", "")
+        page.setViewportSize(1280, 900)
+        page.getByText("More actions", com.microsoft.playwright.Page.GetByTextOptions().setExact(true)).click()
+        assertThat(page.locator("[data-testid='resource-rename']")).isVisible()
+        page.keyboard().press("Escape")
+        assertThat(page.locator("[data-testid='resource-rename']")).isHidden()
+        gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts")
+        page.locator("[data-text-menu]").click()
+        assertThat(page.locator("[data-testid='resource-row-refactor']")).isVisible()
+        page.keyboard().press("Escape")
+        assertThat(page.locator("[data-testid='resource-row-refactor']")).isHidden()
     }
 }

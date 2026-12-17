@@ -351,9 +351,9 @@ export class EpistolaRichTextInput extends LitElement {
   }
 
   /**
-   * Inserts a placeholder at the cursor (text-content only): a value naming [attrs].path, an
-   * expression, or a blank labelled [attrs].label. Its id is made from its path or label when not
-   * given, unique in the text. Returns the id, or null when nothing was inserted.
+   * Inserts an expression placeholder or labelled blank at the cursor (text-content only).
+   * Its id is made from its label when not given, unique in the text. Returns the id, or null
+   * when nothing was inserted.
    */
   insertPlaceholder(attrs: PlaceholderAttrs): string | null {
     const view = this._view;
@@ -383,7 +383,14 @@ export class EpistolaRichTextInput extends LitElement {
         tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
       }
     });
-    if (tr.docChanged) view.dispatch(tr);
+    if (tr.docChanged) {
+      // Attribute edits must keep the chip selected while its inspector has focus.
+      const selection = view.state.selection;
+      if (selection instanceof NodeSelection && selection.node.attrs.id === id) {
+        tr = tr.setSelection(NodeSelection.create(tr.doc, selection.from));
+      }
+      view.dispatch(tr);
+    }
   }
 
   /**

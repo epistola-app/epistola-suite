@@ -3,6 +3,7 @@
 <body>
     <title th:fragment="title" th:text="#{ep.app.texts.list-title}">Standard texts - Epistola</title>
     <th:block th:fragment="content">
+        <link rel="stylesheet" th:href="@{/editor/rich-text-fields.css}">
         <div th:replace="~{epistola-web/page-header :: page-header(
             pageTitle=#{ep.app.texts.heading},
             actions=~{::text-list-actions}
@@ -31,17 +32,15 @@
              data-testid="fixed-table-scroll">
         <table class="ep-table ep-table-fixed">
             <colgroup>
-                <col style="width: 22%" /><!-- Name -->
-                <col style="width: 17%" /><!-- Key -->
-                <col style="width: 15%" /><!-- Tags -->
-                <col style="width: 10%" /><!-- Languages -->
-                <col style="width: 13%" /><!-- Data type -->
-                <col style="width: 23%" /><!-- Actions: a labelled Rename or move… button and View -->
+                <col style="width: 32%" /><!-- Name and key -->
+                <col style="width: 20%" /><!-- Tags -->
+                <col style="width: 14%" /><!-- Languages -->
+                <col style="width: 20%" /><!-- Data type -->
+                <col style="width: 14%" /><!-- More actions -->
             </colgroup>
             <thead>
                 <tr>
                     <th th:text="#{ep.common.name}">Name</th>
-                    <th th:text="#{ep.app.texts.key}">Key</th>
                     <th th:text="#{ep.app.texts.tags}">Tags</th>
                     <th th:text="#{ep.app.texts.languages}">Languages</th>
                     <th th:text="#{ep.app.texts.data-type}">Data type</th>
@@ -53,15 +52,22 @@
                     <td style="font-weight: 500;" th:title="${t.resource.name}">
                         <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/texts/{key}(tenantId=${tenantId},catalogId=${draftSegment.value},key=${t.id.key.value})}"
                            th:text="${t.resource.name}"></a>
+                        <code class="stdtext-list-key" th:text="${t.id.key.value}" th:title="${t.id.key.value}"></code>
                     </td>
-                    <td th:title="${t.id.key.value}"><code th:text="${t.id.key.value}"></code></td>
                     <td><span th:each="tag : ${t.resource.tags}" class="badge badge-outline" th:text="${tag}"></span></td>
                     <td><span th:each="a : ${t.alternatives}" class="badge badge-default" th:text="${a.language}"></span></td>
                     <td th:with="typeName=${t.dataType == null ? null : (dataTypeNames[t.dataType] ?: t.dataType)}" th:text="${typeName}" th:title="${typeName}"></td>
                     <td class="actions">
-                        <th:block th:replace="~{fragments/refactoring :: row-action('text', ${draftSegment.value}, ${t.id.key.value})}" />
-                        <a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/texts/{key}(tenantId=${tenantId},catalogId=${draftSegment.value},key=${t.id.key.value})}"
-                           class="ep-btn ep-btn-sm ep-btn-outline" th:text="#{ep.app.texts.view}">View</a>
+                        <th:block th:if="${refactoring != null and refactoring.offered(draftSegment.value)}">
+                            <button type="button" class="ep-btn ep-btn-sm ep-btn-outline" data-text-menu
+                                    th:attr="popovertarget=${'text-actions-' + t.id.key.value}"
+                                    th:aria-label="#{ep.app.texts.actions-for(${t.resource.name})}"
+                                    th:text="#{ep.app.texts.more}">More</button>
+                            <div class="stdtext-actions-menu" popover="auto" role="group"
+                                 th:id="${'text-actions-' + t.id.key.value}" th:aria-label="#{ep.app.texts.actions-for(${t.resource.name})}">
+                                <th:block th:replace="~{fragments/refactoring :: row-action('text', ${draftSegment.value}, ${t.id.key.value})}" />
+                            </div>
+                        </th:block>
                     </td>
                 </tr>
             </tbody>

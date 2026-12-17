@@ -26,7 +26,9 @@ async function settle(): Promise<void> {
 function mount(readOnly = false, confirm: (message: string) => boolean = () => true) {
   const container = document.createElement('div');
   const panel = document.createElement('div');
-  document.body.append(container, panel);
+  const root = document.createElement('div');
+  root.append(container, panel);
+  document.body.append(root);
   const changes: unknown[] = [];
   const editor = mountTextEditor({
     container,
@@ -43,10 +45,10 @@ function mount(readOnly = false, confirm: (message: string) => boolean = () => t
     onChange: (alternatives) => changes.push(alternatives),
   });
   const clear = () => {
-    container.remove();
-    panel.remove();
+    editor.destroy();
+    root.remove();
   };
-  return { container, panel, editor, changes, clear };
+  return { container, panel: root, inspector: panel, editor, changes, clear };
 }
 
 /** Selects the value in the wording of [container], as a click on it does in a browser. */
@@ -198,9 +200,6 @@ describe('the standard text editor', () => {
     editor.setPlaceholders([{ path: 'reference', label: 'Reference', required: true }]);
     await settle();
     expect(editor.getAlternatives()).toEqual(before);
-    expect(panel.querySelector<HTMLElement>('[data-testid="text-unknown-values"]')!.hidden).toBe(
-      true,
-    );
     clear();
   });
 
@@ -212,7 +211,7 @@ describe('the standard text editor', () => {
       submitted.push(event);
     });
     const { container, panel, editor, clear } = mount();
-    form.append(container, panel);
+    form.append(panel);
     document.body.append(form);
     await settle();
     const enter = (input: HTMLInputElement) => {
@@ -274,14 +273,99 @@ describe('the standard text editor', () => {
     clear();
   });
 
+  it('opens insertion on demand, searches field labels and closes after insertion or Escape', async () => {
+    const { container, panel, editor, clear } = mount();
+    await settle();
+    editor.setPlaceholders([
+      { path: 'applicant.name', label: 'Name' },
+      { path: 'decisionDate', label: 'Decision date', format: 'date', required: true },
+    ]);
+    const menu = container.querySelector<HTMLDetailsElement>('[data-testid="text-insert-menu"]')!;
+    expect(menu.open).toBe(false);
+    menu.open = true;
+    await settle();
+    const search = panel.querySelector<HTMLInputElement>('[data-testid="text-field-search"]')!;
+    search.value = 'DATE';
+    search.dispatchEvent(new Event('input'));
+    expect([...panel.querySelectorAll('.stdtext-chip')].map((e) => e.textContent)).toEqual([
+      'Decision date',
+    ]);
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    expect(menu.open).toBe(false);
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '"format":{"type":"date"},"expression":"decisionDate","label":"Decision date"',
+    );
+    menu.open = true;
+    await settle();
+    expect(search.value).toBe('');
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    expect(menu.open).toBe(false);
+    clear();
+  });
+
+  it('edits the selected placeholder, keeps expressions under Advanced and clears the inspector on language changes', async () => {
+    const { container, panel, inspector, editor, clear } = mount();
+    await settle();
+    expect(inspector.hidden).toBe(true);
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
+    await settle();
+    selectValue(container);
+    expect(inspector.hidden).toBe(false);
+    expect(inspector.querySelector<HTMLDetailsElement>('details')!.open).toBe(false);
+    const label = inspector.querySelector<HTMLInputElement>('[data-selected-label]')!;
+    label.focus();
+    label.value = 'Applicant';
+    label.dispatchEvent(new Event('change'));
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"label":"Applicant"');
+    // Native selection and inspector persistence are checked by TextPageUiTest in a real browser.
+    const before = editor.getAlternatives()[0];
+    container.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1]!.click();
+    expect(inspector.hidden).toBe(true);
+    label.value = 'Stale';
+    label.dispatchEvent(new Event('change'));
+    expect(editor.getAlternatives()[0]).toEqual(before);
+    expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('Stale');
+    clear();
+  });
+
+  it('can rename a blank while preserving its id and keeping calculation settings hidden', async () => {
+    const { container, panel, inspector, editor, clear } = mount();
+    await settle();
+    panel.querySelector<HTMLInputElement>('[data-blank-label]')!.value = 'Reason';
+    panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-blank"]')!.click();
+    const input = container.querySelector('epistola-rich-text-input') as unknown as {
+      _view: EditorView;
+    };
+    let at = -1;
+    input._view.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'field') at = pos;
+    });
+    input._view.dispatch(
+      input._view.state.tr.setSelection(NodeSelection.create(input._view.state.doc, at)),
+    );
+    const label = inspector.querySelector<HTMLInputElement>('[data-selected-label]')!;
+    label.value = 'What was checked';
+    label.dispatchEvent(new Event('change'));
+    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
+      '"id":"reason","label":"What was checked"',
+    );
+    expect(inspector.querySelector<HTMLElement>('.stdtext-computed-settings')!.hidden).toBe(true);
+    clear();
+  });
+
   it('offers no language choice and nothing to insert when read-only', async () => {
-    const { container, panel, clear } = mount(true);
+    const { container, panel, inspector, clear } = mount(true);
     await settle();
 
     expect(container.querySelector('[data-testid="text-add-language"]')).toBeNull();
     expect(container.querySelector('[data-testid="text-remove-language"]')).toBeNull();
     expect(container.querySelector('[data-testid="rich-text-toolbar"]')).toBeNull();
-    expect(panel.children).toHaveLength(0);
+    expect(inspector.children).toHaveLength(0);
+    expect(panel.querySelector('[data-testid="text-insert-menu"]')).toBeNull();
     clear();
   });
 });
