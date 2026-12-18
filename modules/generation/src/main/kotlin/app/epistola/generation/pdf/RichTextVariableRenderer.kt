@@ -15,7 +15,8 @@ import org.slf4j.LoggerFactory
  * Renders a `richTextVariable` node — resolves its `binding` against the data
  * via [CompositeExpressionEvaluator][app.epistola.generation.expression.CompositeExpressionEvaluator],
  * expects a ProseMirror rich-text doc, and feeds it through [ProseMirrorConverter]
- * to emit block-level iText elements (paragraphs, lists, marks).
+ * to emit block-level iText elements (paragraphs, lists, marks). The doc's text is
+ * printed as it is sent; a doc with an `expression` node fails the render.
  *
  * Props:
  *   - `binding` — expression resolving to a rich-text doc (`{ type: 'doc', content: [...] }`)
@@ -80,6 +81,7 @@ class RichTextVariableRenderer : NodeRenderer {
 
         @Suppress("UNCHECKED_CAST")
         val doc = value as Map<String, Any>
+        requireNoExpressions(doc)
 
         val rawStyles = buildMap<String, Any> {
             putAll(context.inheritedStyles)
@@ -117,6 +119,18 @@ class RichTextVariableRenderer : NodeRenderer {
         }
 
         return listOf(div)
+    }
+
+    /**
+     * Rich text in the data is printed as it is sent, so it may not hold an `expression` node: the
+     * rich-text schemas leave them out, and evaluating one would let whoever wrote the data read
+     * the rest of it (#1564).
+     */
+    private fun requireNoExpressions(node: Map<*, *>) {
+        require(node["type"] != TemplateParser.EXPRESSION_NODE) {
+            "Rich text in the data may not contain an expression"
+        }
+        (node["content"] as? List<*>)?.filterIsInstance<Map<*, *>>()?.forEach(::requireNoExpressions)
     }
 
     private fun isRichTextDoc(value: Any?): Boolean {
