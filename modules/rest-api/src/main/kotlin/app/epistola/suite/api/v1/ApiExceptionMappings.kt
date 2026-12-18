@@ -7,6 +7,7 @@ package app.epistola.suite.api.v1
 import app.epistola.api.error.KnownValidationCodes
 import app.epistola.api.model.MissingResource
 import app.epistola.api.model.ValidationError
+import app.epistola.suite.api.v1.shared.PreviewOverBudgetException
 import app.epistola.suite.api.v1.shared.UnsupportedSortDirectionException
 import app.epistola.suite.api.v1.shared.UnsupportedSortException
 import app.epistola.suite.assets.AssetInUseException
@@ -129,6 +130,14 @@ object ApiExceptionMappings {
             defaultDetail = "The requested sort direction is not supported",
             extensions = { parameterRejected("direction", it.value, it.supportedValues) },
             logMessage = { "Unsupported sort direction '${it.value}'; supported: ${it.supportedValues.joinToString(", ")}" },
+        )
+
+        // A preview over its render budget: the caller asked for more than a render may do, said with
+        // the reason (which limit, what to make smaller) rather than as a 500.
+        builder.register<PreviewOverBudgetException>(
+            problemType = ApiProblemTypes.BAD_REQUEST,
+            defaultDetail = "The document is too large to render",
+            logMessage = { "Preview over its render budget: ${it.message}" },
         )
 
         builder.register<ThemeNotFoundException>(

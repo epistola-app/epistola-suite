@@ -137,6 +137,11 @@ class InteractiveFormHandler(
                 .header(HttpHeaders.RETRY_AFTER, "10")
                 .headers(::privatePage)
                 .build()
+
+            is FormPreviewOutcome.OverBudget -> ServerResponse.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(::privatePage)
+                .body(mapOf("tooLarge" to true))
         }
     }
 

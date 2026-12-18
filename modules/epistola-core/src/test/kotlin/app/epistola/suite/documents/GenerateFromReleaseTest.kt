@@ -15,6 +15,7 @@ import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.GetDocument
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.fonts.FontByteCache
 import app.epistola.suite.generation.GenerationService
 import app.epistola.suite.generation.release.ReleaseRenderSource
@@ -292,7 +293,7 @@ class GenerateFromReleaseTest : IntegrationTestBase() {
                 )
 
                 assertThatThrownBy { preview(workingCopy = false) }.isInstanceOf(CatalogNotReleasedException::class.java)
-                assertThat(preview(workingCopy = true).take(4).toByteArray()).isEqualTo(byteArrayOf(0x25, 0x50, 0x44, 0x46))
+                assertThat((preview(workingCopy = true) as PreviewOutcome.Rendered).pdf.take(4).toByteArray()).isEqualTo(byteArrayOf(0x25, 0x50, 0x44, 0x46))
             }
     }
 }

@@ -10,6 +10,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mcp.dto.PreviewResult
 import app.epistola.suite.mcp.dto.TemplateDataAnalysisInfo
 import app.epistola.suite.mcp.support.CATALOG_VERSION_DESCRIPTION
@@ -88,7 +89,7 @@ class PreviewMcpTools(
                 throw ValidationException("catalogVersion", "`catalogVersion` renders a draft; it cannot be combined with `releaseVersion` or `environmentId`")
             }
 
-            val pdfBytes = mediator.query(
+            val outcome = mediator.query(
                 PreviewDocument(
                     catalog = mcpCatalog(catalogId),
                     templateId = TemplateKey.of(templateId),
@@ -101,6 +102,12 @@ class PreviewMcpTools(
                     catalogVersion = version,
                 ),
             )
+            val pdfBytes = when (outcome) {
+                is PreviewOutcome.Rendered -> outcome.pdf
+
+                // A tool error with the reason: which limit, and what to make smaller.
+                is PreviewOutcome.OverBudget -> error(outcome.reason)
+            }
 
             return PreviewResult(
                 mediaType = "application/pdf",

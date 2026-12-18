@@ -22,6 +22,7 @@ if (page) {
     fillMarked: page.dataset.textFillMarked,
     tooMany: page.dataset.textTooMany,
     gone: page.dataset.textGone,
+    tooLarge: page.dataset.textTooLarge,
   };
   const definition = JSON.parse(document.getElementById('form-definition').textContent);
   const problems = JSON.parse(document.getElementById('form-problems').textContent);
@@ -65,9 +66,13 @@ if (page) {
       message.textContent = '';
     } else if (response.status === 422) {
       const answer = await response.json();
-      form.showProblems(answer.problems);
       frame.hidden = true;
-      message.textContent = text.fillMarked;
+      if (answer.tooLarge) {
+        message.textContent = text.tooLarge;
+      } else {
+        form.showProblems(answer.problems);
+        message.textContent = text.fillMarked;
+      }
     } else if (response.status === 429) {
       message.textContent = text.tooMany;
     } else {

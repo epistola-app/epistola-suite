@@ -186,8 +186,12 @@ EPIS-2026-009). Layout time grows quadratically with the number of elements — 
 about 3 seconds, 20,000 about 10, 80,000 about 200 — and a template that loops over request data lets the caller
 choose that number. So a render stops with `RenderLimitExceededException` once one pass has rendered
 more than `max-elements` nodes and loop iterations together, or once it has run past its timeout,
-checked between nodes and between laid-out top-level elements. The UI preview answers `422` with
-the reason, and refuses a request body over 8 MB with `413`; a generation job fails with the reason.
+checked between nodes and between laid-out top-level elements. A generation job fails with the
+reason. A preview does not throw: `PreviewDocument` returns `PreviewOutcome.OverBudget` with the
+reason, and every caller must handle it. The REST preview answers `400` (`bad-request`) with the
+reason as `detail`, MCP `preview_document` a tool error with the reason, the UI preview `422` with
+the reason (and `413` for a request body over 8 MB), and the preview on an interactive form `422`
+with `{"tooLarge": true}`, which the page shows as a sentence.
 
 | Property                                               | Default | Effect                                        |
 | ------------------------------------------------------ | ------- | --------------------------------------------- |

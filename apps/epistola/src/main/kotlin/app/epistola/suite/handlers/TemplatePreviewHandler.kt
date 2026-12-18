@@ -8,6 +8,7 @@ import app.epistola.generation.pdf.RenderLimitExceededException
 import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.generation.pdf.SpacingScale
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.documents.queries.PreviewVariant
 import app.epistola.suite.generation.GenerationService
 import app.epistola.suite.htmx.catalog
@@ -89,7 +90,12 @@ class TemplatePreviewHandler(
                     data = dataNode,
                     releaseVersion = previewRequest.releaseVersion,
                     catalogVersion = null,
-                ).query()
+                ).query().let { outcome ->
+                    when (outcome) {
+                        is PreviewOutcome.Rendered -> outcome.pdf
+                        is PreviewOutcome.OverBudget -> return overBudget(outcome.reason)
+                    }
+                }
             } else {
                 // Render the working model, optionally with live template model from editor
                 val liveTemplateModel = previewRequest.templateModel?.let {
@@ -130,11 +136,8 @@ class TemplatePreviewHandler(
                     ),
                 )
         } catch (e: RenderLimitExceededException) {
-            // The document is too large or too slow to render (EPIS-2026-009): said, not a 500.
             log.info("Preview stopped by its render budget template={} variant={} reason=\"{}\"", templateId, variantId, e.message)
-            return ServerResponse.status(HttpStatus.UNPROCESSABLE_CONTENT)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(mapOf("errors" to listOf(mapOf("path" to "", "message" to e.message))))
+            return overBudget(e.message)
         } catch (e: IllegalArgumentException) {
             return ServerResponse.badRequest()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -168,6 +171,11 @@ class TemplatePreviewHandler(
             .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"preview.pdf\"")
             .body(pdfBytes)
     }
+
+    /** The document is too large or too slow to render (EPIS-2026-009): said, not a 500. */
+    private fun overBudget(reason: String?): ServerResponse = ServerResponse.status(HttpStatus.UNPROCESSABLE_CONTENT)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(mapOf("errors" to listOf(mapOf("path" to "", "message" to reason))))
 
     companion object {
         /** The largest preview request read: data plus the editor's live template model. */

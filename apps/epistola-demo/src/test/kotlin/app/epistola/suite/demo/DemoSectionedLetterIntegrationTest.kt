@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
@@ -46,7 +47,7 @@ class DemoSectionedLetterIntegrationTest : IntegrationTestBase() {
             GetDataContract(TemplateId(template, testCatalog(TenantId(tenantKey), demoCatalog)), catalogVersion = null).query()
         }!!.dataExamples.single { it.name == example }.data
         val pdf = withMediator {
-            PreviewDocument(catalog = testCatalog(tenantKey, demoCatalog), templateId = template, data = data, catalogVersion = null).query()
+            (PreviewDocument(catalog = testCatalog(tenantKey, demoCatalog), templateId = template, data = data, catalogVersion = null).query() as PreviewOutcome.Rendered).pdf
         }
         return PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
             (1..doc.numberOfPages).map { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }

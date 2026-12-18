@@ -13,6 +13,7 @@ import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VersionId
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.EpistolaPrincipal
 import app.epistola.suite.security.PermissionDeniedException
@@ -162,7 +163,7 @@ class AnalyzeTemplateDataIntegrationTest : IntegrationTestBase() {
 
         assertThat(analysis.valid).isTrue()
         assertThat(analysis.missingFields.map { it.path to it.required }).containsExactly("/customer/phone" to false)
-        assertThat(query(setup.preview(data))).isNotEmpty()
+        assertThat((query(setup.preview(data)) as PreviewOutcome.Rendered).pdf).isNotEmpty()
     }
 
     @Test

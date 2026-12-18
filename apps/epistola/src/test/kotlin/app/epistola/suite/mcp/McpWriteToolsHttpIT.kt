@@ -14,6 +14,7 @@ import app.epistola.suite.catalog.releases.CreateCatalogDraft
 import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
@@ -26,6 +27,8 @@ import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
+import app.epistola.suite.testing.itemsOverRenderBudget
+import app.epistola.suite.testing.releaseLinePerItemTemplate
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.themes.commands.UpdateTheme
@@ -238,6 +241,17 @@ class McpWriteToolsHttpIT : IntegrationTestBase() {
 
         assertThat(response.statusCode()).isEqualTo(200)
         assertThat(objectMapper.readTree(jsonRpcPayload(response.body())).get("result").get("isError")?.asBoolean() ?: false).isFalse
+    }
+
+    @Test
+    fun `preview_document over the render budget is a tool error with the reason`() {
+        val (tenantKey, key) = seedKey(TenantRole.entries.toSet())
+        withMediator { mediator.releaseLinePerItemTemplate(tenantKey, TemplateKey.of("lines")) }
+
+        val result = McpSession(key).callTool("preview_document", mapOf("catalogId" to "default", "templateId" to "lines", "data" to itemsOverRenderBudget()))
+
+        assertThat(result.get("isError").asBoolean()).isTrue
+        assertThat(result.toString()).contains("too large to render")
     }
 
     private fun post(key: String, body: Map<String, Any?>, session: String?): HttpResponse<String> {

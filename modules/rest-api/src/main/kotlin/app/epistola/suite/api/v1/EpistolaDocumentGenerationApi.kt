@@ -16,6 +16,7 @@ import app.epistola.api.model.GenerationJobListResponse
 import app.epistola.api.model.GenerationJobResponse
 import app.epistola.api.model.PreviewDocumentRequest
 import app.epistola.suite.api.v1.shared.Pagination
+import app.epistola.suite.api.v1.shared.PreviewOverBudgetException
 import app.epistola.suite.api.v1.shared.acceptedAsJob
 import app.epistola.suite.api.v1.shared.catalogAt
 import app.epistola.suite.api.v1.shared.toCommand
@@ -44,6 +45,7 @@ import app.epistola.suite.documents.queries.GetDocumentMetadata
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.ListDocuments
 import app.epistola.suite.documents.queries.ListGenerationJobs
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantAccessDeniedException
@@ -76,9 +78,13 @@ class EpistolaDocumentGenerationApi(
         tenantKey: String,
         previewDocumentRequest: PreviewDocumentRequest,
     ): ResponseEntity<Resource> {
-        val pdfBytes = previewDocumentRequest.toQuery(tenantKey, catalogsOf(tenantKey)) { catalog, releaseId ->
+        val outcome = previewDocumentRequest.toQuery(tenantKey, catalogsOf(tenantKey)) { catalog, releaseId ->
             ResolveCatalogRelease(catalog.catalogId, catalog.registry, releaseId).query()
         }.query()
+        val pdfBytes = when (outcome) {
+            is PreviewOutcome.Rendered -> outcome.pdf
+            is PreviewOutcome.OverBudget -> throw PreviewOverBudgetException(outcome.reason)
+        }
 
         return ResponseEntity.ok()
             .contentType(MediaType.APPLICATION_PDF)

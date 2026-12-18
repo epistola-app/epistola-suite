@@ -37,6 +37,7 @@ import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.common.ids.VersionId
 import app.epistola.suite.common.ids.VersionKey
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.fonts.commands.ImportFont
 import app.epistola.suite.fonts.commands.ImportFontVariant
 import app.epistola.suite.fonts.model.FontKind
@@ -257,7 +258,7 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
      * render nothing.
      */
     protected fun assertPreviewRenders(tenant: TenantKey, catalog: CatalogKey, key: String = "invoice") {
-        val pdf = withMediator {
+        val outcome = withMediator {
             PreviewDocument(
                 catalog = testCatalog(tenant, catalog),
                 templateId = TemplateKey.of(key),
@@ -266,7 +267,7 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
                 catalogVersion = null,
             ).query()
         }
-        assertThat(pdf.take(4).toByteArray()).describedAs("a PDF").isEqualTo("%PDF".toByteArray())
+        assertThat((outcome as PreviewOutcome.Rendered).pdf.take(4).toByteArray()).describedAs("a PDF").isEqualTo("%PDF".toByteArray())
     }
 
     /**

@@ -17,6 +17,7 @@ import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.common.ids.VersionId
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.documents.queries.PreviewVariant
 import app.epistola.suite.fonts.commands.ImportFont
 import app.epistola.suite.fonts.commands.ImportFontVariant
@@ -208,7 +209,7 @@ class FontFingerprintDeterminismTest : IntegrationTestBase() {
                 data = previewData(),
                 catalogVersion = null,
             ).query()
-            assertThat(String(ok.copyOfRange(0, 4))).isEqualTo("%PDF")
+            assertThat(String((ok as PreviewOutcome.Rendered).pdf.copyOfRange(0, 4))).isEqualTo("%PDF")
             val regular = javaClass.classLoader.getResourceAsStream("epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf")!!.readBytes()
             assertThat(releaseFace(tenant.id, "1.0.0")).isEqualTo(regular)
 
@@ -224,7 +225,7 @@ class FontFingerprintDeterminismTest : IntegrationTestBase() {
                 data = previewData(),
                 catalogVersion = null,
             ).query()
-            assertThat(String(stillOk.copyOfRange(0, 4))).isEqualTo("%PDF")
+            assertThat(String((stillOk as PreviewOutcome.Rendered).pdf.copyOfRange(0, 4))).isEqualTo("%PDF")
             assertThat(releaseFace(tenant.id, "1.0.0")).isEqualTo(regular)
 
             // 7. The next release takes the new bytes.

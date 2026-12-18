@@ -15,6 +15,7 @@ import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VersionId
 import app.epistola.suite.documents.NoReleaseDeployedException
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.documents.queries.PreviewOutcome
 import app.epistola.suite.documents.queries.PreviewVariant
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.mediator.execute
@@ -642,9 +643,9 @@ class PreviewDocumentIntegrationTest : IntegrationTestBase() {
                         catalogVersion = null,
                     ),
                 )
-            }.then { _, pdfBytes ->
-                assertThat(pdfBytes).isNotEmpty()
-                assertThat(pdfBytes[0]).isEqualTo(0x25.toByte()) // %PDF
+            }.then { _, outcome ->
+                assertThat((outcome as PreviewOutcome.Rendered).pdf).isNotEmpty()
+                assertThat(outcome.pdf[0]).isEqualTo(0x25.toByte()) // %PDF
             }
         }
 
