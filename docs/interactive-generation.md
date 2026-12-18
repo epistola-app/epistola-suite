@@ -100,9 +100,9 @@ for it:
 - through the REST API, send the example without `motivation` and `decisionDate`, with
   `trigger: incomplete`: the form asks for exactly those two.
 
-The demo needs `epistola.generation.interactive.public-base-url` set to the address the browser uses,
-such as `http://localhost:4000`. Without it, the dialog offers no form, and a request's `interactive`
-cannot be honoured (see below).
+The form needs `epistola.generation.interactive.public-base-url` set to the address the browser uses.
+The `local` profile sets it to `http://localhost:4000`; elsewhere, without it, the dialog offers no
+form, and a request's `interactive` cannot be honoured (see below).
 
 ## When no form can be served
 
