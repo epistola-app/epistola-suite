@@ -80,6 +80,11 @@ Names and addresses stay in the installation.
 - **Your changes.** `POST /api/v2/requests/changes` with `acknowledgeUpTo` returns the next page after
   what the installation acknowledged: replies (`MESSAGE` with a `REPLY`), `STATUS`, `PRIORITY` and
   `ESCALATION`. You keep the position per installation; a change sent again is recognised by its ids.
+- **Who wrote a reply, and where.** A reply in your changes may say it was written by your customer
+  elsewhere (`from: CUSTOMER`, with `via`: `PORTAL`, `EMAIL`, `PHONE`) and name them by your own
+  pseudonym (`authorRef`: `yourname:p-…`, never your record id). Hand such a reply only to an
+  installation whose call `accepts` `customer-replies`; an older suite would show it as yours (ADR 0065).
+  A reply that reaches you from another connection carries the same fields as that connection sent.
 - **Escalating.** An `ESCALATION` change (with an optional `reason`) asks the installation to escalate
   the request: it attaches the connection you escalate to (its operator sets that, often Epistola
   support), while the tenant shares with that connection, and tells its desk. You keep the request; the
