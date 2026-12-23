@@ -5,6 +5,7 @@
 package app.epistola.suite.testing
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.sql.DriverManager
 
@@ -14,6 +15,7 @@ import java.sql.DriverManager
  * and Flyway and the migration tests connect outside any pool. Nothing a test asserts depends on
  * how the connection was authenticated.
  */
+@Tag("integration")
 class TestPostgresAuthenticationTest {
     @Test
     fun `a connection to the test server is accepted without the password`() {
