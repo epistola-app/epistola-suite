@@ -27,10 +27,15 @@ import java.util.regex.Pattern
  */
 internal class BoundedRegularExpressionFactory : RegularExpressionFactory {
     override fun getRegularExpression(regex: String): RegularExpression {
-        val pattern = Pattern.compile(
+        val pattern = compile(regex)
+        return RegularExpression { value -> RegexBudget.match(pattern, value) }
+    }
+
+    companion object {
+        /** Compiles [regex] as the validator does; throws [java.util.regex.PatternSyntaxException]. */
+        fun compile(regex: String): Pattern = Pattern.compile(
             RegularExpressions.replaceLongformCharacterProperties(RegularExpressions.replaceDollarAnchors(regex)),
         )
-        return RegularExpression { value -> RegexBudget.match(pattern, value) }
     }
 }
 

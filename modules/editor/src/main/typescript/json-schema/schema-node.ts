@@ -32,6 +32,8 @@ export interface JsonSchemaNode {
   maxItems?: number;
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
+  uniqueItems?: boolean;
   multipleOf?: number;
   exclusiveMinimum?: number;
   exclusiveMaximum?: number;

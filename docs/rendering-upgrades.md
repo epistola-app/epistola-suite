@@ -87,6 +87,10 @@ stability over pixel-perfect detection.
 When you need to change a rendering constant (e.g., increase default heading size,
 change table border width):
 
+A bug fix is not a new version. When the PDF does not do what the editor shows, such as list
+markers that did not line up (#1509), fix it for every version, so releases already cut render
+correctly too and a rollback to the previous patch release still renders every release.
+
 ### Procedure
 
 1. **Never modify an existing version** — `V1` values are frozen forever.

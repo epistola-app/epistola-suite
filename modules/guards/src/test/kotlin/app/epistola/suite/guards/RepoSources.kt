@@ -4,8 +4,10 @@
 
 package app.epistola.suite.guards
 
+import java.io.IOException
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
@@ -87,20 +89,27 @@ internal object RepoSources {
      * are not entered at all: other build tasks write and delete in them while the guards run, and a
      * walk that lists one can fail on a file that is gone by the time it gets there.
      */
-    fun filesUnder(base: Path): List<Path> {
-        val files = mutableListOf<Path>()
-        Files.walkFileTree(
-            base,
-            object : SimpleFileVisitor<Path>() {
-                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult = if (dir != base && dir.name in SKIPPED_DIRECTORIES) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+    fun filesUnder(base: Path): List<Path> = SourceFileCollector(base).also { Files.walkFileTree(base, it) }.files
 
-                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    if (attrs.isRegularFile) files.add(file)
-                    return FileVisitResult.CONTINUE
-                }
-            },
-        )
-        return files
+    /** Collects [filesUnder]'s files, leaving out [SKIPPED_DIRECTORIES]. */
+    internal class SourceFileCollector(private val base: Path) : SimpleFileVisitor<Path>() {
+        val files = mutableListOf<Path>()
+
+        override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult = if (dir != base && dir.name in SKIPPED_DIRECTORIES) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+
+        override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+            if (attrs.isRegularFile) files.add(file)
+            return FileVisitResult.CONTINUE
+        }
+
+        /**
+         * A file or directory that was gone by the time the walk reached it is not a source: a test
+         * JVM's `.attach_pid<pid>`, written in its module directory and deleted again, failed
+         * I18nKeysTest on CI. Any other failure still fails the walk.
+         */
+        override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult = if (exc is NoSuchFileException) FileVisitResult.CONTINUE else throw exc
+
+        override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult = if (exc == null || exc is NoSuchFileException) FileVisitResult.CONTINUE else throw exc
     }
 
     private val SKIPPED_DIRECTORIES = setOf("build", "node_modules", ".gradle")

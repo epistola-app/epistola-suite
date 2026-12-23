@@ -66,6 +66,8 @@ data class StoredTemplate(
     val dataModel: Map<String, Any?>? = null,
     val dataExamples: List<DataExampleEntry> = emptyList(),
     val variants: List<StoredVariant>,
+    /** Whether [dataModel]'s formats are checked; null leaves it to its dialect (contract ADR 0009 part 2). */
+    val checkFormats: Boolean? = null,
     /**
      * Producer-specific data by reverse-DNS namespace (contract `CatalogResource.metadata`), kept as
      * received and never fingerprinted; what a producer said of one variant sits under
@@ -133,6 +135,7 @@ class TemplateStore(
             themeKey = template.themeKey,
             themeCatalogKey = template.themeCatalogKey.takeIf { template.themeKey != null },
             pdfaEnabled = template.pdfaEnabled,
+            checkFormats = template.checkFormats,
             dataModel = template.dataModel,
             dataExamples = template.dataExamples,
             templateModel = models[default.key] ?: PLACEHOLDER,
@@ -312,6 +315,7 @@ class TemplateStore(
             themeKey = resource.text("themeKey"),
             themeCatalogKey = resource.text("themeCatalogKey"),
             pdfaEnabled = resource.path("pdfaEnabled").asBoolean(true),
+            checkFormats = resource.get("checkFormats")?.takeIf { it.isBoolean }?.asBoolean(),
             dataModel = resource.get("dataModel")?.takeUnless { it.isNull }?.let { objectMapper.treeToValue(it, MAP) },
             dataExamples = resource.get("dataExamples")?.takeUnless { it.isNull }?.toList()?.map { objectMapper.treeToValue(it, DataExampleEntry::class.java) }.orEmpty(),
             variants = resource.path("variants").toList().map { slot ->

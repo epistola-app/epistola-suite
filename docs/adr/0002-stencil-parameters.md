@@ -196,6 +196,13 @@ bad surprise.
 - Snapshot drift in draft mode is by design but worth documenting in
   the "Define parameters…" UI.
 
+## Addendum (7 December 2026)
+
+D2's v1 limit is lifted: since contract ADR 0012 a stencil's parameter schema follows the data
+contract rules, so nested objects, lists of objects, several types and data types are allowed, with
+the parameter name rules and required parameters kept on top. Where parameters are edited is
+decided in [ADR 0063](0063-editing-a-stencils-parameters-on-the-stencil.md).
+
 ## Implementation references
 
 See [`stencil-parameters.md`](../stencil-parameters.md) §8 for the full

@@ -4,6 +4,7 @@
 
 package app.epistola.suite.mcp
 
+import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.graph.CatalogResourceType
 import app.epistola.suite.catalog.graph.ResourceAddress
@@ -12,12 +13,15 @@ import app.epistola.suite.catalog.relocation.PreviewCatalogResourceMove
 import app.epistola.suite.catalog.relocation.movedTo
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.UserKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.common.ids.VersionId
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.mcp.tools.CatalogMcpTools
 import app.epistola.suite.mcp.tools.PreviewMcpTools
 import app.epistola.suite.mcp.tools.TemplateMcpTools
@@ -252,6 +256,41 @@ class McpToolsIntegrationTest : IntegrationTestBase() {
         assertThat(content.dataExamples).hasSize(1)
         assertThat(content.dataExamples[0].name).isEqualTo("default")
         assertThat(content.dataModel).isNotNull
+    }
+
+    @Test
+    fun `get_template_content returns the contract and examples as stored, data type references kept`() {
+        val tenant = createTenant("MCP Data Type Content Tenant")
+        val tenantId = TenantId(tenant.id)
+        val contract = """{"type":"object","properties":{"to":{"${'$'}ref":"epistola:dataType/address"}}}"""
+        val example = """{"to":{"${'$'}epistolaExample":"epistola:dataType/address#home"}}"""
+        val (templateKey, variantKey) = withMediator {
+            CreateDataType(
+                DataTypeId(DataTypeKey.of("address"), CatalogId.default(tenantId)),
+                "Address",
+                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
+                dataExamples = listOf(DataTypeExampleEntry("home", "Home", mapOf("city" to "Utrecht"))),
+                catalogVersion = null,
+            ).execute()
+            val templateId = TemplateId(TestIdHelpers.nextTemplateId(), CatalogId.default(tenantId))
+            CreateDocumentTemplate(id = templateId, name = "Letter", catalogVersion = null).execute()
+            val variantId = VariantId(TestIdHelpers.nextVariantId(), templateId)
+            CreateVariant(id = variantId, title = "English", description = null, attributes = emptyMap(), catalogVersion = null).execute()
+            UpdateDataContract(
+                templateId = templateId,
+                dataModel = objectMapper.readTree(contract) as ObjectNode,
+                dataExamples = listOf(DataExample(id = "home", name = "home", data = objectMapper.readTree(example) as ObjectNode)),
+                catalogVersion = null,
+            ).execute()
+            templateId.key to variantId.key
+        }
+
+        val content = runAsApiKey(tenantId) {
+            templateMcpTools.getTemplateContent(catalogId = "default", templateId = templateKey.value, variantId = variantKey.value)
+        }!!
+
+        assertThat(objectMapper.valueToTree<ObjectNode>(content.dataModel)).isEqualTo(objectMapper.readTree(contract))
+        assertThat(objectMapper.valueToTree<ObjectNode>(content.dataExamples.single().data)).isEqualTo(objectMapper.readTree(example))
     }
 
     @Test

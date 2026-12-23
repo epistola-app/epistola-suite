@@ -163,6 +163,14 @@ data class RenderingDefaults(
      */
     val cleanUpText: Boolean = false,
 
+    /**
+     * The width of a list's marker column, the space after the marker included (pt): room for
+     * "10. " or "iii. " at 12pt. In left-aligned or justified text every list's text starts this far
+     * after the list's left margin, as the editor shows it (#1509). The same in every version: lists
+     * that did not line up were a bug, not a default a release keeps.
+     */
+    val listMarkerColumn: Float = 24f,
+
     /** What this version changes, in a sentence for an author choosing to release with it. */
     val summary: String = "",
 ) {

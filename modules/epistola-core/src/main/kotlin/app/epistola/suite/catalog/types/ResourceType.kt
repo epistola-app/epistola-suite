@@ -54,9 +54,9 @@ interface ResourceType<R : CatalogResource> {
     /**
      * What changing [old] into [new] means for a version number, each reason with its kind (contract
      * ADR 0002): a removed variant is breaking, an added code-list entry additive. Empty for a type
-     * whose changes are all fixes.
+     * whose changes are all fixes. [context] reads a schema as each side resolves it.
      */
-    fun changes(old: R, new: R): List<ResourceChange> = emptyList()
+    fun changes(old: R, new: R, context: ChangeContext): List<ResourceChange> = emptyList()
 
     /**
      * The references [resource] (its released form, as stored) carries outside the reference sites
@@ -142,12 +142,12 @@ class ResourceTypes(types: List<ResourceType<*>>) {
     private fun <R : CatalogResource> acceptable(type: ResourceType<R>, resource: CatalogResource, binaries: (String) -> ByteArray?) = type.requireAcceptable(type.wireClass.cast(resource), binaries)
 
     /** What changing [old] into [new] means, as their type says; empty when they are of different types. */
-    fun changes(old: CatalogResource, new: CatalogResource): List<ResourceChange> {
+    fun changes(old: CatalogResource, new: CatalogResource, context: ChangeContext = ChangeContext.AS_STORED): List<ResourceChange> {
         val type = of(new)
-        return if (type.wireClass.isInstance(old)) changesOf(type, old, new) else emptyList()
+        return if (type.wireClass.isInstance(old)) changesOf(type, old, new, context) else emptyList()
     }
 
-    private fun <R : CatalogResource> changesOf(type: ResourceType<R>, old: CatalogResource, new: CatalogResource): List<ResourceChange> = type.changes(type.wireClass.cast(old), type.wireClass.cast(new))
+    private fun <R : CatalogResource> changesOf(type: ResourceType<R>, old: CatalogResource, new: CatalogResource, context: ChangeContext): List<ResourceChange> = type.changes(type.wireClass.cast(old), type.wireClass.cast(new), context)
 
     /**
      * Every type, each after the ones it is installed after, ties by name. A cycle fails at startup.

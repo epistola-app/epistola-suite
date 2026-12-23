@@ -89,6 +89,8 @@ interface InsertTarget {
 const INSERT_DIALOG_SHORTCUTS = INSERT_DIALOG_KEYS;
 
 const EDITABLE_TARGET_SELECTOR = 'input, textarea, select, [contenteditable="true"], .ProseMirror';
+/** A canvas text block's editing surface: typed into, with undo and redo routed to the engine. */
+const TEXT_BLOCK_TARGET_SELECTOR = 'epistola-text-editor .ProseMirror';
 
 function isClosestCapableTarget(value: unknown): value is ClosestCapableTarget {
   return (
@@ -254,13 +256,20 @@ export class EpistolaEditor extends LitElement {
 
     // Create save service if onSave callback is provided
     if (this.onSave) {
-      this._saveService = new SaveService(this.onSave, (state) => {
-        this._saveState = state;
-        const next = bindingErrorsForSaveState(state);
-        if (next !== undefined) {
-          this._engine?.setComponentState(STENCIL_BINDING_ERRORS_KEY, next);
-        }
-      });
+      const onSave = this.onSave;
+      this._saveService = new SaveService(
+        async (doc) => {
+          await this._beforeSave();
+          await onSave(doc);
+        },
+        (state) => {
+          this._saveState = state;
+          const next = bindingErrorsForSaveState(state);
+          if (next !== undefined) {
+            this._engine?.setComponentState(STENCIL_BINDING_ERRORS_KEY, next);
+          }
+        },
+      );
     }
 
     // Initialize plugins
@@ -304,6 +313,18 @@ export class EpistolaEditor extends LitElement {
       selectNode: (nodeId, options) => this._selectNodeForPlugin(nodeId, options),
       saveDraftNow: () => this._saveDraftNow(),
     };
+  }
+
+  /**
+   * Give each block a chance to save what it keeps outside the template (`onBeforeSave`), such as a
+   * stencil being edited in place, before the template itself is saved.
+   */
+  private async _beforeSave(): Promise<void> {
+    const engine = this._engine;
+    if (!engine) return;
+    for (const def of engine.registry.all()) {
+      if (def.onBeforeSave) await def.onBeforeSave(engine);
+    }
   }
 
   private async _saveDraftNow(): Promise<void> {
@@ -392,6 +413,10 @@ export class EpistolaEditor extends LitElement {
 
   private _isShortcutEditingTarget(target: ClosestCapableTarget | null): boolean {
     return !!target && !!target.closest(EDITABLE_TARGET_SELECTOR);
+  }
+
+  private _isTextBlockTarget(target: ClosestCapableTarget | null): boolean {
+    return !!target && !!target.closest(TEXT_BLOCK_TARGET_SELECTOR);
   }
 
   private _isCopyPasteEventInsideEditor(target: EventTarget | null): boolean {
@@ -532,11 +557,17 @@ export class EpistolaEditor extends LitElement {
     }
 
     const inInsertDialog = this._insertDialogOpen;
+    const target = e.target as HTMLElement | null;
+    // Typing in a text block is editing too, but its undo and redo belong to the engine: ProseMirror
+    // binds no undo keys and the browser's own undo is blocked there (EpistolaTextEditor), so with
+    // only 'global' active Ctrl+Z did nothing until the block was left (#1508).
     const activeContexts = inInsertDialog
       ? (['insertDialog'] as const)
-      : this._isShortcutEditingTarget(e.target as HTMLElement | null)
-        ? (['global'] as const)
-        : (['global', 'editor'] as const);
+      : this._isTextBlockTarget(target)
+        ? (['global', 'text'] as const)
+        : this._isShortcutEditingTarget(target)
+          ? (['global'] as const)
+          : (['global', 'editor'] as const);
     const runtimeContext: unknown = inInsertDialog
       ? this._buildInsertDialogShortcutRuntimeContext()
       : this._buildShortcutRuntimeContext();

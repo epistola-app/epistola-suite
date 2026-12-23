@@ -24,6 +24,7 @@ import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.GetDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.templates.queries.variants.GetVariantContent
@@ -100,12 +101,12 @@ class PreviewVariantHandler(
             ?: throw IllegalStateException("Tenant ${query.tenantId} not found")
 
         // 3. Validate data against the template's data contract as it is now
-        val dataModel: ObjectNode? = mediator.query(GetDataContract(templateId, catalogVersion = query.catalogVersion))?.dataModel
+        val contract = mediator.query(ResolveDataContract(templateId, catalogVersion = query.catalogVersion))?.contract
         // A field the caller omitted falls back to its schema `default`, applied
         // before validation and rendering so a preview matches actual generation.
-        val effectiveData = if (dataModel != null) schemaValidator.applyDefaults(dataModel, query.data) else query.data
-        if (dataModel != null) {
-            val errors = schemaValidator.validate(dataModel, effectiveData)
+        val effectiveData = if (contract != null) schemaValidator.applyDefaults(contract.fields, query.data) else query.data
+        if (contract != null) {
+            val errors = schemaValidator.validate(contract.schema, effectiveData)
             if (errors.isNotEmpty()) {
                 val errorMessages = errors.joinToString("; ") { "${it.path}: ${it.message}" }
                 throw IllegalArgumentException("Data validation failed: $errorMessages")

@@ -128,7 +128,7 @@ class WorkspaceScopeTest {
     fun `parts the viewer may not see are left out of the catalog nav`() {
         val nav = CatalogNav.sections(bar(work, published), "/", { it != Permission.REFERENCE_VIEW }).flatten().map { it.key }
 
-        assertThat(nav).contains("stencils", "themes", "images").doesNotContain("fonts", "attributes", "code-lists")
+        assertThat(nav).contains("stencils", "themes", "images").doesNotContain("fonts", "attributes", "code-lists", "data-types")
     }
 
     @Test
@@ -156,7 +156,7 @@ class WorkspaceScopeTest {
         val sections = CatalogNav.sections(bar(work, published), "/tenants/acme/catalogs/acme/letters/quality", everything, qualityAvailable = true)
 
         assertThat(sections[0].map { it.key }).containsExactly("overview", "quality")
-        assertThat(sections[1].map { it.key }).containsExactly("templates", "stencils", "themes", "images", "fonts", "attributes", "code-lists")
+        assertThat(sections[1].map { it.key }).containsExactly("templates", "stencils", "themes", "images", "fonts", "attributes", "code-lists", "data-types")
         assertThat(sections[0].first { it.key == "quality" }.href).isEqualTo("/tenants/acme/catalogs/acme/letters/quality")
         assertThat(sections.flatten().filter { it.active }.map { it.key }).containsExactly("quality")
         assertThat(CatalogNav.sections(bar(work, published), "/", everything).flatten().map { it.key }).doesNotContain("quality")

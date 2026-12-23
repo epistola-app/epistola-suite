@@ -21,15 +21,20 @@ import app.epistola.suite.catalog.bindCatalog
 import app.epistola.suite.catalog.catalogAt
 import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
 import app.epistola.suite.catalog.queries.LATEST_RELEASE_ORDER
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.catalog.revisions.ReleaseContentAssembler
 import app.epistola.suite.catalog.revisions.ReleaseResourceStore
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.DataContractResolver
 import app.epistola.suite.fonts.queries.pickNearestFace
 import app.epistola.suite.stencils.model.StencilInstances
 import app.epistola.suite.stencils.qualifiedIn
+import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.Tenant
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRefOverride
@@ -68,8 +73,8 @@ data class ReleaseRenderInputs(
     val pdfaEnabled: Boolean,
     val resolvedTheme: ResolvedTheme,
     val renderingDefaults: RenderingDefaults,
-    /** The template's data contract as the release holds it, or null when it has none. */
-    val dataModel: ObjectNode?,
+    /** The template's data contract as the release holds it, resolved in it, or null when it has none. */
+    val dataModel: ResolvedContract?,
     /** The template's first data example as the release holds it: what a preview without data renders. */
     val firstDataExample: ObjectNode?,
     val assetResolver: AssetResolver,
@@ -100,7 +105,22 @@ class ReleaseRenderSource(
     private val objectMapper: ObjectMapper,
     private val dependencyStore: CatalogDependencyStore,
     private val identity: app.epistola.suite.catalog.revisions.ReleaseIdentity,
+    private val contracts: DataContractResolver,
 ) {
+    /**
+     * Each template's contract as a release resolves it, by release and template. A release never
+     * changes, nor do the releases it pins, so neither does the result (ADR 0061 section 3).
+     */
+    private val resolvedContracts = Caffeine.newBuilder()
+        .maximumSize(MAX_RESOLVED_CONTRACTS)
+        .expireAfterAccess(Duration.ofMinutes(10))
+        .build<String, ResolvedContract>()
+
+    /** A released stencil's parameters as its release resolves them, by release and stencil: a release does not change. */
+    private val resolvedParameters = Caffeine.newBuilder()
+        .maximumSize(MAX_RESOLVED_CONTRACTS)
+        .expireAfterAccess(Duration.ofMinutes(10))
+        .build<String, Map<String, Any?>>()
 
     private val resources = Caffeine.newBuilder()
         .maximumSize(MAX_RESOURCES)
@@ -151,8 +171,8 @@ class ReleaseRenderSource(
             pdfaEnabled = template.pdfaEnabled,
             resolvedTheme = resolvedTheme(theme, model),
             renderingDefaults = renderingDefaultsVersion?.let(RenderingDefaults::forVersion) ?: RenderingDefaults.CURRENT,
-            dataModel = template.dataModel?.let { objectMapper.valueToTree<ObjectNode>(it) },
-            firstDataExample = template.dataExamples?.firstOrNull()?.data?.let { objectMapper.valueToTree<ObjectNode>(it) },
+            dataModel = template.dataModel?.let { resolvedContract(release, templateKey, objectMapper.valueToTree(it), template.checkFormats) },
+            firstDataExample = template.dataExamples?.firstOrNull()?.let { firstExample(release, it) },
             assetResolver = assetResolver(scope),
             fontFamilyResolver = fontResolver(scope, owning = themeCatalog ?: release),
         )
@@ -174,7 +194,7 @@ class ReleaseRenderSource(
             (read(release, "stencil", stencilKey) as? StencilResource)?.let {
                 // Released with its own-catalog references relative; qualified with its catalog, so a
                 // font or theme it names is its catalog's wherever it is inlined.
-                StencilInstances.Content(it.content.qualifiedIn(release.catalog.key.value, objectMapper), it.parameterSchema, it.readsTemplateData, release.catalog.address)
+                StencilInstances.Content(it.content.qualifiedIn(release.catalog.key.value, objectMapper), resolvedParameters(release, stencilKey, it.parameterSchema), it.readsTemplateData, release.catalog.address)
             }
         }
         val expanded = StencilInstances.expand(model, scope.release.catalog.address, resolver)
@@ -308,6 +328,38 @@ class ReleaseRenderSource(
         row.single()
     }
 
+    /** [example]'s data, its references resolved in [release] (contract ADR 0009 part 1a), as far as they resolve. */
+    private fun firstExample(release: ReleaseRef, example: app.epistola.catalog.protocol.DataExampleEntry): ObjectNode {
+        val data = objectMapper.valueToTree<ObjectNode>(example.data)
+        if (!contracts.includesExampleReference(data)) return data
+        val key = example.key ?: "first"
+        val stored = DataExample(id = key, name = example.name, data = data, key = key)
+        return jdbi.withHandle<ObjectNode, Exception> { handle ->
+            val at = releaseVersion(handle, release)
+            contracts.resolveExamples(handle, at, listOf(stored)).examples.single().data
+        }
+    }
+
+    /** [release] as a content version: never the draft, which a release that is not there would otherwise read. */
+    private fun releaseVersion(handle: Handle, release: ReleaseRef) = ContentVersion(
+        release.catalog,
+        ContentVersions.release(handle, release.catalog, release.version)
+            ?: throw ReleaseRenderException("Release ${release.label()} is not there"),
+    )
+
+    /** [stored], stencil [stencilKey]'s parameter schema in [release], as its parameters (ADR 0062 section 2). */
+    private fun resolvedParameters(release: ReleaseRef, stencilKey: String, stored: Map<String, Any?>?): Map<String, Any?>? = stored?.let {
+        resolvedParameters.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$stencilKey") {
+            contracts.fieldsOf({ handle -> releaseVersion(handle, release) }, stored) ?: stored
+        }
+    }
+
+    private fun resolvedContract(release: ReleaseRef, templateKey: String, stored: ObjectNode, checkFormats: Boolean?): ResolvedContract = resolvedContracts.get("${release.catalog.tenantKey.value}|${release.catalog.namespace}|${release.catalog.key.value}|${release.version}|$templateKey") {
+        jdbi.withHandle<ResolvedContract, Exception> { handle ->
+            contracts.resolve(handle, releaseVersion(handle, release), stored, checkFormats).orThrow()
+        }
+    }
+
     /**
      * Where a reference's resources come from while rendering one release (ADR 0034, section 9): a
      * reference resolves from the release of the content it is written in. Without an alias, or with
@@ -395,6 +447,7 @@ class ReleaseRenderSource(
 
     private companion object {
         const val MAX_RESOURCES = 2_000L
+        const val MAX_RESOLVED_CONTRACTS = 1_000L
         const val MAX_BINARY_BYTES = 64L * 1024 * 1024
         val UNRENDERABLE = setOf(
             StencilInstances.Problem.STENCIL_NOT_FOUND,

@@ -14,6 +14,8 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.CodeListId
 import app.epistola.suite.common.ids.CodeListKey
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.EnvironmentId
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.StencilId
@@ -341,6 +343,16 @@ fun ServerRequest.attributeId(tenantId: TenantId): AttributeId? {
     val catalog = catalog(tenantId)
     val key = AttributeKey.validateOrNull(pathVariable("attributeId")) ?: return null
     return AttributeId(key, catalog)
+}
+
+/**
+ * Extract and validate a [DataTypeId] from the `dataTypeId` and
+ * `catalogId` path variables. Returns null if the key is invalid.
+ */
+fun ServerRequest.dataTypeId(tenantId: TenantId): DataTypeId? {
+    val catalog = catalog(tenantId)
+    val key = runCatching { DataTypeKey.of(pathVariable("dataTypeId")) }.getOrNull() ?: return null
+    return DataTypeId(key, catalog)
 }
 
 /**

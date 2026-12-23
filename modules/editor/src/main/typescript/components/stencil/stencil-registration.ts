@@ -34,9 +34,14 @@ import {
   type LexicalScope,
 } from './instances.js';
 import { buildParameterScope } from '../../engine/parameter-scope.js';
-import { STENCIL_TYPE, STENCIL_SLOT_CHILDREN } from './constants.js';
+import {
+  STENCIL_PROP_READS_TEMPLATE_DATA,
+  STENCIL_SLOT_CHILDREN,
+  STENCIL_TYPE,
+} from './constants.js';
 import { isLinkedStencil, isStencil, stencilIdentity } from './node-types.js';
 import { StencilEditingState } from './editing-state.js';
+import { saveEditedStencils } from './stencil-actions.js';
 import './StencilInspector.js';
 import { html } from 'lit';
 import { MAX_STENCIL_NESTING_DEPTH } from '@epistola.app/epistola-catalog';
@@ -321,6 +326,11 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
       ></stencil-inspector>`;
     },
 
+    onBeforeSave: async (engineUnknown) => {
+      if (!options.callbacks) return;
+      await saveEditedStencils(engineUnknown as EditorEngine, options.callbacks, editing);
+    },
+
     onBeforeInsert: async (engineUnknown, context) => {
       const callbacks = options.callbacks;
       // No callbacks — create an empty, unlinked stencil container.
@@ -426,6 +436,13 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
       return node.props.parameterSchemaSnapshot ?? null;
     },
 
-    scopeProvider: buildParameterScope,
+    // A stencil's content is written apart from the template: it sees its own parameters and `sys`,
+    // and the scope around the instance only when the stencil reads template data — as the renderer
+    // evaluates it (docs/stencil-parameters.md §2.3, #1546).
+    scopeProvider: (node, context) => {
+      const lexical = { isolated: node.props?.[STENCIL_PROP_READS_TEMPLATE_DATA] !== true };
+      const scope = buildParameterScope(node, context);
+      return scope ? { ...scope, lexical } : { variables: [], lexical };
+    },
   };
 }

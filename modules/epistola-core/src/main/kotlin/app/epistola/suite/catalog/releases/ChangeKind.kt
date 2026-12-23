@@ -14,7 +14,9 @@ import app.epistola.suite.catalog.catalogAt
 import app.epistola.suite.catalog.dependencies.UseCompatibility
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.revisions.ReleaseContentAssembler
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceTypes
+import app.epistola.suite.catalog.types.SchemaResolution
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
@@ -103,7 +105,8 @@ class ChangeKindEvaluator(
     private val lockMove: ((catalogKey: String, from: String, to: String) -> List<String>)? = null,
 ) {
 
-    fun evaluate(base: CatalogContent, draft: CatalogContent): ChangeAssessment {
+    /** [context] reads a schema as [base] and [draft] resolve it; as stored when their versions are not at hand. */
+    fun evaluate(base: CatalogContent, draft: CatalogContent, context: ChangeContext = ChangeContext.AS_STORED): ChangeAssessment {
         val reasons = mutableListOf<ChangeReason>()
         val before = base.resourceDetails.mapValues { it.value.resource }
         val after = draft.resourceDetails.mapValues { it.value.resource }
@@ -118,7 +121,7 @@ class ChangeKindEvaluator(
             when {
                 new == null -> reason(ChangeKind.BREAKING, "removed")
                 old == null -> reason(ChangeKind.ADDITIVE, "added")
-                else -> types.changes(old, new).forEach { reason(it.kind, it.text) }
+                else -> types.changes(old, new, context).forEach { reason(it.kind, it.text) }
             }
         }
         reasons += dependencies(base.catalogDependencies.orEmpty(), draft.catalogDependencies.orEmpty())
@@ -181,6 +184,7 @@ class DraftChangeKinds(
     private val releases: ReleaseContentAssembler,
     private val compatibility: UseCompatibility,
     private val types: ResourceTypes,
+    private val schemas: SchemaResolution,
 ) {
 
     /**
@@ -203,7 +207,10 @@ class DraftChangeKinds(
                     .map { "${typeName(it.type)} '${it.key}': ${it.reason}" }
             }
         }
-        val assessment = evaluator.evaluate(released, draft)
+        // Schemas as the release and the draft each resolve them (ADR 0061 section 7).
+        val baseVersion = jdbi.withHandle<java.util.UUID?, Exception> { ContentVersions.release(it, catalog, base) }
+        val context = ChangeContext(baseVersion?.let { schemas.fieldsIn(ContentVersion(catalog, it)) } ?: { it }, schemas.fieldsIn(at))
+        val assessment = evaluator.evaluate(released, draft, context)
         // Newer rendering defaults change what every document looks like: a minor (#1127).
         val renderedWith = jdbi.withHandle<Int?, Exception> { handle ->
             handle.createQuery("SELECT rendering_defaults_version FROM catalog_versions WHERE state = 'released' AND tenant_key = :t AND catalog_id = ${catalogAt("t", "c")} AND version = :v")

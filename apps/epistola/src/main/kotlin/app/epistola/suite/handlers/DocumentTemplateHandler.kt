@@ -70,7 +70,6 @@ import app.epistola.suite.templates.queries.ListTemplateSummaries
 import app.epistola.suite.templates.queries.TemplateSort
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
-import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.MigrationSuggestion
 import app.epistola.suite.templates.validation.SchemaCompatibilityResult
 import app.epistola.suite.templates.validation.ValidationError
@@ -94,6 +93,8 @@ import tools.jackson.databind.node.ObjectNode
 data class ValidateSchemaRequest(
     val schema: ObjectNode,
     val examples: List<DataExample>? = null,
+    /** Whether the schema's formats would be checked; null judges with the template's setting. */
+    val checkFormats: Boolean? = null,
 )
 
 /**
@@ -162,7 +163,6 @@ internal val EDITOR_FEATURES: Map<String, FeatureKey> = mapOf(
 @Component
 class DocumentTemplateHandler(
     private val objectMapper: ObjectMapper,
-    private val jsonSchemaValidator: JsonSchemaValidator,
     private val detailHelper: TemplateDetailHelper,
     private val localeResolver: TenantLocaleResolver,
 ) {
@@ -755,10 +755,13 @@ class DocumentTemplateHandler(
 
         val examplesToValidate = validateRequest.examples ?: dataContract?.dataExamples ?: DataExamples.EMPTY
 
-        val result = jsonSchemaValidator.analyzeCompatibility(
+        val result = app.epistola.suite.templates.contracts.queries.AnalyzeSchemaCompatibility(
+            templateId = templateId,
             schema = validateRequest.schema,
             examples = examplesToValidate,
-        )
+            checkFormats = validateRequest.checkFormats ?: dataContract?.checkFormats,
+            catalogVersion = version,
+        ).query()
 
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_JSON)
@@ -860,7 +863,8 @@ class DocumentTemplateHandler(
         val ctx = detailHelper.loadContext(request) ?: return ServerResponse.notFound().build()
         val catalogId = request.catalog(request.tenantId())
         val catalog = GetCatalog(catalogId).query() ?: return ServerResponse.notFound().build()
-        val example = GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()?.dataExamples?.firstOrNull()
+        // The example as an application sends it, references to a data type's examples resolved.
+        val example = app.epistola.suite.templates.contracts.queries.ResolveDataExamples(ctx.templateId, ctx.catalogVersion).query()?.examples?.firstOrNull()
         val view = ApplicationRequestView.of(
             tenantKey = ctx.tenantId,
             registry = catalog.registry,

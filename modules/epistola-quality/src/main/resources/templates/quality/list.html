@@ -107,8 +107,10 @@
                                        hand. Editor when the finding names a variant, template
                                        page otherwise. */-->
                                 <td style="font-size: var(--ep-text-sm);">
+                                    <!--/* Not boosted: the editor is a full page with its own layout and scripts, outside the shell. */-->
                                     <a
                                        th:if="${f.variantKey != null}"
+                                       hx-boost="false"
                                        th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/templates/{id}/variants/{variantId}/editor(tenantId=${tenantId},catalogId=${f.catalogAddress},id=${f.templateKey},variantId=${f.variantKey})}"
                                        th:text="${templateNames[f.key.toString()] ?: f.templateKey}" data-testid="quality-finding-template">invoice</a>
                                     <a

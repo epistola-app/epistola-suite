@@ -8,6 +8,7 @@ import app.epistola.suite.catalog.graph.CatalogResourceType
 import app.epistola.suite.common.ids.AssetKey
 import app.epistola.suite.common.ids.AttributeKey
 import app.epistola.suite.common.ids.CodeListKey
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.FontKey
 import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateKey
@@ -50,6 +51,7 @@ enum class MovableResource(
     ASSET(CatalogResourceType.IMAGE, { runCatching { AssetKey.of(it) }.exceptionOrNull()?.message }, renameable = false),
     FONT(CatalogResourceType.FONT, { runCatching { FontKey.of(it) }.exceptionOrNull()?.message }),
     THEME(CatalogResourceType.THEME, { runCatching { ThemeKey.of(it) }.exceptionOrNull()?.message }),
+    DATA_TYPE(CatalogResourceType.DATA_TYPE, { runCatching { DataTypeKey.of(it) }.exceptionOrNull()?.message }),
     ;
 
     companion object {

@@ -7,7 +7,9 @@ package app.epistola.suite.guards
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 
 /**
@@ -31,5 +33,19 @@ class RepoSourcesTest {
         } finally {
             busy.toFile().setReadable(true)
         }
+    }
+
+    /**
+     * A file can also come and go outside a build directory: a test JVM's `.attach_pid<pid>` in its
+     * module directory, listed and gone before the walk read it, failed I18nKeysTest on CI. A file
+     * that is gone is not a source, so the walk goes on without it.
+     */
+    @Test
+    fun `a file that is gone by the time the walk reaches it is left out`(@TempDir root: Path) {
+        val gone = root.resolve("app/.attach_pid3617")
+        val collector = RepoSources.SourceFileCollector(root)
+
+        assertThat(collector.visitFileFailed(gone, NoSuchFileException(gone.toString()))).isEqualTo(FileVisitResult.CONTINUE)
+        assertThat(collector.files).isEmpty()
     }
 }

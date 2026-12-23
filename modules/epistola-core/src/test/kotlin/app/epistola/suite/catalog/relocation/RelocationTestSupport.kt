@@ -166,6 +166,14 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
             MovableResource.FONT -> importFont(tenant, catalog, key)
 
             MovableResource.THEME -> CreateTheme(ThemeId(ThemeKey.of(key), catalogId), "Theme $key", catalogVersion = null).execute()
+
+            MovableResource.DATA_TYPE -> app.epistola.suite.datatypes.commands.CreateDataType(
+                app.epistola.suite.common.ids.DataTypeId(app.epistola.suite.common.ids.DataTypeKey.of(key), catalogId),
+                "Data type $key",
+                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
+                dataExamples = listOf(app.epistola.catalog.protocol.DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
+                catalogVersion = null,
+            ).execute()
         }
         testAddress(tenant, movable.type, catalog.value, key)
     }

@@ -738,8 +738,8 @@ class CatalogListHandlerTest : BaseIntegrationTest() {
         val archive = java.io.ByteArrayOutputStream().also { out ->
             java.util.zip.ZipOutputStream(out).use { zip ->
                 mapOf(
-                    "catalog.json" to """{"schemaVersion":8,"catalog":{"registry":"exchange.epistola.app","namespace":"acme","key":"broken","name":"Broken","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},"publisher":{"name":"Test","url":null},"release":{"version":"1.0.0","releasedAt":null,"fingerprint":null},"compatibility":null,"includes":null,"dependencies":[],"resources":[{"type":"image","key":"mark","name":"Mark","description":null,"updatedAt":null,"detailUrl":"./resources/image/mark.json"}]}""",
-                    "resources/image/mark.json" to """{"schemaVersion":8,"resource":{"key":"mark","name":"Mark","mediaType":"image/svg+xml","width":96,"height":96,"contentHash":"$hash","type":"image"}}""",
+                    "catalog.json" to """{"schemaVersion":9,"catalog":{"registry":"exchange.epistola.app","namespace":"acme","key":"broken","name":"Broken","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},"publisher":{"name":"Test","url":null},"release":{"version":"1.0.0","releasedAt":null,"fingerprint":null},"compatibility":null,"includes":null,"dependencies":[],"resources":[{"type":"image","key":"mark","name":"Mark","description":null,"updatedAt":null,"detailUrl":"./resources/image/mark.json"}]}""",
+                    "resources/image/mark.json" to """{"schemaVersion":9,"resource":{"key":"mark","name":"Mark","mediaType":"image/svg+xml","width":96,"height":96,"contentHash":"$hash","type":"image"}}""",
                     "bin/$hash" to svg,
                 ).forEach { (name, body) ->
                     zip.putNextEntry(java.util.zip.ZipEntry(name))
@@ -832,7 +832,7 @@ class CatalogListHandlerTest : BaseIntegrationTest() {
             java.util.zip.ZipOutputStream(out).use { zip ->
                 zip.putNextEntry(java.util.zip.ZipEntry("catalog.json"))
                 zip.write(
-                    """{"schemaVersion":8,"catalog":{"registry":"exchange.epistola.app","namespace":"acme","key":"newer","name":"Newer","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},"publisher":{"name":"Test","url":null},"release":{"version":"1.0.0","releasedAt":null,"fingerprint":null,"metadata":{"app.epistola.suite":{"renderingDefaultsVersion":99}}},"compatibility":null,"includes":null,"dependencies":[],"resources":[]}""".toByteArray(),
+                    """{"schemaVersion":9,"catalog":{"registry":"exchange.epistola.app","namespace":"acme","key":"newer","name":"Newer","description":null,"attributes":[],"keywords":[],"presentation":null,"license":null},"publisher":{"name":"Test","url":null},"release":{"version":"1.0.0","releasedAt":null,"fingerprint":null,"metadata":{"app.epistola.suite":{"renderingDefaultsVersion":99}}},"compatibility":null,"includes":null,"dependencies":[],"resources":[]}""".toByteArray(),
                 )
                 zip.closeEntry()
             }

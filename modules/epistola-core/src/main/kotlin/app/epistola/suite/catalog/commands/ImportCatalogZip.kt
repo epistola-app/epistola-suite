@@ -451,6 +451,7 @@ class ImportCatalogZipHandler(
                         is app.epistola.catalog.protocol.DependencyRef.CodeList -> "code list '${dep.key}' from catalog '${dep.catalogKey}'"
                         is app.epistola.catalog.protocol.DependencyRef.Font -> "font '${dep.key}' from catalog '${dep.catalogKey}'"
                         is app.epistola.catalog.protocol.DependencyRef.QualityProfile -> "quality profile '${dep.key}' from catalog '${dep.catalogKey}'"
+                        is app.epistola.catalog.protocol.DependencyRef.DataType -> "data type '${dep.key}' from catalog '${dep.catalogKey}'"
                     }
                 }
                 throw IllegalArgumentException(

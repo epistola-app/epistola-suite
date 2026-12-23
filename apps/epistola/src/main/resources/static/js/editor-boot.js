@@ -134,11 +134,13 @@ async function mount(container) {
         if (!resp.ok) throw new Error('Failed to list assets');
         return await resp.json();
       },
+      // An image is uploaded into a catalog, like every resource: the one the picker shows.
       uploadAsset: async (file, catalog) => {
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('catalog', segmentOf(catalog));
-        const resp = await fetch('/tenants/' + tenantId + '/images', {
+        const url =
+          '/tenants/' + tenantId + '/catalogs/' + catalogPath(segmentOf(catalog)) + '/images';
+        const resp = await fetch(url, {
           method: 'POST',
           headers: { Accept: 'application/json', 'X-XSRF-TOKEN': window.getCsrfToken() },
           body: formData,
@@ -210,11 +212,16 @@ async function mount(container) {
             editable: data.editable === true,
             content: data.content,
             parameterSchema: data.parameterSchema ?? undefined,
+            parameters: data.parameters ?? undefined,
+            dataTypes: data.dataTypes ?? null,
             readsTemplateData: data.readsTemplateData === true,
           };
         },
+        // A stencil is created in a catalog, like every resource: the template's own.
         createStencil: async (stencilKey, name) => {
-          const resp = await fetch('/tenants/' + tenantId + '/stencils', {
+          const url =
+            '/tenants/' + tenantId + '/catalogs/' + catalogPath(catalogSegment) + '/stencils';
+          const resp = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...jsonHeaders() },
             body: JSON.stringify({ id: stencilKey, name, catalogKey: catalogSegment }),

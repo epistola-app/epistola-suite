@@ -4,8 +4,11 @@
 
 package app.epistola.suite.loadtest
 
+import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.EnvironmentId
 import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.TemplateId
@@ -14,6 +17,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
@@ -32,6 +36,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 
 class LoadTestHandlerTest : BaseIntegrationTest() {
     @Autowired
@@ -336,6 +341,53 @@ class LoadTestHandlerTest : BaseIntegrationTest() {
                 assertThat(response.body).contains("Sample Invoice")
                 // Variant should be preserved
                 assertThat(response.body).contains("variantId")
+            }
+        }
+
+        @Test
+        fun `GET new (HTMX) pre-fills an example as it is sent, a data type's example taken in`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var templateId: String
+
+            given {
+                testTenant = tenant("Test Tenant")
+                val template = template(testTenant, "Invoice Template")
+                templateId = "default/${template.id.value}"
+                withMediator {
+                    val catalog = CatalogId.default(TenantId(testTenant.id))
+                    CreateDataType(
+                        DataTypeId(DataTypeKey.of("person"), catalog),
+                        "Person",
+                        schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string"))),
+                        dataExamples = listOf(DataTypeExampleEntry("ada", "Ada", mapOf("name" to "Ada Lovelace"))),
+                        catalogVersion = null,
+                    ).execute()
+                    UpdateDataContract(
+                        templateId = TemplateId(TemplateKey.of(template.id.value), catalog),
+                        dataModel = objectMapper.readValue("""{"type":"object","properties":{"to":{"${'$'}ref":"epistola:dataType/person"}}}""", ObjectNode::class.java),
+                        dataExamples = listOf(
+                            DataExample(id = "example-1", name = "Sample", key = "example-1", data = objectMapper.readValue("""{"to":{"${'$'}epistolaExample":"epistola:dataType/person#ada"}}""", ObjectNode::class.java)),
+                        ),
+                        catalogVersion = null,
+                    ).execute()
+                }
+            }
+
+            whenever {
+                val headers = HttpHeaders()
+                headers.set("HX-Request", "true")
+                headers.set("HX-Trigger-Name", "exampleId")
+                restTemplate.exchange(
+                    "/tenants/${testTenant.id}/load-tests/new?templateId=$templateId&exampleId=example-1&variantId=default",
+                    HttpMethod.GET,
+                    HttpEntity<Void>(headers),
+                    String::class.java,
+                )
+            }
+
+            then {
+                val response = result<org.springframework.http.ResponseEntity<String>>()
+                assertThat(response.body).contains("Ada Lovelace").doesNotContain("epistolaExample")
             }
         }
 

@@ -3,7 +3,9 @@
 Decision records: [`adr/0002-stencil-parameters.md`](./adr/0002-stencil-parameters.md) (parameters)
 and contract
 [ADR 0006](https://github.com/epistola-app/epistola-contract/blob/feature/v2/docs/adr/0006-stencil-instances-by-reference.md)
-(instances by reference, lexical scope, isolation). Parameters are an intrinsic property of every
+(instances by reference, lexical scope, isolation); parameters from a data type are designed in
+[`adr/0062-stencil-parameters-from-a-data-type.md`](./adr/0062-stencil-parameters-from-a-data-type.md)
+(proposed, not built yet). Parameters are an intrinsic property of every
 stencil — the set is sometimes empty — so there is no feature toggle.
 
 ## 1. Summary
@@ -116,6 +118,14 @@ Because each stencil sees only its own scope, nested stencils no longer need dis
 A placeholder's fill reads the scope where it was written, not the stencil's `params`, unless the
 placeholder passes them — see
 [stencil-placeholders.md](stencil-placeholders.md#4-passing-parameters-to-a-fill).
+
+The editor's canvas and expression picker follow the same scoping (#1546): inside a stencil they
+offer and show only its parameters and `sys` (the template's data too when it reads template data),
+a binding shows the value it gets where its instance sits, and a fill offers the template's scope
+again. A binding that reads something not in scope there shows the parameter unbound (`<naam>`),
+as the renderer leaves it empty. The scopes are composed in `EditorEngine._collectAncestorScopeState`:
+a component's `ScopeDeclaration.lexical` opens a scope, and `ComponentDefinition.restoresScope` (the
+placeholder's `fill`) goes back to where it was opened.
 
 ## 3. Validation
 

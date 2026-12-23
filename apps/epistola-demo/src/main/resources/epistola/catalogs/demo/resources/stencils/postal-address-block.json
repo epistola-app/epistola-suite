@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "stencil",
+    "key": "postal-address-block",
+    "name": "Postal Address Block",
+    "description": "An address block whose parameters are the Postal address data type: a name, a street and a city, bound once per letter. A change to the data type reaches every letter that uses the block.",
+    "tags": ["address", "letter"],
+    "parameterSchema": {
+      "$ref": "epistola:dataType/postal-address"
+    },
+    "content": {
+      "modelVersion": 1,
+      "root": "n-root",
+      "themeRef": {
+        "type": "inherit"
+      },
+      "nodes": {
+        "n-root": {
+          "id": "n-root",
+          "type": "root",
+          "slots": ["s-root-children"]
+        },
+        "n-lines": {
+          "id": "n-lines",
+          "type": "text",
+          "slots": [],
+          "props": {
+            "content": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "expression",
+                      "attrs": {
+                        "expression": "params.name"
+                      }
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "expression",
+                      "attrs": {
+                        "expression": "params.address"
+                      }
+                    },
+                    {
+                      "type": "hard_break"
+                    },
+                    {
+                      "type": "expression",
+                      "attrs": {
+                        "expression": "params.city"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "slots": {
+        "s-root-children": {
+          "id": "s-root-children",
+          "nodeId": "n-root",
+          "name": "children",
+          "children": ["n-lines"]
+        }
+      }
+    }
+  }
+}

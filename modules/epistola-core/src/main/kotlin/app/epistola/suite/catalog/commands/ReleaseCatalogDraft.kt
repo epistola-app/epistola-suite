@@ -369,7 +369,7 @@ class ReleaseCatalogDraftHandler(
         val pins = pinDependencies(at)
         val content = contentBuilder.build(at)
         fingerprintService.requirePublishable(content)
-        releaseChecks.forEach { it.requireSatisfied(command.catalog, content) }
+        releaseChecks.forEach { it.requireSatisfied(at, content) }
         val fingerprint = fingerprintService.fingerprint(content)
         // Its identity (ADR 0034): the fingerprint, which is V6, a content hash.
         val contentHash = fingerprint.takeIf(app.epistola.suite.catalog.CatalogCanonicalizer::isContentHash) ?: fingerprintService.contentHash(content)

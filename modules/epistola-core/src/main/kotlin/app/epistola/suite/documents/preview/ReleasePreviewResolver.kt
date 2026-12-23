@@ -60,7 +60,7 @@ class ReleasePreviewResolver(
         val target = targetResolver.resolve(catalog, templateKey, variantKey, criteria, environmentKey, releaseVersion)
         val inputs = renderSource.resolve(tenant, target.release, templateKey.value, target.variantKey.value, environment = environmentKey)
         val requested = if (data.isEmpty) inputs.firstDataExample ?: data else data
-        val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it, requested) } ?: requested
+        val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it.fields, requested) } ?: requested
         return ReleasePreview(tenant, inputs, target.variantKey, effective)
     }
 }

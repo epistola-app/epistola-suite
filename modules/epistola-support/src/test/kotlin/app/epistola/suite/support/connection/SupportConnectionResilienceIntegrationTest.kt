@@ -25,6 +25,8 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.system.measureTimeMillis
 
 /**
@@ -423,19 +425,23 @@ class SupportConnectionResilienceIntegrationTest : IntegrationTestBase() {
         activate()
         support.expireTokens()
         testClock.advanceBy(Duration.ofSeconds(support.tokenLifetimeSeconds))
+        val arrived = CountDownLatch(1)
+        val release = CountDownLatch(1)
         support.tokenResponse = {
-            Thread.sleep(3_000)
+            arrived.countDown()
+            release.await(HANG_MS, TimeUnit.MILLISECONDS)
             FakeSupportResponse.json(503, "{}")
         }
         val clock = EpistolaClock.capture()
         val background = CompletableFuture.runAsync { EpistolaClock.withClock(clock) { connection.refreshTokenIfDue() } }
-        Thread.sleep(100)
+        assertThat(arrived.await(30, TimeUnit.SECONDS)).`as`("the background token request reached the service").isTrue()
 
-        val took = measureTimeMillis {
-            assertThatThrownBy { connection.accessToken() }.isInstanceOf(SupportUnavailableException::class.java)
-        }
+        assertThatThrownBy { connection.accessToken() }.isInstanceOf(SupportUnavailableException::class.java)
 
-        assertThat(took).isLessThan(500)
+        // accessToken gave up while the other thread's request was still held (until the call deadline):
+        // an order of events, not a stopwatch, which a busy runner can fail (#1403).
+        assertThat(background.isDone).`as`("the background token request is still under way").isFalse()
+        release.countDown()
         background.join()
     }
 
@@ -446,12 +452,15 @@ class SupportConnectionResilienceIntegrationTest : IntegrationTestBase() {
         testClock.advanceBy(Duration.ofSeconds(support.tokenLifetimeSeconds))
         support.fault(FakeSupportFault.Hang(maxMillis = HANG_MS))
 
-        val took = measureTimeMillis {
-            tokenScheduler.handle(dueScheduledTask(tokenScheduler.supportTokenRefreshTaskDefinition()))
-            checkScheduler.handle(dueScheduledTask(checkScheduler.supportConnectionCheckTaskDefinition()))
-        }
+        tokenScheduler.handle(dueScheduledTask(tokenScheduler.supportTokenRefreshTaskDefinition()))
+        checkScheduler.handle(dueScheduledTask(checkScheduler.supportConnectionCheckTaskDefinition()))
 
-        assertThat(took).isLessThan(500)
+        // Both tasks returned while their calls still hang at the service (until the call deadline),
+        // so the calls run on the support work, not on the scheduler thread. An order of events, not a
+        // stopwatch: a busy runner failed `took < 500` here (#1403).
+        assertThat(work.isRunning(SupportTokenRefreshScheduler.TASK_KEY)).`as`("the token refresh still runs").isTrue()
+        assertThat(work.isRunning(SupportConnectionCheckScheduler.WORK_KEY)).`as`("the check still runs").isTrue()
+        support.releaseHangs()
         assertThat(work.awaitIdle(Duration.ofSeconds(30))).isTrue()
     }
 

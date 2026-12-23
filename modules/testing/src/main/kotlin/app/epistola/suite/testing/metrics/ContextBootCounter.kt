@@ -30,6 +30,8 @@ class ContextBootCounter : ApplicationContextInitializer<ConfigurableApplication
     override fun initialize(applicationContext: ConfigurableApplicationContext) {
         TestRuntimeLifecycle.registerContext(applicationContext)
         val startNanos = System.nanoTime()
+        val testClass = TestRunMetrics.currentTestClass.get()
+        val startedBy = startedBy()
         TestRunMetrics.contextBoots.incrementAndGet()
         TestRunMetrics.contextOpened()
         val closed = AtomicBoolean(false)
@@ -42,9 +44,22 @@ class ContextBootCounter : ApplicationContextInitializer<ConfigurableApplication
         applicationContext.addApplicationListener(
             ApplicationListener<ContextRefreshedEvent> {
                 if (recorded.compareAndSet(false, true)) {
-                    TestRunMetrics.recordContextBootNanos(System.nanoTime() - startNanos)
+                    val nanos = System.nanoTime() - startNanos
+                    TestRunMetrics.recordContextBootNanos(nanos)
+                    TestRunMetrics.contextBootDetails.add(TestRunMetrics.ContextBoot(testClass, startedBy, nanos / 1_000_000))
                 }
             },
         )
+    }
+
+    /**
+     * What asked for this context: Spring's test context cache (a test class whose configuration no
+     * live context matches), or the first frame of our own code that started an application itself.
+     */
+    private fun startedBy(): String {
+        val frames = Thread.currentThread().stackTrace
+        if (frames.any { it.className.endsWith("DefaultCacheAwareContextLoaderDelegate") }) return "test-context-cache"
+        val own = frames.firstOrNull { it.className.startsWith("app.epistola") && it.className != ContextBootCounter::class.java.name }
+        return own?.let { "${it.className.substringAfterLast('.')}.${it.methodName}" } ?: "unknown"
     }
 }

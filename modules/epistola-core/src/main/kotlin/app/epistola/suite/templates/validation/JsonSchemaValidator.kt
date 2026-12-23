@@ -4,6 +4,7 @@
 
 package app.epistola.suite.templates.validation
 
+import app.epistola.suite.templates.contracts.schemaType
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.model.assignDataExampleKeys
 import app.epistola.suite.validation.ValidationCode
@@ -21,6 +22,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
+import java.util.regex.PatternSyntaxException
 
 /**
  * Validates JSON data against JSON Schema definitions, using networknt/json-schema-validator.
@@ -28,19 +30,30 @@ import tools.jackson.databind.node.ObjectNode
  * 2020-12 is the *default* dialect — it applies only to a schema that omits `$schema`. Contracts
  * authored in the data-contract editor declare `$schema: draft-07` (see `schemaUtils.ts`) and are
  * therefore evaluated as draft-07, so keyword support differs from 2020-12 for those: notably
- * `unevaluatedProperties` does not exist, and `$ref` siblings are ignored.
+ * `unevaluatedProperties` does not exist, and `$ref` siblings are ignored. Formats are the
+ * exception: whether they are checked is [BundledSchema.checkFormats], never the dialect.
  */
 @Component
 class JsonSchemaValidator(
     private val objectMapper: ObjectMapper,
 ) {
-    private val schemaRegistry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
-        builder.schemas(loadPreloadedSchemas())
-            .schemaRegistryConfig(
-                // Contract regexes are author-supplied: evaluate them with a step budget.
-                SchemaRegistryConfig.builder().regularExpressionFactory(BoundedRegularExpressionFactory()).build(),
-            )
+    private val schemaRegistry = registry(formatAssertions = null)
+
+    /** The same, asserting formats: where a contract's formats are checked (contract ADR 0009 part 2). */
+    private val formatCheckingRegistry = registry(formatAssertions = true)
+
+    /** The same, formats as notes in every dialect, draft 7 included: where they are not. */
+    private val formatIgnoringRegistry = registry(formatAssertions = false)
+
+    /** [formatAssertions] null leaves formats as each dialect has them: a note in 2020-12. */
+    private fun registry(formatAssertions: Boolean?) = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12) { builder ->
+        // Contract regexes are author-supplied: evaluate them with a step budget.
+        val config = SchemaRegistryConfig.builder().regularExpressionFactory(BoundedRegularExpressionFactory())
+        if (formatAssertions != null) config.formatAssertionsEnabled(formatAssertions)
+        builder.schemas(loadPreloadedSchemas()).schemaRegistryConfig(config.build())
     }
+
+    private fun registryFor(schema: BundledSchema) = if (schema.checkFormats) formatCheckingRegistry else formatIgnoringRegistry
 
     private fun loadPreloadedSchemas(): Map<String, String> = RefTypeRegistry.preloadedSchemaResources()
         .associate { (iri, resourcePath) ->
@@ -81,6 +94,9 @@ class JsonSchemaValidator(
      * contract is narrower: its root must guarantee object-shaped example data.
      */
     fun validateDataContractSchema(schema: ObjectNode): SchemaValidationResult {
+        // Before compiling the schema, which fails on the same pattern with Java's message and no field.
+        findInvalidPattern(schema, "$")?.let { return SchemaValidationResult.Invalid(it) }
+
         val syntaxResult = validateSchema(objectMapper.writeValueAsString(schema))
         if (syntaxResult is SchemaValidationResult.Invalid) return syntaxResult
 
@@ -221,6 +237,50 @@ class JsonSchemaValidator(
     }
 
     /**
+     * Finds the first `pattern`, or `patternProperties` key, that does not compile as the validator
+     * compiles it, and says where. Walks every keyword whose value is a schema, and only those: a
+     * `pattern` key in a `default`, `enum` or `const` value is data, and a field may be called
+     * `pattern`.
+     */
+    private fun findInvalidPattern(schema: JsonNode, path: String): String? {
+        if (schema !is ObjectNode) return null
+        fun invalid(regex: String): String? = try {
+            BoundedRegularExpressionFactory.compile(regex)
+            null
+        } catch (e: PatternSyntaxException) {
+            e.description
+        }
+
+        schema.get("pattern")?.takeIf { it.isString }?.let { pattern ->
+            invalid(pattern.asString())?.let { return "Property \"$path\" has a \"pattern\" that is not a regular expression: $it" }
+        }
+        (schema.get("patternProperties") as? ObjectNode)?.propertyNames()?.forEach { key ->
+            invalid(key)?.let { return "Property \"$path\" has a \"patternProperties\" key that is not a regular expression: $it" }
+        }
+
+        (schema.get("properties") as? ObjectNode)?.properties()?.forEach { (name, child) ->
+            findInvalidPattern(child, "$path.$name")?.let { return it }
+        }
+        for (keyword in SCHEMA_MAP_KEYWORDS) {
+            (schema.get(keyword) as? ObjectNode)?.properties()?.forEach { (name, child) ->
+                findInvalidPattern(child, "$path.$keyword.$name")?.let { return it }
+            }
+        }
+        for (keyword in SCHEMA_KEYWORDS) {
+            when (val child = schema.get(keyword)) {
+                is ObjectNode -> findInvalidPattern(child, "$path.$keyword")?.let { return it }
+
+                is ArrayNode -> child.forEachIndexed { index, member ->
+                    findInvalidPattern(member, "$path.$keyword[$index]")?.let { return it }
+                }
+
+                else -> Unit
+            }
+        }
+        return null
+    }
+
+    /**
      * Finds the first schema location where `minItems` or `maxItems` is
      * negative. The JSON Schema meta-schema declares both keywords
      * non-negative, but networknt's compilation step does not itself enforce
@@ -350,11 +410,11 @@ class JsonSchemaValidator(
      * @param data The data to validate as an ObjectNode
      * @return List of validation errors, empty if valid
      */
-    fun validate(schema: ObjectNode, data: ObjectNode): List<ValidationError> {
-        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema))
+    fun validate(schema: BundledSchema, data: ObjectNode): List<ValidationError> {
+        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
         val dataJson = objectMapper.writeValueAsString(data)
 
-        val jsonSchema = schemaRegistry.getSchema(schemaJson)
+        val jsonSchema = registryFor(schema).getSchema(schemaJson)
         val errors = try {
             RegexBudget.run { jsonSchema.validate(dataJson, InputFormat.JSON) }
         } catch (e: RegexBudgetExceededException) {
@@ -368,9 +428,9 @@ class JsonSchemaValidator(
      * Validates data against a JSON Schema like [validate], keeping each violation's keyword,
      * JSON Pointer location and named property instead of flattening them into a message.
      */
-    fun validateDetailed(schema: ObjectNode, data: ObjectNode): List<SchemaViolation> {
-        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema))
-        val jsonSchema = schemaRegistry.getSchema(schemaJson)
+    fun validateDetailed(schema: BundledSchema, data: ObjectNode): List<SchemaViolation> {
+        val schemaJson = objectMapper.writeValueAsString(relaxDateTimeForValidation(schema.node))
+        val jsonSchema = registryFor(schema).getSchema(schemaJson)
         val errors = try {
             RegexBudget.run { jsonSchema.validate(objectMapper.writeValueAsString(data), InputFormat.JSON) }
         } catch (e: RegexBudgetExceededException) {
@@ -401,7 +461,7 @@ class JsonSchemaValidator(
      * keyword. Composition keywords (`allOf`/`oneOf`/`anyOf`) are not expanded
      * here, matching the editor's scalar-only support for authoring a default.
      */
-    fun applyDefaults(schema: ObjectNode, data: ObjectNode): ObjectNode = data.deepCopy().also { applyDefaultsInPlace(schema, it) }
+    fun applyDefaults(fields: FieldView, data: ObjectNode): ObjectNode = data.deepCopy().also { applyDefaultsInPlace(fields.node, it) }
 
     private fun applyDefaultsInPlace(schema: ObjectNode, data: ObjectNode) {
         val properties = schema.get("properties") as? ObjectNode ?: return
@@ -459,10 +519,10 @@ class JsonSchemaValidator(
      *   example without a key is keyed as storing it would key it. A name need not be unique, a key is.
      */
     fun validateExamples(
-        schema: ObjectNode,
+        contract: ResolvedContract,
         examples: List<DataExample>,
     ): Map<String, List<ValidationError>> = assignDataExampleKeys(examples)
-        .associate { example -> checkNotNull(example.key) to validate(schema, applyDefaults(schema, example.data)) }
+        .associate { example -> checkNotNull(example.key) to validate(contract.schema, applyDefaults(contract.fields, example.data)) }
         .filterValues { errors -> errors.isNotEmpty() }
 
     /**
@@ -474,7 +534,7 @@ class JsonSchemaValidator(
      * @return SchemaCompatibilityResult with compatibility status and migration suggestions
      */
     fun analyzeCompatibility(
-        schema: ObjectNode,
+        contract: ResolvedContract,
         examples: List<DataExample>,
     ): SchemaCompatibilityResult {
         if (examples.isEmpty()) {
@@ -485,10 +545,10 @@ class JsonSchemaValidator(
         val errors = mutableListOf<ValidationError>()
 
         for (example in examples) {
-            val validationErrors = validate(schema, applyDefaults(schema, example.data))
+            val validationErrors = validate(contract.schema, applyDefaults(contract.fields, example.data))
 
             for (error in validationErrors) {
-                val migration = analyzeMigration(example, error, schema)
+                val migration = analyzeMigration(example, error, contract.fields.node)
                 if (migration != null) {
                     migrations.add(migration)
                 } else {
@@ -631,8 +691,7 @@ class JsonSchemaValidator(
             }
         }
 
-        val typeNode = current.get("type")
-        return typeNode?.asString() ?: "unknown"
+        return current.schemaType() ?: "unknown"
     }
 
     /**
@@ -747,19 +806,28 @@ class JsonSchemaValidator(
                 invalid.add(path)
             }
 
-            val type = propNode.get("type")?.asString()
+            val type = propNode.schemaType()
 
             if (type == "object" && propNode is ObjectNode) {
                 collectInvalidPropertyNames(propNode, path, invalid)
             } else if (type == "array") {
                 val items = propNode.get("items") as? ObjectNode
-                if (items != null && items.get("type")?.asString() == "object") {
+                if (items != null && items.schemaType() == "object") {
                     collectInvalidPropertyNames(items, path + "[]", invalid)
                 }
             }
         }
     }
 }
+
+/** Keywords whose value maps names to schemas (besides `properties`), across draft-07 and 2020-12. */
+private val SCHEMA_MAP_KEYWORDS = listOf("patternProperties", "${'$'}defs", "definitions", "dependentSchemas", "dependencies")
+
+/** Keywords whose value is a schema, or an array of them. */
+private val SCHEMA_KEYWORDS = listOf(
+    "items", "prefixItems", "additionalItems", "contains", "additionalProperties", "propertyNames",
+    "unevaluatedItems", "unevaluatedProperties", "allOf", "anyOf", "oneOf", "not", "if", "then", "else",
+)
 
 /**
  * Result of validating a JSON Schema definition.

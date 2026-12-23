@@ -4,6 +4,7 @@
 
 package app.epistola.suite.mcp.dto
 
+import app.epistola.suite.templates.model.DataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.EditorContext
 
@@ -27,12 +28,13 @@ data class TemplateContentInfo(
     val revision: Long? = null,
 ) {
     companion object {
-        fun from(context: EditorContext): TemplateContentInfo = TemplateContentInfo(
+        /** [context] with the template's contract and examples as [stored]: references to data types kept. */
+        fun from(context: EditorContext, stored: DataContract?): TemplateContentInfo = TemplateContentInfo(
             templateName = context.templateName,
             variantAttributes = context.variantAttributes,
             templateModel = context.templateModel,
-            dataExamples = context.dataExamples.map { DataExampleInfo.from(it) },
-            dataModel = context.dataModel,
+            dataExamples = stored?.dataExamples.orEmpty().map { DataExampleInfo.from(it) },
+            dataModel = stored?.dataModel,
             revision = context.variantRevision,
         )
     }

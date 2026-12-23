@@ -9,9 +9,11 @@ import app.epistola.suite.catalog.CatalogReferences
 import app.epistola.suite.catalog.bindVersion
 import app.epistola.suite.catalog.dependencies.DraftDependencyView
 import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.DataContractResolver
 import app.epistola.suite.stencils.model.StencilInstances
 import app.epistola.suite.templates.model.TemplateDocument
 import org.jdbi.v3.core.Handle
@@ -33,6 +35,7 @@ class StencilResolvers(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val references: CatalogReferences,
+    private val contracts: DataContractResolver,
 ) {
     /**
      * [document], of version [at] of its catalog, with its stencil instances expanded from the working
@@ -57,10 +60,14 @@ class StencilResolvers(
     }
 
     private fun load(at: ContentVersion, catalog: CatalogId, stencilKey: String, dependencies: DraftDependencyView): StencilInstances.Content? {
-        dependencies.releaseOf(catalog)?.let {
+        dependencies.releaseOf(catalog)?.let { release ->
             return (dependencies.released(catalog, "stencil", stencilKey) as? StencilResource)
                 // Released with its own-catalog references relative: qualified, so they keep meaning its catalog when inlined.
-                ?.let { stencil -> StencilInstances.Content(stencil.content.qualifiedIn(catalog.key.value, objectMapper), stencil.parameterSchema, stencil.readsTemplateData, catalog.address) }
+                ?.let { stencil ->
+                    // Its parameters as the release it is read from resolves them (ADR 0062 section 2).
+                    val parameters = contracts.fieldsOf({ handle -> ContentVersions.release(handle, catalog, release.version)?.let { ContentVersion(catalog, it) } }, stencil.parameterSchema)
+                    StencilInstances.Content(stencil.content.qualifiedIn(catalog.key.value, objectMapper), parameters, stencil.readsTemplateData, catalog.address)
+                }
         }
         val draft = dependencies.draftOf(catalog)
         return jdbi.withHandle<StencilInstances.Content?, Exception> { handle ->
@@ -92,7 +99,8 @@ class StencilResolvers(
                 document = objectMapper.readTree(rs.getString(1))
                     .also { app.epistola.suite.catalog.graph.ResourceReferenceSites.qualifyRelative(it, at.catalog.key.value) }
                     .let { objectMapper.treeToValue(it, TemplateDocument::class.java) },
-                parameterSchema = rs.getString(2)?.let { objectMapper.readValue(it, Map::class.java) as Map<String, Any?> },
+                // Its parameters as [at] resolves them (ADR 0062 section 2).
+                parameterSchema = contracts.fieldsOf(handle, at, rs.getString(2)?.let { objectMapper.readValue(it, Map::class.java) as Map<String, Any?> }),
                 readsTemplateData = rs.getBoolean(3),
                 catalog = at.catalog.address,
             )

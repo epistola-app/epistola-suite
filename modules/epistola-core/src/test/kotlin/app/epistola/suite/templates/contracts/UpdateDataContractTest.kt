@@ -56,6 +56,28 @@ class UpdateDataContractTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a schema whose fields may be null can be saved, and its nested names are still checked`() {
+        val nullable = """{"type":"object","properties":{
+            "note":{"type":["string","null"]},
+            "tags":{"type":"array","items":{"type":["string","null"]}},
+            "address":{"type":["object","null"],"properties":{"city":{"type":"string"}}}}}"""
+
+        withMediator { UpdateDataContract(templateId, dataModel = schema(nullable), catalogVersion = null).execute() }
+
+        val stored = withMediator { GetDataContract(templateId, catalogVersion = null).query()!! }.dataModel!!
+        assertThat(stored["properties"]["note"]["type"].toString()).isEqualTo("""["string","null"]""")
+        assertThatThrownBy {
+            withMediator {
+                UpdateDataContract(
+                    templateId,
+                    dataModel = schema("""{"type":"object","properties":{"address":{"type":["null","object"],"properties":{"house number":{"type":"string"}}}}}"""),
+                    catalogVersion = null,
+                ).execute()
+            }
+        }.hasMessageContaining("Invalid property names in schema: $.address.house number")
+    }
+
+    @Test
     fun `the schema can be cleared`() {
         withMediator { UpdateDataContract(templateId, dataModel = schema("""{"type":"object"}"""), catalogVersion = null).execute() }
 

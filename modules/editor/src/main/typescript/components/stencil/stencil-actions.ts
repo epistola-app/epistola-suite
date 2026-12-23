@@ -43,6 +43,8 @@ import {
   type FetchedStencils,
 } from './instances.js';
 import { missingRequiredParameters } from './parameter-requirements.js';
+import { DataTypeResolver } from '../../schema-editor/data-types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 
 export interface StencilActionContext {
   engine: EditorEngine;
@@ -73,6 +75,12 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   }
   refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
   ctx.editing.start(ctx.stencilNodeId, ctx.engine);
+  // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
+  const resolver = new DataTypeResolver(copy.dataTypes ?? null);
+  ctx.editing.holdSchema(ctx.stencilNodeId, copy.parameterSchema ?? null, (schema) =>
+    resolver.resolveSchema(schema),
+  );
+  ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
 }
 
@@ -85,13 +93,93 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
 export async function saveStencil(ctx: StencilActionContext): Promise<void> {
   const ref = requireRef(ctx);
   if (!ctx.callbacks.saveStencil) throw new Error('saveStencil callback is not configured');
-  const node = stencilNode(ctx);
-  const schema = isStencil(node) ? node.props.parameterSchemaSnapshot : undefined;
-  await ctx.callbacks.saveStencil(ref, {
-    content: extractStencilContent(ctx.engine.doc, ctx.stencilNodeId),
-    parameterSchema: schema && Object.keys(schema.properties ?? {}).length > 0 ? schema : null,
-  });
+  const payload = stencilPayload(ctx);
+  await ctx.callbacks.saveStencil(ref, payload);
+  ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(payload));
+  // The preview renders a stencil as stored, and the template did not change: tell what renders it.
+  ctx.engine.events.emit('rendered-content:change', { reason: 'stencil-saved' });
   await refreshOtherInstances(ctx, ref);
+}
+
+/** What "Save stencil" sends for this instance: its content without the template's fills, and its parameters. */
+function stencilPayload(ctx: StencilActionContext): {
+  content: TemplateDocument;
+  parameterSchema: NonNullable<ReturnType<typeof parameterSchemaOf>> | null;
+} {
+  // The schema as stored while it is edited, else (a stencil created in place) what the instance holds.
+  const held = ctx.editing.heldSchema(ctx.stencilNodeId);
+  const schema = held !== undefined ? held : parameterSchemaOf(stencilNode(ctx));
+  return {
+    content: extractStencilContent(ctx.engine.doc, ctx.stencilNodeId),
+    parameterSchema: schema && declaresParameters(schema) ? schema : null,
+  };
+}
+
+/**
+ * [payload] as a string that is the same whenever its content and parameters are. The extracted
+ * content gets a fresh root on every call, so the root is left out and only what is under it counts.
+ */
+function payloadSnapshot(payload: ReturnType<typeof stencilPayload>): string {
+  const { content, parameterSchema } = payload;
+  const rootSlotId = content.nodes[content.root]?.slots[0];
+  const nodes: Record<string, unknown> = { ...content.nodes };
+  delete nodes[content.root];
+  const slots: Record<string, unknown> = { ...content.slots };
+  const rootChildren = rootSlotId ? (content.slots[rootSlotId]?.children ?? []) : [];
+  if (rootSlotId) delete slots[rootSlotId];
+  return JSON.stringify({ rootChildren, nodes, slots, parameterSchema });
+}
+
+/**
+ * What Define parameters wrote, [result], applied to the stencil of [nodeId] whose schema was
+ * [initial] (ADR 0062 section 2): a data type at the root of [initial] stays, the dialog having edited
+ * the parameters of the stencil's own beside it, and the schema held while the stencil is edited
+ * becomes that. Returns the parameters an instance now binds, resolved; undefined when it declares none.
+ */
+export function defineParameters(
+  editing: StencilEditingState,
+  nodeId: NodeId,
+  initial: JsonSchema | undefined,
+  result: JsonSchema,
+): JsonSchema | undefined {
+  const ref = (initial as { $ref?: unknown } | undefined)?.$ref;
+  const stored: JsonSchema = typeof ref === 'string' ? { ...result, $ref: ref } : result;
+  const declares = declaresParameters(stored);
+  if (editing.heldSchema(nodeId) !== undefined)
+    editing.holdSchema(nodeId, declares ? stored : null);
+  return declares ? editing.parametersOf(nodeId, stored) : undefined;
+}
+
+/** Whether [schema] declares any parameter: properties of its own, or a data type that brings them. */
+export function declaresParameters(schema: JsonSchema): boolean {
+  return (
+    typeof (schema as { $ref?: unknown }).$ref === 'string' ||
+    Object.keys(schema.properties ?? {}).length > 0
+  );
+}
+
+function parameterSchemaOf(node: Node) {
+  return isStencil(node) ? node.props.parameterSchemaSnapshot : undefined;
+}
+
+/**
+ * Save the stencil of every instance being edited whose content or parameters changed since it was
+ * last saved or shown. Runs before each save of the template (the stencil's `onBeforeSave`), so
+ * what the author changes in a stencil is not lost on a reload when they did not press
+ * "Save stencil". An instance no longer in the document is skipped.
+ */
+export async function saveEditedStencils(
+  engine: EditorEngine,
+  callbacks: StencilCallbacks,
+  editing: StencilEditingState,
+): Promise<void> {
+  if (!callbacks.saveStencil) return;
+  for (const id of editing.editedInstances()) {
+    const node = engine.doc.nodes[id as NodeId];
+    if (!node || !isStencil(node) || !node.props.stencilKey) continue;
+    const ctx: StencilActionContext = { engine, callbacks, editing, stencilNodeId: id as NodeId };
+    if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await saveStencil(ctx);
+  }
 }
 
 /**

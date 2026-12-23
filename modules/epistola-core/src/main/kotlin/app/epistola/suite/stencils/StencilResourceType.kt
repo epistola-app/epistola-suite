@@ -9,6 +9,7 @@ import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
@@ -25,7 +26,7 @@ import org.springframework.stereotype.Component
 class StencilResourceType : ResourceType<StencilResource> {
     override val name = StencilStore.STENCIL
     override val wireClass = StencilResource::class.java
-    override val installedAfter = setOf("theme", "font", "image")
+    override val installedAfter = setOf("theme", "font", "image", "dataType")
 
     override fun receive(at: ContentVersion, resource: StencilResource, arrival: Arrival): InstallStatus = ImportStencil(
         catalog = at.catalog,
@@ -41,6 +42,12 @@ class StencilResourceType : ResourceType<StencilResource> {
         metadata = resource.metadata.orEmpty(),
     ).execute()
 
+    /** The data types its parameter schema includes (contract ADR 0009). */
+    override fun references(resource: tools.jackson.databind.JsonNode): Set<app.epistola.suite.catalog.revisions.ContentReference> = app.epistola.suite.datatypes.DataTypeReferences.inSchema(resource.get("parameterSchema"))
+
+    /** Its parameter schema's data type references. */
+    override fun repoint(resource: tools.jackson.databind.node.ObjectNode, to: (app.epistola.suite.catalog.revisions.ContentReference) -> app.epistola.suite.catalog.revisions.ContentReference?): Boolean = app.epistola.suite.datatypes.DataTypeReferences.repointSchema(resource.get("parameterSchema"), to)
+
     override fun markReady(at: ContentVersion, key: String): Boolean {
         MarkStencilReady(StencilId(StencilKey.of(key), at.catalog), catalogVersion = at.ref).execute()
         return true
@@ -51,25 +58,29 @@ class StencilResourceType : ResourceType<StencilResource> {
      * parameters it must be bound ([StencilInstances.mustBind]). A placeholder removed, a parameter
      * that must now be bound, or one whose type changed, is breaking; the opposite is additive.
      */
-    override fun changes(old: StencilResource, new: StencilResource): List<ResourceChange> = buildList {
+    override fun changes(old: StencilResource, new: StencilResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
         val oldPlaceholders = StencilInstances.placeholders(old.content)
         val newPlaceholders = StencilInstances.placeholders(new.content)
         (oldPlaceholders - newPlaceholders).sorted().forEach { reason(ChangeKind.BREAKING, "placeholder '$it' removed") }
         (newPlaceholders - oldPlaceholders).sorted().forEach { reason(ChangeKind.ADDITIVE, "placeholder '$it' added") }
 
-        val oldParameters = properties(old.parameterSchema)
-        val newParameters = properties(new.parameterSchema)
-        val oldMustBind = StencilInstances.mustBind(old.parameterSchema)
-        val newMustBind = StencilInstances.mustBind(new.parameterSchema)
-        (newMustBind - oldMustBind).sorted().forEach { reason(ChangeKind.BREAKING, "parameter '$it' must now be bound") }
-        (oldMustBind - newMustBind).filter { it in newParameters }.sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' no longer has to be bound") }
-        (newParameters.keys - oldParameters.keys - newMustBind).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' added") }
-        (oldParameters.keys - newParameters.keys).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' removed; a binding of it is ignored") }
+        // Its parameters as each side resolves them (ADR 0062 section 5), so a data type's change reaches it.
+        val oldSchema = old.parameterSchema?.let(context.before)
+        val newSchema = new.parameterSchema?.let(context.after)
+        val through = app.epistola.suite.datatypes.DataTypeReferences.through(old.parameterSchema, new.parameterSchema)
+        val oldParameters = properties(oldSchema)
+        val newParameters = properties(newSchema)
+        val oldMustBind = StencilInstances.mustBind(oldSchema)
+        val newMustBind = StencilInstances.mustBind(newSchema)
+        (newMustBind - oldMustBind).sorted().forEach { reason(ChangeKind.BREAKING, "parameter '$it' must now be bound$through") }
+        (oldMustBind - newMustBind).filter { it in newParameters }.sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' no longer has to be bound$through") }
+        (newParameters.keys - oldParameters.keys - newMustBind).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' added$through") }
+        (oldParameters.keys - newParameters.keys).sorted().forEach { reason(ChangeKind.ADDITIVE, "parameter '$it' removed; a binding of it is ignored$through") }
         oldParameters.keys.intersect(newParameters.keys).sorted().forEach { name ->
             val was = typeOf(oldParameters[name])
             val now = typeOf(newParameters[name])
-            if (was != now) reason(ChangeKind.BREAKING, "parameter '$name' changed type from $was to $now")
+            if (was != now) reason(ChangeKind.BREAKING, "parameter '$name' changed type from $was to $now$through")
         }
     }
 

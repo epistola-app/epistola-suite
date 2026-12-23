@@ -19,7 +19,7 @@
 //                                [data-attr-rows] scope
 //   select[data-filter-key]      variants tab (#variant-filter-bar): attribute filter
 //                                for the variant card grid
-//   [data-contract-editor]       data-contract tab: mounts the data-contract editor on
+//   [data-contract-editor]       data-contract tab: mounts the schema editor on
 //                                htmx:load (idempotent via data-editor-mounted)
 //   [data-pdf-preview]           handled by /js/pdf-preview.js
 (function () {
@@ -112,7 +112,7 @@
     if (event.detail.target && event.detail.target.id === 'variants-section') filterVariants();
   });
 
-  // ── Data-contract tab: mount the data-contract editor ─────────────────────
+  // ── Data-contract tab: mount the schema editor ─────────────────────
   function parseJsonScript(id, fallback) {
     const el = document.getElementById(id);
     if (!el) return fallback;
@@ -134,13 +134,21 @@
 
     const initialSchema = parseJsonScript('data-contract-schema', null);
     const initialExamples = parseJsonScript('data-contract-examples', []);
-    const { mountDataContractEditor } = await import('/editor/data-contract-editor.js');
+    // The data types the contract's references resolve in (ADR 0061 section 5); null without them.
+    const dataTypes = parseJsonScript('data-contract-data-types', null);
+    const { mountSchemaEditor } = await import('/editor/schema-editor.js');
 
     // The template's one data contract, edited in place (PATCH).
     const contractUrl = `/tenants/${tenantId}/catalogs/${catalogId}/templates/${templateId}/contract`;
     // The template's revision as last read or saved here. Every save names it, so a save over
     // someone else's is refused (412) instead of replacing their work; every answer moves it on.
     let revision = container.dataset.revision ? Number(container.dataset.revision) : null;
+    // Whether the contract's formats are checked, as stored; null when the template has no
+    // setting and its dialect decides (contract ADR 0009 part 2).
+    const checkFormats =
+      container.dataset.checkFormats === undefined
+        ? null
+        : container.dataset.checkFormats === 'true';
     const STALE = window.epistolaText(
       'contract-stale',
       'Someone else saved this data contract after you opened it. Reload the page to see their version.',
@@ -150,21 +158,39 @@
     };
     const jsonHeaders = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken() };
 
-    mountDataContractEditor({
+    mountSchemaEditor({
       container: container,
       templateId: templateId,
       initialSchema: initialSchema,
       initialExamples: initialExamples,
+      dataTypes: dataTypes,
       readonly: readonly,
+      rules: { checkFormats },
       saveControlsContainer: document.getElementById('contract-save-controls'),
       validationAlertContainer: document.getElementById('contract-validation-alert'),
       callbacks: readonly
         ? {}
         : {
-            onSaveSchema: async (schema, forceUpdate, dataExamples) => {
+            // The editor leaves the check to its host: here the server's, measured against the
+            // draft's base release, by the rule the release's number follows.
+            checkCompatibility: async (next, options) => {
+              const response = await fetch(`${contractUrl}/compatibility`, {
+                method: 'POST',
+                headers: jsonHeaders,
+                body: JSON.stringify({ next, checkFormats: options?.checkFormats }),
+              });
+              if (!response.ok) throw new Error(`Compatibility check failed: ${response.status}`);
+              const result = await response.json();
+              return {
+                breakingChanges: result.breakingChanges,
+                baseline: result.base ? `release ${result.base}` : undefined,
+              };
+            },
+            onSaveSchema: async (schema, forceUpdate, dataExamples, checkFormats) => {
               try {
                 const body = { dataModel: schema, forceUpdate, expectedRevision: revision };
                 if (dataExamples) body.dataExamples = dataExamples;
+                if (checkFormats !== undefined) body.checkFormats = checkFormats;
                 const response = await fetch(contractUrl, {
                   method: 'PATCH',
                   headers: jsonHeaders,

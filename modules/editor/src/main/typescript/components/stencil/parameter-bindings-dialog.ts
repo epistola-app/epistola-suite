@@ -11,7 +11,7 @@
  *
  * Required parameters block confirmation when their expression is empty.
  */
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import type { FieldPath } from '../../engine/schema-paths.js';
 import { isValidExpression } from '../../engine/resolve-expression.js';
 import { renderBindingRow } from './binding-row.js';

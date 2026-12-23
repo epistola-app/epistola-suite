@@ -22,8 +22,10 @@ import java.util.UUID
  * One catalog version a version can use resources of, and how a message addresses it: [ref] is the
  * release a declaration pins or the draft it names, the addressed version for the catalog itself,
  * and null for a catalog's next version (a declaration naming neither a release nor a draft).
+ * [alias] is the name content uses for it: the declaration's alias, null for the catalog itself and
+ * for one not declared.
  */
-data class VisibleVersion(val catalog: CatalogId, val versionId: UUID, val ref: CatalogReleaseRef?)
+data class VisibleVersion(val catalog: CatalogId, val versionId: UUID, val ref: CatalogReleaseRef?, val alias: String? = null)
 
 /**
  * Which catalogs a picker reads: those the version can use ([DECLARED]), or those it could declare
@@ -60,6 +62,12 @@ object VisibleVersions {
         val ownId = handle.versionOf(catalog, message).versionId ?: return emptyList()
         val ownRef = (message as? CatalogReleaseScoped)?.catalogVersion?.takeIf { it.catalog == catalog }
         return listOf(VisibleVersion(catalog, ownId, ownRef)) + declared(handle, catalog, ownId)
+    }
+
+    /** The versions each declaration of version [at] names, in declaration order, each with its alias; not [at] itself. */
+    fun declaredBy(handle: Handle, at: app.epistola.suite.catalog.releases.ContentVersion): List<VisibleVersion> {
+        val versionId = at.versionId ?: app.epistola.suite.catalog.releases.ContentVersions.next(handle, at.catalog) ?: return emptyList()
+        return declared(handle, at.catalog, versionId)
     }
 
     /**
@@ -115,7 +123,7 @@ object VisibleVersions {
     // CatalogDependencyStore.declarationsOf reads a draft only while it is one.
     private fun declared(handle: Handle, catalog: CatalogId, versionId: UUID): List<VisibleVersion> = handle.createQuery(
         """
-        SELECT c.namespace, c.catalog_key, v.version_id, v.state, v.version, v.version_key, d.release_version IS NULL AND dv.version_id IS NULL AS is_next
+        SELECT c.namespace, c.catalog_key, v.version_id, v.state, v.version, v.version_key, d.release_version IS NULL AND dv.version_id IS NULL AS is_next, d.alias
         FROM catalog_version_dependencies d
         JOIN catalogs c ON c.tenant_key = d.tenant_key AND c.registry = d.registry AND c.namespace = d.namespace AND c.catalog_key = d.dependency_key
         LEFT JOIN catalog_versions dv ON dv.tenant_key = d.tenant_key AND dv.version_id = d.target_version_id AND dv.state = 'draft'
@@ -128,18 +136,18 @@ object VisibleVersions {
     )
         .bind("t", catalog.tenantKey)
         .bind("v", versionId)
-        .map { rs, _ -> visibleVersion(rs, catalog) }
+        .map { rs, _ -> visibleVersion(rs, catalog, rs.getString("alias")) }
         .list()
 
     /** A row with the catalog's `namespace` and `catalog_key`, and the version's `version_id`, `state`, `version`, `version_key` and `is_next`. */
-    private fun visibleVersion(rs: ResultSet, of: CatalogId): VisibleVersion {
+    private fun visibleVersion(rs: ResultSet, of: CatalogId, alias: String? = null): VisibleVersion {
         val id = CatalogId(rs.getString("namespace"), CatalogKey.of(rs.getString("catalog_key")), TenantId(of.tenantKey))
         val draft = when {
             rs.getBoolean("is_next") -> null
             rs.getString("state") == "draft" -> DraftRef.Id(rs.getString("version_key"))
             else -> DraftRef.Released(rs.getString("version"))
         }
-        return VisibleVersion(id, rs.getObject("version_id", UUID::class.java), draft?.let { CatalogReleaseRef(id, it) })
+        return VisibleVersion(id, rs.getObject("version_id", UUID::class.java), draft?.let { CatalogReleaseRef(id, it) }, alias)
     }
 
     /** [of] for [Reach.DECLARED], [undeclared] for [Reach.UNDECLARED]. */

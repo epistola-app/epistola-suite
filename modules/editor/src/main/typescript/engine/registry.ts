@@ -8,14 +8,8 @@
  * Used by: command validation, block palette, inspector, DnD.
  */
 
-import type { JsonSchema } from '../data-contract/types.js';
-import {
-  applyConditionalCommand,
-  renderConditionalInspector,
-  CONDITIONAL_COMMAND_TYPES,
-  type ConditionalCommand,
-} from '../components/conditional/conditional-else.js';
-import type { EditorEngine } from './EditorEngine.js';
+import type { JsonSchema } from '../schema-editor/types.js';
+import { createConditionalDefinition } from '../components/conditional/conditional-registration.js';
 import { PAGE_HEADER_TYPE, PAGE_FOOTER_TYPE, pageBandHint } from './page-bands.js';
 import type { TemplateDocument, NodeId, SlotId, Node, Slot } from '../types/index.js';
 import type { DocumentIndexes } from './indexes.js';
@@ -57,6 +51,12 @@ export type AllowedChildren =
   | { mode: 'allowlist'; types: string[] }
   | { mode: 'denylist'; types: string[] }
   | { mode: 'none' };
+
+/** How a block drawing its own canvas wants one of its slots drawn (`renderCanvas`'s `renderSlot`). */
+export interface SlotRenderOptions {
+  /** The text in the slot while it is empty, for a block that labels its slots itself. */
+  emptyHint?: string;
+}
 
 export interface SlotTemplate {
   name: string;
@@ -206,6 +206,25 @@ export interface ScopeDeclaration {
   schemaBindings?: ScopeSchemaBinding[];
   /** Preview data to inject into the evaluation context (e.g., first array item). */
   evaluationData?: Record<string, unknown>;
+  /**
+   * The component opens a lexical scope, as a stencil instance does: its content is written apart
+   * from where the instance sits. `isolated` content sees only what this declaration adds, plus
+   * `sys`: not the template's data, loop variables or an outer scope, as the renderer evaluates it.
+   * A component that restores the scope ([ComponentDefinition.restoresScope]) gives back what was
+   * in scope where the lexical scope was opened.
+   */
+  lexical?: { isolated: boolean };
+}
+
+/** A slot whose content reads the scope where the enclosing lexical scope was opened. */
+export interface ScopeRestore {
+  /** The slot name, e.g. a placeholder's `fill`. */
+  slot: string;
+  /**
+   * The name under which the restored content also sees the enclosing scope's own evaluation data
+   * (a stencil's parameters, passed to a fill); undefined passes nothing.
+   */
+  passAs?: (node: Node) => string | undefined;
 }
 
 /**
@@ -307,7 +326,7 @@ export interface ComponentDefinition {
     node: Node;
     doc: TemplateDocument;
     engine: unknown; // EditorEngine (typed as unknown to avoid circular imports)
-    renderSlot: (slotId: SlotId) => unknown;
+    renderSlot: (slotId: SlotId, options?: SlotRenderOptions) => unknown;
     selectedNodeId: NodeId | null;
   }) => unknown;
 
@@ -343,6 +362,14 @@ export interface ComponentDefinition {
     context?: { targetSlotId?: SlotId },
   ) => Promise<Record<string, unknown> | null>;
 
+  /**
+   * Runs each time the template is about to be saved (autosave and Ctrl+S), before the host's save.
+   * A block whose content is saved somewhere other than the template — a stencil being edited in
+   * place — saves it here, so one save keeps both. A rejection fails the save, as a failed template
+   * save does.
+   */
+  onBeforeSave?: (engine: unknown) => Promise<void>;
+
   /** Command type strings handled by this component's commandHandler. */
   commandTypes?: string[];
   /** Handler for component-specific commands. Returned inverse must use the same type strings. */
@@ -370,6 +397,12 @@ export interface ComponentDefinition {
    * Returns null if the component doesn't introduce scope in its current state.
    */
   scopeProvider?: (node: Node, context: ScopeProviderContext) => ScopeDeclaration | null;
+
+  /**
+   * Content of this slot was written where the enclosing lexical scope was opened (a placeholder's
+   * fill is the using template's), so it reads that scope, not the scope around this node.
+   */
+  restoresScope?: ScopeRestore;
 
   /**
    * Optional parameter schema declared by the component type. Two shapes:
@@ -926,120 +959,7 @@ export function createDefaultRegistry(): ComponentRegistry {
   registry.register(createQrCodeDefinition());
   registry.register(createPlaceholderDefinition());
 
-  registry.register({
-    type: 'conditional',
-    label: 'Conditional',
-    icon: 'git-branch',
-    category: 'logic',
-    // The body renders when the condition holds, the else slot when it does not.
-    slots: [{ name: 'body' }, { name: 'else' }],
-    allowedChildren: { mode: 'all' },
-    applicableStyles: LAYOUT_STYLES,
-    inspector: [
-      { key: 'condition.raw', label: 'Condition', type: 'expression' },
-      { key: 'inverse', label: 'Inverse', type: 'boolean', defaultValue: false },
-    ],
-    defaultProps: {
-      condition: { raw: '', language: 'jsonata' },
-      inverse: false,
-    },
-    // A conditional made before the else slot existed can get one ("Add else branch").
-    commandTypes: CONDITIONAL_COMMAND_TYPES,
-    commandHandler: (doc, _indexes, command) =>
-      applyConditionalCommand(doc, command as ConditionalCommand),
-    renderInspector: ({ node, engine }) => renderConditionalInspector(node, engine as EditorEngine),
-    examples: [
-      {
-        name: 'show-when-present',
-        description:
-          'Render the body only when the data field exists. Uses the JSONata $exists() helper.',
-        fragment: {
-          rootNodeId: 'n-cond-show',
-          nodes: {
-            'n-cond-show': {
-              id: 'n-cond-show',
-              type: 'conditional',
-              slots: ['s-cond-show-body'],
-              props: {
-                condition: { raw: '$exists(notes)', language: 'jsonata' },
-                inverse: false,
-              },
-            },
-            'n-cond-show-text': {
-              id: 'n-cond-show-text',
-              type: 'text',
-              slots: [],
-              props: {
-                content: {
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [
-                        { type: 'text', text: 'Notes: ' },
-                        { type: 'expression', attrs: { expression: 'notes' } },
-                      ],
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          slots: {
-            's-cond-show-body': {
-              id: 's-cond-show-body',
-              nodeId: 'n-cond-show',
-              name: 'body',
-              children: ['n-cond-show-text'],
-            },
-          },
-        },
-      },
-      {
-        name: 'inverse-else',
-        description:
-          'Inverted condition — body renders only when the expression is FALSEY. Useful as the "else" branch.',
-        fragment: {
-          rootNodeId: 'n-cond-else',
-          nodes: {
-            'n-cond-else': {
-              id: 'n-cond-else',
-              type: 'conditional',
-              slots: ['s-cond-else-body'],
-              props: {
-                condition: { raw: 'paid', language: 'jsonata' },
-                inverse: true,
-              },
-            },
-            'n-cond-else-text': {
-              id: 'n-cond-else-text',
-              type: 'text',
-              slots: [],
-              props: {
-                content: {
-                  type: 'doc',
-                  content: [
-                    {
-                      type: 'paragraph',
-                      content: [{ type: 'text', text: 'Payment is due.' }],
-                    },
-                  ],
-                },
-              },
-            },
-          },
-          slots: {
-            's-cond-else-body': {
-              id: 's-cond-else-body',
-              nodeId: 'n-cond-else',
-              name: 'body',
-              children: ['n-cond-else-text'],
-            },
-          },
-        },
-      },
-    ],
-  });
+  registry.register(createConditionalDefinition());
 
   registry.register({
     type: 'loop',

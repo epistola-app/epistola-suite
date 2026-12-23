@@ -575,6 +575,36 @@ value class SupportRequestAssetKey(@JsonValue override val value: UUID) : UuidKe
 }
 
 /**
+ * Typed key for data types (contract ADR 0009): the contract's resource key.
+ */
+@JvmInline
+value class DataTypeKey(@JsonValue override val value: String) : SlugKey<DataTypeKey> {
+    init {
+        require(value.length in CatalogKeys.MIN_LENGTH..CatalogKeys.MAX_LENGTH) {
+            "Data type ID must be ${CatalogKeys.MIN_LENGTH}-${CatalogKeys.MAX_LENGTH} characters, got ${value.length}"
+        }
+        require(SLUG_PATTERN.matches(value)) {
+            "Data type ID must be lowercase letters and digits in hyphen-separated parts"
+        }
+    }
+
+    companion object {
+        /** The contract's resource-key pattern; a leading digit is allowed. */
+        private val SLUG_PATTERN = Regex(CatalogKeys.PATTERN)
+
+        fun of(value: String): DataTypeKey = DataTypeKey(value)
+
+        @JvmStatic
+        @JsonCreator
+        fun fromJson(value: String): DataTypeKey = DataTypeKey(value)
+
+        fun validateOrNull(value: String): DataTypeKey? = runCatching { DataTypeKey(value) }.getOrNull()
+    }
+
+    override fun toString(): String = value
+}
+
+/**
  * Typed key for CodeList entities.
  */
 @JvmInline

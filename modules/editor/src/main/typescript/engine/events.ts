@@ -27,6 +27,12 @@ export type EngineEvents = {
   'selection:change': { nodeId: NodeId | null };
   'example:change': { index: number; example: object | undefined };
   'component-state:change': { key: string; value: unknown };
+  /**
+   * Something the document renders but does not hold changed where it is stored, such as a stencil
+   * saved while edited in place. The document is the same, so no `doc:change`; what renders it (the
+   * preview) fetches again (#1544).
+   */
+  'rendered-content:change': { reason: string };
 };
 
 // ---------------------------------------------------------------------------

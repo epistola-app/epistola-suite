@@ -97,6 +97,7 @@ data class CatalogContents(val groups: List<Group>) {
             Kind("font", UiText("ep.app.contents.font-plural"), UiText("ep.app.contents.font-singular"), UiText("ep.app.contents.font-new"), UiText("ep.app.contents.font-lower"), "fonts", Permission.REFERENCE_EDIT, ownPage = false),
             Kind("attribute", UiText("ep.app.contents.attribute-plural"), UiText("ep.app.contents.attribute-singular"), UiText("ep.app.contents.attribute-new"), UiText("ep.app.contents.attribute-lower"), "attributes", Permission.REFERENCE_EDIT, ownPage = false),
             Kind("codeList", UiText("ep.app.contents.code-list-plural"), UiText("ep.app.contents.code-list-singular"), UiText("ep.app.contents.code-list-new"), UiText("ep.app.contents.code-list-lower"), "code-lists", Permission.REFERENCE_EDIT, ownPage = true),
+            Kind("dataType", UiText("ep.app.contents.data-type-plural"), UiText("ep.app.contents.data-type-singular"), UiText("ep.app.contents.data-type-new"), UiText("ep.app.contents.data-type-lower"), "data-types", Permission.REFERENCE_EDIT, ownPage = true),
         )
 
         /**

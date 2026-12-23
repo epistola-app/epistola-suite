@@ -27,7 +27,7 @@
 import { MAX_STENCIL_NESTING_DEPTH } from '@epistola.app/epistola-catalog';
 import type { Node, NodeId, Slot, SlotId, TemplateDocument } from '../../types/index.js';
 import type { DocumentIndexes } from '../../engine/indexes.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import {
   PLACEHOLDER_PROP_FILL_PARAMETERS_AS,
   PLACEHOLDER_PROP_NAME,
@@ -549,7 +549,8 @@ export function resolverOver(fetched: FetchedStencils): StencilResolver {
     return copy
       ? {
           document: copy.content,
-          parameterSchema: copy.parameterSchema ?? null,
+          // What an instance binds: the schema with its data types resolved (ADR 0062 section 2).
+          parameterSchema: copy.parameters ?? copy.parameterSchema ?? null,
           readsTemplateData: copy.readsTemplateData,
         }
       : null;

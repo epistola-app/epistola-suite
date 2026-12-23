@@ -49,7 +49,7 @@ when the principal may act _and_ there is something to act on. It loads alongsid
   (`ThymeleafPrecedenceTest`).
 - A fixed-layout table has one `<col>` per header cell (`TableColumnsTest`); content stays in its
   column, no viewport-sized negative margins (`NoViewportBreakoutTest`).
-- A form posting to `/logout` sets `hx-boost="false"` (`LogoutNotBoostedTest`).
+- `hx-boost="false"` on a `/logout` form (`LogoutNotBoostedTest`) and an editor link (`EditorLinksNotBoostedTest`).
 - Resource lists are a catalog's (`/catalogs/{catalog}/themes`); nothing links to a tenant-wide
   one (`NoTenantWideListTest`).
 

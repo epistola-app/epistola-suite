@@ -12,9 +12,11 @@
  * value arrives. This mirrors the pattern ExpressionNodeView already uses
  * for inline `{{...}}` chips.
  *
- * Cache key: (stencilNodeId, alias, paramName, expression). The same
- * binding on the same node is evaluated at most once. Changing the
- * expression naturally produces a new key — old entries remain in the cache
+ * Cache key: (stencilNodeId, alias, paramName, expression, data). The data a
+ * binding is evaluated against is part of the key: a stencil nested in another
+ * binds against the outer stencil's parameters, which are themselves pending
+ * at first (`<name>`), so the inner value is evaluated again once they resolve
+ * instead of keeping the placeholder (#1546). Old entries remain in the cache
  * but are never read again until the cache is cleared.
  *
  * Invalidation: the cache is wiped on example:change (different data) and
@@ -29,8 +31,13 @@ import type { EditorEngine } from './EditorEngine.js';
 const cache = new Map<string, unknown>();
 const pending = new Set<string>();
 
-const makeKey = (nodeId: string, alias: string, name: string, expr: string): string =>
-  `${nodeId}|${alias}|${name}|${expr}`;
+const makeKey = (
+  nodeId: string,
+  alias: string,
+  name: string,
+  expr: string,
+  data: Record<string, unknown> | undefined,
+): string => `${nodeId}|${alias}|${name}|${expr}|${JSON.stringify(data ?? null)}`;
 
 export type CachedParamValue = { found: true; value: unknown } | { found: false };
 
@@ -40,8 +47,9 @@ export function getCachedParamValue(
   alias: string,
   name: string,
   expr: string,
+  data: Record<string, unknown> | undefined,
 ): CachedParamValue {
-  const key = makeKey(nodeId, alias, name, expr);
+  const key = makeKey(nodeId, alias, name, expr, data);
   if (cache.has(key)) return { found: true, value: cache.get(key) };
   return { found: false };
 }
@@ -62,7 +70,7 @@ export function evaluateParamAsync(
   expr: string,
   data: Record<string, unknown>,
 ): void {
-  const key = makeKey(nodeId, alias, name, expr);
+  const key = makeKey(nodeId, alias, name, expr, data);
   if (cache.has(key) || pending.has(key)) return;
   pending.add(key);
   void evaluateExpression(expr, data)

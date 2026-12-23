@@ -16,6 +16,7 @@ import {
 } from '@atlaskit/pragmatic-drag-and-drop-hitbox/closest-edge';
 import type { TemplateDocument, NodeId, SlotId } from '../types/index.js';
 import type { EditorEngine } from '../engine/EditorEngine.js';
+import type { SlotRenderOptions } from '../engine/registry.js';
 import { isDragData, isBlockDrag, type DragData } from '../dnd/types.js';
 import { resolveDropOnBlockEdge, canDropHere, type Edge } from '../dnd/drop-logic.js';
 import { handleDrop } from '../dnd/drop-handler.js';
@@ -45,7 +46,8 @@ export class EpistolaCanvas extends LitElement {
   private _dndCleanup: (() => void) | null = null;
   private _unsubComponentState?: () => void;
   private _subscribedEngine?: EditorEngine;
-  private _textPointerDown: { nodeId: NodeId; x: number; y: number } | null = null;
+  private _textPointerDown: { nodeId: NodeId; x: number; y: number; textHadFocus: boolean } | null =
+    null;
   /** The block whose own header the pointer went down on: selected on click, its text not focused. */
   private _headerPointerDown: NodeId | null = null;
 
@@ -70,12 +72,22 @@ export class EpistolaCanvas extends LitElement {
     }
     const mouseEvent = e as MouseEvent;
     const pointerDown = this._textPointerDown;
+    const pressedHere = pointerDown?.nodeId === nodeId;
     const wasTextDrag =
-      pointerDown?.nodeId === nodeId &&
+      pressedHere &&
       (Math.abs(mouseEvent.clientX - pointerDown.x) > TEXT_SELECTION_DRAG_THRESHOLD_PX ||
         Math.abs(mouseEvent.clientY - pointerDown.y) > TEXT_SELECTION_DRAG_THRESHOLD_PX);
+    // A click only collapses a selection left from before, on its way into the text. A double or
+    // triple click, a Shift+click, or a click in text already being typed in is the browser's and
+    // ProseMirror's own: collapsing it a frame later undid the word, paragraph or extended
+    // selection it had just made (#1507).
+    const selectsText =
+      wasTextDrag ||
+      mouseEvent.detail > 1 ||
+      mouseEvent.shiftKey ||
+      (pressedHere && pointerDown.textHadFocus);
     this._textPointerDown = null;
-    this._maybeFocusTextEditor(nodeId, { collapseSelection: !wasTextDrag });
+    this._maybeFocusTextEditor(nodeId, { collapseSelection: !selectsText });
   }
 
   private _handleTextPointerDown(e: MouseEvent, nodeId: NodeId): void {
@@ -90,7 +102,14 @@ export class EpistolaCanvas extends LitElement {
     }
     if (e.button !== 0 || this._isInLockedSlot(nodeId)) return;
     if (this.doc?.nodes[nodeId]?.type !== 'text') return;
-    this._textPointerDown = { nodeId, x: e.clientX, y: e.clientY };
+    // Read before the press moves focus: was this block's text already the one being typed in?
+    const active = this.ownerDocument?.activeElement ?? null;
+    const textHadFocus =
+      !!active &&
+      !!this.querySelector(
+        `.canvas-block[data-node-id="${nodeId}"] epistola-text-editor .ProseMirror`,
+      )?.contains(active);
+    this._textPointerDown = { nodeId, x: e.clientX, y: e.clientY, textHadFocus };
   }
 
   private _handleCanvasClick() {
@@ -411,7 +430,12 @@ export class EpistolaCanvas extends LitElement {
     return html` ${node.slots.map((slotId) => this._renderSlot(slotId))} `;
   }
 
-  private _renderSlot(slotId: SlotId): unknown {
+  /**
+   * One slot: its blocks, or a drop hint when empty. A block drawing its own canvas may pass
+   * `emptyHint` when it labels the slot itself, as the conditional does (#1511); otherwise a slot
+   * of a block with several shows its name.
+   */
+  private _renderSlot(slotId: SlotId, options?: SlotRenderOptions): unknown {
     const doc = this.doc!;
     const slot = doc.slots[slotId];
     if (!slot) return nothing;
@@ -428,7 +452,7 @@ export class EpistolaCanvas extends LitElement {
         ${
           slot.children.length === 0
             ? html`<span class="canvas-slot-hint"
-                >${isMultiSlot ? slot.name : 'Drop blocks here'}</span
+                >${options?.emptyHint ?? (isMultiSlot ? slot.name : 'Drop blocks here')}</span
               >`
             : repeat(
                 slot.children,
@@ -563,7 +587,8 @@ export class EpistolaCanvas extends LitElement {
         node,
         doc,
         engine: this.engine!,
-        renderSlot: (slotId: SlotId) => this._renderSlot(slotId),
+        renderSlot: (slotId: SlotId, options?: SlotRenderOptions) =>
+          this._renderSlot(slotId, options),
         selectedNodeId: this.selectedNodeId,
       });
     }

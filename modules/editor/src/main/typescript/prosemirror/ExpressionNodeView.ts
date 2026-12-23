@@ -22,7 +22,7 @@ import type { EditorView, NodeView } from 'prosemirror-view';
 import type { FieldPath } from '../engine/schema-paths.js';
 import { evaluateExpression, formatResolvedValue } from '../engine/resolve-expression.js';
 import { DEFAULT_LOCALE } from '../engine/locale.js';
-import { inlineExpressionPathDisabled } from '../data-contract/binding-compatibility.js';
+import { inlineExpressionPathDisabled } from '../schema-editor/binding-compatibility.js';
 import { isRichTextDoc, renderInlineRichText } from './inline-rich-text-rendering.js';
 import { openExpressionDialog } from '../ui/expression-dialog.js';
 import { collapseEditorSelection } from './selection.js';

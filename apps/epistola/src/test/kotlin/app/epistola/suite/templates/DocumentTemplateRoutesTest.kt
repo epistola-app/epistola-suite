@@ -32,6 +32,7 @@ import app.epistola.suite.tenants.Tenant
 import app.epistola.suite.testing.TEST_TENANT_ROLES_HEADER
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.themes.commands.CreateTheme
 import org.assertj.core.api.Assertions.assertThat
@@ -872,6 +873,41 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
         }
 
         @Test
+        fun `POST validate-schema judges formats as the template says, unless the request says otherwise`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            val draft7 = """{"${'$'}schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {"email": {"type": "string", "format": "email"}}}"""
+
+            given {
+                testTenant = tenant("Validate Formats Tenant")
+                template = template(testTenant, "Validate Formats Template")
+                withMediator {
+                    UpdateDataContract(
+                        templateId = TemplateId(template.id, CatalogId.default(TenantId(testTenant.id))),
+                        dataModel = objectMapper.readValue(draft7, tools.jackson.databind.node.ObjectNode::class.java),
+                        dataExamples = listOf(DataExample("example-1", "Example 1", objectMapper.valueToTree(mapOf("email" to "hello")))),
+                        checkFormats = false,
+                        catalogVersion = null,
+                    ).execute()
+                }
+            }
+
+            whenever {
+                val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/validate-schema"
+                listOf("""{"schema": $draft7}""", """{"schema": $draft7, "checkFormats": true}""")
+                    .map { restTemplate.postForEntity(url, HttpEntity(it, headers), String::class.java) }
+            }
+
+            then {
+                val (stored, on) = result<List<org.springframework.http.ResponseEntity<String>>>()
+                // The template checks no formats, so draft 7's email is a note.
+                assertThat(stored.body).contains("\"compatible\":true")
+                assertThat(on.body).contains("\"compatible\":false")
+            }
+        }
+
+        @Test
         fun `POST validate-schema returns migrations for type mismatch`() = fixture {
             lateinit var testTenant: Tenant
             lateinit var template: DocumentTemplate
@@ -1509,6 +1545,107 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
         }
 
         @Test
+        fun `POST contract compatibility measures the next schema against the base release`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+            val tags = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}}}"""
+            val unique = """{"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}}}"""
+
+            given {
+                testTenant = tenant("Contract Check Tenant")
+                template = template(testTenant, "Contract Check Template")
+                insertDraftContract(tenantKey = testTenant.id.value, templateKey = template.id.value, dataModel = tags)
+                withMediator { mediator.releaseNext(CatalogId.default(TenantId(testTenant.id))) }
+                // The draft already makes the tags unique since release 1.0.0.
+                insertDraftContract(tenantKey = testTenant.id.value, templateKey = template.id.value, dataModel = unique)
+            }
+
+            whenever {
+                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract/compatibility"
+                val patterned = """{"next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string", "pattern": "^[a-z]+$"}, "uniqueItems": true}}}}"""
+                val wider = """{"next": {"type": "object", "properties": {"tags": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}}}"""
+                listOf(patterned, wider).map { restTemplate.postForEntity(url, HttpEntity(it, headers), String::class.java) }
+            }
+
+            then {
+                val (breaking, wider) = result<List<org.springframework.http.ResponseEntity<String>>>()
+                assertThat(breaking.statusCode).isEqualTo(HttpStatus.OK)
+                val body = objectMapper.readTree(breaking.body)
+                assertThat(body["base"].asString()).isEqualTo("1.0.0")
+                val changes = body["breakingChanges"].associateBy { it["description"].asString() }
+                assertThat(changes.keys).containsExactlyInAnyOrder("\"tags\" must now hold unique items", "each item of \"tags\" must now match ^[a-z]+$")
+                val saved = changes.getValue("\"tags\" must now hold unique items")
+                assertThat(saved["type"].asString()).isEqualTo("CONSTRAINT_NARROWED")
+                assertThat(saved["path"].asString()).isEqualTo("tags")
+                assertThat(saved["certain"].asBoolean()).isTrue()
+                assertThat(saved["alreadySaved"].asBoolean()).isTrue()
+                val added = changes.getValue("each item of \"tags\" must now match ^[a-z]+$")
+                assertThat(added["certain"].asBoolean()).isFalse()
+                assertThat(added["alreadySaved"].asBoolean()).isFalse()
+                assertThat(wider.body).isEqualTo("""{"base":"1.0.0","breakingChanges":[]}""")
+            }
+        }
+
+        @Test
+        fun `PATCH contract stores whether formats are checked, and the editor page passes it on`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+
+            given {
+                testTenant = tenant("Contract Formats Tenant")
+                template = template(testTenant, "Contract Formats Template")
+            }
+
+            whenever {
+                val base = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}"
+                val before = restTemplate.getForEntity("$base/data-contract?edit=true", String::class.java)
+                // A draft 7 contract checks formats on its own; off, an address that is none is accepted.
+                val body = """{"dataModel": {"${'$'}schema": "http://json-schema.org/draft-07/schema#", "type": "object", "properties": {"email": {"type": "string", "format": "email"}}},
+                    "dataExamples": [{"id": "ex-1", "name": "Example", "data": {"email": "hello"}}], "checkFormats": false}"""
+                val saved = restTemplate.exchange("$base/contract", HttpMethod.PATCH, HttpEntity(body, headers), String::class.java)
+                listOf(before, saved, restTemplate.getForEntity("$base/data-contract?edit=true", String::class.java))
+            }
+
+            then {
+                val (before, saved, after) = result<List<org.springframework.http.ResponseEntity<String>>>()
+                assertThat(before.body).`as`("no setting yet").doesNotContain("data-check-formats")
+                assertThat(saved.statusCode).isEqualTo(HttpStatus.OK)
+                val contract = mediator.query(GetDataContract(TemplateId(template.id, CatalogId.default(TenantId(testTenant.id))), catalogVersion = null))!!
+                assertThat(contract.checkFormats).isFalse()
+                assertThat(after.body).contains("data-check-formats=\"false\"")
+            }
+        }
+
+        @Test
+        fun `POST contract compatibility warns that checking formats breaks the base release`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+            val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+            val email = """{"${'$'}schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": {"email": {"type": "string", "format": "email"}}}"""
+
+            given {
+                testTenant = tenant("Contract Formats Check Tenant")
+                template = template(testTenant, "Contract Formats Check Template")
+                insertDraftContract(tenantKey = testTenant.id.value, templateKey = template.id.value, dataModel = email)
+                withMediator { mediator.releaseNext(CatalogId.default(TenantId(testTenant.id))) }
+            }
+
+            whenever {
+                val url = "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract/compatibility"
+                listOf("true", "false").map { restTemplate.postForEntity(url, HttpEntity("""{"next": $email, "checkFormats": $it}""", headers), String::class.java) }
+            }
+
+            then {
+                val (on, off) = result<List<org.springframework.http.ResponseEntity<String>>>()
+                val changes = objectMapper.readTree(on.body)["breakingChanges"].toList().map { it["description"].asString() }
+                assertThat(changes).containsExactly("its data contract's formats are checked now, which rejects values that do not match them")
+                assertThat(off.body).isEqualTo("""{"base":"1.0.0","breakingChanges":[]}""")
+            }
+        }
+
+        @Test
         fun `PATCH contract refuses examples that break the schema unless forced, then warns`() = fixture {
             lateinit var testTenant: Tenant
             lateinit var template: DocumentTemplate
@@ -1535,6 +1672,37 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
                 assertThat(refused.body).contains("Example data does not match the schema")
                 assertThat(forced.statusCode).isEqualTo(HttpStatus.OK)
                 assertThat(forced.body).contains("\"warnings\"")
+            }
+        }
+
+        @Test
+        fun `PATCH contract with a pattern that is not a regular expression names the field`() = fixture {
+            lateinit var testTenant: Tenant
+            lateinit var template: DocumentTemplate
+
+            given {
+                testTenant = tenant("Contract Pattern Tenant")
+                template = template(testTenant, "Contract Pattern Template")
+            }
+
+            whenever {
+                val headers = HttpHeaders().apply { contentType = MediaType.APPLICATION_JSON }
+                val body = """{"dataModel": {"type": "object", "properties": {"name": {"type": "string", "pattern": "(["}}}}"""
+                restTemplate.exchange(
+                    "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/templates/${template.id}/contract",
+                    HttpMethod.PATCH,
+                    HttpEntity(body, headers),
+                    String::class.java,
+                )
+            }
+
+            then {
+                val response = result<org.springframework.http.ResponseEntity<String>>()
+                assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+                // What the editor's status bar shows: the field, in words, not Java's exception.
+                assertThat(response.body)
+                    .contains("Property \\\"\$.name\\\" has a \\\"pattern\\\" that is not a regular expression: Unclosed character class")
+                    .doesNotContain("PatternSyntaxException")
             }
         }
     }

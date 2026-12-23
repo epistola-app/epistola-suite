@@ -194,62 +194,47 @@ class ParameterSchemaValidatorTest {
     @Nested
     inner class TypeRules {
         @Test
-        fun `unsupported type 'object' is rejected`() {
-            assertThatThrownBy {
-                validator.validate(
-                    schema("""{"type":"object","properties":{"x":{"type":"object","properties":{}}}}"""),
-                )
-            }
-                .isInstanceOf(ValidationException::class.java)
-                .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-                .hasMessageContaining("type 'object'")
+        fun `a parameter may be any schema a data contract's field may be (contract ADR 0012)`() {
+            validator.validate(
+                schema(
+                    """
+                    {"type":"object","properties":{
+                      "address":{"type":"object","properties":{"Street":{"type":"string"}},"required":["Street"]},
+                      "lines":{"type":"array","items":{"type":"object"}},
+                      "tags":{"type":"array"},
+                      "anything":{}
+                    }}
+                    """.trimIndent(),
+                ),
+            )
         }
 
         @Test
-        fun `missing type is rejected`() {
+        fun `a parameter that is not a schema is rejected`() {
             assertThatThrownBy {
-                validator.validate(schema("""{"type":"object","properties":{"x":{}}}"""))
+                validator.validate(schema("""{"type":"object","properties":{"x":"string"}}"""))
             }
                 .isInstanceOf(ValidationException::class.java)
                 .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-                .hasMessageContaining("missing 'type'")
+                .hasMessageContaining("not a JSON Schema")
         }
 
         @Test
-        fun `unsupported string format is rejected`() {
-            assertThatThrownBy {
-                validator.validate(
-                    schema("""{"type":"object","properties":{"x":{"type":"string","format":"email"}}}"""),
-                )
-            }
-                .isInstanceOf(ValidationException::class.java)
-                .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-                .hasMessageContaining("format 'email'")
+        fun `any string format is accepted, as the contract's subset allows from wire v9`() {
+            validator.validate(schema("""{"type":"object","properties":{"x":{"type":"string","format":"email"}}}"""))
         }
 
         @Test
-        fun `array without items is rejected`() {
-            assertThatThrownBy {
-                validator.validate(schema("""{"type":"object","properties":{"x":{"type":"array"}}}"""))
-            }
-                .isInstanceOf(ValidationException::class.java)
-                .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
-                .hasMessageContaining("missing 'items'")
+        fun `a type may allow null, and a null default then too`() {
+            validator.validate(schema("""{"type":"object","properties":{"x":{"type":["string","null"],"default":null}}}"""))
         }
 
         @Test
-        fun `array of objects is rejected`() {
+        fun `a null default is refused where the type does not allow null`() {
             assertThatThrownBy {
-                validator.validate(
-                    schema(
-                        """
-                        {"type":"object","properties":{"x":{"type":"array","items":{"type":"object"}}}}
-                        """.trimIndent(),
-                    ),
-                )
+                validator.validate(schema("""{"type":"object","properties":{"x":{"type":"string","default":null}}}"""))
             }
                 .isInstanceOf(ValidationException::class.java)
-                .hasValidationCode(ValidationCode.PARAMETER_TYPE_UNSUPPORTED)
         }
     }
 

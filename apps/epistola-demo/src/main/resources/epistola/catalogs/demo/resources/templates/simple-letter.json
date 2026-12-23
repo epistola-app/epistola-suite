@@ -1,41 +1,21 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "resource": {
     "type": "template",
     "key": "simple-letter",
     "name": "Simple Letter",
-    "description": "A basic letter template with sender, recipient, subject, and body.",
+    "description": "A basic letter template with sender, recipient, subject, and body. Sender and recipient are the catalog's Postal address data type; the sample letter takes its sender from one of that data type's examples.",
     "themeKey": "corporate",
     "dataModel": {
       "type": "object",
       "properties": {
         "sender": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "address": {
-              "type": "string"
-            },
-            "city": {
-              "type": "string"
-            }
-          }
+          "$ref": "epistola:dataType/postal-address",
+          "title": "Sender"
         },
         "recipient": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "address": {
-              "type": "string"
-            },
-            "city": {
-              "type": "string"
-            }
-          }
+          "$ref": "epistola:dataType/postal-address",
+          "title": "Recipient"
         },
         "subject": {
           "type": "string"
@@ -66,9 +46,7 @@
         "name": "Sample Letter",
         "data": {
           "sender": {
-            "name": "Jane Smith",
-            "address": "123 Main Street",
-            "city": "Amsterdam"
+            "$epistolaExample": "epistola:dataType/postal-address#amsterdam-office"
           },
           "recipient": {
             "name": "John Doe",
@@ -227,47 +205,6 @@
             "sideDistance": 20,
             "addressWidth": 85,
             "height": 45
-          }
-        },
-        "n-address-text": {
-          "id": "n-address-text",
-          "type": "text",
-          "slots": [],
-          "props": {
-            "content": {
-              "type": "doc",
-              "content": [
-                {
-                  "type": "paragraph",
-                  "content": [
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.name"
-                      }
-                    },
-                    {
-                      "type": "hard_break"
-                    },
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.address"
-                      }
-                    },
-                    {
-                      "type": "hard_break"
-                    },
-                    {
-                      "type": "expression",
-                      "attrs": {
-                        "expression": "recipient.city"
-                      }
-                    }
-                  ]
-                }
-              ]
-            }
           }
         },
         "n-aside-text": {
@@ -672,6 +609,21 @@
               ]
             }
           }
+        },
+        "n-recipient": {
+          "id": "n-recipient",
+          "type": "stencil",
+          "slots": [
+            "n-recipient:children"
+          ],
+          "props": {
+            "stencilKey": "postal-address-block",
+            "parameterBindings": {
+              "name": "recipient.name",
+              "address": "recipient.address",
+              "city": "recipient.city"
+            }
+          }
         }
       },
       "slots": {
@@ -706,7 +658,7 @@
           "nodeId": "n-addressblock",
           "name": "address",
           "children": [
-            "n-address-text"
+            "n-recipient"
           ]
         },
         "s-aside": {
@@ -724,6 +676,12 @@
           "children": [
             "n-footer-text"
           ]
+        },
+        "n-recipient:children": {
+          "id": "n-recipient:children",
+          "nodeId": "n-recipient",
+          "name": "children",
+          "children": []
         }
       }
     },

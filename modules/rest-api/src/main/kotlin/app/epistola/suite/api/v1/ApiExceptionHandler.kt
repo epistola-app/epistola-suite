@@ -58,6 +58,8 @@ import app.epistola.suite.catalog.revisions.ReleaseInUseException
 import app.epistola.suite.catalog.sources.CatalogHasNoSourceException
 import app.epistola.suite.catalog.sources.CatalogSourceUnavailableException
 import app.epistola.suite.common.ResourceModifiedException
+import app.epistola.suite.datatypes.DataTypeInUseException
+import app.epistola.suite.datatypes.DataTypeNotFoundException
 import app.epistola.suite.documents.CatalogNotReleasedException
 import app.epistola.suite.documents.DefaultVariantNotFoundException
 import app.epistola.suite.documents.DocumentNotFoundException
@@ -84,6 +86,7 @@ import app.epistola.suite.stencils.StencilNotFoundException
 import app.epistola.suite.stencils.StencilVersionNotFoundException
 import app.epistola.suite.templates.TemplateNotFoundException
 import app.epistola.suite.templates.commands.variants.DefaultVariantDeletionException
+import app.epistola.suite.templates.contracts.DataContractUnresolvedException
 import app.epistola.suite.templates.services.AmbiguousVariantResolutionException
 import app.epistola.suite.templates.services.NoMatchingVariantException
 import app.epistola.suite.templates.validation.DataModelValidationException
@@ -442,6 +445,9 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         CatalogReleaseBehindException::class,
         CatalogReleaseHeldException::class,
         DuplicateIdException::class,
+        DataTypeNotFoundException::class,
+        DataTypeInUseException::class,
+        DataContractUnresolvedException::class,
     )
     fun handleMappedApiException(
         ex: Throwable,

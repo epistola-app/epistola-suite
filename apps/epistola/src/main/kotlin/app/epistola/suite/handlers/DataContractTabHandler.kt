@@ -8,6 +8,7 @@ import app.epistola.suite.api.v1.toUiValidationProblemBody
 import app.epistola.suite.common.ResourceModifiedException
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.handlers.AuthContext
+import app.epistola.suite.handlers.EditorDataTypes
 import app.epistola.suite.htmx.catalogVersion
 import app.epistola.suite.htmx.templateId
 import app.epistola.suite.htmx.tenantId
@@ -16,11 +17,11 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.CheckDataContractChange
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
-import app.epistola.suite.templates.validation.RefTypeRegistry
 import app.epistola.suite.validation.ValidationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -45,8 +46,9 @@ class DataContractTabHandler(
 
         val contract = GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()
 
-        // For view mode: extract schema fields as a simple list for rendering
-        val schemaFields = contract?.dataModel?.let { extractSchemaFields(it) } ?: emptyList()
+        // For view mode: the contract's fields as a simple list, the data types it includes followed.
+        val fields = app.epistola.suite.templates.contracts.queries.GetDataContractFields(ctx.templateId, ctx.catalogVersion).query()?.fields
+        val schemaFields = fields?.let { schemaFieldViews(it.node) } ?: emptyList()
 
         // A template starts with its data: the editor offers the fields the contract describes, and
         // with none it can offer nothing. An empty contract someone may change says so and leads on,
@@ -69,6 +71,10 @@ class DataContractTabHandler(
                 "contractDataModel" to contract?.dataModel,
                 "contractDataExamples" to contract?.dataExamples,
                 "contractRevision" to contract?.revision,
+                // Whether its formats are checked; null when the template has no setting, which leaves it to the dialect.
+                "contractCheckFormats" to contract?.checkFormats,
+                // The data types the contract's references resolve in, for the editor (ADR 0061 section 5).
+                "contractDataTypes" to if (editMode) EditorDataTypes.of(TenantKey.of(ctx.tenantId), ctx.templateId.catalogId, ctx.catalogVersion, ctx.catalogSegment) else null,
                 "schemaFields" to schemaFields,
                 "startWithData" to startWithData,
                 "editorHref" to editorHref,
@@ -78,8 +84,9 @@ class DataContractTabHandler(
 
     /**
      * `PATCH /{catalogId}/{id}/contract` — updates the schema and/or examples (JSON, from the data
-     * contract editor). Examples that do not satisfy the schema refuse the save, unless
-     * `forceUpdate` is set: then it goes through and the failures come back as `warnings`.
+     * contract editor), and whether its formats are checked (`checkFormats`). Examples that do not
+     * satisfy the schema refuse the save, unless `forceUpdate` is set: then it goes through and the
+     * failures come back as `warnings`.
      */
     fun update(request: ServerRequest): ServerResponse {
         val tenantId = request.tenantId()
@@ -95,6 +102,7 @@ class DataContractTabHandler(
                 dataExamples = update.dataExamples,
                 clearDataModel = update.clearDataModel ?: false,
                 forceUpdate = update.forceUpdate ?: false,
+                checkFormats = update.checkFormats,
                 catalogVersion = request.catalogVersion(),
                 expectedRevision = update.expectedRevision,
             ).execute()
@@ -133,48 +141,38 @@ class DataContractTabHandler(
             .body(objectMapper.writeValueAsString(response))
     }
 
-    /** Extracts a flat list of schema fields for read-only display. */
-    private fun extractSchemaFields(dataModel: ObjectNode, prefix: String = "", depth: Int = 0): List<SchemaFieldView> {
-        val properties = dataModel.get("properties") as? ObjectNode ?: return emptyList()
-        val requiredNode = dataModel.get("required")
-        val required = mutableSetOf<String>()
-        if (requiredNode != null) {
-            for (el in requiredNode) {
-                required.add(el.asString())
-            }
+    /**
+     * `POST /{catalogId}/{id}/contract/compatibility` — what saving the posted `next` schema (null
+     * for none) would break for callers, measured against the contract in the draft's base release
+     * ([CheckDataContractChange]): the contract editor's check. `base` names that release, null when
+     * there is none; each change says whether the stored contract already makes it (`alreadySaved`).
+     */
+    fun compatibility(request: ServerRequest): ServerResponse {
+        val tenantId = request.tenantId()
+        val templateId = request.templateId(tenantId)
+            ?: return ServerResponse.badRequest().build()
+        val check = objectMapper.readValue(request.body(String::class.java), CompatibilityRequest::class.java)
+
+        val result = CheckDataContractChange(templateId, check.next, check.checkFormats, request.catalogVersion()).query()
+        val changes = result.breakingChanges.map { change ->
+            mapOf(
+                "type" to change.type,
+                "path" to change.path,
+                "description" to change.description,
+                "certain" to change.certain,
+                "alreadySaved" to (change !in result.added),
+            )
         }
-        val fields = mutableListOf<SchemaFieldView>()
-
-        for ((name, _) in properties.properties()) {
-            val prop = properties.get(name) as? ObjectNode ?: continue
-            val type = prop.get("type")?.asString()
-                ?: RefTypeRegistry.findByUrl(prop.get("\$ref")?.asString())?.label
-                ?: "unknown"
-            val path = if (prefix.isEmpty()) name else "$prefix.$name"
-            val description = prop.get("description")?.asString()
-
-            fields.add(SchemaFieldView(path = path, name = name, type = type, required = name in required, description = description, depth = depth))
-
-            if (type == "object") {
-                fields.addAll(extractSchemaFields(prop, path, depth + 1))
-            } else if (type == "array") {
-                val items = prop.get("items") as? ObjectNode
-                if (items != null && items.get("type")?.asString() == "object") {
-                    fields.addAll(extractSchemaFields(items, "$path[]", depth + 1))
-                }
-            }
-        }
-        return fields
+        return ServerResponse.ok()
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(objectMapper.writeValueAsString(mapOf("base" to result.base, "breakingChanges" to changes)))
     }
 }
 
-data class SchemaFieldView(
-    val path: String,
-    val name: String,
-    val type: String,
-    val required: Boolean,
-    val description: String?,
-    val depth: Int,
+private data class CompatibilityRequest(
+    val next: ObjectNode? = null,
+    /** Whether the next contract's formats would be checked; null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
 )
 
 private data class ContractUpdateRequest(
@@ -182,6 +180,8 @@ private data class ContractUpdateRequest(
     val dataExamples: List<DataExample>? = null,
     val clearDataModel: Boolean? = null,
     val forceUpdate: Boolean? = null,
+    /** Whether the contract's formats are checked (contract ADR 0009 part 2); null keeps the template's setting. */
+    val checkFormats: Boolean? = null,
     /** The template's revision as the editor last read or saved it; a save over someone else's is refused (412). */
     val expectedRevision: Long? = null,
 )

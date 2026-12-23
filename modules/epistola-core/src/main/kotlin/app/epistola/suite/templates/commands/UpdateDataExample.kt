@@ -68,6 +68,7 @@ class UpdateDataExampleHandler(
     private val objectMapper: ObjectMapper,
     private val jsonSchemaValidator: JsonSchemaValidator,
     private val templates: TemplateStore,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : CommandHandler<UpdateDataExample, UpdateDataExampleResult?> {
     override fun handle(command: UpdateDataExample): UpdateDataExampleResult? {
         requireCatalogEditable(command.templateId.catalogId)
@@ -95,7 +96,7 @@ class UpdateDataExampleHandler(
             val schema = draftContract.dataModel
 
             if (schema != null) {
-                val errors = jsonSchemaValidator.validateExamples(schema, listOf(updatedExample))
+                val errors = contracts.resolveExamples(handle, at, listOf(updatedExample)).validate(jsonSchemaValidator, contracts.resolve(handle, at, schema, draftContract.checkFormats).orThrow())
                 if (errors.isNotEmpty()) {
                     if (command.forceUpdate) {
                         warnings.putAll(errors)

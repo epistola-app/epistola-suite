@@ -91,6 +91,7 @@ internal fun DocumentTemplate.toDto(
     variants = variantSummaries.map { it.toDto(statuses.of("template", id.value, it.ready)) },
     createdAt = createdAt,
     lastModified = updatedAt,
+    checkFormats = contract?.checkFormats,
 )
 
 internal fun VariantSummary.toDto(status: ResourceStatus) = VariantSummaryDto(

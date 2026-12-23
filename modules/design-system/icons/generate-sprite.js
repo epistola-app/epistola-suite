@@ -35,6 +35,7 @@ const ICONS = [
   'arrow-left',
   'ban',
   'book-open',
+  'braces',
   'building-2',
   'check',
   'check-circle',

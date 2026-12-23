@@ -27,7 +27,9 @@ import org.springframework.stereotype.Component
  * Builds the [Workspace] for a full page: which place the page is in, and the bar and nav for it.
  *
  * The catalog someone was last in is kept in their session, so a page outside any catalog can offer
- * the way back to it. It is written only when it changes; sessions are stored in the database.
+ * the way back to it, and so are the few catalogs they opened last, which the catalog switcher lists
+ * when a tenant has more catalogs than fit. Both are written only when they change; sessions are
+ * stored in the database.
  */
 @Component
 class WorkspaceBuilder {
@@ -58,7 +60,7 @@ class WorkspaceBuilder {
         } else {
             emptyList()
         }
-        val catalogs = if (auth.has(Permission.CATALOG_VIEW)) {
+        val everyCatalog = if (auth.has(Permission.CATALOG_VIEW)) {
             all
                 .filter { it.id != SYSTEM_CATALOG_KEY }
                 .map(::link)
@@ -66,6 +68,11 @@ class WorkspaceBuilder {
         } else {
             emptyList()
         }
+        // The one someone is in goes to the front of the catalogs they opened last.
+        val opened = everyCatalog.firstOrNull { it.current }
+            ?.let { rememberOpened(request, tenantKey, it.key) }
+            ?: recallOpened(request, tenantKey)
+        val catalogs = switcherCatalogs(everyCatalog, opened, recent.map { it.key })
 
         if (bar != null) {
             val quality = ResolveAvailableFeatures(tenantKey).query()[KnownFeatures.QUALITY] == true
@@ -89,6 +96,28 @@ class WorkspaceBuilder {
         }
 
         private const val LAST_CATALOG = "epistola.workspace.lastCatalog"
+        private const val OPENED_CATALOGS = "epistola.workspace.openedCatalogs"
+
+        /** How many catalogs the switcher lists before the rest are left to All catalogs. */
+        const val SWITCHER_LIMIT = 4
+
+        /**
+         * The catalogs the switcher lists. Up to [limit] that is every one of [all]. Beyond that, the
+         * one someone is in, then the ones they [opened] last, filled up with the ones [changed] most
+         * recently, and after those the rest in their usual order; every catalog stays under All
+         * catalogs. The result keeps the order of [all], so the menu does not reshuffle as someone
+         * moves between catalogs.
+         */
+        fun switcherCatalogs(all: List<CatalogLink>, opened: List<String>, changed: List<String>, limit: Int = SWITCHER_LIMIT): List<CatalogLink> {
+            if (all.size <= limit) return all
+            val byKey = all.associateBy { it.key }
+            val chosen = (all.filter { it.current }.map { it.key } + opened + changed + all.map { it.key })
+                .filter { it in byKey }
+                .distinct()
+                .take(limit)
+                .toSet()
+            return all.filter { it.key in chosen }
+        }
         private const val SEPARATOR = "\u001F"
 
         /**
@@ -155,6 +184,24 @@ class WorkspaceBuilder {
             val value = listOf(tenantKey.value, back.href, back.catalogName, back.versionLabel.orEmpty()).joinToString(SEPARATOR)
             val session = request.getSession(false) ?: return
             if (session.getAttribute(LAST_CATALOG) != value) session.setAttribute(LAST_CATALOG, value)
+        }
+
+        /**
+         * Puts [catalogKey] in front of the catalogs someone opened last in [tenantKey], keeping
+         * [SWITCHER_LIMIT] of them, and returns the list. Written only when it changes.
+         */
+        private fun rememberOpened(request: HttpServletRequest, tenantKey: TenantKey, catalogKey: String): List<String> {
+            val opened = (listOf(catalogKey) + recallOpened(request, tenantKey)).distinct().take(SWITCHER_LIMIT)
+            val value = (listOf(tenantKey.value) + opened).joinToString(SEPARATOR)
+            val session = request.getSession(false) ?: return opened
+            if (session.getAttribute(OPENED_CATALOGS) != value) session.setAttribute(OPENED_CATALOGS, value)
+            return opened
+        }
+
+        private fun recallOpened(request: HttpServletRequest, tenantKey: TenantKey): List<String> {
+            val value = request.getSession(false)?.getAttribute(OPENED_CATALOGS) as? String ?: return emptyList()
+            val parts = value.split(SEPARATOR)
+            return if (parts.firstOrNull() == tenantKey.value) parts.drop(1) else emptyList()
         }
 
         private fun recall(request: HttpServletRequest, tenantKey: TenantKey): BackTarget? {

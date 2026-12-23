@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "catalog": {
     "key": "epistola-demo",
     "registry": "exchange.epistola.app",
@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.10.0",
-    "releasedAt": "2026-11-20T00:00:00Z",
-    "fingerprint": "v6:1c7ec4a80dba02ccd6078e4f675bb1f7559a3dd1dcf26d77f22d6c455b4bb6a5"
+    "version": "6.15.0",
+    "releasedAt": "2026-12-07T00:00:00Z",
+    "fingerprint": "v6:f9eacabbae98eef75db80eebd1373223c59abf9c931405f4eff85451f2e7ac07"
   },
   "catalogDependencies": [
     {
@@ -120,6 +120,22 @@
       "detailUrl": "./resources/stencils/customer-address.json"
     },
     {
+      "type": "dataType",
+      "key": "postal-address",
+      "name": "Postal address",
+      "description": "Who a letter is from or for, and where: a name, a street and a city. Templates include it by reference, so every letter asks for an address the same way.",
+      "updatedAt": "2026-12-06T00:00:00Z",
+      "detailUrl": "./resources/data-types/postal-address.json"
+    },
+    {
+      "type": "stencil",
+      "key": "postal-address-block",
+      "name": "Postal Address Block",
+      "description": "An address block whose parameters are the Postal address data type: a name, a street and a city, bound once per letter. A change to the data type reaches every letter that uses the block.",
+      "updatedAt": "2026-12-07T00:00:00Z",
+      "detailUrl": "./resources/stencils/postal-address-block.json"
+    },
+    {
       "type": "template",
       "key": "hello-world",
       "name": "Hello World",
@@ -131,7 +147,7 @@
       "type": "template",
       "key": "objection-decision",
       "name": "Objection Decision",
-      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group.",
+      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
       "updatedAt": "2026-11-20T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },
@@ -155,15 +171,15 @@
       "type": "template",
       "key": "simple-letter",
       "name": "Simple Letter",
-      "description": "A basic letter template with sender, recipient, subject, and body.",
-      "updatedAt": "2026-04-18T00:00:00Z",
+      "description": "A basic letter template with sender, recipient, subject, and body. Sender and recipient are the catalog's Postal address data type; the sample letter takes its sender from one of that data type's examples.",
+      "updatedAt": "2026-12-06T00:00:00Z",
       "detailUrl": "./resources/templates/simple-letter.json"
     },
     {
       "type": "template",
       "key": "demo-invoice",
       "name": "Invoice Template",
-      "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern.",
+      "description": "Professional invoice with line items, tax calculation, QR payment code, and conditional notes. Demonstrates datatables, columns, tables, conditionals, expressions, and the cover-page + running pageheader pattern. Its data contract checks formats: dates, email addresses and the payment link must be real ones.",
       "updatedAt": "2026-05-17T00:00:00Z",
       "detailUrl": "./resources/templates/demo-invoice.json"
     },

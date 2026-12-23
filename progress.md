@@ -75,6 +75,55 @@ Decided and closed:
 
 ## Touched
 
+### Data contract editor: more keywords, and breaking changes measured (5 December; branch `feat/data-contract-keyword-controls`, #1552)
+
+The visual contract editor keeps keywords it cannot edit instead of dropping to JSON-only, edits
+titles, allowed values, patterns, lengths, null, unique items and closed objects, and its example
+form follows them. Breaking changes have one rule, `SchemaCompatibilityChecker`, now comparing whole
+schemas. The editor keeps no rules and no baseline: it takes an injected `checkCompatibility(next)`.
+The suite answers through `CheckDataContractChange` (`POST …/contract/compatibility`), measuring
+against the contract in the draft's base release, as the release number does (user decision, 5
+December); `SchemaChangeCheck` holds that part apart from templates, for shared data types later.
+
+| Change                                                                                                                           | Coverage                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Checker held to the JSON Schema validator: 90 field schemas × 6 places, sound and exact                                          | ✅ `SchemaCompatibilityOracleTest` (old checker: 8,658 missed, 1,859 over-reported; three mutations each caught)              |
+| `$ref` (cycles once), `allOf` merged, bounds as bounds, `multipleOf`, field counts, few-valued fields, defaults where filled     | ✅ `SchemaCompatibilityCheckerTest` `MeasuredRules` (15; 14 fail on the old checker)                                          |
+| Pattern, format and uncompared keywords count as breaking, `certain: false`; editor and release reasons say "counted to be safe" | ✅ `MeasuredRules`, `ReleaseNumberTest`, `DocumentTemplateRoutesTest`, `EpistolaDataContractEditor.breakingChanges.test.ts`   |
+| No contract → contract is breaking, contract → none is not, as the release reads it                                              | ✅ `SchemaCompatibilityCheckerTest`, `CheckDataContractChangeTest`, `ChangeKindEvaluatorTest`                                 |
+| Warning measured against the base release: fields added since it break nobody; a saved break stays but is not "added"            | ✅ `CheckDataContractChangeTest` (7; two fail against the stored-draft baseline), `DocumentTemplateRoutesTest`                |
+| Editor neutral about the check and its baseline: shows it on open and after saves, confirms only added changes                   | ✅ `DataContractState.test.ts`, `EpistolaDataContractEditor.breakingChanges*.test.ts` (fail on the old flow), both UI tests   |
+| A type list (`["string","null"]`) no longer crashes save, the contract tab, migrations or release assessment                     | ✅ `UpdateDataContractTest`, `SchemaPathNavigatorTest`, `SchemaCompatibilityTest`, `SchemaFieldViewTest`, `ReleaseNumberTest` |
+
+Noticed, not touched:
+
+- Formats are checked only for contracts declaring Draft 7 or earlier (what the visual editor
+  writes); 2020-12 and contracts without `$schema` treat them as labels (`date-time` aside, which
+  the suite always checks). The checker does not read `$schema`: a format change counts as breaking,
+  uncertain, either way, adding `$schema: draft-07` to a contract with formats is not seen, and
+  Draft 7's rule that a `$ref` ignores its sibling keywords is not followed. The referee measures
+  2020-12 only. The example form checks formats on every contract. Follow-up PR.
+- A removed field is breaking by policy although validation refuses nothing; the release and the
+  editor agree on it, but the rule predates 2.0's "a template reads what it reads".
+- Adding a contract counts as breaking even when the new one accepts every object (only optional
+  fields): the release's policy, now shared by the editor's warning.
+- `const`, item-level enums and the root `additionalProperties` are kept, not editable, in the
+  visual editor.
+- Monkey test through the UI (5 December, demo at 539c5baff; Playwright, seeded random edits,
+  saves, reloads; 15 runs, 3,860 steps, 305 saves, 27 reloads compared). No page errors, no 5xx, no drop to JSON-only, no type
+  change leaving rules of the old type behind, saved contracts round-trip through a reload, and the
+  banner matched the Publish dialog's reasons and number. A fixed walk (no release → release →
+  addition → change to a field added since → break → saved break shown again → undo) passed 19/19.
+  Found: an invalid regex in the new Pattern field was not marked and Save stayed enabled; saving
+  asked to confirm `"name" must now match ([` as breaking, then the server refused with the raw
+  `Invalid JSON Schema: java.util.regex.PatternSyntaxException: …` (message predates #1559, the
+  field does not). Fixed: the panel marks it (browser `RegExp`, no `u` flag, not blocking), and the
+  server names the field (`findInvalidPattern`, compiling as `BoundedRegularExpressionFactory`).
+  Covered by `SchemaSection.keywords.test.ts` (3), `DataContractSchemaValidationTest` (3; 2 fail on
+  the raw message) and `DocumentTemplateRoutesTest`. Java-only syntax (`(?i)`, `(?>…)`, `a++`) is
+  marked though the server saves it, because ECMA-262 validators cannot read it. Defaults, examples
+  and allowed values are not checked against a pattern until save (#1560, host-injected check).
+
 ### Interactive generation, contract 2.1.0 (19 November; branch `feat/data-collection-form`)
 
 Plan: `docs/plans/interactive-generation.md`. Contract 2.1.0 (ADR 0011, alpha) behind the
@@ -3597,3 +3646,345 @@ Noticed, not touched:
 
 - The editor has its own bar, so Help is not reachable from inside the template editor.
 - Platform pages (tenant list, site banner) have no tenant, so no Help link there.
+
+## Data types (5 December)
+
+Branch `feat/data-contract-catalog-resource` (worktree `data-contract-resource`), issue #838,
+contract ADR 0009, suite ADRs 0061/0062. Builds against a **local** contract
+(`2.2.0-local.<sha>`, commits marked LOCAL ONLY), to be replaced with a released contract before
+anything is pushed.
+
+| Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Coverage                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wire v9 read; fixture catalogs at 9; the widened parameter subset                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | ✅ `ExchangeCatalogInstallTest` and the 8 other archive tests, `ParameterSchemaValidatorTest`                                                                                                                                                                                                                                                                                                                   |
+| `dataType` resource: migration, store, checks through the contract validator with the suite's scope, create/update/import/delete, reference index, export                                                                                                                                                                                                                                                                                                                                                                                                                    | ✅ `DataTypeCommandsTest` (8), `ResourceInstallOrderTest`                                                                                                                                                                                                                                                                                                                                                       |
+| Example keyword `$epistolaExample`; no schema may use it (property name, `const`, `enum`, `default`, `examples`)                                                                                                                                                                                                                                                                                                                                                                                                                                                             | ✅ contract shared cases (Kotlin 364, TS 27); ✅ `DataTypeCommandsTest`                                                                                                                                                                                                                                                                                                                                         |
+| Relocation: `MovableResource.DATA_TYPE`, re-pointing in schemas and examples, listing; `DependencyRef.DataType` in built content                                                                                                                                                                                                                                                                                                                                                                                                                                             | ✅ `DataTypeRelocationTest`, `RelocationTypeMatrixTest`, `RelocationAccessAndListingTest`, `CatalogResourceRelocationIntegrationTest`                                                                                                                                                                                                                                                                           |
+| Template contracts resolve data types (ADR 0061 §1–2): `BundledSchema` / `FieldView` / `ResolvedContract` types the validator takes, `DataContractResolver` (no reads for a contract without data types), `ResolveDataContract`, `AnalyzeSchemaCompatibility`; drafts, releases (cached per release and template), saving and import judge the resolved form                                                                                                                                                                                                                 | ✅ `DataTypeContractsTest` (4; all fail with the resolver never bundling, the release case with releases resolved in the draft)                                                                                                                                                                                                                                                                                 |
+| Template data examples resolve `$epistolaExample` before they are validated (saving, the compatibility check), read (`ResolveDataContract`) or previewed (a release's first example); an example naming no example is refused at its path                                                                                                                                                                                                                                                                                                                                    | ✅ `DataTypeContractsTest` (+1; both example cases fail with example resolution off)                                                                                                                                                                                                                                                                                                                            |
+| Saving or creating a template contract runs the contract module's check in the draft (ADR 0061 §4): a schema on the web, a fragment, a malformed reference, a cycle and the example keyword are refused at their place, with the contract's code                                                                                                                                                                                                                                                                                                                             | ✅ `DataTypeContractsTest` (+1; fails with the check off)                                                                                                                                                                                                                                                                                                                                                       |
+| What lists a contract's fields reads its field view (ADR 0061 §1, §5): stencil binding types (`StencilFitCheck`, `StencilInstances.expand`, the release check, the usage page; `ReleaseCheck` now gets the version), the contract tab (`GetDataContractFields`), the template editor (`GetEditorContext`: field view and resolved examples), the application request example                                                                                                                                                                                                 | ✅ `DataTypeContractsTest` (+1 binding case, fails with the field view off; editor context asserted), ✅ `DataContractViewHtmxTest` (+1, fails reading the stored contract)                                                                                                                                                                                                                                     |
+| A template's `checkFormats` (contract `b4cfddf`): stored in its payload, read with the contract, carried through drafts, creation, import and receiving a release; the resolver decides with `DataContracts.checksFormats` (missing: the dialect, as before; data types always); false uses a registry with format assertions off, draft 7 included; a release judges data with what it released; checking formats a contract did not check is breaking for a release and the editor warning (`FormatCheckChange`)                                                           | ✅ `DataContractFormatChecksTest` (5; mutations caught: false falling back to the dialect, the store dropping the setting, the release ignoring it; the round trip failed before `TemplateResourceType` carried it), `ChangeKindEvaluatorTest` (+1), both dropping the rule from a release or the warning caught                                                                                                |
+| The contract editor's "Check formats" switch: the routes take `checkFormats` (PATCH, compatibility, validate-schema: the request's else the template's), the page hands the stored value over; the editor shows the stored value or the dialect's, sends it only once changed (true for a contract started in the editor), counts it as an unsaved schema change, checks examples by it, asks the compatibility check again, and locks it on with a reason where a data type is included; no switch on data type pages                                                       | ✅ `DocumentTemplateRoutesTest` (+3, all failing before), vitest (`SchemaEditorState.checkFormats` 6, `EpistolaSchemaEditor.checkFormats` 6; mutation: examples validated without the setting caught), `DataContractFormatChecksUiTest` (mutation: the PATCH without the setting caught); demo catalog 6.14.0: the invoice checks formats (`TemplateStorageConversion` adds the setting no 1.x template held)   |
+| UI (branch `feat/data-types-ui`): the data contract editor renamed the schema editor; `SchemaRules.examplesRequired` (false for a data type); data type pages (list, create dialog, page with the editor, JSON save keeping example keys, delete), catalog nav and contents, `braces` icon                                                                                                                                                                                                                                                                                   | ✅ vitest (+5: state, section, mount), ✅ `DataTypeHandlerHtmxTest` (6), ✅ `DataTypeSchemaEditorUiTest` (fails with examples required), `CatalogContentsTest`/`WorkspaceScopeTest` extended                                                                                                                                                                                                                    |
+| UI: a root of any type (`SchemaRules.rootTypes`, a filter: `OBJECT_ROOT` for a contract, `ANY_ROOT` for a data type). A value root is edited as one locked field `value`; schema and examples are wrapped on load and unwrapped for the host, the JSON view and copy (`schema/value-root.ts`). A "Holds" select switches the root, undoable; the editor's text names its subject ("data type")                                                                                                                                                                               | ✅ vitest `value-root.test.ts` (9), `EpistolaSchemaEditor.valueRoot.test.ts` (7; fail unwrapped and with the filter ignored), ✅ `DataTypeSchemaEditorUiTest` (+1, fails without the page's root rule)                                                                                                                                                                                                          |
+| UI: the schema editor follows data types (ADR 0061 §5): `GetReachableDataTypes` (`DataTypeScopes.reachable`, own version plus each declaration's pin, transitively) handed to both pages as `EditorDataTypes`; `DataTypeResolver` builds the contract module's scope (`dataTypeScope`, `fieldView`, `resolveExample`); a `dataType` field kind (and list items), offered in the type lists, its fields read-only with a link; examples shown, checked and filled by the field view (`examplesSchema`); the list's "from other catalogs"                                      | ✅ `DataTypeReachTest` (fails without following declarations), vitest `data-types.test.ts` (6), `data-type-fields.test.ts` (5), `EpistolaSchemaEditor.dataTypes.test.ts` (6; fail without the resolver and with the compatibility rule reverted), ✅ `DataTypeHandlerHtmxTest` (+list section, +reach), `DataContractViewHtmxTest` (+1), ✅ `DataContractDataTypeUiTest` (fails without the page's data types)  |
+| UI: examples take data type examples (ADR 0061 §5, third bullet): `examples/example-references.ts` (the data type at a form path of the stored schema, not inside a data type; take, detach, `keepExampleReferences` for generation); the example form shows a taken value by name with the others and Detach, offers "use an example" on an empty data type field; taken values are not unknown values                                                                                                                                                                      | ✅ vitest `example-references.test.ts` (4), `EpistolaSchemaEditor.dataTypes.test.ts` (+2; fail without the references and with the unknown-value skip off), ✅ `DataContractDataTypeUiTest` (+1: detach and save)                                                                                                                                                                                               |
+| Demo catalog: `postal-address` data type (two examples), Simple Letter's sender and recipient include it, the sample letter takes its sender from an example; catalog to wire v9, 6.13.0, fingerprint regenerated; `docs/data-contracts.md` gains a Data types section                                                                                                                                                                                                                                                                                                       | ✅ `DemoDataTypeIntegrationTest` (fails with the old Simple Letter), `DemoCatalogFingerprintTest`, all demo app tests                                                                                                                                                                                                                                                                                           |
+| UI: a contract based on a data type (ADR 0061 §5, second bullet): `schema/based-on.ts` (reads `allOf:[{$ref}]`, a root `$ref`, alone or with siblings; writes `allOf` in the schema's version, Draft 7 from the editor), `VisualSchema.basedOn`, "Based on" select (object data types only; closed ones disabled beside own fields), base fields read-only, Add field off for a closed base, `additionalProperties:false` not written; whole-example offer and detach (`at('')`); fix: the pre-save migration check resolves taken values and keeps fixes inside them manual | ✅ server `DataTypeContractsTest` (+2: allOf in Draft 7 judges both sides and formats; siblings in Draft 7 not judged), vitest `based-on.test.ts` (4), `EpistolaSchemaEditor.basedOn.test.ts` (5; six mutations each caught), `example-references.test.ts` (+1), `EpistolaSchemaEditor.dataTypes.test.ts` (+1, fails with the unresolved check), ✅ `DataContractDataTypeUiTest` (+1: choose, take whole, save) |
+
+Noticed, not touched:
+
+- Review of `feat/data-types-resource` (6 December): a changed data type was released as a patch
+  (no `changes` of its own) — fixed, `DataTypeReleaseNumberTest`; installing a catalog using another
+  catalog's data type always failed as an unmet dependency — fixed, `DataTypeCommandsTest`; the
+  migration is rollback-compatible (the old build runs; only versions holding a data type are
+  unreadable there). A changed example's data is a fix, by the user's call. Not touched: deleting a
+  resource races a concurrent write that starts using it (no version lock; `DraftReferenceGuard`
+  checks at commit and cannot see the other transaction) — for every type, not only data types.
+- MCP shows template contracts as stored (`DataContractInfo`, `TemplateContentInfo`): an AI author
+  sees `$ref: epistola:dataType/…`, not the fields. For the API branch.
+- Review of `feat/data-types-contracts` (6 December): the Generate dialog and the load test offered
+  examples as stored (raw `$epistolaExample`) — fixed with `ResolveDataExamples`; MCP
+  `get_template_content` had begun returning the contract resolved, losing references on a save
+  back — returned as stored again; checking an unsaved contract naming a missing data type gave a
+  400 — now an incompatible result; list indices in example reference errors are bracketed. Not
+  touched: the release check resolves a template's field view once per variant, and a release
+  preview resolves its first example uncached (only when it holds a reference; not measured).
+  Saving examples on a contract that already dangles is refused (noted above; no command makes
+  that state).
+- Review of `feat/data-types-ui` (6 December): importing a schema the visual editor cannot show
+  onto a value root, then saving, saved null — fixed; examples that did not fit a new value root
+  were sent as null — now sent as they were, for the server to refuse; a data type that is only an
+  object data type's reference opened JSON-only with the wrong root — now based on it (a bare root
+  reference opened JSON-only on a contract too); a malformed save answered 500 — now 400. Not a
+  bug: a root reference beside other `allOf` members keeps them (normalization flattens them first;
+  pinned by a test). Not touched: no test that a read-only role cannot save or delete a data type
+  (the mediator enforces it and the page hides the controls).
+- `DependencyResolver` has no callers since `PreviewInstall` stopped using it: dead code.
+- Importing a template does not run that check: the catalog validator judges the archive, and an
+  archive older than v9 may carry an external `$ref` as a warning. Such a contract still fails
+  networknt at validation, as before.
+- `ContractResolution.orThrow` refuses a write to a template whose contract already dangles, where
+  `DraftReferenceGuard` keeps an existing dangling reference.
+- Still to do: stencil parameter schemas from a data type (ADR 0062); the contract editor in the
+  browser (data types it can reach, the TypeScript resolver, ADR 0061 §5); REST and MCP for data types (a contract API slice); the impact check on changing a data type (§6);
+  content-addressed caching for drafts (§3); the demo catalog.
+- `checkFormats` on REST and MCP comes with the data type API (feat/data-types-api, contract API
+  slice): the template operations carrying a contract take and report it; `getTemplateDataContract`
+  returns the schema alone and cannot.
+- The data type list shows no "from other catalogs" section yet: that needs a `ListVisibleDataTypes`,
+  which the reachable-types query for the editor (next slice) provides.
+- A contract that is exactly one data type (`$ref` at the root) still opens read-only as JSON: §5's
+  second bullet (its fields shown at the root, with siblings beside it) is not built. A data type's
+  root may be a reference, which the value root edits as its field.
+- A data type's root may be a reference, which the value root edits as its field (the data type
+  page does not offer "Based on" for a non-object root).
+- A list item of a data type (`lines.0`) gets no example offer in the form: array items are rendered
+  apart from `renderFormField`.
+- The breaking-change check (`CheckDataContractChange`, `TemplateResourceType.changes`) compares
+  contracts as stored, not resolved (ADR 0061 §7 not built): basing a contract on a data type, or
+  making a field one, is reported as an uncertain "constraint narrowed", counted to be safe (probed
+  2026-12-06). Errs safe, but says nothing useful.
+- ~~Formats are asserted only in Draft 7~~ resolved 2026-12-06 for data types: contract `e26748f`
+  refuses another dialect where a data type is involved (`CATALOG_SCHEMA_DIALECT_UNSUPPORTED`) and
+  asserts formats there; the suite asserts them for a contract including a data type
+  (`BundledSchema.checkFormats`), and the editor writes 2020-12 there (`schema/dialect.ts`).
+  Contracts without data types are unchanged (draft 7 asserts, 2020-12 does not); one Epistola
+  dialect for all, warn-first, stays a long-run idea. Issue draft superseded.
+- Relabelling to 2020-12 is guarded (contract `1a5a4ca`, `relabelFindings`, 45 cases measured
+  against networknt, ajv probed): the editor relabels only when nothing changes meaning, else names
+  the keywords and blocks saving (`schema/dialect.ts`). Mixed dialects measured and rejected for
+  clients (ajv refuses or ignores a mixed bundle). Open: an Epistola format-assertion meta-schema
+  as an opt-in for 2020-12 contracts (works in networknt; a new GA schema id, needs an ADR line).
+  The `e26748f` local build was republished once from an uncommitted tree by mistake, then rebuilt
+  from its commit: jar without `SchemaDialects`, tarball byte-identical to the original (its
+  sha512 matches the lockfile).
+- `:modules:epistola-core:unitTest` runs out of its 512 MB heap locally: the architecture tests
+  (`CatalogBoundaryTest`, `CatalogExchangeIndependenceTest`) do so even alone, and the engine then
+  stops partway (87 of 190 suites). With `-Xmx2g`, a one-off local change, all 190 pass on the stack
+  tip (2026-12-06). Recorded as pre-existing in the dependency review; not re-measured on `main`.
+- Two unit tests built the type registry by hand without `DataTypeResourceType` and failed all ten
+  tests since data types arrived; fixed on the resource branch (`3b68a8f4d`). Found only because
+  core `unitTest` had not been run on the stack before.
+- Example error paths: the validator writes JSON Pointers (`/lines/0`); example reference errors
+  now do too (`033df1679`, was `$.lines[0]`). Client-side editor errors use `$.x`; they are not
+  compared with the server's, which the handler shows as text.
+- The example form's "Not in the contract" text and the import error still say "data contract" on a
+  data type's page; only the schema section takes the editor's subject. The editor checks no
+  `pattern` itself (the server does), so a value root's pattern errors show on save only.
+- `ResolveDataContract` refuses a contract that does not resolve, so the application request page
+  falls back to the stored example then. A read that never refuses for examples alone would be cleaner.
+
+### REST and MCP for data types (6 December, feat/data-types-api)
+
+- Contract branch `feat/data-types-api` (worktree `epistola-contract-wt/data-types-api`): `7af1e23`
+  the DataTypes group, `getTemplateDataContract` (`application/schema+json`) and `checkFormats`,
+  with nine conformance scenarios, all five clients 154/154; `7b0b3d6` wording (no contract → `{}`,
+  a contract without data types in its own dialect, `narrowed` = any sibling, as ADR 0009 says).
+  Not pushed.
+- Suite pinned to the local build `2.2.0-local.7af1e23` (`63b0d2e5a`, LOCAL ONLY: replace with a
+  released contract before pushing). `7b0b3d6` changes only descriptions, so it was not republished.
+- Core (`ef8e2692e`): `ListDataTypesPage`, `GetDataTypeUsagePage` (from `version_references`,
+  `narrowed` from siblings of `$ref` via `SchemaReferences.find`), `MarkDataTypeReady`,
+  `BundleDataContract` (`Bundled`/`Unresolved`). `DataTypeApiQueriesTest`, 4 tests; mutations
+  (narrowed forced false, tag filter dropped) both caught.
+- REST (`fb11ea34c`): `EpistolaDataTypeApi`, `getTemplateDataContract`, `checkFormats` on template
+  create/update/read; 404/409 mappings. `EpistolaDataTypeApiIT` 2 tests; `OperationPermissionContractIT`
+  drives the eight new operations; API ITs green (ApiErrorResponses, ContractNulls, CreateLocation,
+  EpistolaTemplateApi 45, ListPaging, NotImplemented, OptimisticLocking, UpdateSemantics). Mutations:
+  `checkFormats` dropped on update and the description merge broken, both caught. An explicit
+  `contentType(application/schema+json)` was removed: Spring negotiates it from the generated
+  `produces` (the mutation passed).
+- MCP: `DataTypeMcpTools` (list/get/usages/create/update), `mark_data_type_ready`,
+  `get_bundled_data_contract`, `checkFormats` on `update_data_contract`/`get_data_contract`; no
+  delete, as no MCP tool deletes. `DataTypeMcpToolsIntegrationTest` 2 tests, all 108 MCP ITs green,
+  `McpToolPermissionIT` green with docs/mcp.md rows. Mutation (`checkFormats` dropped) caught.
+- Not tested: `getTemplateDataContract`'s 409 for a contract that does not resolve. Saving refuses
+  a dangling reference and deleting a used data type is refused, so no command reaches the state;
+  it needs a draft whose dependency release content is not at hand.
+- `listDataTypeUsage` lists the version's own resources only; uses from other catalogs (which
+  deleting checks through `FindResourceUsages`) are not listed. Contract says "a resource of this
+  release", so this matches, but a client changing a shared data type sees no cross-catalog uses.
+- Demo: REST and MCP have nothing to show in a catalog; the demo catalog already has a data type
+  in use (_Simple Letter_).
+- Contract review (6 December), on the contract branch as `fc9af18` (codes), `c8e7b7d` (2020-12
+  reading, cycle keys), `104b2a4` (split), `4fa67a2` (`resourceName`, `$defs` note), `0c71fcd` (ADR
+  accepted); suite pinned to the local build `2.2.0-local.0c71fcd` (`f50ed19a2`, LOCAL ONLY), whose
+  classes and npm JS are byte-identical to the `-split` build the full run below tested:
+  - 17 data type codes registered in `x-validation-codes` (+ `error-types.md`); server-stub
+    `ValidationCodeRegistryTest` now holds the registry to `SchemaFindingCodes` and the
+    `CATALOG_DATA_TYPE_*` codes (failed against the old bundle with all 17 listed, passes now).
+    Suite: `EpistolaDataTypeApiIT` asserts `catalog-schema-reference-external` and
+    `catalog-data-type-cycle`; the previous contract jar's `KnownValidationCodes` has neither, so
+    those entries went out without a code. A missing data type and an undeclared alias stay the
+    draft reference guard's (`catalog-reference-unresolved`, `catalog-dependency-unresolved`), so
+    over this server `catalog-data-type-missing`/`catalog-dependency-catalog-undeclared` are
+    registered but not sent.
+  - One reading of which `$schema` is 2020-12: `check()` refused `http://…/2020-12/schema` while
+    relabelling took it as 2020-12. `DIALECTS`/`SCHEMA_DIALECTS` removed (unreleased); a shared case
+    failed in Kotlin and TS before, passes after (52/52). Editor `dialect.ts` uses `schemaDialectOf`;
+    its new test fails with the old list (it rewrote the `$schema` to https) and passes now.
+  - `DataTypeUsageDto.name` → `resourceName` (contract, five drivers, scenario 353; suite core
+    `DataTypeUsage`, REST, MCP `DataTypeUsageInfo`). `listDataTypes` `q` documented as name or
+    description (what the suite and `listStencils` do). `$defs` names: change only on a clash, a
+    client follows `$ref` (ADR 0009 keeps names stable for generated types on purpose).
+  - Cycle tracking in `DataContracts` keyed by data classes instead of `toString()` strings;
+    covered by the existing local-recursion and example-cycle cases. ADR 0009 Accepted.
+  - Contract: lint, append-only, license OK; breaking = the 12 pre-existing `templateModel` items;
+    `make build` all clients green; conformance 154/154 ×5; catalog 399 tests.
+  - Split per job (user): Kotlin `DataContracts` stays the public entry with checking; bundling,
+    the field view and examples moved to internal `SchemaBundle`, `FieldView`, `ExampleResolver`,
+    the findings to `SchemaFindings.kt`. TS `data-types.ts` re-exports by name from
+    `ts/data-types/{references,scope,findings,check,bundle,field-view,examples,dialects}.ts`. Public
+    surface unchanged: `javap -public` differs only by the new internal objects, and the TS export
+    names and types diff empty. Catalog 400 tests, shared cases 53/53 in both. A field-view
+    mutation (annotations no longer win) survived every case, so a case was added for it; it fails
+    under that mutation in Kotlin and TS and passes otherwise. Conformance README still said `names`
+    for scenario 353's report: now `resourceNames`.
+  - Consumer permission (user): `dataTypes`, as `consumer-registration.md` already says; no change.
+  - Limits: the wire format bounds no resource's name, description or tags (import caps at the
+    255 column); REST data type limits equal the stencils' (255/1000/20×50). The suite's
+    `CreateDataType`/`UpdateDataType` check only a non-blank name ≤ 100: no description or tag
+    limits and no `<`/`>`/control-character rule, which `CreateStencil` has (stencil-picker XSS
+    fix). The UI form caps the description and sets no tags, so MCP can store what REST refuses,
+    and no surface refuses `<`/`>` in a name or tag. Done (user agreed): the contract keeps its
+    limits; `validateDataTypeFields` (`datatypes/commands/DataTypeFieldRules.kt`) holds both
+    commands to description ≤ 1000 (`FieldLimits.MAX_DATA_TYPE_DESCRIPTION_LENGTH`), ≤ 20 tags of
+    ≤ 50, and no markup or control characters in name and tags. The UI form and `new.html` went
+    from 2000 to 1000 (data types are not on `main`, so nothing stored is longer). ✅
+    `DataTypeFieldValidationTest` (unit, 4): 3 failed before, all pass after; dropping the
+    description check and the tag markup check each fail one test. Imports keep taking any length
+    the column takes, as for every resource.
+  - Full pre-PR run (6 December) against the local build `2.2.0-local.7b0b3d6-split` (the split
+    contract before it was committed, the same content as `0c71fcd`; contract `make lint bundle append-only license-check build conformance`
+    green, conformance 154/154 ×5): `pnpm build`, editor `tsc -p tsconfig.app.json`, vitest 2577,
+    `./gradlew --continue test uiTest`: everything green but three `apps:epistola:test` cases
+    (1532 run, uiTest 190 green). The three fail the same on the branch's last commit `fb11ea34c`
+    and pass on `origin/main` `5a8f77146` (detached worktrees, same filter), so the data types
+    commits broke them, not the review work:
+    - `TwoZeroChainEquivalenceIT`: the `version_data_types` view and the `dataType` rows of
+      `catalog_resource_types`, `release_resource_types` and `resource_content_kinds`
+      (V20261205185136) were not in `migration-chain/intended.txt`; recorded there as an "Added after
+      the chain" block (schema diff was exactly that one view; the data diff exactly those rows).
+    - `CatalogListHandlerTest` (2): hand-built archives at wire v8 now get the v8 → v9 update prompt
+      before installing; written at v9, the current wire, as the tests mean a current archive (the
+      pre-v8 prompt has its own test). Both classes green after.
+  - Left open: Appendix A of `consumer-registration.md` misses attributes, code lists and stencils
+    (pre-existing); the `~N` bundle-name suffix has no shared case.
+
+### Change judgment on resolved contracts (7 December, feat/data-types-change-judgment)
+
+Split out of the stencil work so it merges on its own, on top of `feat/data-types-api`. ADR 0061
+section 7 decided that `ResourceType.changes` judges schemas as they resolve; it was never built, so
+a template whose contract includes a data type was judged on the stored `$ref`: a data type's change
+never reached it, and writing the data type's fields out by hand read as a new contract.
+
+- `ChangeContext` (before/after resolution) and `SchemaResolution` (`DataContractResolver.fieldsIn`)
+  in `catalog/types`, so the catalog package still knows no domain. `ResourceTypes.changes` and
+  `ChangeKindEvaluator.evaluate` take a context, `AS_STORED` by default; `DraftChangeKinds` builds
+  one from the base release's version and the draft. `TemplateResourceType` judges both sides
+  resolved and names the data type in the reason (`DataTypeReferences.through`). The other resource
+  types take the context; the stencil uses it in its own branch, and so does `UseCompatibility`
+  (only stencils are judged across catalogs that way, so only their tests can prove it).
+- `ContractChangeJudgmentTest` (3): narrowed, widened, written out; all 3 fail before. Mutations
+  (before side as stored, after side as stored, no data type named, the draft judged as stored)
+  each fail 1–3. Core integration over catalog, templates, data types and stencils: 848 green.
+- Changelog: one sentence in the data types fragment (unreleased feature, so no fragment of its own).
+
+### Stencil parameters from a data type (6 December, feat/data-types-stencils)
+
+Branch `feat/data-types-stencils`, on `feat/data-types-api` (worktree `data-types-stencils`), for
+ADR 0062. Already in place from the resource branch: the stencil type indexes and repoints data type
+references in `parameterSchema` (section 6). The contract (local `2.2.0-local.0c71fcd`) widens the
+subset and validates a parameter schema on its field view. Plan: 1 saving, 2 expansion (snapshot =
+resolved parameters, in the editor/draft path, the release check and rendering; null = absent),
+3 change judgment on resolved parameters, 4 editor working copy, 5 editor picker, 6 bind from a
+field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
+
+- Slice 1, saving ✅: `StencilParameterSchemaCheck` runs in `CreateStencil`/`UpdateStencil` in the
+  stencil's own version: `DataContractResolver.requireValid` (field `parameterSchema/…`), then the
+  parameter subset on the field view; a name finding about a property the root data type brings
+  says "it is a property of data type 'x'". Bug found on the way: `declaresNoParameters` read
+  `{"$ref": "epistola:dataType/address"}` as "no parameters", so the root reference was stored as
+  null; it now keeps any schema with `$ref`. `StencilParametersFromDataTypeTest` (core IT, 5): all 5
+  failed before; mutations (no `$ref` guard, no contract check, no data type in the message,
+  validating as written) each fail 1–4 of them. Stencil + data type ITs 81, unit 61 green.
+  - Not covered by the commands: a catalog import stores a stencil's schema without them, judged by
+    the contract's validator (field view) only.
+- Slice 2, expansion ✅: `DataContractResolver.parameters` gives a stored parameter schema's field
+  view in a version (the schema itself, reading nothing, when it includes no data type). Every
+  server-side `StencilInstances.Content` now carries it: `StencilResolvers` (draft: the version it
+  reads; a pinned release: that release's version), `ReleaseStencilCheck` (own: the draft being
+  released; another catalog: its pinned release) and `ReleaseRenderSource` (the release, cached per
+  release and stencil in a bounded Caffeine cache like the contracts'). The null-is-absent rule
+  needed nothing: `ParameterScope` already leaves a null value out (rendering defaults V5+).
+  `StencilParametersFromDataTypeTest` +4 (ready refused for an unbound required data type field;
+  a data type change blocks the release; a release renders with the parameters it was released
+  with; a stencil of another catalog follows its pin, in ready and in release): all failed before
+  (the snapshot was `{"$ref": …}`); removing the resolution at each of the five sites fails exactly
+  the test for it. Core ITs for stencils, data types, generation, releases and templates: 340 green.
+  - Left for slice 3: `StencilResourceType`'s change judgment and `GetStencilUsagePage` still read
+    the stored schema; the editor still builds its snapshot from the stored schema (slice 4).
+- Slice 3, change judgment ✅ (ADR 0061 section 7, which was decided but never built, so templates
+  were judged on their stored contract too): `ResourceType.changes(old, new, context)` gets a
+  `ChangeContext` (catalog-owned, with the `SchemaResolution` SPI the data types domain implements
+  in `DataContractResolver`, so catalog depends on no domain). `DraftChangeKinds` resolves the base
+  in its release's version and the draft in its own; `UseCompatibility` (a lock move) resolves each
+  release in its version. Stencils compare resolved parameters, templates resolved contracts, and a
+  reason whose stored schema did not change says "(through data type 'x')"
+  (`DataTypeReferences.through`). Data types themselves are still judged on themselves (contract
+  ADR 0009 part 6, both). `StencilParametersFromDataTypeTest` +4: a narrowed data type reaches the
+  stencil and the template, naming it; writing a data type's parameters out by hand is not
+  breaking (it was: the stored reference named no parameters); a lock move to a release whose data
+  type narrows breaks the used stencil (it fit before); a widened data type is a minor with the
+  template "accepts more input" and the stencil "parameter added". All failed before; mutations on
+  each side of the stencil and template judgment, the suffix, the draft context and the lock-move
+  context each fail at least one (the template's after-side survived until the widening test).
+  Core ITs for catalog, stencils, templates, data types and generation: 933 green; guards 84
+  green; core unit (catalog, stencils, templates, data types) 627 green (the full core unitTest
+  hits the known local OOM, line 3743).
+- Slice 4a, the stencil route ✅: `GetStencilParameters` (core query, `STENCIL_VIEW`) returns a
+  stencil's stored parameter schema and its resolved parameters in the version asked for; the
+  editor's `GET …/stencils/{key}/content` adds `parameters` (resolved) and `dataTypes`
+  (`EditorDataTypes` of the stencil's own catalog version, null without `REFERENCE_VIEW`) beside
+  `parameterSchema` (stored). `StencilParametersFromDataTypeTest` +1, `StencilHandlerHtmxTest` +1;
+  returning the stored schema as the parameters, leaving out the data types, or the query not
+  resolving each fail their test. `StencilHandlerHtmxTest` 16 green.
+- Slice 4b, the editor working copy ✅: `StencilWorkingCopy` carries `parameters` (resolved) and
+  `dataTypes` beside `parameterSchema` (stored); `resolverOver` gives an instance the resolved
+  parameters as its snapshot; `startEditing` holds the stored schema in `StencilEditingState`
+  (`holdSchema`/`heldSchema`/`parametersOf`, with a `DataTypeResolver` over the stencil's reach);
+  "Save stencil" writes the held schema (a stencil created in place, with nothing held, still
+  saves the instance's); Define parameters goes through `defineParameters`, which keeps a root data
+  type, holds the result and resolves the snapshot. The old "sends the parameters defined on the
+  instance" test wrote the snapshot directly, the behaviour ADR 0062 replaces; it now defines
+  through `defineParameters`. `stencil-actions.test.ts` +3: mutations (resolver on the stored
+  schema, payload from the snapshot, dropping the root `$ref`, holding nothing) each fail 1–3.
+  Editor vitest 2580, `tsc -p tsconfig.app.json`, lint (no new warnings), stencil uiTest 16 green.
+  - Open for slice 5: the dialog shows only the stencil's own parameters; a root data type's are
+    not listed yet, and there is no picker.
+- Split (7 December): the generic half of slice 3 moved to `feat/data-types-change-judgment`; this
+  work is now `feat/stencil-parameters-data-type` on top of it (slices 1–4b, imports tidied, the
+  `UseCompatibility` context and its pin-move test here, mutation re-checked). The picker (slice 5)
+  stays only on the old `feat/data-types-stencils`: the contract editor replaces it.
+- Demo ✅: stencil Postal Address Block (`parameterSchema: { $ref: postal-address }`) draws the
+  Simple Letter's recipient; demo 6.15.0, fingerprint regenerated. `DemoDataTypeIntegrationTest` +1
+  (parameters resolved from the installed catalog, recipient rendered). Found on the way:
+  `StencilStorageConversion` compared the frozen 1.x walker's references with the suite's index, and
+  a 1.x stencil cannot name a data type, so a demo stencil that does failed
+  `DemoStencilReadParityTest`; data type references are now left out of that comparison. Demo ITs
+  48, `StencilStorageTest` 4 green.
+
+## Editing a stencil's parameters on the stencil (7 December, feat/stencil-parameters-editor)
+
+- ADR 0063 written (Proposed): parameters edited on the stencil page in the contract editor's
+  parameters mode, saved alone with `UpdateStencil`; the template editor loads that fragment into a
+  dialog with htmx; Save Stencil saves content only. Addenda in ADR 0062 (sections 2 and 3 revised)
+  and ADR 0002 (D2's v1 limit lifted by contract ADR 0012, PR epistola-contract#143).
+- Not built yet. Contract CI on #141/#142 fails on mise dropping the `ubi:` backend, fixed by
+  epistola-contract#139 (green, unmerged); #143 gets no checks while it targets #141's branch.
+
+## Contract #143 review note (7 December)
+
+- Noticed, not touched: the contract's `ParameterSchemaValidator.validate()` skips the "is it a
+  readable JSON Schema" check, which only `CatalogValidator` runs
+  (`CATALOG_STENCIL_PARAMETER_SCHEMA_INVALID`), and its default check passes silently on a schema it
+  cannot read. The suite's `templates/validation/ParameterSchemaValidator.kt` calls `validate()`
+  directly, so when the suite validator follows the contract (before contract 2.2.0 final) it must
+  also run the schema check. That check compiles the schema; it is not a metaschema check (a
+  negative `minLength` or a misspelt `type` passes, a bad `pattern` or an unresolved `$ref` fails).
+
+## Flaky pressure-monitor test (7 December, fix/pressure-monitor-test-race)
+
+- `JdbiConfigDatabasePressureIntegrationTest > successful statements feed the pressure monitor`
+  failed once on main (25218135c), and passed on the same commit in its pull request. It compared the
+  monitor's windowed sample count before and after one statement. The window mixes two clocks: a
+  test's statements carry its test clock (2026-06-10), background threads' carry system time, so the
+  first background statement once the oldest system-time sample is 10 s old prunes the test's
+  samples with it. Reproduced with a scratch test (not committed): 21 before, 1 after.
+- Now counted on the statement timer `epistola.database.statement.duration{outcome=success}`, which
+  only grows. ✅ three runs green; removing `recordSuccess` from `JdbiConfig` fails it (0 → 0).
+- Noticed, not touched: the monitor prunes from the head of an insertion-ordered queue, so a sample
+  with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
+  uses system time and samples arrive in order; only tests, with their own clocks, break that.

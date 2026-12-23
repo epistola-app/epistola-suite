@@ -9,7 +9,7 @@
 #
 # Pinned to a version and its digest, never :latest, so a build is reproducible and
 # every base-image update arrives as a Renovate pull request that says what changed.
-FROM paketobuildpacks/ubuntu-noble-run:0.0.163@sha256:a0386bc457590ffed6ddd6039c569233ac3f9afefe38766641e214e49b3cbfba
+FROM paketobuildpacks/ubuntu-noble-run:0.0.176@sha256:0bf782edc320c955df0e7c34dd561d5c14972372420dbb9931a5a652b19d1819
 
 # Pin the container locale to UTF-8. run-noble-base boots with the C/POSIX
 # locale, which makes the JVM resolve sun.jnu.encoding to ASCII and mis-handle

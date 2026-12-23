@@ -66,6 +66,8 @@ data class CreateDocumentTemplate(
      * one example, each satisfying [dataModel].
      */
     val dataExamples: List<DataExample>? = null,
+    /** Whether [dataModel]'s formats are checked (contract ADR 0009 part 2); null leaves it to its dialect. */
+    val checkFormats: Boolean? = null,
 ) : CatalogReleaseScoped,
     Command<DocumentTemplate>,
     RequiresPermission {
@@ -88,15 +90,25 @@ class CreateDocumentTemplateHandler(
     private val templates: TemplateStore,
     private val jsonSchemaValidator: JsonSchemaValidator,
     private val objectMapper: ObjectMapper,
+    private val contracts: app.epistola.suite.datatypes.DataContractResolver,
 ) : CommandHandler<CreateDocumentTemplate, DocumentTemplate> {
     override fun handle(command: CreateDocumentTemplate): DocumentTemplate {
         requireCatalogEditable(command.id.catalogId)
         val examples = command.dataExamples.orEmpty()
         if (command.dataModel != null || command.dataExamples != null) {
-            command.dataModel?.let { jsonSchemaValidator.requireStorableDataModel(it) }
+            val resolved = command.dataModel?.let { model ->
+                jdbi.withHandle<app.epistola.suite.templates.validation.ResolvedContract, Exception> { handle ->
+                    val at = handle.versionOf(command.id.catalogId, command)
+                    contracts.requireValid(handle, at, model)
+                    contracts.resolve(handle, at, model, command.checkFormats).orThrow()
+                }
+            }
+            resolved?.let { jsonSchemaValidator.requireStorableDataModel(it) }
             requireAtLeastOneDataExample(examples)
-            command.dataModel?.let { model ->
-                val errors = jsonSchemaValidator.validateExamples(model, examples)
+            resolved?.let { resolved ->
+                val errors = jdbi.withHandle<Map<String, List<app.epistola.suite.templates.validation.ValidationError>>, Exception> { handle ->
+                    contracts.resolveExamples(handle, handle.versionOf(command.id.catalogId, command), examples).validate(jsonSchemaValidator, resolved)
+                }
                 if (errors.isNotEmpty()) throw DataModelValidationException(errors)
             }
         }
@@ -120,6 +132,7 @@ class CreateDocumentTemplateHandler(
                     description = command.description?.takeIf { it.isNotBlank() },
                     dataModel = command.dataModel?.let { objectMapper.convertValue(it, object : TypeReference<Map<String, Any?>>() {}) },
                     dataExamples = TemplateStore.entriesOf(examples, objectMapper),
+                    checkFormats = command.checkFormats,
                     variants = listOf(
                         StoredVariant(
                             key = variantId.value,

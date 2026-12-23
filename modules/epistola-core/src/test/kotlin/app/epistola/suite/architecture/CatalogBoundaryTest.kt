@@ -56,7 +56,7 @@ class CatalogBoundaryTest {
     private companion object {
         const val ROOT = "app.epistola.suite"
 
-        val DOMAINS = listOf("templates", "themes", "stencils", "assets", "attributes", "fonts", "environments", "documents", "generation")
+        val DOMAINS = listOf("templates", "themes", "stencils", "assets", "attributes", "fonts", "environments", "documents", "generation", "datatypes")
 
         val ALLOWED = sortedSetOf<String>()
 

@@ -92,7 +92,7 @@ class ReleaseRenderSourceTest : IntegrationTestBase() {
 
         assertThat(inputs.resolvedTheme.documentStyles).containsEntry("color", "#ff0000")
         assertThat(inputs.templateModel.nodes).containsKey("original").doesNotContainKey("changed")
-        assertThat(inputs.dataModel?.get("type")?.asString()).`as`("the contract travels with the release").isEqualTo("object")
+        assertThat(inputs.dataModel?.schema?.node?.get("type")?.asString()).`as`("the contract travels with the release").isEqualTo("object")
         assertThat(inputs.templateName).isEqualTo("Invoice")
     }
 

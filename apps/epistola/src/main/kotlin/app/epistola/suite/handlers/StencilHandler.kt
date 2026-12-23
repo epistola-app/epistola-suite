@@ -46,6 +46,7 @@ import app.epistola.suite.stencils.commands.DeleteStencil
 import app.epistola.suite.stencils.commands.MarkStencilReady
 import app.epistola.suite.stencils.commands.UpdateStencil
 import app.epistola.suite.stencils.queries.GetStencil
+import app.epistola.suite.stencils.queries.GetStencilParameters
 import app.epistola.suite.stencils.queries.GetStencilUsagePage
 import app.epistola.suite.stencils.queries.ListStencils
 import app.epistola.suite.stencils.queries.ListVisibleStencils
@@ -567,7 +568,8 @@ class StencilHandler(
         val tenantId = request.tenantId()
         val stencilId = request.stencilId(tenantId)
             ?: return ServerResponse.badRequest().build()
-        val stencil = GetStencil(id = stencilId, catalogVersion = request.catalogVersion()).query()
+        val version = request.catalogVersion()
+        val stencil = GetStencil(id = stencilId, catalogVersion = version).query()
             ?: return ServerResponse.notFound().build()
         return ServerResponse.ok()
             .contentType(MediaType.APPLICATION_JSON)
@@ -578,7 +580,12 @@ class StencilHandler(
                     "name" to stencil.name,
                     "editable" to IsCatalogEditable(stencil.catalogId).query(),
                     "content" to stencil.content,
+                    // As stored, which Define parameters edits and saving writes (ADR 0062 section 2) ...
                     "parameterSchema" to stencil.parameterSchema,
+                    // ... and resolved in the stencil's version: what an instance binds.
+                    "parameters" to GetStencilParameters(stencilId, version).query()?.parameters,
+                    // What the editor resolves the schema in while it is edited.
+                    "dataTypes" to EditorDataTypes.of(tenantId.key, stencil.catalogId, version, request.catalogSegment().value),
                     "readsTemplateData" to stencil.readsTemplateData,
                     "revision" to stencil.revision,
                 ),

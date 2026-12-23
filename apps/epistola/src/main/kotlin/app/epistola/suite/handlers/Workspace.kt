@@ -24,8 +24,10 @@ import app.epistola.suite.security.Permission
  * Which place a page is in follows from its model: a page that shows a catalog's content passes a
  * [CatalogDraftBar] as `draftBar`, as it already did for the old catalog bar.
  *
- * @property catalogs the catalogs people work with — those they can change here and those they
- *   cannot — for the catalog switcher. The system catalog, part of every tenant, is left out.
+ * @property catalogs the catalogs the switcher lists — those they can change here and those they
+ *   cannot. The system catalog, part of every tenant, is left out; with more than
+ *   [WorkspaceBuilder.SWITCHER_LIMIT] catalogs only the current one and those opened or changed last
+ *   (see [WorkspaceBuilder.switcherCatalogs]).
  * @property catalog where someone is inside a catalog; null outside one.
  * @property back outside a catalog, the catalog someone came from.
  * @property section outside a catalog, what the page is called, for the bar.
@@ -34,7 +36,7 @@ data class Workspace(
     val tenantKey: TenantKey,
     val tenantName: String,
     val catalogs: List<CatalogLink>,
-    /** The catalogs changed most recently, for the tenant's side nav; [catalogs] are all of them. */
+    /** The catalogs changed most recently, for the tenant's side nav. */
     val recentCatalogs: List<CatalogLink> = emptyList(),
     val catalog: CatalogScope?,
     val back: BackLink?,
@@ -130,6 +132,7 @@ object CatalogNav {
         Part("fonts", "Fonts", UiText("ep.app.catalog-nav.fonts"), "fonts", "type", Permission.REFERENCE_VIEW),
         Part("attributes", "Attributes", UiText("ep.app.catalog-nav.attributes"), "attributes", "tag", Permission.REFERENCE_VIEW),
         Part("code-lists", "Code lists", UiText("ep.app.catalog-nav.code-lists"), "code-lists", "list", Permission.REFERENCE_VIEW),
+        Part("data-types", "Data types", UiText("ep.app.catalog-nav.data-types"), "data-types", "braces", Permission.REFERENCE_VIEW),
     )
 
     /**

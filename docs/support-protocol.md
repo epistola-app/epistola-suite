@@ -160,7 +160,10 @@ contacting Epistola first; nothing needs to send it. Before registering, the sui
 installation administrator to check the company name and e-mail address it sends, and says Epistola
 may contact that address.
 Staff can revoke a registration at any time, and the installation can disconnect it itself
-([Disconnecting](#disconnecting)).
+([Disconnecting](#disconnecting)). Either way, unless another registration of the same installation id is
+`PENDING` or `ACTIVE`, the service deletes the installation's catalog mirror at once and its support
+requests after a retention period, counted from the latest disconnect or revocation, as
+[Disconnecting](#disconnecting) describes.
 
 | Status         | Token endpoint                | Service endpoints        |
 | -------------- | ----------------------------- | ------------------------ |
@@ -327,7 +330,7 @@ refused like a revoked one (`401 invalid_client` at the token endpoint, `401` wi
 repeat gets `401`. Unless another registration of the same installation id is `PENDING` or
 `ACTIVE`, the service deletes the installation's catalog mirror at once and keeps its support requests for a
 retention period (the service's `epistola.support.retention.requests-after-disconnect`, 90 days by
-default) counted from its latest disconnect, then deletes it. An installation that registers again
+default) counted from its latest disconnect or revocation, then deletes them. An installation that registers again
 within that time keeps its support requests, as they are keyed by installation id, and its changes
 feed carries on after what it acknowledged.
 
@@ -591,8 +594,10 @@ this installation that no binding references any more, and answers which hashes 
 An empty `bindings` array withdraws the tenant: `200` with `bindings: 0` confirms that nothing of
 it is held any more. `dependencies` name the releases a release pins; the suite sends each of those
 releases as a binding of its own in the same set, so the mirror can render what it holds. `missing`
-lists only hashes the service holds for no installation yet: content it already has, from this or
-another installation, is not uploaded again. At most 10 000 bindings per request.
+lists the hashes this installation has not uploaded yet, whether or not another installation has:
+the answer never tells one installation what another holds. The service stores the same content
+once however many installations upload it, and `removed` counts what this installation no longer
+holds. At most 10 000 bindings per request.
 
 ### Tenants held
 
@@ -605,7 +610,7 @@ the last round.
 `PUT {api}/mirror/releases/{contentHash}` — the release archive exactly as the suite exports it
 (`application/zip`), at most 20 MiB. Accepted only for a hash that one of this installation's
 bindings references (`409 {"error": "not_announced"}` otherwise). `201` when stored, `200` when
-already held. The content hash, not the archive's bytes, is the identity.
+this installation holds it already. The content hash, not the archive's bytes, is the identity.
 
 The service verifies the archive before it stores it, with the catalog contract's canonicaliser:
 `400 invalid_request` when the body is not a readable catalog archive (also when it, or a release it

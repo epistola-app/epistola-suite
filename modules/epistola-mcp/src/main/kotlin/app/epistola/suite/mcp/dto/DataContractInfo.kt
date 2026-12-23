@@ -23,6 +23,8 @@ data class DataContractInfo(
     val dataExamples: List<DataExampleInfo>,
     /** Pass back as `expectedRevision` when updating: the update is refused if someone changed it since. */
     val revision: Long? = null,
+    /** Whether data must match each `format`; null when the contract's dialect decides. A contract including a data type is always checked. */
+    val checkFormats: Boolean? = null,
 ) {
     companion object {
         fun from(templateId: String, catalogId: String, contract: DataContract): DataContractInfo = DataContractInfo(
@@ -31,6 +33,7 @@ data class DataContractInfo(
             dataModel = contract.dataModel,
             dataExamples = contract.dataExamples.map { DataExampleInfo.from(it) },
             revision = contract.revision,
+            checkFormats = contract.checkFormats,
         )
     }
 }

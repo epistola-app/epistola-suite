@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openStencilPickerDialog, type PrepareStencilFn } from './stencil-picker-dialog.js';
 import type { StencilCallbacks, StencilSummary } from './types.js';
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 import { workingCopy, CATALOG, text } from './stencil-test-helpers.js';
 
 const SUMMARY: StencilSummary = {

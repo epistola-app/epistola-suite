@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.templates.contracts
+
+import app.epistola.catalog.schema.DataContracts
+
+/**
+ * Whether a template's contract checks its formats differently after a change (contract ADR 0009
+ * part 2): checked now that were not is breaking, since values that do not match are refused; no
+ * longer checked accepts more. Only where the contract has a `format` to check, and judged on the
+ * contract as checked, so that setting `checkFormats` on a draft 7 contract, which checked them
+ * already, changes nothing. What a release counts and what the contract editor warns about.
+ */
+enum class FormatCheckChange(val description: String) {
+    TURNED_ON("its data contract's formats are checked now, which rejects values that do not match them"),
+    TURNED_OFF("its data contract's formats are no longer checked, so values need not match them"),
+    ;
+
+    companion object {
+        /** How checking formats changes from [old] (checked as [oldCheck] says) to [new]; null when it does not. */
+        fun of(old: Map<String, Any?>?, oldCheck: Boolean?, new: Map<String, Any?>?, newCheck: Boolean?): FormatCheckChange? {
+            if (old == null || new == null) return null
+            val before = DataContracts.checksFormats(oldCheck, old)
+            val after = DataContracts.checksFormats(newCheck, new)
+            return when {
+                !before && after && hasFormat(new) -> TURNED_ON
+                before && !after && hasFormat(old) -> TURNED_OFF
+                else -> null
+            }
+        }
+
+        /** Keywords whose members are names, each naming a schema. */
+        private val NAMED_SCHEMAS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas")
+
+        /** Keywords whose value is data, not a schema. */
+        private val DATA = setOf("enum", "const", "default", "examples")
+
+        /** Whether [node], a schema, has a `format` anywhere. */
+        private fun hasFormat(node: Any?): Boolean = when (node) {
+            is Map<*, *> -> node.entries.any { (key, value) ->
+                when (key) {
+                    "format" -> value is String
+                    in DATA -> false
+                    in NAMED_SCHEMAS -> (value as? Map<*, *>)?.values?.any(::hasFormat) ?: false
+                    else -> hasFormat(value)
+                }
+            }
+
+            is List<*> -> node.any(::hasFormat)
+
+            else -> false
+        }
+    }
+}

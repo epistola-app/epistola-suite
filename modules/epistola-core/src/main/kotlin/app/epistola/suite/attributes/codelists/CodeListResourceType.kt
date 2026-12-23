@@ -11,6 +11,7 @@ import app.epistola.suite.catalog.commands.InstallStatus
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
@@ -35,7 +36,7 @@ class CodeListResourceType : ResourceType<CodeListResource> {
     ).execute()
 
     /** An entry removed is breaking (a value that was valid no longer is); one added or changed is additive. */
-    override fun changes(old: CodeListResource, new: CodeListResource): List<ResourceChange> = buildList {
+    override fun changes(old: CodeListResource, new: CodeListResource, context: ChangeContext): List<ResourceChange> = buildList {
         val was = old.entries.orEmpty().associateBy { it.code }
         val now = new.entries.orEmpty().associateBy { it.code }
         (was.keys - now.keys).sorted().forEach { add(ResourceChange(ChangeKind.BREAKING, "entry '$it' removed")) }

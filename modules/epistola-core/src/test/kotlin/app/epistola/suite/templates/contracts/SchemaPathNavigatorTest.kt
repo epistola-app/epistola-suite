@@ -42,6 +42,15 @@ class SchemaPathNavigatorTest {
         }
 
         @Test
+        fun `resolves a field that may be null to the type it has when it is there`() {
+            val s = schema("""{"type":"object","properties":{"note":{"type":["null","string"]},"lines":{"type":"array","items":{"type":["object","null"],"properties":{"qty":{"type":["integer","null"]}}}}}}""")
+            assertThat(navigator.resolve(s, "note").type).isEqualTo("string")
+            assertThat(navigator.resolve(s, "lines[*].qty").type).isEqualTo("integer")
+            assertThat(navigator.resolve(schema("""{"type":"object","properties":{"v":{"type":["string","number"]}}}"""), "v").type)
+                .isEqualTo("unknown")
+        }
+
+        @Test
         fun `returns not found for missing field`() {
             val s = schema("""{"type":"object","properties":{"name":{"type":"string"}}}""")
             val result = navigator.resolve(s, "missing")

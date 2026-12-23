@@ -40,7 +40,10 @@ build one — the catalog's segment as `workspaceCatalog` (the quality report do
 
 - **Catalog switcher (Letters ▾):** the catalogs people work with, in two groups, _You can change_ and
   _Read-only here_ (ADR 0032). The system catalog, part of every tenant, is left out; every catalog is under _All
-  catalogs_. Built as a list, so a filter and a _Starred_ group can be added without changing it.
+  catalogs_. With more than four catalogs the switcher lists four: the one someone is in, the ones
+  they opened last (kept in their session), filled up with the ones changed most recently. The list
+  keeps its usual order, so it does not reshuffle while moving between catalogs. Built as a list, so
+  a filter and a _Starred_ group can be added without changing it.
 - **Version (Next release ▾):** the next release nearly always. The menu holds the advanced cases out
   of the way: parallel work, each by its name and what it started from, _Start parallel work…_,
   and _Published versions_. Parallel work turns the bar amber, with a strip under it saying it is

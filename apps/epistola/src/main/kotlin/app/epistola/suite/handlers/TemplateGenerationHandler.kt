@@ -45,7 +45,7 @@ import app.epistola.suite.storage.ContentKey
 import app.epistola.suite.storage.DocumentContentStore
 import app.epistola.suite.templates.TemplateDetailContext
 import app.epistola.suite.templates.TemplateDetailHelper
-import app.epistola.suite.templates.contracts.queries.GetDataContract
+import app.epistola.suite.templates.contracts.queries.ResolveDataExamples
 import app.epistola.suite.templates.model.VariantSummary
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.time.EpistolaClock
@@ -87,7 +87,8 @@ class TemplateGenerationHandler(
         val ctx = detailHelper.loadContext(request) ?: return ServerResponse.notFound().build()
         requirePermission(ctx.templateId.tenantKey, Permission.DOCUMENT_GENERATE)
         val choices = choices(request, ctx)
-        val example = GetDataContract(templateId = ctx.templateId, catalogVersion = ctx.catalogVersion).query()?.dataExamples?.firstOrNull()
+        // As an application sends it: a reference to a data type's example taken in.
+        val example = ResolveDataExamples(ctx.templateId, ctx.catalogVersion).query()?.examples?.firstOrNull()
         val formData = mapOf(
             "target" to (choices.targets.firstOrNull()?.value ?: ""),
             "variant" to (choices.variants.firstOrNull { it.isDefault }?.id?.value ?: ""),

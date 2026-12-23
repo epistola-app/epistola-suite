@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { JsonSchema } from '../../data-contract/types.js';
+import type { JsonSchema } from '../../schema-editor/types.js';
 
 /** A required parameter with an explicit schema default does not need an instance binding. */
 export function parameterHasDefault(schema: JsonSchema, name: string): boolean {

@@ -13,18 +13,21 @@ import app.epistola.suite.catalog.revisions.ContentReference
 import app.epistola.suite.catalog.revisions.TemplateContents
 import app.epistola.suite.catalog.revisions.VariantRows
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.catalog.types.ContentLayout
 import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.datatypes.DataTypeReferences
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.templates.commands.ImportStatus
 import app.epistola.suite.templates.commands.ImportTemplateInput
 import app.epistola.suite.templates.commands.ImportTemplates
 import app.epistola.suite.templates.commands.ImportVariantInput
 import app.epistola.suite.templates.commands.MarkTemplateReady
+import app.epistola.suite.templates.contracts.FormatCheckChange
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker
 import app.epistola.suite.templates.model.DataExample
 import org.springframework.stereotype.Component
@@ -43,7 +46,7 @@ class TemplateResourceType(
 ) : ResourceType<TemplateResource> {
     override val name = TemplateStore.TEMPLATE
     override val wireClass = TemplateResource::class.java
-    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image")
+    override val installedAfter = setOf("theme", "stencil", "attribute", "font", "image", "dataType")
     override val layout: ContentLayout = object : ContentLayout.Parts {
         override val partType = VariantRows.TYPE
 
@@ -65,13 +68,16 @@ class TemplateResourceType(
 
     /**
      * Its data contract: one that rejects input it accepted before is breaking
-     * ([SchemaCompatibilityChecker]), one that accepts more additive. A variant removed, or its
+     * ([SchemaCompatibilityChecker], which reads no contract the same way), one that accepts more
+     * additive; so is checking its formats, or no longer checking them ([FormatCheckChange]). A change the checker is not certain of says it is counted to be safe. A variant removed, or its
      * attributes changed, is breaking (a caller selects by them); a variant added is additive.
      */
-    override fun changes(old: TemplateResource, new: TemplateResource): List<ResourceChange> = buildList {
+    override fun changes(old: TemplateResource, new: TemplateResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
-        val oldSchema = old.dataModel?.let { objectMapper.valueToTree<ObjectNode>(it) }
-        val newSchema = new.dataModel?.let { objectMapper.valueToTree<ObjectNode>(it) }
+        // Its contract as each side resolves it (ADR 0061 section 7), so a data type's change reaches it.
+        val oldSchema = old.dataModel?.let(context.before)?.let { objectMapper.valueToTree<ObjectNode>(it) }
+        val newSchema = new.dataModel?.let(context.after)?.let { objectMapper.valueToTree<ObjectNode>(it) }
+        val through = DataTypeReferences.through(old.dataModel, new.dataModel)
         when {
             oldSchema == newSchema -> Unit
 
@@ -82,13 +88,17 @@ class TemplateResourceType(
             else -> {
                 val result = schemas.checkCompatibility(oldSchema, newSchema)
                 if (result.compatible) {
-                    reason(ChangeKind.ADDITIVE, "its data contract accepts more input")
+                    reason(ChangeKind.ADDITIVE, "its data contract accepts more input$through")
                 } else {
                     result.breakingChanges.forEach { change ->
-                        reason(ChangeKind.BREAKING, "data contract: " + change.description + (change.path.takeIf { it.isNotEmpty() && !change.description.contains(it) }?.let { " ($it)" } ?: ""))
+                        val path = change.path.takeIf { it.isNotEmpty() && !change.description.contains(it) }?.let { " ($it)" } ?: ""
+                        reason(ChangeKind.BREAKING, "data contract: " + change.description + path + (if (change.certain) "" else ", counted to be safe") + through)
                     }
                 }
             }
+        }
+        FormatCheckChange.of(old.dataModel, old.checkFormats, new.dataModel, new.checkFormats)?.let { change ->
+            reason(if (change == FormatCheckChange.TURNED_ON) ChangeKind.BREAKING else ChangeKind.ADDITIVE, change.description)
         }
         val oldVariants = old.variants.orEmpty().associateBy { it.key }
         val newVariants = new.variants.orEmpty().associateBy { it.key }
@@ -108,6 +118,9 @@ class TemplateResourceType(
      */
     override fun references(resource: JsonNode): Set<ContentReference> = buildSet {
         resource.text("themeKey")?.let { add(ContentReference(resource.text("themeCatalogKey"), "theme", it)) }
+        // The data types its contract includes and its examples take values from (contract ADR 0009).
+        addAll(DataTypeReferences.inSchema(resource.get("dataModel")))
+        addAll(DataTypeReferences.inExamples(resource.get("dataExamples")))
         resource.path("variants").forEach { variant ->
             variant.path("attributes").properties().map { it.key }.forEach { name ->
                 val alias = name.substringBefore('.', missingDelimiterValue = "").ifEmpty { null }
@@ -138,6 +151,8 @@ class TemplateResourceType(
             values.forEach { (name, value) -> attributes.set(renamed.toMap()[name] ?: name, value) }
             changed = true
         }
+        if (DataTypeReferences.repointSchema(resource.get("dataModel"), to)) changed = true
+        if (DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
         return changed
     }
 
@@ -158,6 +173,7 @@ class TemplateResourceType(
         themeId = resource.themeKey,
         themeCatalog = if (resource.themeKey != null) arrival.resolve(resource.themeCatalogKey) else null,
         pdfaEnabled = resource.pdfaEnabled,
+        checkFormats = resource.checkFormats,
         dataModel = protocolMapper.toObjectNode(resource.dataModel),
         dataExamples = resource.dataExamples?.map {
             DataExample(id = java.util.UUID.randomUUID().toString(), name = it.name, data = protocolMapper.toObjectNode(it.data)!!, key = it.key)
