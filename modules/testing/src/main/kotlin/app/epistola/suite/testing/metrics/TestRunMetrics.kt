@@ -33,6 +33,14 @@ object TestRunMetrics {
     /** Boot time (millis) of each fresh ApplicationContext — initializer → context refreshed. */
     val contextBootMillis = CopyOnWriteArrayList<Long>()
 
+    /** One entry per boot: what asked for the context, and how long it took. */
+    val contextBootDetails = CopyOnWriteArrayList<ContextBoot>()
+
+    /** The test class the current thread is running, for attributing a context boot to it. */
+    val currentTestClass = ThreadLocal<String?>()
+
+    data class ContextBoot(val testClass: String?, val startedBy: String, val millis: Long)
+
     /** ApplicationContexts booted and not closed yet: each holds its beans, pools and caches in the heap. */
     val contextsAlive = AtomicLong(0)
 
@@ -88,6 +96,7 @@ object TestRunMetrics {
     fun reset() {
         contextBoots.set(0)
         contextBootMillis.clear()
+        contextBootDetails.clear()
         contextsAlive.set(0)
         contextsAliveMax.set(0)
         postgresStartupMillis.set(0)
