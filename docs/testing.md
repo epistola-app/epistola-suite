@@ -558,9 +558,11 @@ Each test task writes `build/test-metrics/<module>-<task>.json`:
   "classes": [...], "commands": [...], "queries": [...] }
 ```
 
-Compare two runs on `jvmCpuMillis`, the processor time the test JVM used, before `wallMillis`: on a
-shared CI runner the wall time of one commit moves by a quarter between runs, and processor time
-barely does. `gcMillis` and `jitMillis` are the collectors' and the compiler's share.
+Compare two runs on `jvmCpuMillis`, the processor time the test JVM used, before `wallMillis`: it
+moves less between runs than wall time does. It still moves: four runs of one commit's app tests on
+a laptop ranged from 354 to 396 seconds, so a gain of a few percent needs several runs on each side,
+or a direct measurement of the thing removed. `gcMillis` and `jitMillis` are the collectors' and the
+compiler's share.
 
 `contextBootDetails` has one entry per boot: the test class that was running, how long the boot
 took, and what started it. `test-context-cache` is Spring's test context cache, so a class whose
@@ -568,7 +570,7 @@ configuration no live context matched; anything else is the code that started an
 itself, as the migration tests do (`MigrationLauncher.runMigration`). Only the first kind goes away
 by giving classes the same configuration.
 
-CI uploads these as the `test-run-metrics` artifact (30-day retention), so suite
+CI uploads these as the `test-run-metrics-<shard>` artifacts (one per test runner, 30-day retention), so suite
 performance is monitorable over time and regressions (like a series that silently
 adds minutes) are caught with evidence rather than eyeballing. The console summary
 also prints the slowest classes and costliest commands at the end of each run.
