@@ -1,6 +1,6 @@
 [versions]
 kotlin = "2.4.21"
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 spring-dependency-management = "1.1.7"
 graalvm-native = "1.1.21"
 ktlint = "15.0.1"
