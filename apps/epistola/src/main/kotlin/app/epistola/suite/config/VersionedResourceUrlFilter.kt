@@ -8,7 +8,6 @@ import jakarta.servlet.DispatcherType
 import jakarta.servlet.FilterChain
 import jakarta.servlet.ServletRequest
 import jakarta.servlet.ServletResponse
-import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.HttpServletResponseWrapper
 import org.springframework.boot.autoconfigure.web.ConditionalOnEnabledResourceChain
@@ -30,39 +29,40 @@ import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter
  * and again the next time, because a miss is not remembered. A page holds far more links to pages
  * than to files, and those lookups were a tenth of the processor time spent serving pages.
  *
- * Only a link under one of the versioned paths can be rewritten at all, so only those are looked
- * up. The paths are the ones `spring.web.resources.chain.strategy` versions.
+ * Only a link under one of the versioned paths can be rewritten at all, so only those are handed to
+ * Spring's filter, which decides about them as before. The paths are the ones
+ * `spring.web.resources.chain.strategy` versions.
+ *
+ * A link counts as under a versioned path when that path occurs anywhere in it, not only at its
+ * start: where the application's own paths begin depends on the context path, the servlet path and
+ * a proxy's prefix, and a wrong guess would leave a stylesheet without its version while browsers
+ * keep it for a year. A link to a page that happens to contain `/editor/` is looked up as before,
+ * which costs time and changes nothing.
  */
 class VersionedResourceUrlFilter(versionedPaths: Collection<String>) : ResourceUrlEncodingFilter() {
-    private val versionedPaths = versionedPaths.map { it.trim() }.filter { it.isNotEmpty() }
+    private val anywhere = versionedPaths.map { it.trim() }.filter { it.isNotEmpty() }.map { "/**/" + it.trimStart('/') }
     private val pathMatcher = AntPathMatcher()
 
     override fun doFilter(request: ServletRequest, response: ServletResponse, chain: FilterChain) {
-        if (request !is HttpServletRequest || response !is HttpServletResponse) {
+        if (response !is HttpServletResponse) {
             chain.doFilter(request, response)
             return
         }
-        val contextPath = request.contextPath.orEmpty()
         super.doFilter(request, response) { wrappedRequest, rewriting ->
-            chain.doFilter(
-                wrappedRequest,
-                VersionedPathsOnly(rewriting = rewriting as HttpServletResponse, plain = response, contextPath = contextPath),
-            )
+            chain.doFilter(wrappedRequest, VersionedPathsOnly(rewriting = rewriting as HttpServletResponse, plain = response))
         }
     }
 
-    private fun isVersioned(url: String, contextPath: String): Boolean {
-        if (!url.startsWith(contextPath)) return false
-        val path = url.substring(contextPath.length).substringBefore('?').substringBefore('#')
-        return versionedPaths.any { pathMatcher.match(it, path) }
+    private fun mayBeVersioned(url: String): Boolean {
+        val path = url.substringBefore('?').substringBefore('#')
+        return anywhere.any { pathMatcher.match(it, path) }
     }
 
     private inner class VersionedPathsOnly(
         rewriting: HttpServletResponse,
         private val plain: HttpServletResponse,
-        private val contextPath: String,
     ) : HttpServletResponseWrapper(rewriting) {
-        override fun encodeURL(url: String): String = if (isVersioned(url, contextPath)) super.encodeURL(url) else plain.encodeURL(url)
+        override fun encodeURL(url: String): String = if (mayBeVersioned(url)) super.encodeURL(url) else plain.encodeURL(url)
     }
 }
 

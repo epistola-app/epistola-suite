@@ -75,11 +75,21 @@ class VersionedResourceUrlFilterTest {
     }
 
     @Test
-    fun `under a context path the versioned paths are those of the application`() {
-        val rendered = render(filter, "/suite", "/suite/css/main.css", "/suite/tenants/acme", "/css/main.css")
+    fun `under a context path the versioned file is still rewritten`() {
+        val rendered = render(filter, "/suite", "/suite/css/main.css", "/suite/tenants/acme")
 
-        assertThat(rendered).containsExactly("/suite/css/main-abc123.css", "/suite/tenants/acme", "/css/main.css")
+        assertThat(rendered).containsExactly("/suite/css/main-abc123.css", "/suite/tenants/acme")
         assertThat(resolver.lookedUp).containsExactly("css/main.css")
+    }
+
+    @Test
+    fun `a link with a versioned path anywhere in it is left for Spring to decide`() {
+        // Where the application's paths begin is Spring's to know (context path, servlet path, a
+        // proxy's prefix). Skipping such a link on a wrong guess would drop a file's version.
+        val rendered = render(filter, "", "/behind/a/proxy/css/main.css", "/tenants/acme/js/thing")
+
+        assertThat(rendered).containsExactly("/behind/a/proxy/css/main.css", "/tenants/acme/js/thing")
+        assertThat(resolver.lookedUp).containsExactly("behind/a/proxy/css/main.css", "tenants/acme/js/thing")
     }
 
     @Test
