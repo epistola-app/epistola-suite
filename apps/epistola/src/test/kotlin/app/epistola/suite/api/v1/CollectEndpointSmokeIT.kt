@@ -126,7 +126,7 @@ class CollectEndpointSmokeIT : IntegrationTestBase() {
         val response = restTemplate.exchange("/api/ping", HttpMethod.POST, HttpEntity(null, headers), String::class.java)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(JsonPath.read<List<String>>(response.body!!, "$.details.features")).containsExactly("interactive-generation", "theme-inheritance")
+        assertThat(JsonPath.read<List<String>>(response.body!!, "$.details.features")).containsExactly("interactive-generation", "theme-inheritance", "preview-data-handling")
     }
 
     @Test

@@ -385,6 +385,9 @@ problem shape — one entry per field, `field` a JSON Pointer into the request b
 analysis, with paths into `data`. Over MCP, `analyze_template_data` returns the same analysis
 without rendering (see [MCP](mcp.md)).
 
+A preview can also render such data and mark the faults in the PDF: see
+[Marking missing, invalid and used data](generation.md#marking-missing-invalid-and-used-data-in-a-preview-alpha).
+
 ## Related documentation
 
 - [Epistola project overview](epistola.md)

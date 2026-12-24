@@ -225,6 +225,15 @@ internal class ContractSchemas(private val root: ObjectNode) {
         return inline(current)
     }
 
+    /** What stands at the end of [evaluationPath], the keywords and names a validator walked from the root. */
+    fun along(evaluationPath: List<String>): JsonNode? = evaluationPath.fold<String, JsonNode?>(root) { at, step ->
+        when {
+            step == "\$ref" -> (at as? ObjectNode)?.let(::deref)
+            at is ArrayNode -> step.toIntOrNull()?.let(at::get)
+            else -> at?.get(step)
+        }
+    }
+
     private fun itemAt(schema: ObjectNode, index: Int): ObjectNode? = withAllOf(schema).firstNotNullOfOrNull { member ->
         (member.get("prefixItems") as? ArrayNode)?.get(index) as? ObjectNode
             ?: when (val items = member.get("items")) {

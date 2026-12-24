@@ -5,6 +5,7 @@
 package app.epistola.suite.generation
 
 import app.epistola.generation.RenderCulture
+import app.epistola.generation.marking.DataMarking
 import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.PdfMetadata
@@ -61,6 +62,7 @@ class DocumentPreviewRenderer(
         tenant: Tenant,
         data: ObjectNode,
         culture: RenderCulture = RenderCulture.DEFAULT,
+        dataMarking: DataMarking? = null,
     ): ByteArray {
         val outputStream = ByteArrayOutputStream()
         // The draft's declarations say where other catalogs come from, as its release would render.
@@ -103,6 +105,7 @@ class DocumentPreviewRenderer(
             culture = culture,
             watermarkText = PREVIEW_WATERMARK,
             purpose = RenderPurpose.PREVIEW,
+            dataMarking = dataMarking,
         )
 
         return outputStream.toByteArray()

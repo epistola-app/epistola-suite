@@ -438,13 +438,15 @@ class JsonSchemaValidator(
         }
 
         return errors.map { error ->
-            val evaluationPath = error.evaluationPath
+            val evaluationPath = (0 until error.evaluationPath.nameCount).map { error.evaluationPath.getElement(it).toString() }
             SchemaViolation(
                 keyword = error.keyword ?: "",
                 pointer = error.instanceLocation.toJsonPointer(),
                 property = error.property,
                 message = error.message,
-                conditional = (0 until evaluationPath.nameCount).any { evaluationPath.getName(it) in CONDITIONAL_KEYWORDS },
+                conditional = evaluationPath.any { it in CONDITIONAL_KEYWORDS },
+                evaluationPath = evaluationPath,
+                arguments = error.arguments?.toList().orEmpty(),
             )
         }
     }

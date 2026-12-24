@@ -116,6 +116,29 @@ class PreviewDocumentApiIT : IntegrationTestBase() {
     }
 
     @Test
+    fun `data handling decides per kind whether faulty data renders`() {
+        val (tenantKey, apiKey) = seedTenantAndKey()
+        val version = seedPublishedTemplate(tenantKey)
+        val draftId = JsonPath.read<String>(releaseOf(tenantKey, apiKey, "next"), "$.releaseId")
+        val faulty = """{"customer": {"phone": 555}}"""
+
+        for (target in listOf(""""versionRange": "$version"""", """"releaseId": "$draftId"""")) {
+            val marked = preview(tenantKey, apiKey, faulty, """$target, "dataHandling": {"missing": "mark", "invalid": "mark", "used": "mark"}""")
+            assertThat(marked.statusCode).describedAs(marked.body).isEqualTo(HttpStatus.OK)
+            assertThat(marked.headers.contentType).isEqualTo(MediaType.APPLICATION_PDF)
+
+            val refused = preview(tenantKey, apiKey, faulty, """$target, "dataHandling": {"missing": "mark"}""")
+            assertThat(refused.statusCode).describedAs(refused.body).isEqualTo(HttpStatus.BAD_REQUEST)
+            val body = refused.body!!
+            assertThat(JsonPath.read<String>(body, "$.type")).isEqualTo("https://epistola.app/errors/template-data-invalid")
+            assertThat(JsonPath.read<List<String>>(body, "$.errors[*].field")).containsExactly("/data/customer/phone")
+
+            val unmarked = preview(tenantKey, apiKey, faulty, """$target, "dataHandling": null""")
+            assertThat(unmarked.statusCode).describedAs(unmarked.body).isEqualTo(HttpStatus.BAD_REQUEST)
+        }
+    }
+
+    @Test
     fun `preview of a catalog with no release is a 404 naming the catalog`() {
         val (tenantKey, apiKey) = seedTenantAndKey()
         withMediator {

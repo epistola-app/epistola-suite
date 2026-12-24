@@ -5,6 +5,7 @@
 package app.epistola.suite.generation
 
 import app.epistola.generation.RenderCulture
+import app.epistola.generation.marking.DataMarking
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.DirectPdfRenderer
 import app.epistola.generation.pdf.FontFamilyResolver
@@ -86,7 +87,9 @@ class GenerationService(
         culture: RenderCulture = RenderCulture.DEFAULT,
         watermarkText: String? = null,
         purpose: RenderPurpose = RenderPurpose.GENERATION,
+        dataMarking: DataMarking? = null,
     ) {
+        requirePreview(dataMarking, purpose)
         templateDocumentValidator.validateTemplateGraphForRendering(templateModel)
 
         pdfRenderer.render(
@@ -104,6 +107,7 @@ class GenerationService(
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
             limits = renderLimits.forPurpose(purpose),
+            dataMarking = dataMarking,
         )
     }
 
@@ -187,6 +191,9 @@ class GenerationService(
         )
     }
 
+    /** A document that counts is never rendered with its data missing, wrong or highlighted. */
+    private fun requirePreview(dataMarking: DataMarking?, purpose: RenderPurpose) = require(dataMarking == null || purpose == RenderPurpose.PREVIEW) { "Only a preview can mark its data" }
+
     /**
      * Renders a PDF from a catalog release's inputs ([ReleaseRenderInputs]).
      *
@@ -203,7 +210,9 @@ class GenerationService(
         culture: RenderCulture,
         watermarkText: String? = null,
         purpose: RenderPurpose = RenderPurpose.GENERATION,
+        dataMarking: DataMarking? = null,
     ) {
+        requirePreview(dataMarking, purpose)
         templateDocumentValidator.validateTemplateGraphForRendering(inputs.templateModel)
 
         pdfRenderer.render(
@@ -220,6 +229,7 @@ class GenerationService(
             clock = EpistolaClock.current(),
             watermarkText = watermarkText,
             limits = renderLimits.forPurpose(purpose),
+            dataMarking = dataMarking,
         )
     }
 
