@@ -64,6 +64,13 @@ The fields appear in the order the stored schema has them, which is not the orde
 written in (it is stored as PostgreSQL `jsonb`). A form designer will set the order, labels and
 grouping; until then the form is generated.
 
+## Knowing whether a server has it
+
+An authenticated `POST /api/ping` lists the features the server supports in `details.features`; a
+version of Suite with this feature lists `interactive-generation`. That is about the version, not the
+tenant: it is listed with the toggle off or without a public base URL, and then the request itself
+answers 409 `interactive-generation-unavailable`. The list is in `EpistolaSystemApi`.
+
 ## From the web UI
 
 A template's page has **Generate document** for whoever may generate documents in the tenant. The
