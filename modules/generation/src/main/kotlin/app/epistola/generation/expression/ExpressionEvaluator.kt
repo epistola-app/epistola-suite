@@ -4,6 +4,8 @@
 
 package app.epistola.generation.expression
 
+import app.epistola.generation.marking.DataTracer
+
 /**
  * Interface for evaluating expressions against input data.
  *
@@ -24,6 +26,15 @@ interface ExpressionEvaluator {
         data: Map<String, Any?>,
         loopContext: Map<String, Any?> = emptyMap(),
     ): Any?
+
+    /**
+     * Evaluates an expression over [scope], everything it can name, reporting to [tracer] whether what
+     * it reads can reach its result or only decides it. An evaluator that cannot tell reports nothing,
+     * and every read counts as presented.
+     *
+     * @param variables The part of [scope] a language may also reach in its own way, such as `$item`
+     */
+    fun evaluateTraced(expression: String, scope: Map<String, Any?>, variables: Map<String, Any?>, tracer: DataTracer): Any? = evaluate(expression, scope)
 
     /**
      * Evaluates an expression and converts the result to a String.
@@ -75,15 +86,15 @@ interface ExpressionEvaluator {
         template: String,
         data: Map<String, Any?>,
         loopContext: Map<String, Any?> = emptyMap(),
-    ): String {
-        val pattern = Regex("""\{\{(.+?)\}\}""")
-        return pattern.replace(template) { match ->
-            val expression = match.groupValues[1]
-            evaluateToString(expression, data, loopContext)
-        }
+    ): String = EMBEDDED_EXPRESSION.replace(template) { match ->
+        val expression = match.groupValues[1]
+        evaluateToString(expression, data, loopContext)
     }
 
     companion object {
+        /** An expression in a text, as in "Hello {{name}}!"; its first group is the expression. */
+        internal val EMBEDDED_EXPRESSION = Regex("""\{\{(.+?)\}\}""")
+
         /**
          * Converts a value to a string representation.
          */

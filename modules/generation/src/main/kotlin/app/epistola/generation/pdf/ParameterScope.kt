@@ -64,7 +64,7 @@ object ParameterScope {
             val propSchema = propSchemaRaw as? Map<String, Any?>
             val expr = rawBindings[name] as? String
             val value = if (expr != null && expr.isNotBlank()) {
-                outer.expressionEvaluator.evaluate(
+                outer.marking?.evaluate(outer.expressionEvaluator, expr, ExpressionLanguage.jsonata, outer.effectiveData, outer.loopContext) ?: outer.expressionEvaluator.evaluate(
                     raw = expr,
                     language = ExpressionLanguage.jsonata,
                     data = outer.effectiveData,
@@ -94,7 +94,8 @@ object ParameterScope {
         }
 
         return outer.copy(
-            parameterScopes = outer.parameterScopes + (alias to evaluated),
+            // In a marked render a parameter keeps where its value came from, for where it is used.
+            parameterScopes = outer.parameterScopes + (alias to (outer.marking?.parameters(evaluated, outer.renderingDefaults.omitUnsetParameters) ?: evaluated)),
         )
     }
 }

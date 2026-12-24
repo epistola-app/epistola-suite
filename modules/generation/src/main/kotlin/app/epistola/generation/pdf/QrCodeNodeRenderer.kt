@@ -42,19 +42,33 @@ class QrCodeNodeRenderer : NodeRenderer {
         val expression = extractExpression(node.props?.get("value"), context.defaultExpressionLanguage)
             ?: return emptyList()
 
-        val value = resolveQrValue(expression, context, node) ?: return emptyList()
+        val sizePt = parseSizePt(node.props?.get("size"), context) ?: DEFAULT_SIZE_PT
+        val marking = context.marking
+        val outcome = marking?.evaluate(context.expressionEvaluator, expression.raw, expression.language, context.effectiveData, context.loopContext)
+        if (marking != null && outcome != null && (outcome.missing.isNotEmpty() || outcome.invalid.isNotEmpty())) {
+            // Never a code made from data that is wrong: scanning it would act on that data.
+            val style = if (outcome.missing.isNotEmpty()) MarkStyle.MISSING else MarkStyle.INVALID
+            return listOf(marking.box(style, marking.faultText(outcome), sizePt, sizePt))
+        }
+        val resolved = if (outcome != null) outcome.shown else context.expressionEvaluator.evaluate(expression, context.effectiveData, context.loopContext)
+        val value = qrValue(resolved, node)
+            ?: return if (marking != null && outcome != null && marking.markUsage && outcome.evaluated) {
+                listOf(marking.note(MarkStyle.EVALUATED, "Left out, because of ${marking.names(outcome)}"))
+            } else {
+                emptyList()
+            }
 
         val valueBytes = value.toByteArray(Charsets.UTF_8).size
         require(valueBytes <= MAX_VALUE_BYTES) {
             "QR code node ${node.id} value is $valueBytes bytes, exceeding limit of $MAX_VALUE_BYTES bytes"
         }
 
-        val sizePt = parseSizePt(node.props?.get("size"), context) ?: DEFAULT_SIZE_PT
         val pngBytes = generateQrCodePng(value, sizePt)
 
         val image = Image(ImageDataFactory.create(pngBytes))
         image.setWidth(sizePt)
         image.setHeight(sizePt)
+        if (marking != null && outcome != null) marking.usedBox(image, outcome)
         // PDF/UA-1 requires a Figure to have a text alternative, or to be an artifact (ISO 14289-1,
         // 7.3; #1307). A decorative code is one whose information is printed next to it.
         if (node.props?.get("decorative") == true) {
@@ -91,27 +105,23 @@ class QrCodeNodeRenderer : NodeRenderer {
     internal fun alternativeText(alt: Any?, value: String): String = (alt as? String)?.trim()?.takeIf { it.isNotEmpty() }
         ?: if (WEB_LINK.matches(value)) "QR code: $value" else "QR code"
 
-    private fun resolveQrValue(expression: Expression, context: RenderContext, node: Node): String? {
-        val resolved = context.expressionEvaluator.evaluate(expression, context.effectiveData, context.loopContext)
+    private fun qrValue(resolved: Any?, node: Node): String? = when (resolved) {
+        null -> {
+            log.debug("Skipping QR code node that resolved to null node={}", node.id)
+            null
+        }
 
-        return when (resolved) {
-            null -> {
-                log.debug("Skipping QR code node that resolved to null node={}", node.id)
-                null
-            }
+        is String -> resolved.trim().takeIf { it.isNotEmpty() }
 
-            is String -> resolved.trim().takeIf { it.isNotEmpty() }
+        is Number, is Boolean -> resolved.toString()
 
-            is Number, is Boolean -> resolved.toString()
-
-            else -> {
-                log.warn(
-                    "Skipping QR code node that resolved to an unsupported type node={} type={}",
-                    node.id,
-                    resolved::class.simpleName,
-                )
-                null
-            }
+        else -> {
+            log.warn(
+                "Skipping QR code node that resolved to an unsupported type node={} type={}",
+                node.id,
+                resolved::class.simpleName,
+            )
+            null
         }
     }
 
