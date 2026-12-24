@@ -115,6 +115,12 @@ data class DocumentGenerationRequest(
      * request without one (contract ADR 0011). Never mapped from a column.
      */
     val interactive: InteractiveState? = null,
+    /**
+     * The caller's own context (contract 2.2, `context`), returned unchanged with the result; null when
+     * it gave none. Defaulted so a SELECT that does not ask for `context` still maps: only the queries
+     * that answer it select it.
+     */
+    @Json val context: Map<String, String>? = null,
 ) {
     /** Its catalog, by the name recorded on acceptance (ADR 0034, section 9). */
     val catalogId: app.epistola.suite.common.ids.CatalogId get() = app.epistola.suite.common.ids.CatalogId(requireNotNull(namespace) { "Request $id names no namespace" }, catalogKey, app.epistola.suite.common.ids.TenantId(tenantKey))
