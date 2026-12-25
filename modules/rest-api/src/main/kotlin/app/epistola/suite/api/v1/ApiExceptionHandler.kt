@@ -92,6 +92,7 @@ import app.epistola.suite.templates.services.NoMatchingVariantException
 import app.epistola.suite.templates.validation.DataModelValidationException
 import app.epistola.suite.templates.validation.TemplateDataInvalidException
 import app.epistola.suite.tenants.TenantNotFoundException
+import app.epistola.suite.themes.ThemeBasesUnresolvedException
 import app.epistola.suite.themes.ThemeInUseException
 import app.epistola.suite.themes.ThemeNotFoundException
 import app.epistola.suite.validation.DuplicateIdException
@@ -381,6 +382,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         GenerationJobNotCancellableException::class,
         DocumentNotFoundException::class,
         ThemeInUseException::class,
+        ThemeBasesUnresolvedException::class,
         DefaultVariantDeletionException::class,
         NoMatchingVariantException::class,
         AmbiguousVariantResolutionException::class,

@@ -115,6 +115,24 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
     }
 
     @Test
+    fun `a theme whose base cannot be read reads as stored, and is a conflict resolved`() {
+        val (tenant, key) = seedTenantAndKey()
+        val catalog = testCatalog(TenantId(tenant), CatalogKey.DEFAULT)
+        withMediator {
+            CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", catalogVersion = null).execute()
+            CreateTheme(ThemeId(ThemeKey.of("parks"), catalog), "Parks", basedOn = app.epistola.catalog.protocol.CatalogThemeRef("house"), catalogVersion = null).execute()
+            // An import may leave a draft with a cycle; saving one through the API is refused.
+            app.epistola.suite.themes.commands.ImportTheme(catalog, catalogVersion = null, slug = "house", name = "House", basedOn = app.epistola.catalog.protocol.CatalogThemeRef("parks")).execute()
+        }
+        val parks = "${withMediator { CatalogApiPaths.version(tenant, CatalogKey.DEFAULT.value, "next") }}/themes/parks"
+
+        assertThat(call(HttpMethod.GET, parks, key, null).statusCode).isEqualTo(HttpStatus.OK)
+        val resolved = call(HttpMethod.GET, "$parks/resolved", key, null)
+        assertThat(resolved.statusCode).`as`(resolved.body).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(JsonPath.read<String>(resolved.body!!, "$.type")).isEqualTo("https://epistola.app/errors/conflict")
+    }
+
+    @Test
     fun `ping says that themes can be based on another`() {
         val (_, key) = seedTenantAndKey()
         val ping = call(HttpMethod.POST, "/api/ping", key, "{}")
