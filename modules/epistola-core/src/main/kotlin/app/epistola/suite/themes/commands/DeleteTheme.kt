@@ -79,7 +79,7 @@ class DeleteThemeHandler(
             }
 
             // In use in this draft (contract `deleteTheme`: refused while the draft uses it): as the
-            // catalog's default theme, a template's theme or a variant's override. Deleting it would
+            // catalog's default theme, another theme's base, a template's theme or a variant's override. Deleting it would
             // leave them naming a theme the draft no longer has.
             val users = handle.createQuery(
                 """
@@ -89,6 +89,12 @@ class DeleteThemeHandler(
                 )
                 SELECT 'the catalog''s default theme' FROM catalog_versions v, theme
                 WHERE v.tenant_key = :tenantId AND v.version_id = :v AND v.default_theme_resource_id = theme.resource_id
+                UNION ALL
+                -- A theme based on it (contract ADR 0015); stored, one of its own catalog names none.
+                SELECT 'theme ' || based.id FROM version_themes based
+                WHERE based.tenant_key = :tenantId AND based.version_id = :v AND based.id <> :themeId
+                  AND COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'key' = :themeId
+                  AND COALESCE(COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'catalogKey', :catalogKey) = :catalogKey
                 UNION ALL
                 SELECT 'template ' || dt.id FROM version_templates dt, theme
                 WHERE dt.tenant_key = :tenantId AND dt.version_id = :v AND dt.theme_resource_id = theme.resource_id

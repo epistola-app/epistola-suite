@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.catalog.bindCatalog
 import app.epistola.suite.catalog.bindVersion
 import app.epistola.suite.catalog.catalogAt
@@ -62,6 +63,7 @@ object ThemeContent {
             blockStylePresets = payload.value("blockStylePresets")?.let { objectMapper.treeToValue(it, BlockStylePresets::class.java) },
             spacingUnit = payload.value("spacingUnit")?.floatValue(),
             defaultBlockStyles = payload.value("defaultBlockStyles")?.takeIf { it.isObject && !it.isEmpty }?.let { objectMapper.readValue(it.toString(), BLOCK_STYLES) },
+            basedOn = payload.value("basedOn")?.let { objectMapper.treeToValue(it, CatalogThemeRef::class.java) },
             createdAt = createdAt,
             updatedAt = updatedAt,
             createdBy = createdBy,

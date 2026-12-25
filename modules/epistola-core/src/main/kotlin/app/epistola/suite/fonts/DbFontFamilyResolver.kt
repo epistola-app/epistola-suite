@@ -17,6 +17,7 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.fonts.queries.ResolveFontFace
 import app.epistola.suite.fonts.queries.pickNearestFace
 import app.epistola.suite.mediator.query
+import app.epistola.suite.themes.InheritedFonts
 
 /**
  * Builds a tenant + owning-catalog scoped [FontFamilyResolver] for a single
@@ -43,7 +44,10 @@ fun fontFamilyResolver(
     dependencies: DraftDependencyView,
 ): FontFamilyResolver = FontFamilyResolver { alias, slug, weight, italic ->
     val fontKey = FontKey.validateOrNull(slug) ?: return@FontFamilyResolver null
-    val catalog = dependencies.resolve(owning, alias) ?: return@FontFamilyResolver null
+    // A font a theme inherits is named as the theme that wrote it names it (contract ADR 0015).
+    val inherited = InheritedFonts.parse(alias)
+    val from = inherited?.let { CatalogId(it.namespace, it.catalogKey, owning.tenantId) } ?: owning
+    val catalog = dependencies.resolve(from, if (inherited != null) inherited.alias else alias) ?: return@FontFamilyResolver null
     if (dependencies.releaseOf(catalog) != null) {
         val family = dependencies.released(catalog, "font", fontKey.value) as? FontResource ?: return@FontFamilyResolver null
         val face = pickNearestFace(family.variants, { it.weight }, { it.italic }, weight, italic) ?: return@FontFamilyResolver null

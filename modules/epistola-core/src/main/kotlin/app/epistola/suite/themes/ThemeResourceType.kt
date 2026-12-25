@@ -6,8 +6,11 @@ package app.epistola.suite.themes
 
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.suite.catalog.commands.InstallStatus
+import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
+import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.mediator.execute
@@ -35,5 +38,13 @@ class ThemeResourceType : ResourceType<ThemeResource> {
         defaultBlockStyles = resource.defaultBlockStyles,
         // As received: none clears what the draft held.
         metadata = resource.metadata.orEmpty(),
+        basedOn = resource.basedOn,
     ).execute()
+
+    /** Another base can restyle everything the theme is used for (contract ADR 0015); its own values are fixes. */
+    override fun changes(old: ThemeResource, new: ThemeResource, context: ChangeContext): List<ResourceChange> = when {
+        old.basedOn == new.basedOn -> emptyList()
+        new.basedOn == null -> listOf(ResourceChange(ChangeKind.ADDITIVE, "no longer based on theme '${old.basedOn?.key}'"))
+        else -> listOf(ResourceChange(ChangeKind.ADDITIVE, "based on theme '${new.basedOn?.key}'"))
+    }
 }

@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes.commands
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.catalog.bindCatalog
 import app.epistola.suite.catalog.catalogAt
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
@@ -23,6 +24,7 @@ import app.epistola.suite.templates.model.PageSettings
 import app.epistola.suite.themes.BlockStylePresets
 import app.epistola.suite.themes.Theme
 import app.epistola.suite.themes.ThemeFields
+import app.epistola.suite.themes.ThemeInheritance
 import app.epistola.suite.themes.ThemeStore
 import app.epistola.suite.themes.crossCatalogRefs
 import app.epistola.suite.validation.FieldLimits
@@ -45,6 +47,8 @@ data class CreateTheme(
     val spacingUnit: Float? = null,
     /** The baseline margins of every flow block (`marginTop`/`marginBottom`); null for the renderer's fallback. */
     val defaultBlockStyles: Map<String, Any?>? = null,
+    /** The theme it is based on, of its own catalog or a declared dependency by alias (contract ADR 0015). */
+    val basedOn: CatalogThemeRef? = null,
     /** The catalog version this addresses; null for its catalog's current version. */
     override val catalogVersion: CatalogReleaseRef?,
 ) : CatalogReleaseScoped,
@@ -67,6 +71,7 @@ class CreateThemeHandler(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val themes: ThemeStore,
+    private val inheritance: ThemeInheritance,
 ) : CommandHandler<CreateTheme, Theme> {
     override fun handle(command: CreateTheme): Theme {
         val at = jdbi.withHandle<ContentVersion, Exception> { it.versionOf(command.id.catalogId, command) }
@@ -83,9 +88,9 @@ class CreateThemeHandler(
                     handle,
                     at,
                     command.id,
-                    ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles),
+                    ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles, basedOn = command.basedOn),
                     auditUser,
-                )
+                ).also { if (it.basedOn != null) inheritance.requireSound(handle, at, it.id) }
             }
         }
     }

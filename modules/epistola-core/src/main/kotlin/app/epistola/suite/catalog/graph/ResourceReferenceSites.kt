@@ -36,6 +36,8 @@ enum class ReferenceSiteKind(
     val nodeType: String? = null,
     /** Field holding the reference object, for references not carried in a node's `props`. */
     val containerField: String? = null,
+    /** Whether the reference is a member of the resource itself, never of something inside it. */
+    val onResourceOnly: Boolean = false,
 ) {
     STENCIL_INSERTION(CatalogResourceType.STENCIL, "stencil-insertion", ReferenceSemantics.PROVENANCE, "stencilKey", true, nodeType = "stencil"),
     IMAGE_ASSET(CatalogResourceType.IMAGE, "image-asset", ReferenceSemantics.RUNTIME, "imageKey", false, nodeType = "image"),
@@ -44,6 +46,12 @@ enum class ReferenceSiteKind(
 
     /** An attribute's code list (`AttributeResource.codeListBinding`, ADR 0033 step 3). */
     CODE_LIST_BINDING(CatalogResourceType.CODE_LIST, "code-list-binding", ReferenceSemantics.RUNTIME, "key", true, containerField = "codeListBinding"),
+
+    /**
+     * The theme a theme is based on (`ThemeResource.basedOn`, contract ADR 0015). Only on the resource
+     * itself: the word is ordinary enough to appear in the data examples of a template.
+     */
+    THEME_BASE(CatalogResourceType.THEME, "theme-base", ReferenceSemantics.RUNTIME, "key", true, containerField = "basedOn", onResourceOnly = true),
     ;
 
     internal fun locationIn(path: String) = if (nodeType != null) "$path.props.$keyField" else "$path.$containerField"
@@ -103,7 +111,7 @@ object ResourceReferenceSites {
      * @param path prefix for reported [ReferenceSite.location]s, naming the column being scanned
      *   (`templateModel`, `content`, `documentStyles`, …).
      */
-    fun scan(root: JsonNode, path: String = ""): List<ReferenceSite> = buildList { collect(root, path, this) }
+    fun scan(root: JsonNode, path: String = ""): List<ReferenceSite> = buildList { collect(root, path, this, onResource = true) }
 
     /**
      * Fills in [containingCatalogKey] on every unqualified relative reference, in place, and drops the
@@ -163,10 +171,11 @@ object ResourceReferenceSites {
         }
     }
 
-    private fun collect(node: JsonNode, path: String, into: MutableList<ReferenceSite>) {
+    private fun collect(node: JsonNode, path: String, into: MutableList<ReferenceSite>, onResource: Boolean) {
         if (node is ObjectNode) {
             val nodeType = node.path("type").textOrNull()
             for (kind in ReferenceSiteKind.entries) {
+                if (kind.onResourceOnly && !onResource) continue
                 val holder = when {
                     kind.nodeType != null -> node.path("props").takeIf { nodeType == kind.nodeType }
                     else -> node.path(kind.containerField!!)
@@ -174,9 +183,10 @@ object ResourceReferenceSites {
                 if (holder.path(kind.keyField).textOrNull() == null) continue
                 into += ReferenceSite(kind, holder, kind.locationIn(path))
             }
-            node.properties().forEach { (key, child) -> collect(child, "$path.$key", into) }
+            // Stored content holds the resource in an envelope, as its `resource`.
+            node.properties().forEach { (key, child) -> collect(child, "$path.$key", into, onResource = onResource && key == "resource") }
         } else if (node.isArray) {
-            node.forEachIndexed { index, child -> collect(child, "$path[$index]", into) }
+            node.forEachIndexed { index, child -> collect(child, "$path[$index]", into, onResource = false) }
         }
     }
 }

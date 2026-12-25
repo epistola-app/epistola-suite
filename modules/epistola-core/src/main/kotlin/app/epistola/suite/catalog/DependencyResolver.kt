@@ -106,6 +106,8 @@ class DependencyResolver(
                         if (sameCatalogFonts.isNotEmpty()) {
                             deps += DependencyScanner.Dependencies(fontRefs = sameCatalogFonts)
                         }
+                        // The theme it is based on (contract ADR 0015), as its fonts.
+                        resource.basedOn?.takeIf { it.catalogKey == null }?.let { deps += DependencyScanner.Dependencies(themeRefs = setOf(it.key)) }
                     }
 
                     is FontResource -> {

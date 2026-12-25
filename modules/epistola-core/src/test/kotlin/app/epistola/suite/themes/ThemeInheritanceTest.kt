@@ -1,0 +1,228 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.themes
+
+import app.epistola.catalog.protocol.CatalogThemeRef
+import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.MarkCatalogReady
+import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.declareDependency
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.DraftRef
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TenantId
+import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
+import app.epistola.suite.common.ids.VariantId
+import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.fonts.commands.ImportFont
+import app.epistola.suite.fonts.commands.ImportFontVariant
+import app.epistola.suite.fonts.fontFamilyResolver
+import app.epistola.suite.fonts.model.FontKind
+import app.epistola.suite.generation.PrepareDraftRender
+import app.epistola.suite.generation.release.ReleaseRef
+import app.epistola.suite.generation.release.ReleaseRenderSource
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
+import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.UpdateDocumentTemplate
+import app.epistola.suite.templates.commands.variants.MarkVariantReady
+import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.testing.withRequiredDataExample
+import app.epistola.suite.themes.commands.CreateTheme
+import app.epistola.suite.themes.commands.DeleteTheme
+import app.epistola.suite.themes.commands.UpdateTheme
+import app.epistola.suite.themes.queries.GetTheme
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
+import app.epistola.template.model.BlockStylePreset
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.node.JsonNodeFactory
+
+/**
+ * Themes based on other themes (contract ADR 0015), as the suite stores, checks and renders them. How
+ * the values merge is the contract's, and tested there; here each test shows where a base is read from.
+ */
+class ThemeInheritanceTest : IntegrationTestBase() {
+    @Autowired
+    private lateinit var source: ReleaseRenderSource
+
+    @Test
+    fun `a theme is stored with only what it sets, and renders with what it inherits`() {
+        val letters = catalog("inherit-own", "letters")
+        withMediator {
+            theme(letters, "house", mapOf("color" to "#111111", "fontSize" to "10pt"), presets = BlockStylePresets.of("title" to BlockStylePreset("Title", mapOf("color" to "#111111"))))
+            theme(letters, "parks", mapOf("color" to "#1f5130"), base = CatalogThemeRef("house"))
+        }
+
+        val stored = withMediator { GetTheme(id(letters, "parks"), catalogVersion = null).query() }!!
+        assertThat(stored.documentStyles).isEqualTo(mapOf("color" to "#1f5130"))
+        assertThat(stored.basedOn).isEqualTo(CatalogThemeRef("house", "letters"))
+
+        template(letters, "parks", letters)
+        val draft = prepared(letters).theme
+        assertThat(draft.documentStyles).isEqualTo(mapOf("color" to "#1f5130", "fontSize" to "10pt"))
+        assertThat(draft.blockStylePresets).containsKey("title")
+
+        release(letters, "1.0.0")
+        val released = released(letters, "1.0.0").resolvedTheme
+        assertThat(released.documentStyles).isEqualTo(draft.documentStyles)
+        assertThat(released.blockStylePresets).isEqualTo(draft.blockStylePresets)
+    }
+
+    @Test
+    fun `a base of another catalog is the one of the release that is pinned`() {
+        val brand = catalog("inherit-pinned", "brand")
+        withMediator { theme(brand, "house", mapOf("color" to "#111111", "fontSize" to "10pt")) }
+        release(brand, "1.0.0")
+        val letters = catalogIn(brand.tenantKey, "letters")
+        withMediator {
+            declareDependency(brand.tenantKey, letters.key, on = brand.key)
+            theme(letters, "parks", mapOf("color" to "#1f5130"), base = CatalogThemeRef("house", "brand"))
+            UpdateTheme(id(brand, "house"), documentStyles = mapOf("fontSize" to "20pt"), catalogVersion = null).execute()
+        }
+        template(letters, "parks", letters)
+        val expected = mapOf("color" to "#1f5130", "fontSize" to "10pt")
+        assertThat(prepared(letters).theme.documentStyles).isEqualTo(expected)
+
+        release(letters, "1.0.0")
+        release(brand, "2.0.0")
+        assertThat(released(letters, "1.0.0").resolvedTheme.documentStyles).isEqualTo(expected)
+    }
+
+    @Test
+    fun `an inherited font is read from the catalog of the theme that set it`() {
+        // The same font key in both catalogs, so that reading it from the wrong one shows.
+        val brand = catalog("inherit-font", "brand")
+        val brandFont = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf")
+        val lettersFont = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Bold.ttf")
+        withMediator {
+            font(brand, "corporate", brandFont)
+            theme(brand, "house", mapOf("fontFamily" to mapOf("key" to "corporate")))
+        }
+        release(brand, "1.0.0")
+        val letters = catalogIn(brand.tenantKey, "letters")
+        withMediator {
+            font(letters, "corporate", lettersFont)
+            declareDependency(brand.tenantKey, letters.key, on = brand.key)
+            theme(letters, "parks", mapOf("color" to "#1f5130"), base = CatalogThemeRef("house", "brand"))
+        }
+        template(letters, "parks", letters)
+
+        val draft = prepared(letters)
+        val (draftAlias, draftKey) = fontOf(draft.theme.documentStyles!!)
+        val fromDraft = withMediator { fontFamilyResolver(draft.owning, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
+        assertThat(fromDraft?.bytes).isEqualTo(brandFont)
+
+        release(letters, "1.0.0")
+        val released = released(letters, "1.0.0")
+        val (alias, key) = fontOf(released.resolvedTheme.documentStyles!!)
+        assertThat(released.fontFamilyResolver.resolve(alias, key, 400, false)?.bytes).isEqualTo(brandFont)
+        assertThat(released.fontFamilyResolver.resolve(null, "corporate", 400, false)?.bytes).isEqualTo(lettersFont)
+    }
+
+    @Test
+    fun `a base that comes back to the theme is refused`() {
+        val letters = catalog("inherit-cycle", "letters")
+        withMediator {
+            theme(letters, "house")
+            theme(letters, "parks", base = CatalogThemeRef("house"))
+            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), basedOn = CatalogThemeRef("parks"), catalogVersion = null).execute() }
+            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), basedOn = CatalogThemeRef("house"), catalogVersion = null).execute() }
+        }
+        assertThat(withMediator { GetTheme(id(letters, "house"), catalogVersion = null).query() }!!.basedOn).isNull()
+    }
+
+    @Test
+    fun `a sixth theme is refused, also when it is put under the others`() {
+        val letters = catalog("inherit-deep", "letters")
+        withMediator {
+            theme(letters, "theme-1")
+            (2..5).forEach { theme(letters, "theme-$it", base = CatalogThemeRef("theme-${it - 1}")) }
+            refused(ValidationCode.THEME_BASE_TOO_DEEP) { theme(letters, "theme-6", base = CatalogThemeRef("theme-5")) }
+            theme(letters, "ground")
+            refused(ValidationCode.THEME_BASE_TOO_DEEP) { UpdateTheme(id(letters, "theme-1"), basedOn = CatalogThemeRef("ground"), catalogVersion = null).execute() }
+        }
+    }
+
+    @Test
+    fun `a base that is not there, or of a catalog not declared, is refused`() {
+        val brand = catalog("inherit-missing", "brand")
+        withMediator { theme(brand, "house") }
+        release(brand, "1.0.0")
+        val letters = catalogIn(brand.tenantKey, "letters")
+        withMediator {
+            refused(ValidationCode.CATALOG_REFERENCE_UNRESOLVED) { theme(letters, "parks", base = CatalogThemeRef("nowhere")) }
+            refused(ValidationCode.DEPENDENCY_CATALOG_UNDECLARED) { theme(letters, "parks", base = CatalogThemeRef("house", "brand")) }
+        }
+    }
+
+    @Test
+    fun `a theme another is based on cannot be deleted until its base is removed`() {
+        val letters = catalog("inherit-delete", "letters")
+        withMediator {
+            theme(letters, "house")
+            theme(letters, "parks", base = CatalogThemeRef("house"))
+            assertThatThrownBy { DeleteTheme(id(letters, "house"), catalogVersion = null).execute() }
+                .isInstanceOf(ThemeInUseException::class.java).hasMessageContaining("theme parks")
+            assertThat(UpdateTheme(id(letters, "parks"), clearBasedOn = true, catalogVersion = null).execute()!!.basedOn).isNull()
+            assertThat(DeleteTheme(id(letters, "house"), catalogVersion = null).execute()).isTrue()
+        }
+    }
+
+    private fun refused(code: ValidationCode, block: () -> Unit) {
+        assertThatThrownBy { block() }.isInstanceOfSatisfying(ValidationException::class.java) { assertThat(it.code).isEqualTo(code) }
+    }
+
+    private fun fontOf(styles: Map<String, Any>): Pair<String?, String> = (styles.getValue("fontFamily") as Map<*, *>).let { it["catalogKey"] as String? to it["key"] as String }
+
+    private fun theme(catalog: CatalogId, key: String, styles: Map<String, Any> = emptyMap(), base: CatalogThemeRef? = null, presets: BlockStylePresets? = null) {
+        CreateTheme(id(catalog, key), key, documentStyles = styles, blockStylePresets = presets, basedOn = base, catalogVersion = null).execute()
+    }
+
+    private fun id(catalog: CatalogId, key: String) = ThemeId(ThemeKey.of(key), catalog)
+
+    private fun font(catalog: CatalogId, key: String, bytes: ByteArray) {
+        ImportFont(catalog = catalog, slug = key, name = key, kind = FontKind.SANS.wire, variants = listOf(ImportFontVariant(400, false, "font/ttf", bytes)), catalogVersion = null).execute()
+    }
+
+    private fun bytes(path: String): ByteArray = requireNotNull(javaClass.classLoader.getResourceAsStream(path)) { path }.use { it.readBytes() }
+
+    private val invoice = TemplateKey.of("invoice")
+
+    private fun template(catalog: CatalogId, theme: String, themeCatalog: CatalogId) = withMediator {
+        val template = TemplateId(invoice, catalog)
+        CreateDocumentTemplate(template, "Invoice", catalogVersion = null).execute().withRequiredDataExample()
+        UpdateDocumentTemplate(template, themeId = ThemeKey.of(theme), themeCatalog = themeCatalog, catalogVersion = null).execute()
+        MarkVariantReady(VariantId(VariantKey.INITIAL, template), catalogVersion = null).execute()
+    }
+
+    private fun prepared(catalog: CatalogId) = withMediator {
+        PrepareDraftRender(catalog, invoice, VariantKey.INITIAL, JsonNodeFactory.instance.objectNode().put("name", "x"), CatalogReleaseRef(catalog, DraftRef.Next)).query()
+    }
+
+    private fun released(catalog: CatalogId, version: String) = withMediator { source.resolve(GetTenant(catalog.tenantKey).query()!!, ReleaseRef(catalog, version), invoice.value, VariantKey.INITIAL.value) }
+
+    private fun release(catalog: CatalogId, version: String) = withMediator {
+        MarkCatalogReady(catalog, catalogVersion = null).execute()
+        ReleaseCatalogDraft(catalog = catalog, version = version, catalogVersion = null).execute()
+    }
+
+    private fun catalog(tenant: String, key: String): CatalogId = catalogIn(createTenant(tenant).id, key)
+
+    private fun catalogIn(tenant: TenantKey, key: String): CatalogId {
+        withMediator { CreateCatalog(tenantKey = tenant, id = CatalogKey.of(key), name = key).execute() }
+        return testCatalog(TenantId(tenant), CatalogKey.of(key))
+    }
+}

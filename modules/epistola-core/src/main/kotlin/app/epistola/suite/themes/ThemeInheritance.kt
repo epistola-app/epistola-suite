@@ -1,0 +1,223 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package app.epistola.suite.themes
+
+import app.epistola.catalog.protocol.ThemeResource
+import app.epistola.catalog.theme.ResolvedThemeBases
+import app.epistola.catalog.theme.ScopedTheme
+import app.epistola.catalog.theme.ThemeBaseFinding
+import app.epistola.catalog.theme.ThemeBaseFindingCodes
+import app.epistola.catalog.theme.ThemeBases
+import app.epistola.catalog.theme.ThemeCatalog
+import app.epistola.catalog.theme.ThemeLookup
+import app.epistola.catalog.theme.ThemeScope
+import app.epistola.generation.pdf.FontRefs
+import app.epistola.suite.catalog.CatalogReferences
+import app.epistola.suite.catalog.bindVersion
+import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
+import app.epistola.suite.catalog.dependencies.DraftDependencyView
+import app.epistola.suite.catalog.dependencies.DraftDependencyViews
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.ThemeKey
+import app.epistola.suite.validation.ValidationCode
+import app.epistola.suite.validation.ValidationException
+import org.jdbi.v3.core.Handle
+import org.jdbi.v3.core.Jdbi
+import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
+
+/** One theme of a chain: the catalog that holds it, and the release it is read from, null for a draft. */
+data class ThemeChainEntry(val catalog: CatalogId, val version: String?, val key: ThemeKey, val name: String)
+
+/**
+ * A theme with what it inherits filled in (contract ADR 0015).
+ *
+ * @property chain the themes it came from: the theme itself, its base, and so on.
+ * @property sources the index in [chain] of the theme that set each value, by JSON Pointer.
+ */
+data class InheritedTheme(val theme: Theme, val chain: List<ThemeChainEntry>, val sources: Map<String, Int>)
+
+/** What following a theme's bases gave: [resolved], or null with the [findings] that say why not. */
+class ThemeInheritanceResult internal constructor(
+    val resolved: InheritedTheme?,
+    val findings: List<ThemeBaseFinding>,
+    internal val bases: ResolvedThemeBases?,
+)
+
+/**
+ * Themes based on other themes, as the suite stores them (contract ADR 0015). The merge is the
+ * contract's ([ThemeBases]); this finds each base where the version that uses it reads it: in the
+ * version itself, or in the release or draft its declarations name ([DraftDependencyView]).
+ */
+@Component
+class ThemeInheritance(
+    private val jdbi: Jdbi,
+    private val objectMapper: ObjectMapper,
+    private val themes: ThemeStore,
+    private val dependencyStore: CatalogDependencyStore,
+    private val dependencyViews: DraftDependencyViews,
+) {
+    /** [theme], of [catalog], with everything it inherits, as version [at] reads it. */
+    fun resolve(theme: Theme, at: ContentVersion, dependencies: DraftDependencyView = dependencyViews.of(at)): ThemeInheritanceResult {
+        val scope = Scope(theme.catalogId, at, dependencies)
+        if (theme.basedOn == null) {
+            // Nothing to inherit: the theme as it is, its values its own.
+            return result(theme, ThemeBases.resolve(ScopedTheme(resource(theme), scope)).resolved, emptyList(), dependencies)
+        }
+        val resolution = ThemeBases.resolve(ScopedTheme(resource(theme), scope))
+        return result(theme, resolution.resolved, resolution.findings, dependencies)
+    }
+
+    private fun result(theme: Theme, bases: ResolvedThemeBases?, findings: List<ThemeBaseFinding>, dependencies: DraftDependencyView) = ThemeInheritanceResult(
+        resolved = bases?.let {
+            InheritedTheme(
+                theme = theme.with(it.theme),
+                chain = it.chain.map { link ->
+                    val catalog = (link.scope as Scope).id
+                    ThemeChainEntry(catalog, dependencies.releaseOf(catalog)?.version, ThemeKey.of(link.resource.key), link.resource.name)
+                },
+                sources = it.sources,
+            )
+        },
+        findings = findings,
+        bases = bases,
+    )
+
+    /**
+     * Refuses what saving theme [key] of draft [at] on another base made of its bases: a chain that
+     * comes back to a theme in it, or is too long, for the theme itself and for every theme of the
+     * draft based on it. A base that is not there is the save guard's to refuse, as for any reference
+     * ([app.epistola.suite.catalog.revisions.DraftReferenceGuard]).
+     */
+    fun requireSound(handle: Handle, at: ContentVersion, key: ThemeKey) {
+        val based = based(handle, at)
+        val changed = based.firstOrNull { it.id == key } ?: return
+        val alias = changed.basedOn?.catalogKey
+        if (!CatalogReferences.own(at.catalog, alias) && dependencyStore.declarations(handle, at).none { it.alias == alias }) {
+            throw ValidationException("basedOn", "This catalog does not depend on '$alias': declare it as a dependency first", ValidationCode.DEPENDENCY_CATALOG_UNDECLARED)
+        }
+        val dependencies = dependencyViews.of(at)
+        val byKey = based.associateBy { it.id }
+        based.filter { it.id == key || basedOnThrough(it, key, at.catalog, byKey) }.forEach { theme ->
+            resolve(theme, at, dependencies).findings.forEach { finding -> refusal(finding)?.let { throw it } }
+        }
+    }
+
+    /** Refuses draft [at] while a theme of it cannot be resolved with its bases (contract ADR 0015 part 5). */
+    fun requireResolvable(handle: Handle, at: ContentVersion) {
+        val based = based(handle, at)
+        if (based.isEmpty()) return
+        val dependencies = dependencyViews.of(at)
+        based.flatMap { resolve(it, at, dependencies).findings }.firstOrNull()?.let { finding ->
+            throw refusal(finding) ?: ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.CATALOG_REFERENCE_UNRESOLVED)
+        }
+    }
+
+    /** The themes of [at] that have a base. */
+    private fun based(handle: Handle, at: ContentVersion): List<Theme> = handle
+        .createQuery("SELECT $THEME_COLUMNS FROM version_themes t WHERE t.tenant_key = :t AND t.version_id = :v AND jsonb_exists(COALESCE(t.payload -> 'resource', t.payload), 'basedOn') ORDER BY t.id")
+        .bind("t", at.tenantKey)
+        .bindVersion("v", at.versionId)
+        .map(ThemeRows.of(objectMapper, at.catalog))
+        .list()
+
+    private fun basedOnThrough(theme: Theme, key: ThemeKey, catalog: CatalogId, byKey: Map<ThemeKey, Theme>): Boolean = generateSequence(theme) { current ->
+        current.basedOn?.takeIf { CatalogReferences.own(catalog, it.catalogKey) }?.let { base -> ThemeKey.validateOrNull(base.key) }?.let(byKey::get)
+    }.take(byKey.size + 1).drop(1).any { it.id == key } ||
+        // The last one with a base may name [key] when that one has none itself.
+        theme.basedOn?.let { CatalogReferences.own(catalog, it.catalogKey) && it.key == key.value } == true
+
+    private fun refusal(finding: ThemeBaseFinding): ValidationException? = when (finding.code) {
+        ThemeBaseFindingCodes.BASE_CYCLE -> ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASE_CYCLE)
+        ThemeBaseFindingCodes.BASE_TOO_DEEP -> ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASE_TOO_DEEP)
+        else -> null
+    }
+
+    private fun resource(theme: Theme): ThemeResource = themes.resource(theme.id.value, theme.fields())
+
+    /** Where the references of [id]'s themes lead, as version [at] reads them through [dependencies]. */
+    private inner class Scope(val id: CatalogId, private val at: ContentVersion, private val dependencies: DraftDependencyView) : ThemeScope {
+        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = dependencies.releaseOf(id)?.version)
+
+        override fun find(alias: String?, key: String): ThemeLookup {
+            val target = dependencies.resolve(id, alias) ?: return ThemeLookup.UndeclaredAlias
+            val themeKey = ThemeKey.validateOrNull(key) ?: return ThemeLookup.Missing
+            val found = jdbi.withHandle<Theme?, Exception> { ThemeReads.get(it, objectMapper, ContentVersion(target, versionRead(it, target, at, dependencies)), themeKey) }
+                ?: return ThemeLookup.Missing
+            return ThemeLookup.Found(ScopedTheme(resource(found), if (target == id) this else Scope(target, at, dependencies)))
+        }
+    }
+
+    companion object {
+        /**
+         * The version of [catalog] that version [at] reads: the release or draft [dependencies] say it
+         * uses, else [at] itself for its own catalog, else that catalog's next version. A release that
+         * is not here reads nothing.
+         */
+        internal fun versionRead(handle: Handle, catalog: CatalogId, at: ContentVersion, dependencies: DraftDependencyView?): java.util.UUID? {
+            val released = dependencies?.releaseOf(catalog)
+            return when {
+                released != null -> ContentVersions.release(handle, released.catalog, released.version)
+                dependencies?.draftOf(catalog) != null -> dependencies.draftOf(catalog)?.versionId
+                catalog == at.catalog -> at.versionId
+                else -> ContentVersions.next(handle, catalog)
+            }
+        }
+    }
+}
+
+/** [this] with the styling of [resolved]: what a theme says once its bases are filled in. */
+private fun Theme.with(resolved: ThemeResource): Theme = copy(
+    documentStyles = resolved.documentStyles.orEmpty().filterNonNull(),
+    pageSettings = resolved.pageSettings,
+    blockStylePresets = resolved.blockStylePresets?.let(::BlockStylePresets),
+    spacingUnit = resolved.spacingUnit,
+    defaultBlockStyles = resolved.defaultBlockStyles,
+    basedOn = null,
+)
+
+/**
+ * Inherited fonts (contract ADR 0015 part 3). A `fontFamily` names its catalog by an alias of the
+ * theme that wrote it, but a render resolves every font of a theme from that one theme's catalog. So
+ * for rendering, an inherited one gets an alias that says where to read it, which only a font
+ * resolver of this suite sees ([parse]).
+ */
+object InheritedFonts {
+    private const val PREFIX = "inherited:"
+    private const val FONT_FAMILY = "fontFamily"
+
+    /** A font of an inherited value: [alias] as content of [catalog] (`namespace/key`) at [version] names it. */
+    data class Origin(val namespace: String, val catalogKey: CatalogKey, val version: String?, val alias: String?)
+
+    /** The resolved theme for rendering: each inherited font reference says which catalog it is read from. */
+    fun forRendering(bases: ResolvedThemeBases): ThemeResource {
+        fun marked(styles: Map<String, Any?>?, pointer: String): Map<String, Any?>? {
+            val index = bases.sources["$pointer/$FONT_FAMILY"]?.takeIf { it > 0 } ?: return styles
+            val font = FontRefs.parse(styles?.get(FONT_FAMILY)) ?: return styles
+            val catalog = bases.chain[index].scope.catalog
+            val alias = "$PREFIX${catalog.namespace}/${catalog.key}@${catalog.version.orEmpty()}|${font.catalogKey.orEmpty()}"
+            return styles.orEmpty() + (FONT_FAMILY to mapOf("key" to font.key, "catalogKey" to alias))
+        }
+        val theme = bases.theme
+        return theme.copy(
+            documentStyles = marked(theme.documentStyles, "/documentStyles"),
+            blockStylePresets = theme.blockStylePresets?.mapValues { (name, preset) ->
+                val pointer = "/blockStylePresets/${name.replace("~", "~0").replace("/", "~1")}/styles"
+                preset.copy(styles = marked(preset.styles, pointer).orEmpty().filterNonNull())
+            },
+        )
+    }
+
+    /** Where the font named by [alias] is read, or null when it is not an inherited one. */
+    fun parse(alias: String?): Origin? {
+        if (alias == null || !alias.startsWith(PREFIX)) return null
+        val (origin, own) = alias.removePrefix(PREFIX).split('|', limit = 2)
+        val (address, version) = origin.split('@', limit = 2)
+        return Origin(address.substringBeforeLast('/'), CatalogKey.of(address.substringAfterLast('/')), version.ifEmpty { null }, own.ifEmpty { null })
+    }
+}

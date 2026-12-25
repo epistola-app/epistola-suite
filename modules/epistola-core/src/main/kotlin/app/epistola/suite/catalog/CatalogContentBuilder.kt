@@ -226,6 +226,7 @@ class CatalogContentBuilder(
         val dependencies = mutableSetOf<DependencyRef>()
         for (theme in themes) {
             dependencies += DependencyScanner.themeCrossCatalogRefs(theme.documentStyles, theme.blockStylePresets, catalogKey, isOwn)
+            theme.basedOn?.let { base -> base.catalogKey?.takeIf { it != catalogKey }?.let { dependencies.add(DependencyRef.Theme(catalogKey = it, key = base.key)) } }
         }
         for (attribute in attributes) {
             val binding = attribute.codeListBinding ?: continue

@@ -37,7 +37,7 @@ data class EntryReference(val type: String, val catalogKey: String?, val key: St
 /**
  * The references an entry of a merge holds, as the catalog format carries them: a template's theme,
  * stencils, images, fonts and theme overrides in its documents and the attributes its variants name;
- * a stencil's content; a theme's fonts; an attribute's code list; the catalog's default theme.
+ * a stencil's content; a theme's fonts and the theme it is based on; an attribute's code list; the catalog's default theme.
  * Embedded references are found by [ResourceReferenceSites], the one authority on them. An image named
  * without its catalog is looked up tenant-wide, so it names no entry.
  */
@@ -69,7 +69,9 @@ class MergeReferences(private val objectMapper: ObjectMapper) {
 
         is StencilResource -> embedded(resource.content)
 
-        is ThemeResource -> embedded(resource.documentStyles) + embedded(resource.blockStylePresets)
+        is ThemeResource ->
+            embedded(resource.documentStyles) + embedded(resource.blockStylePresets) +
+                listOfNotNull(resource.basedOn?.let { EntryReference("theme", it.catalogKey, it.key) })
 
         is AttributeResource -> listOfNotNull(resource.codeListBinding?.let { EntryReference("codeList", it.catalogKey, it.key) })
 
