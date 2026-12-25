@@ -31,8 +31,8 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
-/** One theme of a chain: the catalog that holds it, and the release it is read from, null for a draft. */
-data class ThemeChainEntry(val catalog: CatalogId, val version: String?, val key: ThemeKey, val name: String)
+/** One theme of a chain: the catalog that holds it, on its [registry], and the release it is read from, null for a draft. */
+data class ThemeChainEntry(val catalog: CatalogId, val registry: String, val version: String?, val key: ThemeKey, val name: String)
 
 /**
  * A theme with what it inherits filled in (contract ADR 0015).
@@ -44,10 +44,15 @@ data class InheritedTheme(val theme: Theme, val chain: List<ThemeChainEntry>, va
 
 /** What following a theme's bases gave: [resolved], or null with the [findings] that say why not. */
 class ThemeInheritanceResult internal constructor(
-    val resolved: InheritedTheme?,
+    /** The theme with what it inherits, or null when [findings] say why it cannot be followed. */
+    val theme: Theme?,
     val findings: List<ThemeBaseFinding>,
     internal val bases: ResolvedThemeBases?,
-)
+    chain: () -> List<ThemeChainEntry>,
+) {
+    /** [theme] with the themes it came from, which are looked up only when asked for. */
+    val resolved: InheritedTheme? by lazy { theme?.let { InheritedTheme(it, chain(), requireNotNull(bases).sources) } }
+}
 
 /**
  * Themes based on other themes, as the suite stores them (contract ADR 0015). The merge is the
@@ -65,28 +70,35 @@ class ThemeInheritance(
     /** [theme], of [catalog], with everything it inherits, as version [at] reads it. */
     fun resolve(theme: Theme, at: ContentVersion, dependencies: DraftDependencyView = dependencyViews.of(at)): ThemeInheritanceResult {
         val scope = Scope(theme.catalogId, at, dependencies)
-        if (theme.basedOn == null) {
-            // Nothing to inherit: the theme as it is, its values its own.
-            return result(theme, ThemeBases.resolve(ScopedTheme(resource(theme), scope)).resolved, emptyList(), dependencies)
-        }
         val resolution = ThemeBases.resolve(ScopedTheme(resource(theme), scope))
-        return result(theme, resolution.resolved, resolution.findings, dependencies)
+        return result(theme, at, resolution.resolved, resolution.findings, dependencies)
     }
 
-    private fun result(theme: Theme, bases: ResolvedThemeBases?, findings: List<ThemeBaseFinding>, dependencies: DraftDependencyView) = ThemeInheritanceResult(
-        resolved = bases?.let {
-            InheritedTheme(
-                theme = theme.with(it.theme),
-                chain = it.chain.map { link ->
-                    val catalog = (link.scope as Scope).id
-                    ThemeChainEntry(catalog, dependencies.releaseOf(catalog)?.version, ThemeKey.of(link.resource.key), link.resource.name)
-                },
-                sources = it.sources,
-            )
+    private fun result(theme: Theme, at: ContentVersion, bases: ResolvedThemeBases?, findings: List<ThemeBaseFinding>, dependencies: DraftDependencyView) = ThemeInheritanceResult(
+        theme = bases?.let { theme.with(it.theme) },
+        chain = {
+            bases?.chain.orEmpty().map { link ->
+                val catalog = (link.scope as Scope).id
+                ThemeChainEntry(catalog, registryOf(catalog), releasedAs(catalog, at, dependencies), ThemeKey.of(link.resource.key), link.resource.name)
+            }
         },
         findings = findings,
         bases = bases,
     )
+
+    /** The version [catalog] is read at, as [at] reads it: null for a draft. */
+    private fun releasedAs(catalog: CatalogId, at: ContentVersion, dependencies: DraftDependencyView): String? = dependencies.releaseOf(catalog)?.version
+        ?: at.takeIf { it.catalog == catalog }?.versionId?.let { version ->
+            jdbi.withHandle<String?, Exception> { handle ->
+                handle.createQuery("SELECT version FROM catalog_versions WHERE tenant_key = :t AND version_id = :v AND state = 'released'")
+                    .bind("t", at.tenantKey).bind("v", version).mapTo(String::class.java).findOne().orElse(null)
+            }
+        }
+
+    private fun registryOf(catalog: CatalogId): String = jdbi.withHandle<String, Exception> { handle ->
+        handle.createQuery("SELECT registry FROM catalogs WHERE tenant_key = :t AND namespace = :n AND catalog_key = :k")
+            .bind("t", catalog.tenantKey).bind("n", catalog.namespace).bind("k", catalog.key).mapTo(String::class.java).one()
+    }
 
     /**
      * Refuses what saving theme [key] of draft [at] on another base made of its bases: a chain that

@@ -42,9 +42,10 @@ object ThemeStorageConversion {
                 handle.createQuery("SELECT CAST(CAST(:v AS JSONB) AS TEXT)").bind("v", objectMapper.writeValueAsString(it)).mapTo(String::class.java).one()
             }
             for (theme in themes) {
-                // A 2.0 setting the 1.x columns never held (its block spacing, contract #59): the
+                // Settings the 1.x columns never held (its block spacing, contract #59, and the theme it is
+                // based on, contract ADR 0015): the
                 // conversion is held to the rest, and the content it stores, which has it, is not compared.
-                val from1x = theme.defaultBlockStyles == null
+                val from1x = theme.defaultBlockStyles == null && theme.basedOn == null
                 val stored = handle.createQuery(
                     """
                     SELECT r.content_hash FROM release_resources r
@@ -86,7 +87,7 @@ object ThemeStorageConversion {
                     theme.updatedBy,
                     theme.revision,
                 )
-                softly.assertThat(read).`as`("theme ${theme.id.value} read from what the migration stores").isEqualTo(theme.copy(defaultBlockStyles = null))
+                softly.assertThat(read).`as`("theme ${theme.id.value} read from what the migration stores").isEqualTo(theme.copy(defaultBlockStyles = null, basedOn = null))
             }
         }
         softly.assertAll()

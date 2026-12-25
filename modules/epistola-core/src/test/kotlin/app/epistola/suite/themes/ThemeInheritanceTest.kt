@@ -39,7 +39,9 @@ import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.themes.commands.DeleteTheme
+import app.epistola.suite.themes.commands.ImportTheme
 import app.epistola.suite.themes.commands.UpdateTheme
+import app.epistola.suite.themes.queries.GetResolvedTheme
 import app.epistola.suite.themes.queries.GetTheme
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -165,6 +167,18 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         withMediator {
             refused(ValidationCode.CATALOG_REFERENCE_UNRESOLVED) { theme(letters, "parks", base = CatalogThemeRef("nowhere")) }
             refused(ValidationCode.DEPENDENCY_CATALOG_UNDECLARED) { theme(letters, "parks", base = CatalogThemeRef("house", "brand")) }
+        }
+    }
+
+    @Test
+    fun `a cycle that arrived by import is refused on release`() {
+        val letters = catalog("inherit-import", "letters")
+        withMediator {
+            theme(letters, "house")
+            theme(letters, "parks", base = CatalogThemeRef("house"))
+            ImportTheme(letters, catalogVersion = null, slug = "house", name = "House", basedOn = CatalogThemeRef("parks")).execute()
+            assertThatThrownBy { release(letters, "1.0.0") }.hasMessageContaining("is based on itself")
+            assertThatThrownBy { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }.isInstanceOf(ThemeBasesUnresolvedException::class.java)
         }
     }
 
