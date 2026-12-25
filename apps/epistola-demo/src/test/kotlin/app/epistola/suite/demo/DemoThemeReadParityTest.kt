@@ -38,7 +38,7 @@ class DemoThemeReadParityTest : IntegrationTestBase() {
 
     private val demoUrl = "classpath:epistola/catalogs/demo/catalog.json"
 
-    private fun Theme.content() = listOf(id, catalogKey, name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit)
+    private fun Theme.content() = listOf(id, catalogKey, name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit, defaultBlockStyles, basedOn)
 
     @Test
     fun `every demo theme reads the same from the next version and from its release`() {

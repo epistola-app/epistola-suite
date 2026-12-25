@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.15.0",
-    "releasedAt": "2026-12-07T00:00:00Z",
-    "fingerprint": "v6:f9eacabbae98eef75db80eebd1373223c59abf9c931405f4eff85451f2e7ac07"
+    "version": "6.16.0",
+    "releasedAt": "2026-12-25T00:00:00Z",
+    "fingerprint": "v6:dce4fd43c7adbef40872e1234e1c2c983f871350236a1daad7e2adf89616f67e"
   },
   "catalogDependencies": [
     {
@@ -86,6 +86,14 @@
       "description": "A clean corporate theme with professional styling.",
       "updatedAt": "2026-11-20T00:00:00Z",
       "detailUrl": "./resources/themes/corporate.json"
+    },
+    {
+      "type": "theme",
+      "key": "decisions",
+      "name": "Decisions",
+      "description": "The corporate theme for formal decisions. It is based on Corporate Theme and sets only what differs: more line height, a wider left margin for filing, and a bluer muted text. The font, sizes, colors and block spacing are inherited.",
+      "updatedAt": "2026-12-25T00:00:00Z",
+      "detailUrl": "./resources/themes/decisions.json"
     },
     {
       "type": "stencil",
@@ -148,7 +156,7 @@
       "key": "objection-decision",
       "name": "Objection Decision",
       "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
-      "updatedAt": "2026-11-20T00:00:00Z",
+      "updatedAt": "2026-12-25T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },
     {

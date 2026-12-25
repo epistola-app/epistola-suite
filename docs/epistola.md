@@ -90,9 +90,25 @@ Themes are reusable style definitions that can be shared across templates. A the
 - **Page settings** — Paper format (A4, Letter), orientation, margins.
 - **Block style presets** — Named style sets (like CSS classes) applicable to specific block types.
 
+**A theme based on another theme** (contract ADR 0015). A theme can name another one of its catalog, or
+of a catalog it depends on, as its base (`basedOn`), and then stores only what differs:
+
+- Styles are inherited per style, and presets per preset and per style. A shorthand such as `margin`
+  replaces every inherited side. A theme with page settings decides the paper format and orientation;
+  the margins and background color it leaves out are inherited. An inherited value cannot be unset,
+  only replaced.
+- An inherited font is the one of the catalog of the theme that sets it.
+- A release renders with the bases of the releases it was published with; a later release of a base
+  changes nothing until the catalog takes it.
+- A chain has at most five themes and never comes back to itself. A theme another one is based on
+  cannot be deleted.
+- The theme editor shows what each empty field inherits and from which theme. Over REST,
+  `.../themes/{themeKey}/resolved` gives the theme with what it inherits and where each value came
+  from; `get_theme` with `resolved` does so over MCP, without the origins.
+
 **Style cascade** (lowest → highest priority):
 
-1. Theme document styles
+1. Theme document styles, with what the theme inherits from the theme it is based on
 2. Template document style overrides
 3. Block style preset (its styles come from the theme)
 4. Block inline styles
