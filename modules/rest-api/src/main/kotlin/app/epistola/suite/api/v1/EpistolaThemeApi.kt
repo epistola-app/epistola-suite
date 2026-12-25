@@ -6,6 +6,7 @@ package app.epistola.suite.api.v1
 
 import app.epistola.api.ThemesApi
 import app.epistola.api.model.CreateThemeRequest
+import app.epistola.api.model.ResolvedThemeDto
 import app.epistola.api.model.ThemeDto
 import app.epistola.api.model.ThemeListResponse
 import app.epistola.api.model.UpdateThemeRequest
@@ -19,6 +20,7 @@ import app.epistola.suite.api.v1.shared.okWithETag
 import app.epistola.suite.api.v1.shared.readRef
 import app.epistola.suite.api.v1.shared.ref
 import app.epistola.suite.api.v1.shared.toBlockStyles
+import app.epistola.suite.api.v1.shared.toDomain
 import app.epistola.suite.api.v1.shared.toDomainPresets
 import app.epistola.suite.api.v1.shared.toDto
 import app.epistola.suite.common.ids.TenantId
@@ -33,6 +35,7 @@ import app.epistola.suite.themes.ThemeNotFoundException
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.themes.commands.DeleteTheme
 import app.epistola.suite.themes.commands.UpdateTheme
+import app.epistola.suite.themes.queries.GetResolvedTheme
 import app.epistola.suite.themes.queries.GetTheme
 import app.epistola.suite.themes.queries.ListThemePage
 import app.epistola.suite.themes.queries.ListThemes
@@ -80,6 +83,7 @@ class EpistolaThemeApi : ThemesApi {
             blockStylePresets = createThemeRequest.blockStylePresets.toDomainPresets(),
             spacingUnit = createThemeRequest.spacingUnit?.toFloat(),
             defaultBlockStyles = createThemeRequest.defaultBlockStyles.toBlockStyles(),
+            basedOn = createThemeRequest.basedOn?.toDomain(),
             catalogVersion = draft.ref,
         ).execute()
 
@@ -98,6 +102,20 @@ class EpistolaThemeApi : ThemesApi {
         val key = ThemeKey.of(themeKey)
         val theme = GetTheme(id = ThemeId(key, at.catalogId), catalogVersion = at.readRef).query() ?: throw ThemeNotFoundException(key)
         return okWithETag(theme.revision, theme.toDto())
+    }
+
+    override fun getResolvedTheme(
+        tenantKey: String,
+        registry: String,
+        namespace: String,
+        catalogKey: String,
+        release: String,
+        themeKey: String,
+    ): ResponseEntity<ResolvedThemeDto> {
+        val at = catalogVersionAt(tenantKey, registry, namespace, catalogKey, release)
+        val key = ThemeKey.of(themeKey)
+        val resolved = GetResolvedTheme(id = ThemeId(key, at.catalogId), catalogVersion = at.readRef).query() ?: throw ThemeNotFoundException(key)
+        return ResponseEntity.ok(resolved.toDto())
     }
 
     override fun updateTheme(
@@ -121,6 +139,10 @@ class EpistolaThemeApi : ThemesApi {
             blockStylePresets = updateThemeRequest.blockStylePresets.toDomainPresets(),
             spacingUnit = updateThemeRequest.spacingUnit?.toFloat(),
             defaultBlockStyles = updateThemeRequest.defaultBlockStyles,
+            basedOn = updateThemeRequest.basedOn?.toDomain(),
+            clearBasedOn = updateThemeRequest.clearBasedOn == true,
+            clearPageSettings = updateThemeRequest.clearPageSettings == true,
+            clearSpacingUnit = updateThemeRequest.clearSpacingUnit == true,
             catalogVersion = draft.ref,
             expectedRevision = ETags.expected(ifMatch),
         ).execute() ?: throw ThemeNotFoundException(key)
