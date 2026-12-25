@@ -21,11 +21,17 @@ import {
   renderSpacingInput,
   renderSelectInput,
   COMPOUND_STYLE_TYPES,
-  DEFAULT_SPACING_UNIT,
   type BorderValue,
 } from '../../ui/inputs/style-inputs.js';
 import '../../ui/inputs/BorderInput.js';
 import type { ThemeEditorState } from '../ThemeEditorState.js';
+import {
+  escapePointer,
+  inheritedFrom,
+  inheritedStyle,
+  type InheritedValue,
+} from '../inheritance.js';
+import { renderInheritedHint } from './InheritedHint.js';
 
 /** Node types available for applicableTo multi-select. */
 const NODE_TYPES = [
@@ -91,6 +97,9 @@ function renderPresetBody(
 ): unknown {
   const styles = (preset.styles ?? {}) as Record<string, unknown>;
   const applicableTo = preset.applicableTo ?? [];
+  const pointer = `/blockStylePresets/${escapePointer(name)}`;
+  const resolved = state.resolved?.theme.blockStylePresets?.[name];
+  const typesFrom = inheritedFrom(state.resolved, `${pointer}/applicableTo`);
 
   return html`
     <div class="theme-preset-body">
@@ -154,7 +163,13 @@ function renderPresetBody(
             `,
           )}
         </div>
-        <span class="theme-preset-hint">Leave all unchecked to apply to all node types.</span>
+        <span class="theme-preset-hint">
+          ${
+            typesFrom && resolved?.applicableTo?.length
+              ? `Leave all unchecked to inherit from ${typesFrom}: ${resolved.applicableTo.join(', ')}.`
+              : 'Leave all unchecked to apply to all node types.'
+          }
+        </span>
       </div>
 
       <!-- Style properties -->
@@ -171,7 +186,14 @@ function renderPresetBody(
                   value,
                   (v) => state.updatePresetStyle(name, prop.key, v, prop.type),
                   `preset-${name}-style-${prop.key}`,
-                  state.theme.spacingUnit ?? DEFAULT_SPACING_UNIT,
+                  state.spacingUnit,
+                  inheritedStyle(
+                    state.resolved,
+                    `${pointer}/styles`,
+                    resolved?.styles,
+                    styles,
+                    prop.key,
+                  ),
                   readOnly,
                 );
               })}
@@ -189,12 +211,14 @@ function renderPresetStyleProperty(
   onChange: (value: unknown) => void,
   inputId: string,
   spacingUnit: number,
+  inherited: InheritedValue | undefined,
   readOnly = false,
 ): unknown {
   return html`
     <div class="inspector-field">
       <label class="inspector-field-label" for=${inputId}>${prop.label}</label>
       ${renderPresetStyleInput(prop, value, onChange, inputId, spacingUnit, readOnly)}
+      ${renderInheritedHint(inherited)}
     </div>
   `;
 }

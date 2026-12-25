@@ -5,10 +5,12 @@
 package app.epistola.suite.themes
 
 import app.epistola.catalog.protocol.CatalogKeys
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.catalog.Catalog
 import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.catalog.releases.ApplyHouseTheme
 import app.epistola.suite.catalog.releases.CatalogDefaultTheme
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.GetCatalogThemeSettings
 import app.epistola.suite.catalog.releases.SetCatalogDefaultTheme
 import app.epistola.suite.common.ResourceModifiedException
@@ -22,6 +24,7 @@ import app.epistola.suite.handlers.CatalogDraftBar
 import app.epistola.suite.handlers.CatalogPages
 import app.epistola.suite.handlers.FromOtherCatalog
 import app.epistola.suite.handlers.FromOtherCatalogs
+import app.epistola.suite.handlers.ThemePicker
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
 import app.epistola.suite.htmx.UiText
@@ -46,9 +49,12 @@ import app.epistola.suite.templates.model.DocumentStyles
 import app.epistola.suite.templates.model.PageSettings
 import app.epistola.suite.tenants.commands.SetTenantDefaultTheme
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.themes.Theme
+import app.epistola.suite.themes.ThemeBasesUnresolvedException
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.themes.commands.DeleteTheme
 import app.epistola.suite.themes.commands.UpdateTheme
+import app.epistola.suite.themes.queries.GetResolvedTheme
 import app.epistola.suite.themes.queries.GetTheme
 import app.epistola.suite.themes.queries.GetThemeUsagePage
 import app.epistola.suite.themes.queries.ListThemes
@@ -79,6 +85,9 @@ data class UpdateThemeRequest(
     /** Baseline margins of every flow block (`marginTop`/`marginBottom`). */
     val defaultBlockStyles: Map<String, Any?>? = null,
     val clearDefaultBlockStyles: Boolean = false,
+    /** The theme it is based on; without a catalogKey one of the same catalog. */
+    val basedOn: CatalogThemeRef? = null,
+    val clearBasedOn: Boolean = false,
     /** The theme's revision as the editor last read or saved it; a save over someone else's is refused. */
     val expectedRevision: Long? = null,
 )
@@ -264,6 +273,7 @@ class ThemeHandler(
             "blockStylePresets" to (theme.blockStylePresets ?: emptyMap()),
             "spacingUnit" to theme.spacingUnit,
             "defaultBlockStyles" to theme.defaultBlockStyles,
+            "basedOn" to baseOf(theme),
             "revision" to theme.revision,
         )
 
@@ -276,8 +286,51 @@ class ThemeHandler(
             "draftBar" to draftBar
             "theme" to theme
             "themeJson" to themeJson
+            "baseOptions" to if (editable) baseOptions(theme, ThemePicker.of(theme.catalogId, draftBar.ref, segment).themes) else emptyList<Any>()
+            "resolvedJson" to resolvedJson(theme, draftBar.ref)
             "editable" to editable
         }
+    }
+
+    /** The theme's base as the editor names it: without a catalog when it is the theme's own. */
+    private fun baseOf(theme: Theme): Map<String, String?>? = theme.basedOn?.let { mapOf("key" to it.key, "catalogKey" to it.catalogKey?.takeUnless { key -> key == theme.catalogKey.value }) }
+
+    /**
+     * The themes [theme] can be based on: those of its catalog and of the catalogs it depends on,
+     * without the theme itself and those that are based on it, which would come back to it.
+     */
+    private fun baseOptions(theme: Theme, visible: List<Theme>): List<Map<String, String?>> {
+        val siblings = visible.filter { it.catalogId == theme.catalogId }
+        val excluded = mutableSetOf(theme.id.value)
+        while (true) {
+            val more = siblings.filter { it.id.value !in excluded && baseOf(it)?.let { base -> base["catalogKey"] == null && base["key"] in excluded } == true }
+            if (more.isEmpty()) break
+            excluded += more.map { it.id.value }
+        }
+        return visible.filterNot { it.catalogId == theme.catalogId && it.id.value in excluded }.map {
+            mapOf("key" to it.id.value, "catalogKey" to it.catalogKey.value.takeUnless { _ -> it.catalogId == theme.catalogId }, "name" to it.name)
+        }
+    }
+
+    /** [theme] with what it inherits, for the editor to show; null without a base, or when its base cannot be read. */
+    private fun resolvedJson(theme: Theme, version: CatalogReleaseRef?): Map<String, Any?>? {
+        if (theme.basedOn == null) return null
+        val resolved = try {
+            GetResolvedTheme(ThemeId(theme.id, theme.catalogId), catalogVersion = version).query() ?: return null
+        } catch (_: ThemeBasesUnresolvedException) {
+            return null
+        }
+        return mapOf(
+            "chain" to resolved.chain.map { it.name },
+            "theme" to mapOf(
+                "documentStyles" to resolved.theme.documentStyles,
+                "pageSettings" to resolved.theme.pageSettings,
+                "blockStylePresets" to resolved.theme.blockStylePresets,
+                "spacingUnit" to resolved.theme.spacingUnit,
+                "defaultBlockStyles" to resolved.theme.defaultBlockStyles,
+            ),
+            "sources" to resolved.sources,
+        )
     }
 
     fun usage(request: ServerRequest): ServerResponse {
@@ -344,6 +397,8 @@ class ThemeHandler(
                 clearSpacingUnit = updateRequest.clearSpacingUnit,
                 defaultBlockStyles = updateRequest.defaultBlockStyles,
                 clearDefaultBlockStyles = updateRequest.clearDefaultBlockStyles,
+                basedOn = updateRequest.basedOn,
+                clearBasedOn = updateRequest.clearBasedOn,
                 catalogVersion = request.catalogVersion(),
                 expectedRevision = updateRequest.expectedRevision,
             ).execute()
@@ -365,6 +420,8 @@ class ThemeHandler(
                     "blockStylePresets" to theme.blockStylePresets,
                     "spacingUnit" to theme.spacingUnit,
                     "defaultBlockStyles" to theme.defaultBlockStyles,
+                    "basedOn" to baseOf(theme),
+                    "resolved" to resolvedJson(theme, request.catalogVersion()),
                     "updatedAt" to theme.updatedAt,
                     "revision" to theme.revision,
                 ),

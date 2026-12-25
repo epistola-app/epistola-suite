@@ -20,9 +20,10 @@ import {
   renderColorInput,
   renderSpacingInput,
   renderSelectInput,
-  DEFAULT_SPACING_UNIT,
 } from '../../ui/inputs/style-inputs.js';
 import type { ThemeEditorState } from '../ThemeEditorState.js';
+import { inheritedStyle, type InheritedValue } from '../inheritance.js';
+import { renderInheritedHint } from './InheritedHint.js';
 
 export function renderDocumentStylesSection(state: ThemeEditorState, readOnly = false): unknown {
   const docStyles = state.theme.documentStyles;
@@ -43,7 +44,14 @@ export function renderDocumentStylesSection(state: ThemeEditorState, readOnly = 
                 prop,
                 docStyles[prop.key],
                 (value) => state.updateDocumentStyle(prop.key, value),
-                state.theme.spacingUnit ?? DEFAULT_SPACING_UNIT,
+                state.spacingUnit,
+                inheritedStyle(
+                  state.resolved,
+                  '/documentStyles',
+                  state.resolved?.theme.documentStyles,
+                  docStyles,
+                  prop.key,
+                ),
                 readOnly,
               ),
             )}
@@ -66,9 +74,18 @@ export function renderDocumentStylesSection(state: ThemeEditorState, readOnly = 
                 state.theme.defaultBlockStyles?.[key],
                 ['pt', 'sp'],
                 (v) => state.updateDefaultBlockStyle(key, v),
-                state.theme.spacingUnit ?? DEFAULT_SPACING_UNIT,
+                state.spacingUnit,
                 inputId,
                 readOnly,
+              )}
+              ${renderInheritedHint(
+                inheritedStyle(
+                  state.resolved,
+                  '/defaultBlockStyles',
+                  state.resolved?.theme.defaultBlockStyles,
+                  state.theme.defaultBlockStyles,
+                  key,
+                ),
               )}
             </div>
           `;
@@ -83,6 +100,7 @@ function renderStyleProperty(
   value: unknown,
   onChange: (value: unknown) => void,
   spacingUnit: number,
+  inherited: InheritedValue | undefined,
   readOnly = false,
 ): unknown {
   const inputId = `theme-doc-style-${prop.key}`;
@@ -90,6 +108,7 @@ function renderStyleProperty(
     <div class="inspector-field">
       <label class="inspector-field-label" for=${inputId}>${prop.label}</label>
       ${renderStyleInput(prop, value, onChange, spacingUnit, inputId, readOnly)}
+      ${renderInheritedHint(inherited)}
     </div>
   `;
 }

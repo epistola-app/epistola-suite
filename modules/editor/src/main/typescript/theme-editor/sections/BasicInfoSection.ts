@@ -8,6 +8,7 @@
 
 import { html } from 'lit';
 import type { ThemeEditorState } from '../ThemeEditorState.js';
+import { renderBaseThemeField } from './BaseThemeSection.js';
 
 export function renderBasicInfoSection(state: ThemeEditorState, readOnly = false): unknown {
   const theme = state.theme;
@@ -42,6 +43,7 @@ export function renderBasicInfoSection(state: ThemeEditorState, readOnly = false
           placeholder="Optional description..."
         ></textarea>
       </div>
+      ${renderBaseThemeField(state, readOnly)}
     </div>
   `;
 }

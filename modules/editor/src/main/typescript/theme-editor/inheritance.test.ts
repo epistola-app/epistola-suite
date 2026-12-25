@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: Epistola Nederland B.V.
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from 'vitest';
+import { ThemeEditorState, type ThemeData } from './ThemeEditorState.js';
+import { inheritedStyle, type ResolvedTheme } from './inheritance.js';
+
+const parks: ThemeData = {
+  id: 'parks',
+  name: 'Parks',
+  documentStyles: { color: '#1f5130' },
+  blockStylePresets: { heading: { label: 'Heading', styles: { color: '#1f5130' } } },
+  basedOn: { key: 'house', catalogKey: null },
+};
+
+const resolved: ResolvedTheme = {
+  chain: ['Parks', 'House'],
+  theme: {
+    documentStyles: { color: '#1f5130', fontSize: '10pt', fontFamily: { key: 'inter' } },
+    pageSettings: { format: 'A5', orientation: 'landscape', margins: { top: 30 } },
+    blockStylePresets: {
+      heading: {
+        label: 'Heading',
+        styles: { color: '#1f5130', marginTop: '4pt', marginBottom: '8pt' },
+      },
+      muted: { label: 'Muted', styles: { color: '#666666' }, applicableTo: ['text'] },
+    },
+    spacingUnit: 6,
+  },
+  sources: {
+    '/documentStyles/color': 0,
+    '/documentStyles/fontSize': 1,
+    '/documentStyles/fontFamily': 1,
+    '/pageSettings/format': 1,
+    '/pageSettings/orientation': 1,
+    '/pageSettings/margins/top': 1,
+    '/blockStylePresets/heading/label': 0,
+    '/blockStylePresets/heading/styles/color': 0,
+    '/blockStylePresets/heading/styles/marginTop': 1,
+    '/blockStylePresets/heading/styles/marginBottom': 1,
+    '/blockStylePresets/muted/label': 1,
+    '/blockStylePresets/muted/styles/color': 1,
+    '/spacingUnit': 1,
+  },
+};
+
+const based = () => new ThemeEditorState(parks, [{ key: 'house', name: 'House' }], resolved);
+
+describe('inheritedStyle', () => {
+  const styles = resolved.theme.documentStyles;
+
+  it('says what applies where the theme sets nothing, and which theme sets it', () => {
+    expect(
+      inheritedStyle(resolved, '/documentStyles', styles, parks.documentStyles, 'fontSize'),
+    ).toEqual({ text: '10pt', from: 'House' });
+    expect(
+      inheritedStyle(resolved, '/documentStyles', styles, parks.documentStyles, 'fontFamily')?.text,
+    ).toBe('inter');
+  });
+
+  it('is nothing for a value the theme sets, or that no theme sets', () => {
+    expect(
+      inheritedStyle(resolved, '/documentStyles', styles, parks.documentStyles, 'color'),
+    ).toBeUndefined();
+    expect(inheritedStyle(resolved, '/documentStyles', styles, {}, 'lineHeight')).toBeUndefined();
+    expect(inheritedStyle(undefined, '/documentStyles', undefined, {}, 'color')).toBeUndefined();
+  });
+
+  it('lists only the sides that are inherited, and none under a shorthand of its own', () => {
+    const heading = resolved.theme.blockStylePresets?.heading.styles;
+    const at = '/blockStylePresets/heading/styles';
+    expect(inheritedStyle(resolved, at, heading, {}, 'margin')?.text).toBe('top 4pt, bottom 8pt');
+    expect(inheritedStyle(resolved, at, heading, { marginTop: '0pt' }, 'margin')?.text).toBe(
+      'bottom 8pt',
+    );
+    expect(inheritedStyle(resolved, at, heading, { margin: '0pt' }, 'margin')).toBeUndefined();
+  });
+});
+
+describe('a theme based on another', () => {
+  it('sends a new base, and the removal of it', () => {
+    const state = based();
+    expect(state.isDirty).toBe(false);
+    state.updateBasedOn({ key: 'corporate', catalogKey: 'demo' });
+    expect(state.computePatchPayload()).toEqual({
+      basedOn: { key: 'corporate', catalogKey: 'demo' },
+    });
+    state.updateBasedOn(undefined);
+    expect(state.computePatchPayload()).toEqual({ clearBasedOn: true });
+    state.updateBasedOn({ key: 'house' });
+    expect(state.computePatchPayload()).toEqual({});
+  });
+
+  it('shows nothing as inherited until a new base is saved and resolved', () => {
+    const state = based();
+    state.updateBasedOn({ key: 'corporate' });
+    expect(state.resolved).toBeUndefined();
+    expect(state.baseUnresolved).toBe(false);
+    state.markSaved();
+    state.setResolved(null);
+    expect(state.baseUnresolved).toBe(true);
+  });
+
+  it('starts its own page settings on the inherited paper, and can drop them again', () => {
+    const state = based();
+    state.updateMargin('left', 12);
+    expect(state.theme.pageSettings).toEqual({
+      format: 'A5',
+      orientation: 'landscape',
+      margins: { left: 12 },
+    });
+    state.markSaved();
+    state.clearPageSettings();
+    expect(state.computePatchPayload()).toEqual({ clearPageSettings: true });
+  });
+
+  it('inherits the spacing unit until it has its own', () => {
+    const state = based();
+    expect(state.spacingUnit).toBe(6);
+    state.updateSpacingUnit(4);
+    expect(state.spacingUnit).toBe(4);
+    expect(state.computePatchPayload()).toEqual({ spacingUnit: 4 });
+  });
+
+  it('lists the presets it only inherits, and changes one without copying its styles', () => {
+    const state = based();
+    expect(state.inheritedPresets.map(([name]) => name)).toEqual(['muted']);
+    state.overridePreset('muted');
+    expect(state.theme.blockStylePresets.muted).toEqual({ label: 'Muted', styles: {} });
+    expect(state.inheritedPresets).toEqual([]);
+  });
+});

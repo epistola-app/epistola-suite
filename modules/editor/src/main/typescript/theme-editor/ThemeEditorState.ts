@@ -10,7 +10,8 @@
  */
 
 import type { BlockStylePreset, Theme } from '@epistola.app/epistola-catalog';
-import { COMPOUND_STYLE_TYPES } from '../ui/inputs/style-inputs.js';
+import { COMPOUND_STYLE_TYPES, DEFAULT_SPACING_UNIT } from '../ui/inputs/style-inputs.js';
+import { inheritedFrom, type BaseThemeOption, type ResolvedTheme } from './inheritance.js';
 
 export interface ThemeData {
   id: string;
@@ -22,16 +23,30 @@ export interface ThemeData {
   spacingUnit?: number | null;
   /** Baseline margins of every flow block (`marginTop`/`marginBottom`); absent for the renderer's 6pt. */
   defaultBlockStyles?: Record<string, unknown> | null;
+  /** The theme it is based on; without a catalogKey one of the same catalog. */
+  basedOn?: { key: string; catalogKey?: string | null } | null;
 }
 
 export class ThemeEditorState extends EventTarget {
   private _original: ThemeData;
   private _current: ThemeData;
+  private _resolved?: ResolvedTheme | null;
+  readonly baseOptions: BaseThemeOption[];
 
-  constructor(initial: ThemeData) {
+  /**
+   * [baseOptions] are the themes it can be based on; [resolved] is the theme with what it inherits,
+   * null when its base cannot be read, absent when it has none.
+   */
+  constructor(
+    initial: ThemeData,
+    baseOptions: BaseThemeOption[] = [],
+    resolved?: ResolvedTheme | null,
+  ) {
     super();
     this._original = structuredClone(initial);
     this._current = structuredClone(initial);
+    this._resolved = resolved;
+    this.baseOptions = baseOptions;
   }
 
   get theme(): Readonly<ThemeData> {
@@ -40,6 +55,65 @@ export class ThemeEditorState extends EventTarget {
 
   get isDirty(): boolean {
     return JSON.stringify(this._current) !== JSON.stringify(this._original);
+  }
+
+  // -----------------------------------------------------------------------
+  // Base theme
+  // -----------------------------------------------------------------------
+
+  /** The theme with what it inherits as last saved; undefined while the chosen base is not saved yet. */
+  get resolved(): ResolvedTheme | undefined {
+    return this._baseChanged ? undefined : (this._resolved ?? undefined);
+  }
+
+  get baseUnresolved(): boolean {
+    return this._current.basedOn != null && !this._baseChanged && this._resolved === null;
+  }
+
+  setResolved(resolved: ResolvedTheme | null | undefined): void {
+    this._resolved = resolved;
+  }
+
+  updateBasedOn(basedOn: { key: string; catalogKey?: string } | undefined): void {
+    this._current.basedOn = basedOn;
+    this._fireChange();
+  }
+
+  /** The spacing unit that applies: its own, the inherited one, or the default. */
+  get spacingUnit(): number {
+    return this._current.spacingUnit ?? this.inheritedSpacingUnit ?? DEFAULT_SPACING_UNIT;
+  }
+
+  get inheritedSpacingUnit(): number | undefined {
+    return inheritedFrom(this.resolved, '/spacingUnit')
+      ? (this.resolved?.theme.spacingUnit ?? undefined)
+      : undefined;
+  }
+
+  /** The page settings it inherits, while it sets none itself. */
+  get inheritedPageSettings(): Theme['pageSettings'] | undefined {
+    return inheritedFrom(this.resolved, '/pageSettings/format')
+      ? (this.resolved?.theme.pageSettings ?? undefined)
+      : undefined;
+  }
+
+  /** The presets it has only from the themes it is based on. */
+  get inheritedPresets(): [string, BlockStylePreset][] {
+    return Object.entries(this.resolved?.theme.blockStylePresets ?? {}).filter(
+      ([name]) => !this._current.blockStylePresets[name] && !this._original.blockStylePresets[name],
+    );
+  }
+
+  /** Adds a preset of its own over the inherited one: what it leaves out is still inherited. */
+  overridePreset(name: string): void {
+    const inherited = this.resolved?.theme.blockStylePresets?.[name];
+    if (!inherited || this._current.blockStylePresets[name]) return;
+    this._current.blockStylePresets[name] = { label: inherited.label, styles: {} };
+    this._fireChange();
+  }
+
+  private get _baseChanged(): boolean {
+    return !sameBase(this._current.basedOn, this._original.basedOn);
   }
 
   // -----------------------------------------------------------------------
@@ -94,7 +168,7 @@ export class ThemeEditorState extends EventTarget {
 
   updatePageSetting(key: string, value: unknown): void {
     if (!this._current.pageSettings) {
-      this._current.pageSettings = {
+      this._current.pageSettings = this._inheritedPaper() ?? {
         format: 'A4',
         orientation: 'portrait',
         margins: { top: 20, right: 20, bottom: 20, left: 20 },
@@ -106,7 +180,7 @@ export class ThemeEditorState extends EventTarget {
 
   updateMargin(side: 'top' | 'right' | 'bottom' | 'left', value: number | undefined): void {
     if (!this._current.pageSettings) {
-      this._current.pageSettings = {};
+      this._current.pageSettings = this._inheritedPaper() ?? {};
     }
     const newMargins = { ...this._current.pageSettings.margins };
     if (value !== undefined && Number.isFinite(value)) {
@@ -116,6 +190,18 @@ export class ThemeEditorState extends EventTarget {
     }
     this._current.pageSettings.margins = newMargins;
     this._fireChange();
+  }
+
+  /** Drops its own page settings, so that it inherits them again. */
+  clearPageSettings(): void {
+    this._current.pageSettings = undefined;
+    this._fireChange();
+  }
+
+  /** A theme with page settings decides the paper, so its first one starts from what it inherited. */
+  private _inheritedPaper(): NonNullable<Theme['pageSettings']> | undefined {
+    const inherited = this.inheritedPageSettings;
+    return inherited && { format: inherited.format, orientation: inherited.orientation };
   }
 
   // -----------------------------------------------------------------------
@@ -253,6 +339,14 @@ export class ThemeEditorState extends EventTarget {
       }
     }
 
+    if (this._baseChanged) {
+      if (this._current.basedOn) {
+        patch.basedOn = this._current.basedOn;
+      } else {
+        patch.clearBasedOn = true;
+      }
+    }
+
     return patch;
   }
 
@@ -270,4 +364,8 @@ export class ThemeEditorState extends EventTarget {
   private _fireChange(): void {
     this.dispatchEvent(new Event('change'));
   }
+}
+
+function sameBase(a: ThemeData['basedOn'], b: ThemeData['basedOn']): boolean {
+  return a?.key === b?.key && (a?.catalogKey ?? null) === (b?.catalogKey ?? null);
 }

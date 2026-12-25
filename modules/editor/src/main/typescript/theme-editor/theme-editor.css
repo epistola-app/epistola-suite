@@ -453,6 +453,35 @@
   }
 
   /* --------------------------------------------------------------------------
+   * What a theme inherits from the theme it is based on
+   * ---------------------------------------------------------------------- */
+
+  .theme-inherited-hint {
+    display: block;
+    font-size: var(--ep-text-xs);
+    color: var(--ep-muted-foreground);
+  }
+
+  .theme-base-problem {
+    font-size: var(--ep-text-sm);
+    color: var(--ep-destructive);
+  }
+
+  .theme-preset-inherited {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    padding: var(--ep-space-2) var(--ep-space-3);
+    border: 1px dashed var(--ep-border-color);
+    border-radius: var(--ep-radius-md);
+  }
+
+  .theme-preset-inherited > .ep-btn {
+    margin-left: auto;
+  }
+
+  /* --------------------------------------------------------------------------
    * Inspector style groups (shared with document styles)
    * ---------------------------------------------------------------------- */
 

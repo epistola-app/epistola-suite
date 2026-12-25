@@ -37,6 +37,9 @@ async function mount(container) {
     container: container,
     theme: themeData,
     readonly: !editable,
+    baseOptions: config.baseOptions,
+    // Null means that its base cannot be read, which only a theme with a base can have.
+    resolved: themeData.basedOn ? config.resolved : undefined,
     fontOptions: {
       listFonts: async () => {
         const resp = await fetch(
@@ -104,7 +107,7 @@ async function mount(container) {
         ) {
           return;
         }
-        throw new Error('Failed to save theme: ' + text);
+        throw new Error('Failed to save theme: ' + (problem?.detail || problem?.error || text));
       }
 
       // Update page title if name changed
@@ -125,6 +128,8 @@ async function mount(container) {
         { resourceType: 'theme', tenantId: tenantId, catalogKey: catalogId, key: themeId },
         'update',
       );
+
+      return result.basedOn ? result.resolved : undefined;
     },
   });
 }
