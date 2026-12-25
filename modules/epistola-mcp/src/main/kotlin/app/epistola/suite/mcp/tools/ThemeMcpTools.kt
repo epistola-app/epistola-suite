@@ -4,6 +4,7 @@
 
 package app.epistola.suite.mcp.tools
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.catalog.releases.ApplyHouseTheme
 import app.epistola.suite.catalog.releases.AvailablePreset
 import app.epistola.suite.catalog.releases.CatalogDefaultTheme
@@ -39,6 +40,7 @@ import app.epistola.suite.templates.model.PageSettings
 import app.epistola.suite.themes.BlockStylePresets
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.themes.commands.UpdateTheme
+import app.epistola.suite.themes.queries.GetResolvedTheme
 import app.epistola.suite.themes.queries.GetTheme
 import app.epistola.suite.themes.queries.ListThemes
 import org.springframework.ai.mcp.annotation.McpTool
@@ -87,7 +89,7 @@ class ThemeMcpTools(
     @McpTool(
         name = "get_theme",
         description = "Fetch full theme details: document styles, page settings, block style presets. " +
-            "Returns the structured style definitions the renderer applies.",
+            "A theme with `basedOn` holds only what differs from that theme: pass `resolved` to get it with everything it inherits.",
         annotations = McpTool.McpAnnotations(readOnlyHint = true, idempotentHint = true),
     )
     @McpPermission(Permission.THEME_VIEW)
@@ -98,9 +100,12 @@ class ThemeMcpTools(
         themeId: String,
         @McpToolParam(description = CATALOG_VERSION_READ_DESCRIPTION, required = false)
         catalogVersion: String? = null,
+        @McpToolParam(description = "True returns the theme with what it inherits from the themes it is based on. Never send that back with `update_theme`: it would copy the inherited values into this theme.", required = false)
+        resolved: Boolean? = null,
     ): ThemeInfo? {
         mcpOperation(this::getTheme) {
             val id = ThemeId(ThemeKey.of(themeId), mcpCatalog(catalogId))
+            if (resolved == true) return GetResolvedTheme(id, catalogVersion = catalogVersionReadRef(catalogId, catalogVersion)).query()?.let { ThemeInfo.from(it.theme) }
             return mediator.query(GetTheme(id, catalogVersion = catalogVersionReadRef(catalogId, catalogVersion)))?.let { ThemeInfo.from(it) }
         }
     }
@@ -135,6 +140,8 @@ class ThemeMcpTools(
         defaultBlockStyles: String? = null,
         @McpToolParam(description = CATALOG_VERSION_DESCRIPTION, required = false)
         catalogVersion: String? = null,
+        @McpToolParam(description = BASED_ON, required = false)
+        basedOn: String? = null,
     ): ThemeInfo = mcpOperation(this::createTheme) {
         ThemeInfo.from(
             CreateTheme(
@@ -150,6 +157,7 @@ class ThemeMcpTools(
                 ),
                 spacingUnit = spacingUnit,
                 defaultBlockStyles = parseBlockStyles(defaultBlockStyles),
+                basedOn = parseBase(basedOn),
                 catalogVersion = catalogVersionRef(catalogId, catalogVersion),
             ).execute(),
         )
@@ -201,6 +209,8 @@ class ThemeMcpTools(
         catalogVersion: String? = null,
         @McpToolParam(description = EXPECTED_REVISION_DESCRIPTION, required = false)
         expectedRevision: Long? = null,
+        @McpToolParam(description = "$BASED_ON An empty string removes the base.", required = false)
+        basedOn: String? = null,
     ): ThemeInfo = mcpOperation(this::updateTheme) {
         UpdateTheme(
             id = themeId(catalogId, themeId),
@@ -225,6 +235,8 @@ class ThemeMcpTools(
             )?.toSet().orEmpty(),
             spacingUnit = spacingUnit,
             defaultBlockStyles = parseBlockStyles(defaultBlockStyles),
+            basedOn = parseBase(basedOn),
+            clearBasedOn = basedOn != null && basedOn.isBlank(),
             catalogVersion = catalogVersionRef(catalogId, catalogVersion),
             expectedRevision = expectedRevision,
         ).execute()?.let { ThemeInfo.from(it) } ?: throw notFound("Theme", catalogId, themeId)
@@ -235,6 +247,9 @@ class ThemeMcpTools(
 
     @Suppress("UNCHECKED_CAST")
     private fun parseBlockStyles(json: String?): Map<String, Any?>? = objectMapper.parseOptionalArgument("defaultBlockStyles", json, Map::class.java) as Map<String, Any?>?
+
+    /** `key`, or `catalogKey/key`; null for none given. */
+    private fun parseBase(basedOn: String?): CatalogThemeRef? = basedOn?.trim()?.takeIf { it.isNotEmpty() }?.let { CatalogThemeRef(key = it.substringAfter('/'), catalogKey = it.substringBefore('/', "").ifEmpty { null }) }
 
     private fun themeId(catalogId: String, themeId: String) = ThemeId(ThemeKey.of(themeId), mcpCatalog(catalogId))
 
@@ -247,6 +262,8 @@ class ThemeMcpTools(
         const val BLOCK_STYLE_PRESETS = "JSON object string of named block style presets, same shape as " +
             "`get_theme` returns."
         const val SPACING_UNIT = "Spacing base unit in points (default 4)."
+        const val BASED_ON = "The theme this one is based on: `themeKey` for one of the same catalog, `catalogKey/themeKey` for one of a declared " +
+            "dependency. Then give only the styling that differs; the rest is inherited."
         const val DEFAULT_BLOCK_STYLES = "JSON object string of the baseline margins every flow block takes, `marginTop` and/or " +
             "`marginBottom` only, e.g. `{\"marginBottom\": \"8pt\"}`. Without one, blocks keep 6pt below them."
     }

@@ -340,6 +340,22 @@ class McpWriteToolsIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a theme is based on another, read with what it inherits, and loses its base`() {
+        val tenantId = newTenant()
+        runAsApiKey(tenantId) {
+            themeTools.createTheme("default", "house", "House", null, """{"color": "#111111", "fontSize": "10pt"}""", null, null, null)
+            themeTools.createTheme("default", "parks", "Parks", null, """{"color": "#1f5130"}""", null, null, null, basedOn = "house")
+        }
+        val stored = runAsApiKey(tenantId) { themeTools.getTheme("default", "parks") }!!
+        assertThat(stored.basedOn).isEqualTo("default/house")
+        assertThat(stored.documentStyles).isEqualTo(mapOf("color" to "#1f5130"))
+        assertThat(runAsApiKey(tenantId) { themeTools.getTheme("default", "parks", resolved = true) }!!.documentStyles).isEqualTo(mapOf("color" to "#1f5130", "fontSize" to "10pt"))
+
+        val cleared = runAsApiKey(tenantId) { themeTools.updateTheme("default", "parks", null, null, null, null, null, null, null, null, basedOn = "") }
+        assertThat(cleared.basedOn).isNull()
+    }
+
+    @Test
     fun `update_theme refuses replacing and merging presets in one call`() {
         val tenantId = newTenant()
         runAsApiKey(tenantId) { themeTools.createTheme("default", "kaarten", "Kaarten", null, null, null, null, null) }
