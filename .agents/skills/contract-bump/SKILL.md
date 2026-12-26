@@ -18,6 +18,9 @@ and the editor's component registry, which is why a bump spans backend and front
 They must match exactly. `./gradlew checkContractVersionAlignment` fails on drift, and CI runs it in
 the compile job, so a half-finished bump does not merge.
 
+A pre-release's Maven artifacts are on GitHub Packages, not Maven Central, and need a token:
+`GITHUB_TOKEN=$(gh auth token) ./gradlew …` (`docs/github.md`, "Pre-releases of epistola-contract").
+
 ## Changing an endpoint
 
 - Controllers live in `modules/rest-api/src/main/kotlin/app/epistola/suite/api/v1/`, one per resource

@@ -39,6 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -97,6 +98,7 @@ jobs:
       # cache, so without it every test job fetched them from Maven Central on every run.
       - name: Check migrations, changelog, style, contract alignment and compile
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Waives the "a change to shipped code needs a changelog fragment" requirement.
           SKIP_CHANGELOG_REQUIREMENT: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
           # A pull request compares against its target branch (GITHUB_BASE_REF). A push or tag build
@@ -186,6 +188,7 @@ jobs:
     needs: compile
     permissions:
       contents: read
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -230,6 +233,8 @@ jobs:
         run: pnpm --filter @epistola/editor notices
 
       - name: Generate backend SBOM and third-party notices
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gradle :apps:epistola:generateSbom :apps:epistola:generateThirdPartyNotices
 
       # cdxgen runs through npx. Without this cache every run downloads it again,
@@ -336,6 +341,7 @@ jobs:
             tasks: "test -x :apps:epistola:test -x :modules:epistola-core:test"
     permissions:
       contents: read
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -441,6 +447,7 @@ jobs:
     needs: compile
     permissions:
       contents: read
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -534,6 +541,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -581,6 +589,8 @@ jobs:
           merge-multiple: true
 
       - name: Merge coverage into one report
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           find . -path '*/build/kover/bin-reports/*.ic' -not -path './node_modules/*' | sort
           gradle :koverXmlReport -x test
@@ -821,6 +831,7 @@ jobs:
       - name: Generate SBOMs
         if: ${{ matrix.variant == 'JVM' }}
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           gradle :apps:epistola:generateSbom -PreleaseVersion=$VERSION
@@ -829,6 +840,7 @@ jobs:
       - name: Generate third-party license notices
         if: ${{ matrix.variant == 'JVM' }}
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           pnpm --filter @epistola/editor notices
@@ -836,6 +848,7 @@ jobs:
 
       - name: Build Docker image
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: gradle ${{ matrix.project }}:bootBuildImage -PreleaseVersion=$VERSION --imageName=epistola-suite:$VERSION${{ matrix.image-suffix }}
 

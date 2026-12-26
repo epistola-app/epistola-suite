@@ -590,6 +590,24 @@ Recommended settings:
 | `PROJECT_APP_ID`          | GitHub App ID for project sync (see [GitHub App](#github-app-for-project-sync)) |
 | `PROJECT_APP_PRIVATE_KEY` | GitHub App private key for project sync                                         |
 
+### Pre-releases of epistola-contract
+
+Releases of `epistola-contract` are on Maven Central and need nothing. Its pre-releases (`2.2.0-rc.3`)
+and snapshots have their Maven artifacts on GitHub Packages only, which wants a token even though the
+packages are public. The npm package of a pre-release is on npmjs as always.
+
+Gradle reads the token from the property `githubPackagesToken`, or else from the environment variable
+`GITHUB_TOKEN`. Without one it does not ask GitHub Packages, and a version that is only there fails with
+"Could not find app.epistola.contract:…". It is used for the group `app.epistola.contract` alone.
+
+- **In a terminal**, with the GitHub CLI: `gh auth refresh -s read:packages` once, then
+  `GITHUB_TOKEN=$(gh auth token) ./gradlew …`.
+- **Everywhere, an IDE included**: a classic personal access token with only `read:packages`, as
+  `githubPackagesToken=…` in `~/.gradle/gradle.properties`. Never in the repository's
+  `gradle.properties`.
+- **In CI**: a job that runs Gradle has `packages: read`, and the step gets `GITHUB_TOKEN`. A new
+  Gradle step needs both.
+
 ---
 
 ## File Reference

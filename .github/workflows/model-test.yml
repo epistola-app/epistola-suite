@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # epistola-contract pre-releases
 
 jobs:
   catalog-model:
@@ -41,6 +42,7 @@ jobs:
 
       - name: Catalog model test
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUNS: ${{ inputs.runs || (github.event_name == 'pull_request' && '100' || '1000') }}
           SEED: ${{ inputs.seed }}
         run: gradle :modules:epistola-core:modelTest -PmodelRuns="$RUNS" ${SEED:+-PmodelSeed="$SEED"}

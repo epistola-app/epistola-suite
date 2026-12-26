@@ -31,7 +31,8 @@ interface, it needs a contract release first.
 
 ## Bumping the contract
 
-Three files move together, to the exact same released version:
+Three files move together, to the exact same version (a pre-release needs a GitHub token to resolve:
+[`docs/github.md`](../../docs/github.md#pre-releases-of-epistola-contract)):
 
 | File                          | What                             |
 | ----------------------------- | -------------------------------- |

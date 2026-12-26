@@ -16,6 +16,7 @@ jobs:
     permissions:
       contents: write
       security-events: write
+      packages: read # epistola-contract pre-releases
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -30,6 +31,8 @@ jobs:
         run: pnpm install && pnpm build
 
       - name: Generate backend SBOM
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gradle :apps:epistola:generateSbom
 
       - name: Generate frontend SBOM
