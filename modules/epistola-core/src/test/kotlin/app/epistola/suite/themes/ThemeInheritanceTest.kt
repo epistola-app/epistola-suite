@@ -43,6 +43,7 @@ import app.epistola.suite.themes.commands.ImportTheme
 import app.epistola.suite.themes.commands.UpdateTheme
 import app.epistola.suite.themes.queries.GetResolvedTheme
 import app.epistola.suite.themes.queries.GetTheme
+import app.epistola.suite.themes.queries.GetThemeUsagePage
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
 import app.epistola.template.model.BlockStylePreset
@@ -192,6 +193,34 @@ class ThemeInheritanceTest : IntegrationTestBase() {
                 .isInstanceOf(ThemeInUseException::class.java).hasMessageContaining("theme parks")
             assertThat(UpdateTheme(id(letters, "parks"), clearBasedOn = true, catalogVersion = null).execute()!!.basedOn).isNull()
             assertThat(DeleteTheme(id(letters, "house"), catalogVersion = null).execute()).isTrue()
+        }
+    }
+
+    @Test
+    fun `a theme's usage includes what uses a theme based on it`() {
+        val brand = catalog("inherit-usage", "brand")
+        withMediator {
+            theme(brand, "house")
+            theme(brand, "other")
+        }
+        release(brand, "1.0.0")
+        val letters = catalogIn(brand.tenantKey, "letters")
+        withMediator {
+            declareDependency(brand.tenantKey, letters.key, on = brand.key)
+            theme(letters, "parks", base = CatalogThemeRef("house", "brand"))
+            theme(letters, "playgrounds", base = CatalogThemeRef("parks"))
+            // Named as the base is, but another theme.
+            theme(letters, "house")
+        }
+        template(letters, "playgrounds", letters)
+
+        withMediator {
+            fun through(catalog: CatalogId, key: String) = GetThemeUsagePage(id(catalog, key), catalogVersion = null).query().also { assertThat(it.total).isEqualTo(it.items.size) }.items.map { it.throughTheme }
+            assertThat(through(letters, "playgrounds")).containsExactly(null)
+            assertThat(through(letters, "parks")).containsExactly("playgrounds")
+            assertThat(through(brand, "house")).containsExactly("playgrounds")
+            assertThat(through(letters, "house")).isEmpty()
+            assertThat(through(brand, "other")).isEmpty()
         }
     }
 
