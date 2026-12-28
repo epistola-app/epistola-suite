@@ -2602,6 +2602,7 @@ PARTITION BY RANGE (created_at)
     registry text NOT NULL,
     release_version character varying(128),
     routing_key text,
+    standard_texts jsonb,
     started_at timestamp with time zone,
     status character varying(20) NOT NULL,
     submitted_at timestamp with time zone,
@@ -2644,6 +2645,7 @@ PARTITION BY RANGE (created_at)
     registry text NOT NULL,
     release_version character varying(128),
     routing_key text,
+    standard_texts jsonb,
     started_at timestamp with time zone,
     status character varying(20) NOT NULL,
     submitted_at timestamp with time zone,
@@ -2930,7 +2932,7 @@ new generation_results.context
 + row resource_content_kinds: {"kind":"dataType"}
 
 # Added after the chain: standard texts, a catalog resource holding rich text with placeholders,
-# written against a data type, with its wording per language (V20261209211920, suite ADR 0059),
+# written against a data type, with its wording per language (V20261228224029, suite ADR 0059),
 # read through a view of their own; the resource type and content kind are rows, and the trigger on
 # catalog_resource_types adds the third.
 + CREATE VIEW public.version_texts AS
@@ -2987,3 +2989,7 @@ new generation_results.context
 + row catalog_resource_types: {"resource_type":"text"}
 + row release_resource_types: {"resource_type":"text","wire_type":"text"}
 + row resource_content_kinds: {"kind":"text"}
+
+# The standard texts a letter used, on its generation request (same migration). Nullable; a migrated
+# request used none.
+new document_generation_requests.standard_texts
