@@ -29,6 +29,7 @@ path = [
   ".gitleaks.toml",
   ".helmignore",
   "**/.helmignore",
+  ".npmrc",
   ".husky/**",
   "LICENSE",
   "README.md",

@@ -6,6 +6,7 @@ package app.epistola.suite.api.v1
 
 import app.epistola.api.ThemesApi
 import app.epistola.api.model.CreateThemeRequest
+import app.epistola.api.model.ResolvedThemeDto
 import app.epistola.api.model.ThemeDto
 import app.epistola.api.model.ThemeListResponse
 import app.epistola.api.model.UpdateThemeRequest
@@ -99,6 +100,15 @@ class EpistolaThemeApi : ThemesApi {
         val theme = GetTheme(id = ThemeId(key, at.catalogId), catalogVersion = at.readRef).query() ?: throw ThemeNotFoundException(key)
         return okWithETag(theme.revision, theme.toDto())
     }
+
+    override fun getResolvedTheme(
+        tenantKey: String,
+        registry: String,
+        namespace: String,
+        catalogKey: String,
+        release: String,
+        themeKey: String,
+    ): ResponseEntity<ResolvedThemeDto> = throw ApiOperationNotImplementedException("getResolvedTheme")
 
     override fun updateTheme(
         tenantKey: String,

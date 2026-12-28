@@ -245,6 +245,7 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "approveConsumer" to "consumers are experimental and answer 501",
         "rejectConsumer" to "consumers are experimental and answer 501",
         "listQualityProfiles" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
+        "getResolvedTheme" to "theme inheritance answers 501 (NotImplementedOperationsApiIT)",
         "createQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "getQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
         "updateQualityProfile" to "quality profiles answer 501 (NotImplementedOperationsApiIT)",
