@@ -153,7 +153,7 @@ export function renderColorInput(
     <div class="style-color-input">
       <input
         type="color"
-        class="style-color-picker"
+        class="style-color-picker ${colorValue ? '' : 'style-color-picker-unset'}"
         .value=${pickerValue}
         ?disabled=${readOnly}
         @change=${(e: Event) => onChange((e.target as HTMLInputElement).value)}

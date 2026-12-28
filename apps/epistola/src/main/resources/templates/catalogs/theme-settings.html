@@ -43,18 +43,23 @@
                         The block styles this catalog's templates and stencils can pick. Each theme gives them their look.
                     </p>
                     <table class="ep-table">
-                        <thead><tr><th th:text="#{ep.common.key}">Key</th><th th:text="#{ep.common.name}">Name</th><th th:text="#{ep.common.form.description}">Description</th><th th:text="#{ep.common.remove}">Remove</th></tr></thead>
+                        <thead><tr><th th:text="#{ep.common.key}">Key</th><th th:text="#{ep.common.name}">Name</th><th th:text="#{ep.common.form.description}">Description</th><th th:text="#{ep.app.catalog-releases.preset-used-in}">Used in</th><th th:text="#{ep.common.remove}">Remove</th></tr></thead>
                         <tbody>
                             <tr th:each="preset : ${settings.presets}">
                                 <td><input type="text" class="ep-input" name="presetKey" th:value="${preset.key}" maxlength="50" readonly></td>
                                 <td><input type="text" class="ep-input" name="presetName" th:value="${preset.name}" maxlength="100" required></td>
                                 <td><input type="text" class="ep-input" name="presetDescription" th:value="${preset.description}" maxlength="500"></td>
+                                <td data-testid="catalog-preset-usage">
+                                    <span th:if="${presetUsage[preset.key] != null}" th:text="${#strings.listJoin(presetUsage[preset.key], ', ')}">Invoice, Letter</span>
+                                    <span th:if="${presetUsage[preset.key] == null}" class="text-muted" th:text="#{ep.app.catalog-releases.preset-not-used}">not used</span>
+                                </td>
                                 <td><input type="checkbox" name="presetRemove" th:value="${preset.key}" th:attr="aria-label=#{ep.app.catalog-releases.remove-row(${preset.name})}"></td>
                             </tr>
                             <tr data-testid="catalog-preset-new">
                                 <td><input type="text" class="ep-input" name="presetKey" maxlength="50" placeholder="new-preset" th:placeholder="#{ep.app.catalog-releases.new-preset}"></td>
                                 <td><input type="text" class="ep-input" name="presetName" maxlength="100" placeholder="Name" th:placeholder="#{ep.common.name}"></td>
                                 <td><input type="text" class="ep-input" name="presetDescription" maxlength="500" placeholder="Description" th:placeholder="#{ep.common.form.description}"></td>
+                                <td></td>
                                 <td></td>
                             </tr>
                         </tbody>

@@ -18,7 +18,8 @@ import type { BaseThemeOption, ResolvedTheme } from './inheritance.js';
 import { renderBasicInfoSection } from './sections/BasicInfoSection.js';
 import { renderDocumentStylesSection } from './sections/DocumentStylesSection.js';
 import { renderPageSettingsSection } from './sections/PageSettingsSection.js';
-import { renderPresetsSection } from './sections/PresetsSection.js';
+import type { DeclarePreset, PresetData } from './presets.js';
+import './sections/PresetsSection.js';
 
 /** Saves the changes; gives the theme with what it now inherits, null when a base cannot be read. */
 export type SaveTheme = (payload: object) => Promise<ResolvedTheme | null | undefined | void>;
@@ -35,6 +36,7 @@ export class EpistolaThemeEditor extends LitElement {
   themeState?: ThemeEditorState;
   onSave?: SaveTheme;
   private _readOnly = false;
+  private _declarePreset?: DeclarePreset;
 
   @state() private _saveState: SaveState = 'idle';
   @state() private _errorMessage = '';
@@ -50,8 +52,11 @@ export class EpistolaThemeEditor extends LitElement {
     readOnly = false,
     baseOptions: BaseThemeOption[] = [],
     resolved?: ResolvedTheme | null,
+    presets?: PresetData,
+    declarePreset?: DeclarePreset,
   ): void {
-    this.themeState = new ThemeEditorState(themeData, baseOptions, resolved);
+    this.themeState = new ThemeEditorState(themeData, baseOptions, resolved, presets);
+    this._declarePreset = declarePreset;
     this.onSave = onSave;
     this._readOnly = readOnly;
 
@@ -89,7 +94,12 @@ export class EpistolaThemeEditor extends LitElement {
         ${renderBasicInfoSection(this.themeState, this._readOnly)}
         ${renderDocumentStylesSection(this.themeState, this._readOnly)}
         ${renderPageSettingsSection(this.themeState, this._readOnly)}
-        ${renderPresetsSection(this.themeState, this._readOnly)}
+        <epistola-theme-presets
+          class="theme-section theme-section-presets"
+          .themeState=${this.themeState}
+          .declarePreset=${this._declarePreset}
+          .readOnly=${this._readOnly}
+        ></epistola-theme-presets>
       </div>
     `;
   }

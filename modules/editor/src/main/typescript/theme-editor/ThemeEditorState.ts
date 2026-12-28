@@ -25,6 +25,14 @@ import {
   type BaseThemeRef,
   type ResolvedTheme,
 } from './inheritance.js';
+import type { CatalogPreset, PresetData, PresetRow } from './presets.js';
+
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
+
+/** The keys the input of property [key] edits: itself, and its sides. */
+function keysOf(key: string): string[] {
+  return [key, ...SIDES.map((side) => key + side)];
+}
 
 const BORDER_KEYS = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'] as const;
 
@@ -60,6 +68,10 @@ export class ThemeEditorState extends EventTarget {
   private _current: ThemeData;
   private _resolved?: ResolvedTheme | null;
   readonly baseOptions: BaseThemeOption[];
+  private _catalogPresets: CatalogPreset[];
+  private readonly _presets: PresetData;
+  /** Properties opened for a preset that have no value yet, by preset. */
+  private readonly _opened = new Map<string, Set<string>>();
 
   /**
    * [baseOptions] are the themes it can inherit from; [resolved] is the theme with what it inherits,
@@ -69,12 +81,15 @@ export class ThemeEditorState extends EventTarget {
     initial: ThemeData,
     baseOptions: BaseThemeOption[] = [],
     resolved?: ResolvedTheme | null,
+    presets: PresetData = {},
   ) {
     super();
     this._original = structuredClone(initial);
     this._current = structuredClone(initial);
     this._resolved = resolved;
     this.baseOptions = baseOptions;
+    this._presets = presets;
+    this._catalogPresets = presets.catalog ?? [];
   }
 
   get theme(): Readonly<ThemeData> {
@@ -167,14 +182,6 @@ export class ThemeEditorState extends EventTarget {
     return Object.entries(this.resolved?.theme.blockStylePresets ?? {}).filter(
       ([name]) => !this._current.blockStylePresets[name] && !this._original.blockStylePresets[name],
     );
-  }
-
-  /** Adds a preset of its own over the inherited one: what it leaves out is still inherited. */
-  overridePreset(name: string): void {
-    const inherited = this.resolved?.theme.blockStylePresets?.[name];
-    if (!inherited || this._current.blockStylePresets[name]) return;
-    this._current.blockStylePresets[name] = { label: inherited.label, styles: {} };
-    this._fireChange();
   }
 
   private get _basesChanged(): boolean {
@@ -291,10 +298,44 @@ export class ThemeEditorState extends EventTarget {
   // Presets
   // -----------------------------------------------------------------------
 
-  addPreset(name: string): void {
-    if (this._current.blockStylePresets[name]) return;
-    this._current.blockStylePresets[name] = {
-      label: name,
+  /** Every preset it can style: the catalog's, by name, then those only this theme or its bases have. */
+  get presetRows(): PresetRow[] {
+    const own = this._current.blockStylePresets;
+    const inherited = new Map(this.inheritedPresets);
+    const row = (key: string, preset?: CatalogPreset): PresetRow => ({
+      key,
+      name: preset?.name || own[key]?.label || inherited.get(key)?.label || key,
+      description: preset?.description,
+      declared: preset !== undefined,
+      catalog: preset?.catalog,
+      status: own[key] ? 'styled' : inherited.has(key) ? 'inherited' : 'unstyled',
+      users: this._presets.usage?.[key] ?? [],
+    });
+    const declared = new Set(this._catalogPresets.map((preset) => preset.key));
+    return [
+      ...this._catalogPresets
+        .map((preset) => row(preset.key, preset))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      ...[...Object.keys(own), ...inherited.keys()]
+        .filter((key) => !declared.has(key))
+        .map((key) => row(key)),
+    ];
+  }
+
+  /** The catalog has presets of its own, so its templates can pick only those. */
+  get catalogHasPresets(): boolean {
+    return this._catalogPresets.length > 0;
+  }
+
+  setCatalogPresets(presets: CatalogPreset[]): void {
+    this._catalogPresets = presets;
+  }
+
+  /** Gives preset [key] a style of this theme's own; what it leaves out is still inherited. */
+  stylePreset(key: string, label: string): void {
+    if (this._current.blockStylePresets[key]) return;
+    this._current.blockStylePresets[key] = {
+      label: this.resolved?.theme.blockStylePresets?.[key]?.label ?? label,
       styles: {},
     };
     this._fireChange();
@@ -302,17 +343,54 @@ export class ThemeEditorState extends EventTarget {
 
   removePreset(name: string): void {
     delete this._current.blockStylePresets[name];
+    this._opened.delete(name);
     this._fireChange();
   }
 
-  renamePreset(oldName: string, newName: string): void {
-    if (oldName === newName) return;
-    if (this._current.blockStylePresets[newName]) return;
-    const preset = this._current.blockStylePresets[oldName];
-    if (!preset) return;
-    delete this._current.blockStylePresets[oldName];
-    this._current.blockStylePresets[newName] = preset;
+  /** Whether preset [name] sets property [key] itself, or it was opened to be set. */
+  presetSets(name: string, key: string): boolean {
+    const styles = this._current.blockStylePresets[name]?.styles as
+      | Record<string, unknown>
+      | undefined;
+    return (
+      this._opened.get(name)?.has(key) === true || keysOf(key).some((k) => styles?.[k] != null)
+    );
+  }
+
+  /** Whether the editor shows property [key] of preset [name]: it sets it, or inherits it. */
+  presetShows(name: string, key: string): boolean {
+    const inherited = this.resolved?.theme.blockStylePresets?.[name]?.styles as
+      | Record<string, unknown>
+      | undefined;
+    return this.presetSets(name, key) || keysOf(key).some((k) => inherited?.[k] != null);
+  }
+
+  /** Shows the input of property [key] of preset [name], which has no value yet. */
+  openPresetProperty(name: string, key: string): void {
+    const opened = this._opened.get(name) ?? new Set();
+    this._opened.set(name, opened.add(key));
+  }
+
+  /** Drops property [key] from preset [name], so that it inherits it or has none. */
+  clearPresetProperty(name: string, key: string): void {
+    this._opened.get(name)?.delete(key);
+    const styles = this._current.blockStylePresets[name]?.styles as
+      | Record<string, unknown>
+      | undefined;
+    if (!styles) return;
+    for (const k of keysOf(key)) delete styles[k];
     this._fireChange();
+  }
+
+  /** The styles a text with preset [name] is shown in: the document's, then the preset's, inherited ones first. */
+  presetSample(name: string): Record<string, unknown> {
+    const inherited = this.resolved?.theme;
+    return {
+      ...inherited?.documentStyles,
+      ...this._current.documentStyles,
+      ...inherited?.blockStylePresets?.[name]?.styles,
+      ...this._current.blockStylePresets[name]?.styles,
+    };
   }
 
   updatePresetLabel(name: string, label: string): void {
@@ -371,16 +449,6 @@ export class ThemeEditorState extends EventTarget {
       else if (this.bases.length > 0) styles[key] = NO_BORDER;
       else delete styles[key];
     }
-    this._fireChange();
-  }
-
-  /** Drops preset [name]'s own border, so that it inherits one again. */
-  clearPresetBorder(name: string): void {
-    const styles = this._current.blockStylePresets[name]?.styles as
-      | Record<string, unknown>
-      | undefined;
-    if (!styles) return;
-    for (const key of ['border', ...BORDER_KEYS]) delete styles[key];
     this._fireChange();
   }
 
