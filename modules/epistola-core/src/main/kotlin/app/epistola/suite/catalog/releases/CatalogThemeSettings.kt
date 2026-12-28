@@ -74,7 +74,7 @@ data class GetCatalogThemeSettings(
     val catalog: CatalogId,
     override val catalogVersion: CatalogReleaseRef?,
 ) : Query<CatalogThemeSettings>,
-    CatalogReleaseScoped,
+    ReleaseReadable,
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     val catalogKey: CatalogKey get() = catalog.key
@@ -269,7 +269,7 @@ data class GetAvailablePresets(
     val catalog: CatalogId,
     override val catalogVersion: CatalogReleaseRef?,
 ) : Query<List<AvailablePreset>>,
-    CatalogReleaseScoped,
+    ReleaseReadable,
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     val catalogKey: CatalogKey get() = catalog.key

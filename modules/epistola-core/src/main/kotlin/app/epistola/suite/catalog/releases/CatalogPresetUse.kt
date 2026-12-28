@@ -32,7 +32,7 @@ data class GetPresetUsage(
     val catalog: CatalogId,
     override val catalogVersion: CatalogReleaseRef?,
 ) : Query<Map<String, List<PresetUser>>>,
-    CatalogReleaseScoped,
+    ReleaseReadable,
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     override val permission get() = Permission.CATALOG_VIEW
