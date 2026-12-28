@@ -36,8 +36,9 @@ import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.datatypes.DataContractResolver
 import app.epistola.suite.fonts.queries.pickNearestFace
+import app.epistola.suite.generation.ContentOrigin
+import app.epistola.suite.generation.writtenIn
 import app.epistola.suite.stencils.model.StencilInstances
-import app.epistola.suite.stencils.qualifiedIn
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.Tenant
@@ -192,15 +193,15 @@ class ReleaseRenderSource(
      * that no longer fits renders as the expansion leaves it.
      */
     private fun expandStencils(scope: Scope, model: TemplateDocument): TemplateDocument {
-        // Catalogs by address; a stencil's own instances resolve from the stencil's release.
-        val byAddress = mutableMapOf(scope.release.catalog.address to scope.release)
+        // A stencil's own instances resolve from the stencil's release.
+        val origins = mutableMapOf(scope.release.catalog.address to scope.release)
         val resolver = StencilInstances.Resolver { stencilKey, alias, from ->
-            val release = scope.releaseFor(byAddress.getValue(from), alias)
-            byAddress.putIfAbsent(release.catalog.address, release)
+            val release = scope.releaseFor(origins.getValue(from), alias)
+            origins[release.label()] = release
             (read(release, "stencil", stencilKey) as? StencilResource)?.let {
-                // Released with its own-catalog references relative; qualified with its catalog, so a
-                // font or theme it names is its catalog's wherever it is inlined.
-                StencilInstances.Content(it.content.qualifiedIn(release.catalog.key.value, objectMapper), resolvedParameters(release, stencilKey, it.parameterSchema), it.readsTemplateData, release.catalog.address)
+                // Its fonts and images are read as its release names them, wherever it is inlined.
+                val content = it.content.writtenIn(release.catalog, release.version, objectMapper)
+                StencilInstances.Content(content, resolvedParameters(release, stencilKey, it.parameterSchema), it.readsTemplateData, release.catalog.address, release.label())
             }
         }
         val expanded = StencilInstances.expand(model, scope.release.catalog.address, resolver)
@@ -243,7 +244,7 @@ class ReleaseRenderSource(
      */
     private fun withBases(scope: Scope, release: ReleaseRef, theme: ThemeResource): ThemeResource {
         val resolution = ThemeBases.resolve(ScopedTheme(theme, ReleasedThemes(scope, release)))
-        return resolution.resolved?.let(ThemeFonts::forRendering)
+        return resolution.resolved?.let { ThemeFonts.forRendering(it, scope.release.catalog.tenantId) }
             ?: throw ReleaseRenderException("Release ${release.label()} cannot supply theme '${theme.key}' with its bases: ${resolution.findings.joinToString("; ") { it.message }}")
     }
 
@@ -273,15 +274,18 @@ class ReleaseRenderSource(
     }
 
     /**
-     * Images by key. A reference that names its catalog resolves in that catalog's release. One that
-     * does not resolves in this release first and then in the other catalogs' latest releases, in
-     * catalog order: an unqualified reference used to resolve tenant-wide.
+     * Images by key. A reference that names its catalog resolves in that catalog's release, as the
+     * release it is written in names it. One that does not resolves in the release it is written in
+     * first, then in the one rendered and then in the other catalogs' latest releases, in catalog
+     * order: an unqualified reference used to resolve tenant-wide.
      */
     private fun assetResolver(scope: Scope): AssetResolver = AssetResolver { assetId, alias ->
-        val candidates = if (alias != null) {
-            listOf(scope.releaseFor(scope.release, alias))
+        val (from, named) = scope.writtenIn(alias)
+        // A sequence: the other catalogs are only looked up when neither release has the image.
+        val candidates = if (named != null) {
+            sequenceOf(scope.releaseFor(from, named))
         } else {
-            listOf(scope.release) + scope.otherCatalogs()
+            sequenceOf(from, scope.release).distinct() + sequence { yieldAll(scope.otherCatalogs()) }
         }
         candidates.firstNotNullOfOrNull { release ->
             (read(release, "image", assetId) as? ImageResource)?.let { image ->
@@ -296,10 +300,8 @@ class ReleaseRenderSource(
      * hashing them again.
      */
     private fun fontResolver(scope: Scope): FontFamilyResolver = FontFamilyResolver { alias, slug, weight, italic ->
-        // A font a theme set is read as the release of that theme names it (contract ADR 0015), any other as the template's.
-        val themed = ThemeFonts.parse(alias)
-        val from = themed?.let { ReleaseRef(CatalogId(it.namespace, it.catalogKey, scope.release.catalog.tenantId), requireNotNull(it.version)) } ?: scope.release
-        val family = read(scope.releaseFor(from, if (themed != null) themed.alias else alias), "font", slug) as? FontResource
+        val (from, named) = scope.writtenIn(alias)
+        val family = read(scope.releaseFor(from, named), "font", slug) as? FontResource
             ?: return@FontFamilyResolver null
         val face = pickNearestFace(family.variants, { it.weight }, { it.italic }, weight, italic)
             ?: return@FontFamilyResolver null
@@ -394,17 +396,25 @@ class ReleaseRenderSource(
      * reference resolves from the release of the content it is written in. Without an alias, or with
      * that catalog's own key, it is that release; else the release that release's pin for the alias
      * names, refused unless the tenant has it as the pin says. A release cut before 2.0 pins nothing:
-     * its alias names the tenant's catalog with that key, whose release [environment] serves, else its
-     * latest that kept its content. Each is looked up once per render.
+     * its alias names the catalog with that key the rendered release pins, else the tenant's, whose
+     * release [environment] serves, else its latest that kept its content. Each is looked up once per
+     * render.
      */
     private inner class Scope(val tenantKey: TenantKey, val release: ReleaseRef, val environment: EnvironmentKey?) {
         private val resolved = mutableMapOf<Pair<ReleaseRef, String>, ReleaseRef>()
+
+        /** The release a font or image reference is written in, and the alias it has there: a theme's or stencil's says so ([ContentOrigin]), any other is the template's. */
+        fun writtenIn(alias: String?): Pair<ReleaseRef, String?> = ContentOrigin.parse(alias, release.catalog.tenantId)
+            ?.let { ReleaseRef(it.catalog, requireNotNull(it.version)) to it.alias }
+            ?: (release to alias)
 
         fun releaseFor(from: ReleaseRef, alias: String?): ReleaseRef {
             if (app.epistola.suite.catalog.CatalogReferences.own(from.catalog, alias)) return from
             return resolved.getOrPut(from to requireNotNull(alias)) {
                 val pin = jdbi.withHandle<app.epistola.suite.catalog.dependencies.CatalogDependencyDeclaration?, Exception> { handle ->
                     dependencyStore.releasePins(handle, from.catalog, from.version).firstOrNull { it.alias == alias }
+                        // A theme or stencil released before 2.0 pins nothing: the release rendered may.
+                        ?: from.takeIf { it != release }?.let { dependencyStore.releasePins(handle, release.catalog, release.version).firstOrNull { pin -> pin.catalogKey == alias } }
                 }
                 val version = pin?.releaseVersion
                 if (pin != null && version != null) pinned(pin.catalogIn(tenantKey), version, requireNotNull(pin.releaseFingerprint)) else unpinned(from, alias)

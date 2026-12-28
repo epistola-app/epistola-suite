@@ -210,6 +210,25 @@ class FontUploadAndDeletionTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `delete font is blocked when a stencil uses it`() {
+        withMediator {
+            val tenantId = TenantId(createTenant("Font Stencil Tenant").id)
+            val catalog = testCatalog(tenantId, CatalogKey.DEFAULT)
+            val regular = uploadFace(tenantId, CatalogKey.DEFAULT, "stencil-regular.ttf")
+            ImportFont(catalog = catalog, slug = "header-font", name = "Header Font", kind = FontKind.SERIF.wire, variants = listOf(ImportFontVariant(400, false, "font/ttf", regular)), catalogVersion = null).execute()
+            val content = app.epistola.suite.stencils.stencilDocument {
+                text("line", "Hello")
+                build("line")
+            }.let { document -> document.copy(nodes = document.nodes.mapValues { (id, node) -> if (id == "line") node.copy(styles = mapOf("fontFamily" to mapOf("key" to "header-font"))) else node }) }
+            app.epistola.suite.stencils.commands.CreateStencil(app.epistola.suite.common.ids.StencilId(app.epistola.suite.common.ids.StencilKey.of("header"), catalog), "Header", content = content, catalogVersion = null).execute()
+            val fontId = FontId(FontKey.of("header-font"), catalog)
+
+            assertThat(FindFontUsages(fontId, catalogVersion = null).query().map { it.kind to it.name }).containsExactly("stencil" to "Header")
+            assertThatThrownBy { DeleteFont(fontId, catalogVersion = null).execute() }.isInstanceOf(FontInUseException::class.java)
+        }
+    }
+
+    @Test
     fun `a theme stored before 2_0, naming its font by slug, still counts as using it`() {
         withMediator {
             val tenant = createTenant("Font Slug Tenant")

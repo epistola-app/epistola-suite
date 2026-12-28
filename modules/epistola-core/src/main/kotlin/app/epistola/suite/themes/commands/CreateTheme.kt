@@ -27,7 +27,6 @@ import app.epistola.suite.themes.Theme
 import app.epistola.suite.themes.ThemeFields
 import app.epistola.suite.themes.ThemeInheritance
 import app.epistola.suite.themes.ThemeStore
-import app.epistola.suite.themes.crossCatalogRefs
 import app.epistola.suite.validation.FieldLimits
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.executeOrThrowDuplicate

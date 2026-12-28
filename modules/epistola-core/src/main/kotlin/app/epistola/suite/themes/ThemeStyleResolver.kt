@@ -162,12 +162,12 @@ class ThemeStyleResolver(
      */
     private fun inherited(theme: Theme, template: ContentVersion, dependencies: DraftDependencyView?, forRendering: Boolean): Theme {
         val view = dependencies ?: DraftDependencyView.live(template.catalog, references)
-        fun alone(): Theme = if (forRendering) ThemeFonts.forRendering(theme, ThemeCatalog(null, theme.namespace, theme.catalogKey.value, view.releaseOf(theme.catalogId)?.version)) else theme
+        fun alone(): Theme = if (forRendering) ThemeFonts.forRendering(theme, view.releaseOf(theme.catalogId)?.version) else theme
         if (theme.inheritsFrom.isEmpty()) return alone()
         val result = inheritance.resolve(theme, template, view)
         val resolved = result.theme ?: return alone().also { log.warn("Theme shown without its base catalog={} theme={} reasons=\"{}\"", theme.catalogKey.value, theme.id.value, result.findings.map { it.code }) }
         if (!forRendering) return resolved
-        val fonts = ThemeFonts.forRendering(requireNotNull(result.bases))
+        val fonts = ThemeFonts.forRendering(requireNotNull(result.bases), theme.catalogId.tenantId)
         return resolved.copy(documentStyles = fonts.documentStyles.orEmpty().filterNonNull(), blockStylePresets = fonts.blockStylePresets?.let(::BlockStylePresets))
     }
 

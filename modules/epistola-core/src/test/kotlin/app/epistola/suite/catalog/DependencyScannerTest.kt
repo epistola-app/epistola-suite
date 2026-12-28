@@ -4,6 +4,8 @@
 
 package app.epistola.suite.catalog
 
+import app.epistola.catalog.protocol.DependencyRef
+import app.epistola.template.model.BlockStylePreset
 import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
@@ -13,6 +15,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class DependencyScannerTest {
+
+    @Test
+    fun `a theme's fonts are its document styles' and its presets'`() {
+        val font = { key: String -> mapOf("fontFamily" to mapOf("key" to key, "catalogKey" to "type")) }
+
+        val refs = DependencyScanner.themeCrossCatalogRefs(font("body"), mapOf("heading" to BlockStylePreset("Heading", font("display"))), ownCatalog = "brand")
+
+        assertThat(refs).containsExactlyInAnyOrder(DependencyRef.Font("type", "body"), DependencyRef.Font("type", "display"))
+    }
 
     @Test
     fun `scan finds theme ref`() {

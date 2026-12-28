@@ -81,6 +81,19 @@ class DraftDependencyView internal constructor(
      */
     fun releaseNamedBy(from: Source.Release, alias: String?): Source.Release? = if (CatalogReferences.own(from.catalog, alias)) from else pins(from)[alias]
 
+    /** What a reference names: its [catalog], and the [release] of it that is read, null when it is read live or from a draft. */
+    data class Named(val catalog: CatalogId, val release: Source.Release?)
+
+    /**
+     * What [alias] names in content of [from] at [version], null for a draft: content of a release
+     * reads that release and the ones it pins, other content what this draft reads. Null when it names nothing.
+     */
+    fun named(from: CatalogId, version: String?, alias: String?): Named? {
+        val pinned = version?.let { releaseNamedBy(Source.Release(from, it), alias) }
+        val catalog = pinned?.catalog ?: resolve(from, alias) ?: return null
+        return Named(catalog, pinned ?: releaseOf(catalog))
+    }
+
     /** A resource of the release [catalog] is read from, or null when it reads no release or that one lacks it. */
     fun released(catalog: CatalogId, type: String, key: String): CatalogResource? = releaseOf(catalog)?.let { released(it, type, key) }
 

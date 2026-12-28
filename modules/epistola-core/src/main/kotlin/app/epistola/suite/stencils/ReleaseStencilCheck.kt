@@ -61,12 +61,13 @@ class ReleaseStencilCheck(
                     pin.catalogIn(catalog.tenantKey) to (pin.releaseVersion ?: return@Resolver null)
                 }
             }
-            releases.putIfAbsent(target.address, target to version)
+            val origin = "${target.address}@$version"
+            releases[origin] = target to version
             (assembler.readResource(target, version, "stencil", stencilKey) as? StencilResource)
                 ?.let {
                     // Its parameters as the release it is read from resolves them.
                     val parameters = contracts.fieldsOf({ handle -> ContentVersions.release(handle, target, version)?.let { id -> ContentVersion(target, id) } }, it.parameterSchema)
-                    StencilInstances.Content(it.content, parameters, it.readsTemplateData, target.address)
+                    StencilInstances.Content(it.content, parameters, it.readsTemplateData, target.address, origin)
                 }
         }
 
