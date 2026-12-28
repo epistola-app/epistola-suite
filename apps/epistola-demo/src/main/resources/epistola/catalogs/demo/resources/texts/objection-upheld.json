@@ -5,10 +5,7 @@
     "key": "objection-upheld",
     "name": "Objection upheld",
     "description": "For a decision that agrees with the applicant.",
-    "tags": [
-      "objection",
-      "decision"
-    ],
+    "tags": ["objection", "decision"],
     "dataType": {
       "$ref": "epistola:dataType/objection-case"
     },
