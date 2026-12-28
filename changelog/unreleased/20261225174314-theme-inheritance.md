@@ -10,7 +10,7 @@ then holds only what differs. Everything else (styles, page settings, presets, s
 a change to the house style reaches every theme that inherits from it. A later theme in the list wins
 over an earlier one, so a department can combine the house style with, for example, shared form styles.
 The theme editor shows for each empty field what applies and from which theme, and a theme's usage lists
-what uses it through another. A release keeps rendering with the themes it was published with. Over REST,
+what uses it through another, and the themes that inherit from it. A release keeps rendering with the themes it was published with. Over REST,
 `inheritsFrom` is on themes and `.../themes/{themeKey}/resolved` gives a theme with what it inherits;
 `ping` lists the feature as `theme-inheritance`. Over MCP, `create_theme` and `update_theme` take
 `inheritsFrom`, and `get_theme` takes `resolved`.

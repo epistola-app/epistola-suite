@@ -303,6 +303,36 @@ class ThemeHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `theme usage names a theme that inherits from it, although no template uses either`() = fixture {
+        lateinit var testTenant: Tenant
+
+        given {
+            testTenant = tenant("Theme Usage Inherited")
+            withMediator {
+                val catalogId = CatalogId.default(TenantId(testTenant.id))
+                CreateTheme(ThemeId(ThemeKey.of("house"), catalogId), "House style", catalogVersion = null).execute()
+                CreateTheme(ThemeId(ThemeKey.of("parks"), catalogId), "Parks", inheritsFrom = listOf(CatalogThemeRef("house")), catalogVersion = null).execute()
+            }
+        }
+
+        whenever {
+            restTemplate.exchange(
+                "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/themes/house/usage",
+                HttpMethod.GET,
+                HttpEntity<Void>(htmxHeaders()),
+                String::class.java,
+            )
+        }
+
+        then {
+            val response = result<org.springframework.http.ResponseEntity<String>>()
+            assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+            assertThat(response.body).contains("Inherited by:").contains("/catalogs/${testTenant.id}/default/themes/parks\"")
+            assertThat(response.body).doesNotContain("This theme is not in use")
+        }
+    }
+
+    @Test
     fun `HTMX paged theme usage returns an empty-state body fragment`() = fixture {
         lateinit var testTenant: Tenant
 
