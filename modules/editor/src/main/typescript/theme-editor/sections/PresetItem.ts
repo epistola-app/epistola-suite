@@ -10,7 +10,7 @@
  * for expand/collapse, providing built-in accessibility.
  */
 
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import type { BlockStylePreset, StyleProperty } from '@epistola.app/epistola-catalog';
 import { defaultStyleRegistry } from '../../engine/style-registry.js';
 import { fontFamilyValueToSelectValue } from '../../engine/font-ref.js';
@@ -32,6 +32,8 @@ import {
   type InheritedValue,
 } from '../inheritance.js';
 import { renderInheritedHint } from './InheritedHint.js';
+
+const BORDER_SIDES = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'];
 
 /** Node types available for applicableTo multi-select. */
 const NODE_TYPES = [
@@ -99,6 +101,7 @@ function renderPresetBody(
   const applicableTo = preset.applicableTo ?? [];
   const pointer = `/blockStylePresets/${escapePointer(name)}`;
   const resolved = state.resolved?.theme.blockStylePresets?.[name];
+  const inherits = state.bases.length > 0;
   const typesFrom = inheritedFrom(state.resolved, `${pointer}/applicableTo`);
 
   return html`
@@ -180,11 +183,19 @@ function renderPresetBody(
               <div class="inspector-style-group-label">${group.label}</div>
               ${group.properties.map((prop) => {
                 const compound = COMPOUND_STYLE_TYPES[prop.type];
-                const value = compound ? compound.read(prop.key, styles) : styles[prop.key];
+                const isBorder = prop.type === 'border';
+                const value = isBorder
+                  ? state.presetBorder(name)
+                  : compound
+                    ? compound.read(prop.key, styles)
+                    : styles[prop.key];
                 return renderPresetStyleProperty(
                   prop,
                   value,
-                  (v) => state.updatePresetStyle(name, prop.key, v, prop.type),
+                  (v) =>
+                    isBorder
+                      ? state.updatePresetBorder(name, v as BorderValue)
+                      : state.updatePresetStyle(name, prop.key, v, prop.type),
                   `preset-${name}-style-${prop.key}`,
                   state.spacingUnit,
                   inheritedStyle(
@@ -195,6 +206,10 @@ function renderPresetBody(
                     prop.key,
                   ),
                   readOnly,
+                  inherits,
+                  isBorder && BORDER_SIDES.some((side) => styles[side] != null)
+                    ? () => state.clearPresetBorder(name)
+                    : undefined,
                 );
               })}
             </div>
@@ -213,12 +228,23 @@ function renderPresetStyleProperty(
   spacingUnit: number,
   inherited: InheritedValue | undefined,
   readOnly = false,
+  /** Whether the theme has bases, so that not setting a value differs from turning it off. */
+  inherits = false,
+  /** Drops its own value, for one whose input cannot be emptied. */
+  clear?: () => void,
 ): unknown {
   return html`
     <div class="inspector-field">
       <label class="inspector-field-label" for=${inputId}>${prop.label}</label>
-      ${renderPresetStyleInput(prop, value, onChange, inputId, spacingUnit, readOnly)}
+      ${renderPresetStyleInput(prop, value, onChange, inputId, spacingUnit, readOnly, inherits)}
       ${renderInheritedHint(inherited)}
+      ${
+        inherits && clear && !readOnly
+          ? html`<button type="button" class="ep-btn ep-btn-outline ep-btn-sm" @click=${clear}>
+              Use the inherited ${prop.label.toLowerCase()}
+            </button>`
+          : nothing
+      }
     </div>
   `;
 }
@@ -230,6 +256,7 @@ function renderPresetStyleInput(
   inputId: string,
   spacingUnit: number,
   readOnly = false,
+  inherits = false,
 ): unknown {
   switch (prop.type) {
     case 'select':
@@ -274,6 +301,20 @@ function renderPresetStyleInput(
         ></epistola-border-input>
       `;
     case 'boolean':
+      // A checkbox has no third state for "not set here".
+      if (inherits) {
+        return renderSelectInput(
+          value,
+          [
+            { label: 'Not set here', value: '' },
+            { label: 'Yes', value: 'true' },
+            { label: 'No', value: 'false' },
+          ],
+          (v) => onChange(v === '' ? undefined : v === 'true'),
+          inputId,
+          readOnly,
+        );
+      }
       return html`
         <label class="style-boolean-input">
           <input

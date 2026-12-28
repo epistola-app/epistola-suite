@@ -69,35 +69,46 @@ class ThemeInheritance(
 ) {
     /** [theme], of [catalog], with everything it inherits, as version [at] reads it. */
     fun resolve(theme: Theme, at: ContentVersion, dependencies: DraftDependencyView = dependencyViews.of(at)): ThemeInheritanceResult {
-        val scope = Scope(theme.catalogId, at, dependencies)
+        val scope = Scope(theme.catalogId, at, dependencies, dependencies.releaseOf(theme.catalogId))
         val resolution = ThemeBases.resolve(ScopedTheme(resource(theme), scope))
-        return result(theme, at, resolution.resolved, resolution.findings, dependencies)
+        return result(theme, at, resolution.resolved, resolution.findings)
     }
 
-    private fun result(theme: Theme, at: ContentVersion, bases: ResolvedThemeBases?, findings: List<ThemeBaseFinding>, dependencies: DraftDependencyView) = ThemeInheritanceResult(
+    private fun result(theme: Theme, at: ContentVersion, bases: ResolvedThemeBases?, findings: List<ThemeBaseFinding>) = ThemeInheritanceResult(
         theme = bases?.let { theme.with(it.theme) },
         chain = {
             bases?.chain.orEmpty().map { link ->
-                val catalog = (link.scope as Scope).id
-                ThemeChainEntry(catalog, registryOf(catalog), releasedAs(catalog, at, dependencies), ThemeKey.of(link.resource.key), link.resource.name)
+                val scope = link.scope as Scope
+                ThemeChainEntry(scope.id, registryOf(scope.id), scope.release?.version ?: releasedAs(scope.id, at), ThemeKey.of(link.resource.key), link.resource.name)
             }
         },
         findings = findings,
         bases = bases,
     )
 
-    /** The version [catalog] is read at, as [at] reads it: null for a draft. */
-    private fun releasedAs(catalog: CatalogId, at: ContentVersion, dependencies: DraftDependencyView): String? = dependencies.releaseOf(catalog)?.version
-        ?: at.takeIf { it.catalog == catalog }?.versionId?.let { version ->
-            jdbi.withHandle<String?, Exception> { handle ->
-                handle.createQuery("SELECT version FROM catalog_versions WHERE tenant_key = :t AND version_id = :v AND state = 'released'")
-                    .bind("t", at.tenantKey).bind("v", version).mapTo(String::class.java).findOne().orElse(null)
-            }
+    /** The release [at] is, when it is a version of [catalog]; null for a draft. */
+    private fun releasedAs(catalog: CatalogId, at: ContentVersion): String? = at.takeIf { it.catalog == catalog }?.versionId?.let { version ->
+        jdbi.withHandle<String?, Exception> { handle ->
+            handle.createQuery("SELECT version FROM catalog_versions WHERE tenant_key = :t AND version_id = :v AND state = 'released'")
+                .bind("t", at.tenantKey).bind("v", version).mapTo(String::class.java).findOne().orElse(null)
         }
+    }
 
     private fun registryOf(catalog: CatalogId): String = jdbi.withHandle<String, Exception> { handle ->
         handle.createQuery("SELECT registry FROM catalogs WHERE tenant_key = :t AND namespace = :n AND catalog_key = :k")
             .bind("t", catalog.tenantKey).bind("n", catalog.namespace).bind("k", catalog.key).mapTo(String::class.java).one()
+    }
+
+    /**
+     * Makes other changes to what the themes of draft [at] inherit from wait until this transaction
+     * ends. Taken before [requireSound]: two saves that each look fine can together make a cycle.
+     */
+    fun lockBases(handle: Handle, at: ContentVersion) {
+        handle.createQuery("SELECT 1 FROM catalog_versions WHERE tenant_key = :t AND version_id = :v FOR NO KEY UPDATE")
+            .bind("t", at.tenantKey)
+            .bindVersion("v", at.versionId)
+            .mapTo(Int::class.java)
+            .findOne()
     }
 
     /**
@@ -155,17 +166,33 @@ class ThemeInheritance(
 
     private fun resource(theme: Theme): ThemeResource = themes.resource(theme.id.value, theme.fields())
 
-    /** Where the references of [id]'s themes lead, as version [at] reads them through [dependencies]. */
-    private inner class Scope(val id: CatalogId, private val at: ContentVersion, private val dependencies: DraftDependencyView) : ThemeScope {
-        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = dependencies.releaseOf(id)?.version)
+    /**
+     * Where the references of [id]'s themes lead, as version [at] reads them through [dependencies].
+     * Themes of a [release] name others by what that release pins, as rendering a release does; two
+     * releases can pin different releases of one catalog.
+     */
+    private inner class Scope(
+        val id: CatalogId,
+        private val at: ContentVersion,
+        private val dependencies: DraftDependencyView,
+        val release: DraftDependencyView.Source.Release?,
+    ) : ThemeScope {
+        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = release?.version)
 
         override fun find(alias: String?, key: String): ThemeLookup {
-            val target = dependencies.resolve(id, alias) ?: return ThemeLookup.UndeclaredAlias
+            val target = scopeOf(alias) ?: return ThemeLookup.UndeclaredAlias
             val themeKey = ThemeKey.validateOrNull(key) ?: return ThemeLookup.Missing
-            val found = jdbi.withHandle<Theme?, Exception> { ThemeReads.get(it, objectMapper, ContentVersion(target, versionRead(it, target, at, dependencies)), themeKey) }
-                ?: return ThemeLookup.Missing
-            return ThemeLookup.Found(ScopedTheme(resource(found), if (target == id) this else Scope(target, at, dependencies)))
+            val found = jdbi.withHandle<Theme?, Exception> { ThemeReads.get(it, objectMapper, target.version(it), themeKey) } ?: return ThemeLookup.Missing
+            return ThemeLookup.Found(ScopedTheme(resource(found), target))
         }
+
+        private fun scopeOf(alias: String?): Scope? {
+            if (CatalogReferences.own(id, alias)) return this
+            release?.let { dependencies.releaseNamedBy(it, alias) }?.let { return Scope(it.catalog, at, dependencies, it) }
+            return dependencies.resolve(id, alias)?.let { Scope(it, at, dependencies, dependencies.releaseOf(it)) }
+        }
+
+        private fun version(handle: Handle) = ContentVersion(id, if (release != null) ContentVersions.release(handle, id, release.version) else versionRead(handle, id, at, dependencies))
     }
 
     companion object {

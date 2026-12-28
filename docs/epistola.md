@@ -98,12 +98,14 @@ of a catalog it depends on, that it inherits from (`inheritsFrom`), and then sto
 - Styles are inherited per style, and presets per preset and per style. A shorthand such as `margin`
   replaces every inherited side. A theme with page settings decides the paper format and orientation;
   the margins and background color it leaves out are inherited. An inherited value cannot be unset,
-  only replaced.
+  only replaced: in the theme editor, a border by "None" and a yes/no setting by "No".
 - An inherited font is the one of the catalog of the theme that sets it.
 - A release renders with the bases of the releases it was published with; a later release of a base
-  changes nothing until the catalog takes it.
+  changes nothing until the catalog takes it. Each base is read from the release that the theme naming
+  it pins, in a draft as in a release, also when two catalogs pin different releases of a third.
 - A theme and everything it inherits from are at most ten themes, and a theme never inherits from itself.
-  A theme another one inherits from cannot be deleted.
+  A theme another one inherits from cannot be deleted. A theme's usage lists what uses it through
+  another theme.
 - The theme editor shows what each empty field inherits and from which theme. Over REST,
   `.../themes/{themeKey}/resolved` gives the theme with what it inherits and where each value came
   from; `get_theme` with `resolved` does so over MCP, without the origins.

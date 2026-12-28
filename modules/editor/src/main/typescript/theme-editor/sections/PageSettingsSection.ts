@@ -17,6 +17,8 @@ import { pageFormatOptions } from '../../ui/page-format-options.js';
 
 export function renderPageSettingsSection(state: ThemeEditorState, readOnly = false): unknown {
   const settings = state.theme.pageSettings;
+  const pending = state.pageSettingsPending;
+  const locked = readOnly || pending;
   const inherits = state.bases.length > 0;
   const inheritedSettings = settings ? undefined : state.inheritedPageSettings;
   const format = settings?.format ?? inheritedSettings?.format ?? 'A4';
@@ -51,13 +53,20 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
             </button>`
           : nothing
       }
+      ${
+        pending
+          ? html`<p class="theme-section-hint" role="status">
+              You can change these once the inherited page settings are loaded, right after saving.
+            </p>`
+          : nothing
+      }
 
       <div class="inspector-field">
         <label class="inspector-field-label" for="theme-page-format">Format</label>
         <select
           id="theme-page-format"
           class="ep-select"
-          ?disabled=${readOnly}
+          ?disabled=${locked}
           @change=${(e: Event) =>
             state.updatePageSetting('format', (e.target as HTMLSelectElement).value)}
         >
@@ -75,7 +84,7 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
         <select
           id="theme-page-orientation"
           class="ep-select"
-          ?disabled=${readOnly}
+          ?disabled=${locked}
           @change=${(e: Event) =>
             state.updatePageSetting('orientation', (e.target as HTMLSelectElement).value)}
         >
@@ -105,7 +114,7 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
                   min="0"
                   placeholder="—"
                   .value=${themeValue != null ? String(themeValue) : ''}
-                  ?disabled=${readOnly}
+                  ?disabled=${locked}
                   @change=${(e: Event) => {
                     const input = e.target as HTMLInputElement;
                     const raw = input.value;
@@ -142,7 +151,7 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
           backgroundColor,
           (value) => state.updatePageSetting('backgroundColor', value || undefined),
           'theme-page-background-color',
-          readOnly,
+          locked,
         )}
         ${hint(
           '/pageSettings/backgroundColor',

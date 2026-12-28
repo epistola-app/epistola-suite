@@ -14,6 +14,7 @@ import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.Permission
@@ -86,6 +87,7 @@ data class UpdateTheme(
         validate("removeBlockStylePresets", mergeBlockStylePresets?.keys.orEmpty().none { it in removeBlockStylePresets }) {
             "A preset cannot be merged and removed in the same update"
         }
+        validate("inheritsFrom", inheritsFrom.orEmpty().all { ThemeKey.validateOrNull(it.key) != null }) { "Each theme to inherit from needs its key" }
         validate("clearPageSettings", !(clearPageSettings && pageSettings != null)) { "Set the page settings, or remove them, not both" }
         validate("clearSpacingUnit", !(clearSpacingUnit && spacingUnit != null)) { "Set the spacing unit, or remove it, not both" }
         validate("defaultBlockStyles", defaultBlockStyles.orEmpty().keys.all { it == "marginTop" || it == "marginBottom" }) { "A theme's default block styles set marginTop and marginBottom only" }
@@ -108,6 +110,7 @@ class UpdateThemeHandler(
     private fun save(command: UpdateTheme, at: ContentVersion): Theme? {
         requireCatalogEditable(command.id.catalogId)
         return jdbi.withHandle<Theme?, Exception> { handle ->
+            if (!command.inheritsFrom.isNullOrEmpty()) inheritance.lockBases(handle, at)
             // Locked, so the change is applied to what is there, and two writers do not race.
             val revision = DraftResources.lockRevision(handle, at, ThemeStore.THEME, command.id.key.value) ?: return@withHandle null
             Revisions.refuse("Theme '${command.id.key.value}'", command.expectedRevision, revision)

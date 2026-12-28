@@ -156,4 +156,59 @@ describe('a theme that inherits from others', () => {
     expect(state.theme.blockStylePresets.muted).toEqual({ label: 'Muted', styles: {} });
     expect(state.inheritedPresets).toEqual([]);
   });
+
+  it('waits for the inherited paper before it takes page settings of its own', () => {
+    const state = based();
+    state.addBase({ key: 'corporate' });
+    expect(state.pageSettingsPending).toBe(true);
+    state.updatePageSetting('orientation', 'portrait');
+    state.updateMargin('top', 5);
+    expect(state.theme.pageSettings).toBeUndefined();
+    state.markSaved();
+    state.setResolved(resolved);
+    state.updatePageSetting('orientation', 'portrait');
+    expect(state.theme.pageSettings).toEqual({ format: 'A5', orientation: 'portrait' });
+    state.markSaved();
+    state.clearPageSettings();
+    expect(state.pageSettingsPending).toBe(true);
+  });
+
+  it('stores no margins of its own when no base sets the paper', () => {
+    const state = new ThemeEditorState(parks, [], { ...resolved, sources: {} });
+    state.updatePageSetting('format', 'Letter');
+    expect(state.theme.pageSettings).toEqual({ format: 'Letter', orientation: 'portrait' });
+  });
+
+  it('turns an inherited border off, one side or all, and inherits it again', () => {
+    const bordered = structuredClone(resolved);
+    const styles = bordered.theme.blockStylePresets!.heading.styles as Record<string, unknown>;
+    for (const side of ['Top', 'Right', 'Bottom', 'Left']) {
+      styles[`border${side}`] = '1pt solid #000000';
+      bordered.sources[`/blockStylePresets/heading/styles/border${side}`] = 1;
+    }
+    const state = new ThemeEditorState(parks, [], bordered);
+    const own = () => state.theme.blockStylePresets.heading.styles as Record<string, unknown>;
+    const none = { width: '1pt', style: 'none', color: '#000000' };
+    const shown = state.presetBorder('heading')!;
+    expect(shown.top.style).toBe('solid');
+
+    state.updatePresetBorder('heading', { ...shown, top: none });
+    expect(own()).toEqual({ color: '#1f5130', borderTop: '0pt none' });
+    expect(state.presetBorder('heading')!.top.style).toBe('none');
+
+    state.updatePresetBorder('heading', { top: none, right: none, bottom: none, left: none });
+    expect(own().borderLeft).toBe('0pt none');
+
+    state.clearPresetBorder('heading');
+    expect(own()).toEqual({ color: '#1f5130' });
+    expect(state.presetBorder('heading')!.top.style).toBe('solid');
+  });
+
+  it('stores a setting that is turned off, which replaces the inherited one', () => {
+    const state = based();
+    state.updatePresetStyle('heading', 'keepTogether', false, 'boolean');
+    expect(state.theme.blockStylePresets.heading.styles).toHaveProperty('keepTogether', false);
+    state.updatePresetStyle('heading', 'keepTogether', undefined, 'boolean');
+    expect(state.theme.blockStylePresets.heading.styles).not.toHaveProperty('keepTogether');
+  });
 });

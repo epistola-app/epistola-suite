@@ -10,14 +10,26 @@
  */
 
 import type { BlockStylePreset, Theme } from '@epistola.app/epistola-catalog';
-import { COMPOUND_STYLE_TYPES, DEFAULT_SPACING_UNIT } from '../ui/inputs/style-inputs.js';
 import {
+  COMPOUND_STYLE_TYPES,
+  DEFAULT_SPACING_UNIT,
+  expandBorderToStyles,
+  readBorderFromStyles,
+  type BorderValue,
+} from '../ui/inputs/style-inputs.js';
+import {
+  escapePointer,
   inheritedFrom,
   sameTheme,
   type BaseThemeOption,
   type BaseThemeRef,
   type ResolvedTheme,
 } from './inheritance.js';
+
+const BORDER_KEYS = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'] as const;
+
+/** A side without a border, which replaces an inherited one. */
+const NO_BORDER = '0pt none';
 
 export interface ThemeData {
   id: string;
@@ -128,6 +140,18 @@ export class ThemeEditorState extends EventTarget {
       : undefined;
   }
 
+  /**
+   * Whether the paper it inherits is not known yet: its bases changed, or it dropped its own page
+   * settings, and that is not saved. Page settings set now would start from the wrong paper.
+   */
+  get pageSettingsPending(): boolean {
+    return (
+      this.bases.length > 0 &&
+      !this._current.pageSettings &&
+      (this._basesChanged || this._original.pageSettings != null)
+    );
+  }
+
   /** The presets it has only from the themes it inherits from. */
   get inheritedPresets(): [string, BlockStylePreset][] {
     return Object.entries(this.resolved?.theme.blockStylePresets ?? {}).filter(
@@ -202,21 +226,17 @@ export class ThemeEditorState extends EventTarget {
   // -----------------------------------------------------------------------
 
   updatePageSetting(key: string, value: unknown): void {
-    if (!this._current.pageSettings) {
-      this._current.pageSettings = this._inheritedPaper() ?? {
-        format: 'A4',
-        orientation: 'portrait',
-        margins: { top: 20, right: 20, bottom: 20, left: 20 },
-      };
-    }
+    if (this.pageSettingsPending) return;
+    this._current.pageSettings ??= this._firstPageSettings({
+      margins: { top: 20, right: 20, bottom: 20, left: 20 },
+    });
     (this._current.pageSettings as unknown as Record<string, unknown>)[key] = value;
     this._fireChange();
   }
 
   updateMargin(side: 'top' | 'right' | 'bottom' | 'left', value: number | undefined): void {
-    if (!this._current.pageSettings) {
-      this._current.pageSettings = this._inheritedPaper() ?? {};
-    }
+    if (this.pageSettingsPending) return;
+    this._current.pageSettings ??= this.bases.length > 0 ? this._firstPageSettings() : {};
     const newMargins = { ...this._current.pageSettings.margins };
     if (value !== undefined && Number.isFinite(value)) {
       newMargins[side] = value;
@@ -233,10 +253,19 @@ export class ThemeEditorState extends EventTarget {
     this._fireChange();
   }
 
-  /** A theme with page settings decides the paper, so its first one starts from what it inherited. */
-  private _inheritedPaper(): NonNullable<Theme['pageSettings']> | undefined {
-    const inherited = this.inheritedPageSettings;
-    return inherited && { format: inherited.format, orientation: inherited.orientation };
+  /**
+   * What its first page settings start from. A theme with page settings decides the paper, so that is
+   * what it inherited. [defaults] are for a theme without bases only: with bases, a value it does not
+   * set can still come from one of them.
+   */
+  private _firstPageSettings(
+    defaults: NonNullable<Theme['pageSettings']> = {},
+  ): NonNullable<Theme['pageSettings']> {
+    const paper = {
+      format: this.inheritedPageSettings?.format ?? 'A4',
+      orientation: this.inheritedPageSettings?.orientation ?? 'portrait',
+    } as const;
+    return this.bases.length > 0 ? paper : { ...paper, ...defaults };
   }
 
   // -----------------------------------------------------------------------
@@ -296,6 +325,51 @@ export class ThemeEditorState extends EventTarget {
     } else {
       styles[key] = value;
     }
+    this._fireChange();
+  }
+
+  /** The border preset [name] shows: per side its own, else the inherited one. */
+  presetBorder(name: string): BorderValue | undefined {
+    const inherited = this.resolved?.theme.blockStylePresets?.[name]?.styles ?? {};
+    const pointer = `/blockStylePresets/${escapePointer(name)}/styles`;
+    const styles = { ...this._current.blockStylePresets[name]?.styles } as Record<string, unknown>;
+    for (const key of BORDER_KEYS) {
+      if (styles[key] == null && inheritedFrom(this.resolved, `${pointer}/${key}`)) {
+        styles[key] = inherited[key];
+      }
+    }
+    return readBorderFromStyles(styles);
+  }
+
+  /**
+   * Sets the sides of preset [name]'s border that differ from what it shows. A side set to none is
+   * stored as such while the theme has bases: without a value, the inherited border would apply.
+   */
+  updatePresetBorder(name: string, value: BorderValue): void {
+    const preset = this._current.blockStylePresets[name];
+    if (!preset) return;
+    const styles = preset.styles as Record<string, unknown>;
+    const next: Record<string, unknown> = {};
+    expandBorderToStyles(value, next);
+    const shown: Record<string, unknown> = {};
+    const border = this.presetBorder(name);
+    if (border) expandBorderToStyles(border, shown);
+    for (const key of BORDER_KEYS) {
+      if (next[key] === shown[key]) continue;
+      if (next[key] != null) styles[key] = next[key];
+      else if (this.bases.length > 0) styles[key] = NO_BORDER;
+      else delete styles[key];
+    }
+    this._fireChange();
+  }
+
+  /** Drops preset [name]'s own border, so that it inherits one again. */
+  clearPresetBorder(name: string): void {
+    const styles = this._current.blockStylePresets[name]?.styles as
+      | Record<string, unknown>
+      | undefined;
+    if (!styles) return;
+    for (const key of BORDER_KEYS) delete styles[key];
     this._fireChange();
   }
 

@@ -47,9 +47,13 @@ fun fontFamilyResolver(
     // A font a theme inherits is named as the theme that wrote it names it (contract ADR 0015).
     val inherited = InheritedFonts.parse(alias)
     val from = inherited?.let { CatalogId(it.namespace, it.catalogKey, owning.tenantId) } ?: owning
-    val catalog = dependencies.resolve(from, if (inherited != null) inherited.alias else alias) ?: return@FontFamilyResolver null
-    if (dependencies.releaseOf(catalog) != null) {
-        val family = dependencies.released(catalog, "font", fontKey.value) as? FontResource ?: return@FontFamilyResolver null
+    val named = if (inherited != null) inherited.alias else alias
+    // Written in a release, it is of that release, or of one that release pins.
+    val pinned = inherited?.version?.let { dependencies.releaseNamedBy(DraftDependencyView.Source.Release(from, it), named) }
+    val catalog = pinned?.catalog ?: dependencies.resolve(from, named) ?: return@FontFamilyResolver null
+    val release = pinned ?: dependencies.releaseOf(catalog)
+    if (release != null) {
+        val family = dependencies.released(release, "font", fontKey.value) as? FontResource ?: return@FontFamilyResolver null
         val face = pickNearestFace(family.variants, { it.weight }, { it.italic }, weight, italic) ?: return@FontFamilyResolver null
         return@FontFamilyResolver dependencies.releasedBinary(face.contentHash)?.let { FontFaceBytes(it, face.contentHash) }
     }

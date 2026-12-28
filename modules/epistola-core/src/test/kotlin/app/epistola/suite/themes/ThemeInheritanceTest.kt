@@ -51,7 +51,13 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.node.JsonNodeFactory
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Themes that inherit from other themes (contract ADR 0015), as the suite stores, checks and renders them. How
@@ -63,6 +69,9 @@ class ThemeInheritanceTest : IntegrationTestBase() {
 
     @Autowired
     private lateinit var jdbi: org.jdbi.v3.core.Jdbi
+
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
 
     @Test
     fun `a theme is stored with only what it sets, and renders with what it inherits`() {
@@ -176,6 +185,98 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         val (alias, key) = fontOf(released.resolvedTheme.documentStyles!!)
         assertThat(released.fontFamilyResolver.resolve(alias, key, 400, false)?.bytes).isEqualTo(brandFont)
         assertThat(released.fontFamilyResolver.resolve(null, "corporate", 400, false)?.bytes).isEqualTo(lettersFont)
+    }
+
+    @Test
+    fun `a base's own base is the one of the release it pins, also when the catalog itself pins another`() {
+        val corp = catalog("inherit-diamond", "corp")
+        val first = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf")
+        val second = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Bold.ttf")
+        withMediator {
+            font(corp, "corporate", first)
+            theme(corp, "base", mapOf("color" to "#111111", "fontFamily" to mapOf("key" to "corporate")))
+        }
+        release(corp, "1.0.0")
+        val brand = catalogIn(corp.tenantKey, "brand")
+        withMediator {
+            declareDependency(corp.tenantKey, brand.key, on = corp.key, release = "1.0.0")
+            theme(brand, "house", mapOf("fontSize" to "10pt"), base = CatalogThemeRef("base", "corp"))
+        }
+        release(brand, "1.0.0")
+        withMediator {
+            font(corp, "corporate", second)
+            UpdateTheme(id(corp, "base"), documentStyles = mapOf("color" to "#222222", "fontFamily" to mapOf("key" to "corporate")), catalogVersion = null).execute()
+        }
+        release(corp, "2.0.0")
+        val letters = catalogIn(corp.tenantKey, "letters")
+        withMediator {
+            declareDependency(corp.tenantKey, letters.key, on = brand.key, release = "1.0.0")
+            declareDependency(corp.tenantKey, letters.key, on = corp.key, release = "2.0.0")
+            theme(letters, "parks", base = CatalogThemeRef("house", "brand"))
+        }
+        template(letters, "parks", letters)
+
+        val draft = prepared(letters)
+        assertThat(draft.theme.documentStyles).containsEntry("color", "#111111")
+        val (draftAlias, draftKey) = fontOf(draft.theme.documentStyles!!)
+        val fromDraft = withMediator { fontFamilyResolver(draft.owning, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
+        assertThat(fromDraft?.bytes).isEqualTo(first)
+        val resolved = withMediator { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }!!
+        assertThat(resolved.chain.map { it.key.value to it.version }).containsExactly("parks" to null, "house" to "1.0.0", "base" to "1.0.0")
+
+        release(letters, "1.0.0")
+        val released = released(letters, "1.0.0")
+        assertThat(released.resolvedTheme.documentStyles).containsEntry("color", "#111111").containsEntry("fontSize", "10pt")
+        val (alias, key) = fontOf(released.resolvedTheme.documentStyles!!)
+        assertThat(released.fontFamilyResolver.resolve(alias, key, 400, false)?.bytes).isEqualTo(first)
+    }
+
+    /** The overlap is made real: the first save is held open while the second starts. */
+    @Test
+    fun `two saves at once cannot together make a cycle`() {
+        val letters = catalog("inherit-race", "letters")
+        withMediator {
+            theme(letters, "house")
+            theme(letters, "parks")
+        }
+        val saved = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val threads = Executors.newFixedThreadPool(2)
+        try {
+            val holder = threads.submit {
+                withMediator {
+                    TransactionTemplate(transactionManager).executeWithoutResult {
+                        UpdateTheme(id(letters, "house"), inheritsFrom = listOf(CatalogThemeRef("parks")), catalogVersion = null).execute()
+                        saved.countDown()
+                        finish.await(10, TimeUnit.SECONDS)
+                    }
+                }
+            }
+            assertThat(saved.await(10, TimeUnit.SECONDS)).isTrue()
+            val contender = threads.submit {
+                withMediator { UpdateTheme(id(letters, "parks"), inheritsFrom = listOf(CatalogThemeRef("house")), catalogVersion = null).execute() }
+            }
+            assertThatThrownBy { contender.get(1, TimeUnit.SECONDS) }.`as`("the second save waits for the first").isInstanceOf(TimeoutException::class.java)
+            finish.countDown()
+            holder.get(10, TimeUnit.SECONDS)
+            assertThatThrownBy { contender.get(10, TimeUnit.SECONDS) }.cause()
+                .isInstanceOfSatisfying(ValidationException::class.java) { assertThat(it.code).isEqualTo(ValidationCode.THEME_BASE_CYCLE) }
+        } finally {
+            finish.countDown()
+            threads.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a base without a key is refused`() {
+        val letters = catalog("inherit-blank", "letters")
+        withMediator {
+            theme(letters, "house")
+            for (key in listOf("", " ")) {
+                assertThatThrownBy { theme(letters, "parks", base = CatalogThemeRef(key)) }.isInstanceOf(ValidationException::class.java)
+                assertThatThrownBy { UpdateTheme(id(letters, "house"), inheritsFrom = listOf(CatalogThemeRef(key)), catalogVersion = null).execute() }.isInstanceOf(ValidationException::class.java)
+            }
+        }
     }
 
     @Test
