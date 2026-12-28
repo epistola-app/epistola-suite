@@ -67,7 +67,7 @@ data class FontFace(
 )
 
 /**
- * Describes a theme or template version that references a font family via a
+ * Describes a theme, template or stencil that references a font family via a
  * structured `{ slug, catalogKey }` `fontFamily` style ref. Mirrors
  * `app.epistola.suite.assets.AssetUsage`.
  */
@@ -78,7 +78,7 @@ data class FontUsage(
 
 /**
  * Thrown when attempting to delete a font family that is still referenced by a
- * theme or template version. Mirrors `app.epistola.suite.assets.AssetInUseException`.
+ * theme, template or stencil. Mirrors `app.epistola.suite.assets.AssetInUseException`.
  */
 class FontInUseException(
     val slug: FontKey,

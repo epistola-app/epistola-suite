@@ -4,6 +4,13 @@ dependencyResolutionManagement {
     repositories {
         mavenLocal()
         mavenCentral()
+        // Our own registry: a pre-release of epistola-contract is not on Maven Central (docs/github.md).
+        maven("https://packages.epistola.app/maven") {
+            name = "EpistolaPackages"
+            content {
+                includeGroup("app.epistola.contract")
+            }
+        }
         maven("https://central.sonatype.com/repository/maven-snapshots/") {
             mavenContent {
                 snapshotsOnly()

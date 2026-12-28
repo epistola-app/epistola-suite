@@ -7,6 +7,7 @@ package app.epistola.suite.catalog
 import app.epistola.catalog.protocol.DependencyRef
 import app.epistola.catalog.protocol.FontRef
 import app.epistola.generation.pdf.FontRefs
+import app.epistola.template.model.BlockStylePreset
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRefOverride
 
@@ -46,9 +47,9 @@ object DependencyScanner {
     fun fontRefIn(styles: Map<*, *>?): FontRef? = FontRefs.parse(styles?.get("fontFamily"))
 
     /** Font references carried by a theme's document styles and block-style presets. */
-    fun themeFontRefs(documentStyles: Map<String, Any?>?, blockStylePresets: Map<String, Any?>?): Set<FontRef> = buildSet {
+    fun themeFontRefs(documentStyles: Map<String, Any?>?, blockStylePresets: Map<String, BlockStylePreset>?): Set<FontRef> = buildSet {
         fontRefIn(documentStyles)?.let { add(it) }
-        blockStylePresets?.values?.forEach { preset -> fontRefIn(preset as? Map<*, *>)?.let { add(it) } }
+        blockStylePresets?.values?.forEach { preset -> fontRefIn(preset.styles)?.let { add(it) } }
     }
 
     /** Font references carried by a template document's style override and inline node styles. */
@@ -83,7 +84,7 @@ object DependencyScanner {
     }
 
     /** The font references of a theme into a catalog other than [ownCatalog]; [isOwn] as [crossCatalogRefs]. */
-    fun themeCrossCatalogRefs(documentStyles: Map<String, Any?>?, blockStylePresets: Map<String, Any?>?, ownCatalog: String, isOwn: (String, String) -> Boolean = { _, _ -> false }): Set<DependencyRef> = themeFontRefs(documentStyles, blockStylePresets).mapNotNull { fontDependency(it, ownCatalog, isOwn) }.toSet()
+    fun themeCrossCatalogRefs(documentStyles: Map<String, Any?>?, blockStylePresets: Map<String, BlockStylePreset>?, ownCatalog: String, isOwn: (String, String) -> Boolean = { _, _ -> false }): Set<DependencyRef> = themeFontRefs(documentStyles, blockStylePresets).mapNotNull { fontDependency(it, ownCatalog, isOwn) }.toSet()
 
     private fun fontDependency(ref: FontRef, ownCatalog: String, isOwn: (String, String) -> Boolean): DependencyRef? {
         val target = ref.catalogKey ?: return null

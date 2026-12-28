@@ -6,7 +6,7 @@
     "name": "Objection Decision",
     "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision', written on that data type, in the letter's language, and one more named by key; their placeholders name the case's reference, applicant and date received, filled in when the letter renders, and a blank the person writing fills in.",
     "pdfaEnabled": false,
-    "themeKey": "corporate",
+    "themeKey": "decisions",
     "dataModel": {
       "type": "object",
       "properties": {

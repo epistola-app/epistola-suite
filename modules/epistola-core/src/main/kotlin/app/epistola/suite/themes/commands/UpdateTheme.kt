@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes.commands
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.ContentVersion
@@ -13,6 +14,7 @@ import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.Permission
@@ -23,9 +25,9 @@ import app.epistola.suite.templates.model.PageSettings
 import app.epistola.suite.themes.BlockStylePresets
 import app.epistola.suite.themes.Theme
 import app.epistola.suite.themes.ThemeFields
+import app.epistola.suite.themes.ThemeInheritance
 import app.epistola.suite.themes.ThemeReads
 import app.epistola.suite.themes.ThemeStore
-import app.epistola.suite.themes.crossCatalogRefs
 import app.epistola.suite.themes.fields
 import app.epistola.suite.validation.FieldLimits
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
@@ -59,6 +61,8 @@ data class UpdateTheme(
     /** The baseline margins of every flow block (`marginTop`/`marginBottom`); null keeps them. */
     val defaultBlockStyles: Map<String, Any?>? = null,
     val clearDefaultBlockStyles: Boolean = false,
+    /** The themes it inherits from now on (contract ADR 0015); null keeps the current ones, an empty list removes them. */
+    val inheritsFrom: List<CatalogThemeRef>? = null,
     /** The catalog version this addresses; null for its catalog's current version. */
     override val catalogVersion: CatalogReleaseRef?,
     /** The theme's revision the change was made against; null to write whatever it is at now. */
@@ -82,6 +86,9 @@ data class UpdateTheme(
         validate("removeBlockStylePresets", mergeBlockStylePresets?.keys.orEmpty().none { it in removeBlockStylePresets }) {
             "A preset cannot be merged and removed in the same update"
         }
+        validate("inheritsFrom", inheritsFrom.orEmpty().all { ThemeKey.validateOrNull(it.key) != null }) { "Each theme to inherit from needs its key" }
+        validate("clearPageSettings", !(clearPageSettings && pageSettings != null)) { "Set the page settings, or remove them, not both" }
+        validate("clearSpacingUnit", !(clearSpacingUnit && spacingUnit != null)) { "Set the spacing unit, or remove it, not both" }
         validate("defaultBlockStyles", defaultBlockStyles.orEmpty().keys.all { it == "marginTop" || it == "marginBottom" }) { "A theme's default block styles set marginTop and marginBottom only" }
     }
 }
@@ -91,6 +98,7 @@ class UpdateThemeHandler(
     private val jdbi: Jdbi,
     private val objectMapper: ObjectMapper,
     private val themes: ThemeStore,
+    private val inheritance: ThemeInheritance,
 ) : CommandHandler<UpdateTheme, Theme?> {
     override fun handle(command: UpdateTheme): Theme? {
         val at = jdbi.withHandle<ContentVersion, Exception> { it.versionOf(command.id.catalogId, command) }
@@ -101,6 +109,7 @@ class UpdateThemeHandler(
     private fun save(command: UpdateTheme, at: ContentVersion): Theme? {
         requireCatalogEditable(command.id.catalogId)
         return jdbi.withHandle<Theme?, Exception> { handle ->
+            if (!command.inheritsFrom.isNullOrEmpty()) inheritance.lockBases(handle, at)
             // Locked, so the change is applied to what is there, and two writers do not race.
             val revision = DraftResources.lockRevision(handle, at, ThemeStore.THEME, command.id.key.value) ?: return@withHandle null
             Revisions.refuse("Theme '${command.id.key.value}'", command.expectedRevision, revision)
@@ -114,13 +123,14 @@ class UpdateThemeHandler(
                 "A theme has at most ${FieldLimits.MAX_BLOCK_STYLE_PRESETS} block style presets"
             }
             themes.save(handle, at, current, updated, currentUserIdOrNull()?.value)
+                ?.also { if (!command.inheritsFrom.isNullOrEmpty()) inheritance.requireSound(handle, at, it.id) }
         }
     }
 
     private fun UpdateTheme.changesSomething(): Boolean = name != null || clearDescription || description != null || documentStyles != null ||
         clearPageSettings || pageSettings != null || clearBlockStylePresets || blockStylePresets != null ||
         mergeBlockStylePresets != null || removeBlockStylePresets.isNotEmpty() || clearSpacingUnit || spacingUnit != null ||
-        clearDefaultBlockStyles || defaultBlockStyles != null
+        clearDefaultBlockStyles || defaultBlockStyles != null || inheritsFrom != null
 
     /** [current] with this update's changes: only the fields it names, as a partial update. */
     private fun UpdateTheme.applyTo(current: ThemeFields): ThemeFields = current.copy(
@@ -146,5 +156,6 @@ class UpdateThemeHandler(
         },
         spacingUnit = if (clearSpacingUnit) null else spacingUnit ?: current.spacingUnit,
         defaultBlockStyles = if (clearDefaultBlockStyles) null else defaultBlockStyles ?: current.defaultBlockStyles,
+        inheritsFrom = inheritsFrom ?: current.inheritsFrom,
     )
 }

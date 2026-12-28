@@ -14,6 +14,7 @@ import app.epistola.suite.common.ids.TenantKey
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Where a draft reads another catalog's resources from: what its declarations say, so a draft
@@ -37,6 +38,8 @@ class DraftDependencyView internal constructor(
     private val assembler: ReleaseContentAssembler?,
     /** What an alias means in a catalog read live, which no declaration of this draft covers. */
     private val live: ((CatalogId, String) -> CatalogId?)?,
+    /** What a release pins, by alias. */
+    private val pins: (Source.Release) -> Map<String, Source.Release> = { emptyMap() },
 ) {
     /** One catalog's source. */
     sealed interface Source {
@@ -71,11 +74,31 @@ class DraftDependencyView internal constructor(
     /** [catalog]'s draft this draft reads, when it names one. */
     fun draftOf(catalog: CatalogId): Source.Draft? = sourceOf(catalog) as? Source.Draft
 
-    /** A resource of the release [catalog] is read from, or null when it reads no release or that one lacks it. */
-    fun released(catalog: CatalogId, type: String, key: String): CatalogResource? {
-        val release = releaseOf(catalog) ?: return null
-        return assembler?.readResource(release.catalog, release.version, type, key)
+    /**
+     * The release that content of release [from] means by [alias]: [from] itself without one, else the
+     * one it pins; null when it pins none. Not [releaseOf]: two catalogs can pin different releases of
+     * a third (ADR 0026), and content of each is read with its own.
+     */
+    fun releaseNamedBy(from: Source.Release, alias: String?): Source.Release? = if (CatalogReferences.own(from.catalog, alias)) from else pins(from)[alias]
+
+    /** What a reference names: its [catalog], and the [release] of it that is read, null when it is read live or from a draft. */
+    data class Named(val catalog: CatalogId, val release: Source.Release?)
+
+    /**
+     * What [alias] names in content of [from] at [version], null for a draft: content of a release
+     * reads that release and the ones it pins, other content what this draft reads. Null when it names nothing.
+     */
+    fun named(from: CatalogId, version: String?, alias: String?): Named? {
+        val pinned = version?.let { releaseNamedBy(Source.Release(from, it), alias) }
+        val catalog = pinned?.catalog ?: resolve(from, alias) ?: return null
+        return Named(catalog, pinned ?: releaseOf(catalog))
     }
+
+    /** A resource of the release [catalog] is read from, or null when it reads no release or that one lacks it. */
+    fun released(catalog: CatalogId, type: String, key: String): CatalogResource? = releaseOf(catalog)?.let { released(it, type, key) }
+
+    /** A resource of [release], or null when that lacks it. */
+    fun released(release: Source.Release, type: String, key: String): CatalogResource? = assembler?.readResource(release.catalog, release.version, type, key)
 
     /** Bytes a retained release holds under [contentHash]. */
     fun releasedBinary(contentHash: String): ByteArray? = assembler?.readBinary(tenantKey, contentHash)
@@ -120,10 +143,14 @@ class DraftDependencyViews(
             } ?: continue
             sources[other] = source
         }
+        val pinned = ConcurrentHashMap<DraftDependencyView.Source.Release, List<CatalogDependencyDeclaration>>()
+        fun pinsOf(release: DraftDependencyView.Source.Release): List<CatalogDependencyDeclaration> = pinned.getOrPut(release) {
+            jdbi.withHandle<List<CatalogDependencyDeclaration>, Exception> { store.releasePins(it, release.catalog, release.version) }
+        }
         val visited = releases.toMutableSet()
         while (releases.isNotEmpty()) {
             val from = releases.removeFirst()
-            val pins = store.releasePins(handle, from.catalog, from.version)
+            val pins = pinsOf(from)
             aliases.putIfAbsent(from.catalog, pins.associate { it.alias to it.catalogIn(catalog.tenantKey) })
             for (pin in pins) {
                 val version = pin.releaseVersion ?: continue
@@ -134,9 +161,18 @@ class DraftDependencyViews(
                 if (visited.add(release)) releases.addLast(release)
             }
         }
-        DraftDependencyView(catalog, sources, aliases, assembler) { from, alias ->
-            // A catalog the version neither is nor pins: as this version declares it, else as its own next version does.
-            (if (from == catalog) references.resolve(at, alias) else references.resolveInNext(from, alias)) ?: references.uniqueByKey(from, alias)
-        }
+        DraftDependencyView(
+            catalog,
+            sources,
+            aliases,
+            assembler,
+            live = { from, alias ->
+                // A catalog the version neither is nor pins: as this version declares it, else as its own next version does.
+                (if (from == catalog) references.resolve(at, alias) else references.resolveInNext(from, alias)) ?: references.uniqueByKey(from, alias)
+            },
+            pins = { release ->
+                pinsOf(release).mapNotNull { pin -> pin.releaseVersion?.let { pin.alias to DraftDependencyView.Source.Release(pin.catalogIn(catalog.tenantKey), it) } }.toMap()
+            },
+        )
     }
 }

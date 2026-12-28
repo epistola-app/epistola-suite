@@ -181,41 +181,53 @@ describe('ThemeEditorState', () => {
   });
 
   describe('presets', () => {
-    it('addPreset adds a new preset', () => {
+    it('stylePreset gives a preset a style of its own, once', () => {
       const state = new ThemeEditorState(createTestTheme());
-      state.addPreset('quote');
-      expect(state.theme.blockStylePresets.quote).toEqual({
-        label: 'quote',
-        styles: {},
-      });
+      state.stylePreset('quote', 'Quote');
+      expect(state.theme.blockStylePresets.quote).toEqual({ label: 'Quote', styles: {} });
+      state.stylePreset('heading', 'Other');
+      expect(state.theme.blockStylePresets.heading.label).toBe('Heading');
     });
 
-    it('addPreset does not overwrite existing preset', () => {
+    it('lists the presets of the catalog and its own, with how each is styled and used', () => {
+      const users = [{ kind: 'template', name: 'Invoice', catalogKey: 'letters' }];
+      const state = new ThemeEditorState(createTestTheme(), [], undefined, {
+        catalog: [
+          { key: 'quote', name: 'Quote' },
+          { key: 'callout', name: 'Callout', catalog: 'shared' },
+        ],
+        usage: { heading: users },
+      });
+      expect(state.presetRows).toMatchObject([
+        { key: 'callout', status: 'unstyled', declared: true, catalog: 'shared', users: [] },
+        { key: 'quote', status: 'unstyled', declared: true },
+        { key: 'heading', name: 'Heading', status: 'styled', declared: false, users },
+      ]);
+      state.stylePreset('quote', 'Quote');
+      expect(state.presetRows[1]).toMatchObject({ key: 'quote', status: 'styled' });
+    });
+
+    it('shows only the properties a preset sets, and those opened to be set', () => {
       const state = new ThemeEditorState(createTestTheme());
-      state.addPreset('heading');
-      expect(state.theme.blockStylePresets.heading.label).toBe('Heading');
+      state.stylePreset('quote', 'Quote');
+      state.updatePresetStyle('quote', 'marginTop', '2sp');
+      expect(state.presetShows('quote', 'margin')).toBe(true);
+      expect(state.presetShows('quote', 'padding')).toBe(false);
+
+      state.openPresetProperty('quote', 'color');
+      expect(state.presetShows('quote', 'color')).toBe(true);
+
+      state.clearPresetProperty('quote', 'margin');
+      state.clearPresetProperty('quote', 'color');
+      expect(state.presetShows('quote', 'margin')).toBe(false);
+      expect(state.presetShows('quote', 'color')).toBe(false);
+      expect(state.theme.blockStylePresets.quote.styles).toEqual({});
     });
 
     it('removePreset removes a preset', () => {
       const state = new ThemeEditorState(createTestTheme());
       state.removePreset('heading');
       expect(state.theme.blockStylePresets.heading).toBeUndefined();
-    });
-
-    it('renamePreset moves preset to new key', () => {
-      const state = new ThemeEditorState(createTestTheme());
-      state.renamePreset('heading', 'title');
-      expect(state.theme.blockStylePresets.heading).toBeUndefined();
-      expect(state.theme.blockStylePresets.title).toBeDefined();
-      expect(state.theme.blockStylePresets.title.label).toBe('Heading');
-    });
-
-    it('renamePreset does nothing if target already exists', () => {
-      const state = new ThemeEditorState(createTestTheme());
-      state.addPreset('title');
-      state.renamePreset('heading', 'title');
-      // heading should still exist
-      expect(state.theme.blockStylePresets.heading).toBeDefined();
     });
 
     it('updatePresetLabel updates the label', () => {

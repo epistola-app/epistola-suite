@@ -327,6 +327,11 @@ export class EpistolaInspector extends LitElement {
     // saying which ones the theme leaves unstyled.
     const available = theme?.availablePresets;
     if (available && available.length > 0) {
+      // A theme can keep a preset to some block types; one the block already has stays, to be seen.
+      const offered = available.filter((preset) => {
+        const types = presets?.[preset.key]?.applicableTo;
+        return !types?.length || types.includes(node.type) || node.stylePreset === preset.key;
+      });
       return html`
         <div class="inspector-section" data-editor-anchor=${EDITOR_UI_ANCHORS.stylePreset}>
           <label class="inspector-field-label" for="style-preset-select">Style Preset</label>
@@ -339,7 +344,7 @@ export class EpistolaInspector extends LitElement {
             }}
           >
             <option value="" ?selected=${!node.stylePreset}>None</option>
-            ${available.map(
+            ${offered.map(
               (preset) => html`
                 <option
                   .value=${preset.key}

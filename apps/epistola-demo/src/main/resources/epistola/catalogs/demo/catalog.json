@@ -41,8 +41,8 @@
   },
   "release": {
     "version": "6.19.0",
-    "releasedAt": "2026-12-11T00:00:00Z",
-    "fingerprint": "v6:f3b8f81d15ef06ae64032f9390850c72c0ae414c739d750c517b1523c54d6240"
+    "releasedAt": "2026-12-28T00:00:00Z",
+    "fingerprint": "v6:71e4672c96429dc9cff6a77ecfa1e5ebd1150fd0abad169426aec4b3821bb731"
   },
   "catalogDependencies": [
     {
@@ -86,6 +86,22 @@
       "description": "A clean corporate theme with professional styling.",
       "updatedAt": "2026-11-20T00:00:00Z",
       "detailUrl": "./resources/themes/corporate.json"
+    },
+    {
+      "type": "theme",
+      "key": "decisions",
+      "name": "Decisions",
+      "description": "The theme for formal decisions. It inherits from Corporate Theme and then from Formal Text, which wins where both set something, and sets only a bluer muted text itself.",
+      "updatedAt": "2026-12-28T00:00:00Z",
+      "detailUrl": "./resources/themes/decisions.json"
+    },
+    {
+      "type": "theme",
+      "key": "formal-text",
+      "name": "Formal Text",
+      "description": "What a formal text needs, for other themes to inherit: more line height and a wider left margin for filing. It sets nothing else.",
+      "updatedAt": "2026-12-28T00:00:00Z",
+      "detailUrl": "./resources/themes/formal-text.json"
     },
     {
       "type": "stencil",
@@ -180,7 +196,7 @@
       "key": "objection-decision",
       "name": "Objection Decision",
       "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision', written on that data type, in the letter's language, and one more named by key; their placeholders name the case's reference, applicant and date received, filled in when the letter renders, and a blank the person writing fills in.",
-      "updatedAt": "2026-12-11T00:00:00Z",
+      "updatedAt": "2026-12-28T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },
     {

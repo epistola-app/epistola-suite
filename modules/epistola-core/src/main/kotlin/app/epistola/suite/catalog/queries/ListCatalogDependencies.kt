@@ -7,7 +7,7 @@ package app.epistola.suite.catalog.queries
 import app.epistola.suite.catalog.dependencies.CatalogDependencyDeclaration
 import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
-import app.epistola.suite.catalog.releases.CatalogReleaseScoped
+import app.epistola.suite.catalog.releases.ReleaseReadable
 import app.epistola.suite.catalog.releases.versionOf
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
@@ -24,7 +24,7 @@ data class ListCatalogDependencies(
     val catalog: CatalogId,
     /** The catalog version this addresses; null for its catalog's current version. */
     override val catalogVersion: CatalogReleaseRef?,
-) : CatalogReleaseScoped,
+) : ReleaseReadable,
     Query<List<CatalogDependencyDeclaration>>,
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey

@@ -64,7 +64,6 @@ data class PreparedDraftRender(
     val model: TemplateDocument,
     val templateName: String,
     val pdfaEnabled: Boolean,
-    val owning: CatalogId,
     val theme: ResolvedTheme,
     val data: ObjectNode,
     val culture: RenderCulture,
@@ -128,7 +127,7 @@ class PrepareDraftRenderHandler(
         }
 
         val dependencies = dependencyViews.of(at)
-        val expanded = stencilResolvers.expandWithWorkingCopies(at, model, dependencies)
+        val expanded = stencilResolvers.expandForRendering(at, model, dependencies)
         // The catalog's own default theme (contract ADR 0007): what a template naming none renders with.
         val catalogTheme = GetCatalogThemeSettings(query.catalog, catalogVersion = draft).query().defaultTheme
         val theme = generationService.resolveTheme(
@@ -155,8 +154,6 @@ class PrepareDraftRenderHandler(
             model = expanded,
             templateName = template.name,
             pdfaEnabled = template.pdfaEnabled,
-            // Unqualified font references belong to the template's theme catalog, then the catalog default's.
-            owning = template.themeCatalogId ?: catalogTheme?.catalog ?: query.catalog,
             theme = theme,
             data = data,
             culture = localeResolver.resolveCulture(tenant, mediator.query(GetVariant(variantId, catalogVersion = draft))?.attributes ?: emptyMap()),
@@ -207,7 +204,7 @@ class DraftDocumentRenderer(
             ),
             pdfaCompliant = prepared.pdfaEnabled,
             assetResolver = assets,
-            fontFamilyResolver = fontFamilyResolver(prepared.owning, catalogVersion = draft, dependencies = prepared.dependencies),
+            fontFamilyResolver = fontFamilyResolver(catalog, catalogVersion = draft, dependencies = prepared.dependencies),
             culture = prepared.culture,
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
         )

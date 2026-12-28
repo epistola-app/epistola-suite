@@ -9,7 +9,6 @@ import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.PdfMetadata
 import app.epistola.generation.pdf.RenderingDefaults
-import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.suite.assets.draftAssetResolver
 import app.epistola.suite.assets.queries.GetAssetContent
 import app.epistola.suite.catalog.dependencies.DraftDependencyViews
@@ -62,13 +61,12 @@ class DocumentPreviewRenderer(
         tenant: Tenant,
         data: ObjectNode,
         culture: RenderCulture = RenderCulture.DEFAULT,
-        resolvedThemeOverride: ResolvedTheme? = null,
     ): ByteArray {
         val outputStream = ByteArrayOutputStream()
         // The draft's declarations say where other catalogs come from, as its release would render.
         val catalog = at.catalog
         val dependencies = dependencyViews.of(at)
-        val expandedModel = stencilResolvers.expandWithWorkingCopies(at, templateModel, dependencies)
+        val expandedModel = stencilResolvers.expandForRendering(at, templateModel, dependencies)
 
         @Suppress("UNCHECKED_CAST")
         val dataMap = objectMapper.convertValue(data, Map::class.java) as Map<String, Any?>
@@ -79,12 +77,8 @@ class DocumentPreviewRenderer(
         val assetResolver = draftAssetResolver(catalog, at.ref, dependencies)
         // The catalog's own default theme (contract ADR 0007): what a template naming none renders with.
         val catalogTheme = GetCatalogThemeSettings(catalog, catalogVersion = at.ref).query().defaultTheme
-        // Owning catalog for unqualified font refs: same cascade the theme
-        // resolution + asset binding use (template theme catalog → the
-        // catalog's default theme's catalog → the template's own catalog).
-        val owning = template.themeCatalogId ?: catalogTheme?.catalog ?: catalog
-        val fontResolver = fontFamilyResolver(owning, catalogVersion = at.ref, dependencies = dependencies)
-        val theme = resolvedThemeOverride ?: generationService.resolveTheme(
+        val fontResolver = fontFamilyResolver(catalog, catalogVersion = at.ref, dependencies = dependencies)
+        val theme = generationService.resolveTheme(
             at,
             expandedModel,
             template.themeKey,

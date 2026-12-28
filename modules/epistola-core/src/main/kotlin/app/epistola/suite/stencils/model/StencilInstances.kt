@@ -48,6 +48,11 @@ object StencilInstances {
          * instances resolve from. Null for the catalog it was asked from.
          */
         val catalog: String? = null,
+        /**
+         * What the resolver is asked from for the stencil's own instances, when the catalog alone does
+         * not say it: two releases of a catalog can both be used, and pin different releases of a third.
+         */
+        val origin: String? = catalog,
     )
 
     /**
@@ -55,7 +60,7 @@ object StencilInstances {
      * [alias] (null for [from] itself), or null when there is none. Catalogs are named as the caller
      * chooses (an address, `namespace/key`, in the suite): a reference resolves from the catalog of
      * the content it is written in (ADR 0034, section 9), so a stencil's own instances resolve from
-     * the stencil's catalog.
+     * the stencil's catalog, or its [Content.origin] when it has one.
      */
     fun interface Resolver {
         fun resolve(stencilKey: String, alias: String?, from: String): Content?
@@ -211,26 +216,26 @@ object StencilInstances {
         val expanded = mutableSetOf<String>()
 
         /** Expands the instances below [nodeId]; [path] is the stencils already being inlined. */
-        fun walk(nodeId: String, contextCatalog: String, path: List<StencilRef>, inLoop: Boolean = false) {
+        fun walk(nodeId: String, contextCatalog: String, origin: String, path: List<StencilRef>, inLoop: Boolean = false) {
             val node = nodes[nodeId] ?: return
             if (node.type != StencilNodeKeys.NODE_TYPE) {
                 // Inside a loop a binding may read its item, which the data contract does not type.
                 val loops = inLoop || node.type in BindingTypes.LOOP_NODE_TYPES
-                node.slots.mapNotNull(slots::get).forEach { slot -> slot.children.forEach { walk(it, contextCatalog, path, loops) } }
+                node.slots.mapNotNull(slots::get).forEach { slot -> slot.children.forEach { walk(it, contextCatalog, origin, path, loops) } }
                 return
             }
             if (!expanded.add(node.id)) return
             val props = node.props.orEmpty()
             val stencilKey = props[StencilNodeKeys.PROP_STENCIL_KEY] as? String ?: return
             val alias = (props[StencilNodeKeys.PROP_CATALOG_KEY] as? String)?.takeIf { it.isNotBlank() }
-            val resolved = resolver.resolve(stencilKey, alias, contextCatalog)
+            val resolved = resolver.resolve(stencilKey, alias, origin)
             val ref = StencilRef(stencilKey, resolved?.catalog ?: alias ?: contextCatalog)
             fun finding(problem: Problem, name: String? = null, detail: String? = null) = Finding(node.id, ref.stencilKey, alias ?: contextCatalog, path.lastOrNull(), problem, name, detail)
 
             val childrenSlotId = node.slots.single()
             val fills = fillsByName(slots.getValue(childrenSlotId).children, nodes, slots)
             // Fills are the document's content, in the context it is in: expand instances there first.
-            fills.values.forEach { fill -> fill.children.forEach { walk(it, contextCatalog, path, inLoop) } }
+            fills.values.forEach { fill -> fill.children.forEach { walk(it, contextCatalog, origin, path, inLoop) } }
 
             val content = when {
                 ref in path -> null.also { findings += finding(Problem.RECURSION) }
@@ -273,9 +278,9 @@ object StencilInstances {
             nodes[node.id] = node.copy(props = expandedProps)
 
             // The stencil's own instances resolve in the stencil's catalog, and are its to fit.
-            inlined.rootChildren.forEach { walk(it, ref.catalogKey, path + ref) }
+            inlined.rootChildren.forEach { walk(it, ref.catalogKey, content.origin ?: ref.catalogKey, path + ref) }
         }
-        walk(stored.root, catalogKey, emptyList())
+        walk(stored.root, catalogKey, catalogKey, emptyList())
         return Expanded(stored.copy(nodes = nodes, slots = slots), findings)
     }
 

@@ -7,6 +7,8 @@ package app.epistola.suite.themes
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.releases.CatalogPreset
+import app.epistola.suite.catalog.releases.SetCatalogPresets
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.ThemeId
@@ -36,8 +38,10 @@ class ReleasedThemePageHtmxTest : BaseIntegrationTest() {
         val brand = ThemeId(ThemeKey.of("brand"), catalog)
         withMediator {
             CreateTheme(brand, "Brand as released", catalogVersion = null).execute()
+            SetCatalogPresets(catalog, listOf(CatalogPreset("callout", "Callout as released")), catalogVersion = null).execute()
             MarkCatalogReady(catalog, catalogVersion = null).execute()
             ReleaseCatalogDraft(catalog, "1.0.0", catalogVersion = null).execute()
+            SetCatalogPresets(catalog, listOf(CatalogPreset("callout", "Callout as drafted")), catalogVersion = null).execute()
             UpdateTheme(brand, name = "Brand as drafted", catalogVersion = null).execute()
         }
 
@@ -45,6 +49,7 @@ class ReleasedThemePageHtmxTest : BaseIntegrationTest() {
 
         assertThat(page.statusCode.value()).isEqualTo(200)
         assertThat(page.body.orEmpty()).contains("Brand as released").doesNotContain("Brand as drafted")
+        assertThat(page.body.orEmpty()).contains("Callout as released").doesNotContain("Callout as drafted")
         assertThat(page.body.orEmpty()).contains("\"editable\": false").doesNotContain("id=\"delete-theme-form\"")
     }
 }

@@ -28,7 +28,13 @@
             <span class="badge badge-default" th:text="${theme.catalogKey}"></span>
         </div>
 
-        <div th:if="${#lists.isEmpty(usage)}" class="empty-state theme-usage-empty">
+        <p th:unless="${#lists.isEmpty(inheritedBy)}" class="theme-usage-note">
+            <span th:text="#{ep.app.themes.usage-inherited-by}">Inherited by:</span>
+            <th:block th:each="heir, stat : ${inheritedBy}"><a th:href="@{/tenants/{tenantId}/catalogs/{catalogId}/themes/{themeId}(tenantId=${tenantId},catalogId=${draftSegment?.linkFor(heir.catalogAddress) ?: heir.catalogAddress},themeId=${heir.key})}"
+                  th:text="${heir.name}">Parks</a><th:block th:unless="${stat.last}">, </th:block></th:block>
+        </p>
+
+        <div th:if="${#lists.isEmpty(usage) and #lists.isEmpty(inheritedBy)}" class="empty-state theme-usage-empty">
             <div class="empty-state-icon">
                 <th:block th:replace="~{epistola-web/icon :: icon(name='file-text', class='ep-icon ep-icon-xl')}" />
             </div>
@@ -65,6 +71,8 @@
                             <td>
                                 <span class="badge badge-outline"
                                       th:text="${item.source.name() == 'VARIANT_OVERRIDE'} ? #{ep.app.themes.variant-override} : (${item.source.name() == 'TEMPLATE_DEFAULT'} ? #{ep.app.themes.template-default} : #{ep.app.themes.catalog-default})"></span>
+                                <span class="theme-usage-resource-meta" th:if="${item.throughTheme != null}"
+                                      th:text="#{ep.app.themes.usage-through(${item.throughTheme})}">Through Parks</span>
                             </td>
                         </tr>
                     </tbody>

@@ -8,6 +8,7 @@ import app.epistola.api.SystemApi
 import app.epistola.api.model.PingRequest
 import app.epistola.api.model.PongDetailsDto
 import app.epistola.api.model.PongResponse
+import app.epistola.api.model.ServerFeature
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.queries.GetServerInfo
 import app.epistola.suite.mediator.execute
@@ -88,6 +89,8 @@ class EpistolaSystemApi : SystemApi {
                     apiVersion = info.apiVersion,
                     nodeId = info.nodeId,
                     partitions = partitions,
+                    // What a client cannot tell from an answer: a server without it ignores the member (contract ADR 0014).
+                    features = listOf(ServerFeature.THEME_INHERITANCE),
                 ),
             ),
         )

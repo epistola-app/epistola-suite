@@ -6,8 +6,11 @@ package app.epistola.suite.themes
 
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.suite.catalog.commands.InstallStatus
+import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.types.Arrival
+import app.epistola.suite.catalog.types.ChangeContext
+import app.epistola.suite.catalog.types.ResourceChange
 import app.epistola.suite.catalog.types.ResourceType
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.mediator.execute
@@ -35,5 +38,15 @@ class ThemeResourceType : ResourceType<ThemeResource> {
         defaultBlockStyles = resource.defaultBlockStyles,
         // As received: none clears what the draft held.
         metadata = resource.metadata.orEmpty(),
+        inheritsFrom = resource.inheritsFrom.orEmpty(),
     ).execute()
+
+    /** Other bases, or another order of them, can restyle everything the theme is used for (contract ADR 0015); its own values are fixes. */
+    override fun changes(old: ThemeResource, new: ThemeResource, context: ChangeContext): List<ResourceChange> = when {
+        old.inheritsFrom.orEmpty() == new.inheritsFrom.orEmpty() -> emptyList()
+        new.inheritsFrom.isNullOrEmpty() -> listOf(ResourceChange(ChangeKind.ADDITIVE, "no longer inherits from ${named(old)}"))
+        else -> listOf(ResourceChange(ChangeKind.ADDITIVE, "inherits from ${named(new)}"))
+    }
+
+    private fun named(theme: ThemeResource) = theme.inheritsFrom.orEmpty().joinToString(", ") { "theme '${it.key}'" }
 }

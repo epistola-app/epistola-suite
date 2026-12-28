@@ -81,6 +81,10 @@ object TestRuntimeLifecycle {
             // sharing it down as a context-load failure. The pools are also bounded (see each
             // module's application-test) — this is the headroom, not the fix.
             .withCommand("postgres", "-c", "max_connections=400")
+            // No password asked. Authenticating with one costs the client 4,096 rounds of SHA-256
+            // (SCRAM) for every new connection: 9 ms of processor time against under 1 ms, and a
+            // module's run opens hundreds of them (TestPostgresAuthenticationTest).
+            .withEnv("POSTGRES_HOST_AUTH_METHOD", "trust")
             // Starting a container is a few calls to the container engine, and one of them sometimes
             // gets no answer: a full local suite on Podman failed once with `NoHttpResponseException`
             // while starting this container, and passed on its own. Testcontainers removes a failed

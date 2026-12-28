@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "theme",
+    "key": "decisions",
+    "name": "Decisions",
+    "description": "The theme for formal decisions. It inherits from Corporate Theme and then from Formal Text, which wins where both set something, and sets only a bluer muted text itself.",
+    "blockStylePresets": {
+      "muted": {
+        "label": "Muted Text",
+        "styles": {
+          "color": "#4a5a70"
+        }
+      }
+    },
+    "inheritsFrom": [
+      {
+        "key": "corporate"
+      },
+      {
+        "key": "formal-text"
+      }
+    ]
+  }
+}

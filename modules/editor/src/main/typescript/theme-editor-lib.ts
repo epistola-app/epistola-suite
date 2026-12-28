@@ -13,10 +13,14 @@
 
 import './theme-editor/theme-editor.css';
 import './theme-editor/EpistolaThemeEditor.js';
+import type { SaveTheme } from './theme-editor/EpistolaThemeEditor.js';
+import type { BaseThemeOption, ResolvedTheme } from './theme-editor/inheritance.js';
+import type { DeclarePreset, PresetData } from './theme-editor/presets.js';
 import type { ThemeData } from './theme-editor/ThemeEditorState.js';
 import { setFontCatalog, setFontDeclarer, type FontInfo } from './engine/font-catalog.js';
 
 export type { ThemeData } from './theme-editor/ThemeEditorState.js';
+export type { BaseThemeOption, ResolvedTheme } from './theme-editor/inheritance.js';
 export type { FontInfo } from './engine/font-catalog.js';
 export {
   isReleasedVersionProblem,
@@ -33,10 +37,18 @@ export interface ThemeEditorOptions {
   container: HTMLElement;
   /** Initial theme data from the backend */
   theme: ThemeData;
-  /** Callback when saving — receives the minimal PATCH payload */
-  onSave: (payload: object) => Promise<void>;
+  /** The themes it can inherit from. */
+  baseOptions?: BaseThemeOption[];
+  /** The theme with what it inherits; null when a base cannot be read, absent when it has none. */
+  resolved?: ResolvedTheme | null;
+  /** Callback when saving — receives the minimal PATCH payload, gives the theme resolved again */
+  onSave: SaveTheme;
   /** When true, all inputs are disabled and saving is suppressed */
   readonly?: boolean;
+  /** The presets the theme's catalog has, and where blocks use them. */
+  presets?: PresetData;
+  /** Adds a preset to the catalog's list; gives the list again, or fails with a message to show. */
+  declarePreset?: DeclarePreset;
   /**
    * Optional backend-driven font picker. The host fetches the tenant's font
    * catalog; the theme editor's font-family selects (document styles and
@@ -67,7 +79,15 @@ export function mountThemeEditor(options: ThemeEditorOptions): ThemeEditorInstan
   const editorEl = document.createElement('epistola-theme-editor');
   editorEl.style.display = 'block';
 
-  editorEl.init(theme, onSave, readonly);
+  editorEl.init(
+    theme,
+    onSave,
+    readonly,
+    options.baseOptions,
+    options.resolved,
+    options.presets,
+    options.declarePreset,
+  );
 
   // Backend-driven font picker — mutates the live style-registry options and
   // injects `@font-face`; a re-render picks the new options up.

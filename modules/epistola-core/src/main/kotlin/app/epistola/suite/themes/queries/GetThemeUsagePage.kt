@@ -15,6 +15,7 @@ import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
@@ -41,19 +42,32 @@ data class ThemeUsage(
     val source: ThemeUsageSource,
     /** The namespace of the template's catalog: with [templateCatalogKey], its address (ADR 0034, section 9). */
     val templateCatalogNamespace: String = "",
+    /** The name of the theme the variant uses, when that one inherits from this theme; null when it uses this theme itself. */
+    val throughTheme: String? = null,
 ) {
     /** The template's catalog's address, `namespace/key`. */
     val templateCatalogAddress: String get() = "$templateCatalogNamespace/${templateCatalogKey.value}"
 }
 
+/** A theme that inherits from the one asked about, directly or through others. */
+data class InheritingTheme(
+    val key: ThemeKey,
+    val name: String,
+    /** The address of its catalog, `namespace/key`. */
+    val catalogAddress: String,
+)
+
 data class ThemeUsagePage(
     val items: List<ThemeUsage>,
     val total: Int,
+    /** Also those that no template uses: a change to this theme reaches them all. */
+    val inheritedBy: List<InheritingTheme>,
 )
 
 /**
  * Lists draft and published template versions whose current theme selection
- * cascade resolves to [themeId].
+ * cascade resolves to [themeId], or to a theme that inherits from it, directly or through
+ * others (contract ADR 0015).
  *
  * Resolution mirrors [app.epistola.suite.themes.ThemeStyleResolver]:
  * version override, then template default, then the default theme of the template's
@@ -85,7 +99,8 @@ class GetThemeUsagePageHandler(
 
         val rows = handle.createQuery(
             """
-            WITH resolved_usage AS (
+            ${usingTheme()},
+            resolved_usage AS (
                 SELECT
                     template.id AS template_key,
                     template_catalog.catalog_key AS template_catalog_key,
@@ -156,13 +171,14 @@ class GetThemeUsagePageHandler(
                 WHERE variant.tenant_key = :tenantKey AND ${inVersionOrNext("variant", "version")}
             ),
             matching_usage AS (
-                SELECT *
+                SELECT usage.*, using_theme.through_theme
                 FROM resolved_usage usage
-                WHERE usage.effective_theme_key = :themeKey
+                JOIN using_theme ON usage.effective_theme_key = using_theme.theme_key
                   AND (
-                      usage.effective_theme_catalog_id = ${catalogAt("tenantKey", "themeCatalog")}
+                      usage.effective_theme_catalog_id = using_theme.catalog_id
                       OR (
                           usage.effective_theme_catalog_id IS NULL
+                          AND using_theme.through_theme IS NULL
                           AND (
                               SELECT COUNT(*)
                               FROM version_themes candidate
@@ -197,8 +213,33 @@ class GetThemeUsagePageHandler(
                         variantKey = VariantKey.of(rs.getString("variant_key")),
                         variantTitle = rs.getString("variant_title"),
                         source = ThemeUsageSource.valueOf(rs.getString("usage_source")),
+                        throughTheme = rs.getString("through_theme"),
                     ),
                     total = rs.getInt("total_count"),
+                )
+            }
+            .list()
+
+        val inheritedBy = handle.createQuery(
+            """
+            ${usingTheme()}
+            SELECT DISTINCT ON (heir.through_theme, heir.catalog_id, heir.theme_key)
+                   heir.theme_key, heir.through_theme, catalog.namespace, catalog.catalog_key
+            FROM using_theme heir
+            JOIN catalogs catalog ON catalog.tenant_key = :tenantKey AND catalog.catalog_id = heir.catalog_id
+            WHERE heir.through_theme IS NOT NULL
+            ORDER BY heir.through_theme, heir.catalog_id, heir.theme_key
+            """,
+        )
+            .bind("tenantKey", query.themeId.tenantKey)
+            .bind("themeKey", query.themeId.key)
+            .bindCatalog("themeCatalog", query.themeId.catalogId)
+            .bindVersion("version", version)
+            .map { rs, _ ->
+                InheritingTheme(
+                    key = ThemeKey.of(rs.getString("theme_key")),
+                    name = rs.getString("through_theme"),
+                    catalogAddress = "${rs.getString("namespace")}/${rs.getString("catalog_key")}",
                 )
             }
             .list()
@@ -206,8 +247,41 @@ class GetThemeUsagePageHandler(
         ThemeUsagePage(
             items = rows.map { it.usage },
             total = rows.firstOrNull()?.total ?: 0,
+            inheritedBy = inheritedBy,
         )
     }
+
+    /** `using_theme`: the theme itself, and every theme that inherits from it, directly or through others. */
+    private fun usingTheme() = """
+        WITH RECURSIVE using_theme AS (
+            -- The theme itself, and every theme that inherits from it (contract ADR 0015). UNION, so that a
+            -- cycle a draft may hold ends.
+            SELECT CAST(:themeKey AS text) AS theme_key,
+                   ${catalogAt("tenantKey", "themeCatalog")} AS catalog_id,
+                   NULL::text AS through_theme
+            UNION
+            SELECT based.id::text, based.catalog_id, based.name::text
+            FROM using_theme base
+            JOIN version_themes based
+              ON based.tenant_key = :tenantKey
+             AND ${inVersionOrNext("based", "version")}
+            CROSS JOIN LATERAL jsonb_array_elements(COALESCE(based.payload -> 'resource', based.payload) -> 'inheritsFrom') ref
+            JOIN catalogs based_catalog
+              ON based_catalog.tenant_key = based.tenant_key
+             AND based_catalog.catalog_id = based.catalog_id
+            WHERE ref ->> 'key' = base.theme_key
+              AND base.catalog_id = CASE
+                      WHEN COALESCE(ref ->> 'catalogKey', based_catalog.catalog_key) = based_catalog.catalog_key
+                          THEN based.catalog_id
+                      ELSE (SELECT epistola_catalog_id(dep.tenant_key, dep.namespace, dep.dependency_key)
+                            FROM catalog_version_dependencies dep
+                            WHERE dep.tenant_key = based.tenant_key
+                              AND dep.version_id = based.version_id
+                              AND dep.alias = ref ->> 'catalogKey')
+                  END
+              AND NOT (based.id = :themeKey AND based.catalog_id = ${catalogAt("tenantKey", "themeCatalog")})
+        )
+    """.trimIndent()
 
     private data class ThemeUsageRow(
         val usage: ThemeUsage,

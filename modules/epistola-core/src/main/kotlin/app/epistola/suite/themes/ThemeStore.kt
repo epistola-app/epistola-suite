@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.revisions.DraftResources
@@ -33,10 +34,12 @@ data class ThemeFields(
     val defaultBlockStyles: Map<String, Any?>? = null,
     /** Producer metadata to store (contract `CatalogResource.metadata`); null keeps what the draft holds, empty clears it. */
     val metadata: app.epistola.suite.catalog.revisions.ProducerMetadata? = null,
+    /** The themes this one inherits from (contract `inheritsFrom`), a later one winning; empty for none. */
+    val inheritsFrom: List<CatalogThemeRef> = emptyList(),
 )
 
 /** What [this] theme says. */
-fun Theme.fields(): ThemeFields = ThemeFields(name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit, defaultBlockStyles = defaultBlockStyles)
+fun Theme.fields(): ThemeFields = ThemeFields(name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit, defaultBlockStyles = defaultBlockStyles, inheritsFrom = inheritsFrom)
 
 /**
  * Writes the themes of a draft (ADR 0033): its content, the theme's wire form (`ThemeResource`), to
@@ -70,6 +73,7 @@ class ThemeStore(
         blockStylePresets = fields.blockStylePresets?.toMap(),
         spacingUnit = fields.spacingUnit?.let(::stored),
         defaultBlockStyles = fields.defaultBlockStyles?.filterValues { it != null }?.takeIf { it.isNotEmpty() },
+        inheritsFrom = fields.inheritsFrom.takeIf { it.isNotEmpty() },
     )
 
     /** The spacing unit as stored: two decimals. */
@@ -101,6 +105,8 @@ class ThemeStore(
             blockStylePresets = fields.blockStylePresets,
             spacingUnit = fields.spacingUnit?.let(::stored),
             defaultBlockStyles = fields.defaultBlockStyles?.filterValues { it != null }?.takeIf { it.isNotEmpty() },
+            // As a read gives it: its own catalog by its key.
+            inheritsFrom = fields.inheritsFrom.map { it.copy(catalogKey = it.catalogKey ?: current.catalogKey.value) },
             revision = updated.revision,
             updatedAt = updated.updatedAt,
             updatedBy = actor?.let(app.epistola.suite.common.ids.UserKey::of),

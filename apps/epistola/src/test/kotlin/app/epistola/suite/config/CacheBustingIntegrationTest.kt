@@ -9,12 +9,24 @@ import app.epistola.suite.testing.TestHttpClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.http.HttpStatus
+import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter
 
 class CacheBustingIntegrationTest : BaseIntegrationTest() {
 
     @Autowired
     private lateinit var restTemplate: TestHttpClient
+
+    @Autowired
+    private lateinit var resourceUrlFilters: List<FilterRegistrationBean<ResourceUrlEncodingFilter>>
+
+    @Test
+    fun `only links under the versioned paths are looked up as static files`() {
+        // The rewriting itself is the tests below; that page links are skipped is
+        // VersionedResourceUrlFilterTest. This is that the application runs that filter, and only it.
+        assertThat(resourceUrlFilters.map { it.filter!!::class }).containsExactly(VersionedResourceUrlFilter::class)
+    }
 
     @Test
     fun `rendered HTML contains content-hashed CSS URLs`() = fixture {

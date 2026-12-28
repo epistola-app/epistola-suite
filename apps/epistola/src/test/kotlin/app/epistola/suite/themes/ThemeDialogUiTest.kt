@@ -96,13 +96,24 @@ class ThemeDialogUiTest : BasePlaywrightTest() {
         assertThat(page.locator(".theme-editor-preview-placeholder")).hasCount(0)
         assertThat(page.locator("#theme-page-margin-top")).hasCSS("min-width", "80px")
 
-        // Presets can be added directly from the card header. A new preset opens
-        // immediately for editing and exposes a clearly labelled remove action.
+        // A new preset is named, added to the catalog's list, and opens to be styled one property at a time.
         page.locator(".theme-preset-add-btn").click()
-        assertThat(page.locator(".theme-preset-card[open]")).isVisible()
-        assertThat(page.locator(".theme-preset-label-input")).isFocused()
+        assertThat(page.locator("#theme-preset-new-name")).isFocused()
+        page.locator("#theme-preset-new-name").fill("Sub Heading!!")
+        page.keyboard().press("Enter")
+        val card = page.locator(".theme-preset-card[data-preset-key='sub-heading'][open]")
+        assertThat(card).isVisible()
+        assertThat(card.locator("[data-property]")).hasCount(0)
+        card.locator(".theme-preset-add-property").selectOption("color")
+        assertThat(card.locator("[data-property]")).hasCount(1)
+        assertThat(card.locator("[data-property='color']")).isVisible()
+
+        // Removing asks first, and leaves it in the catalog's list for this theme to style again.
         page.locator(".theme-preset-remove").click()
+        assertThat(card).containsText("No block uses it.")
+        page.locator(".theme-preset-remove-confirm").click()
         assertThat(page.locator(".theme-preset-card")).hasCount(0)
+        assertThat(page.locator(".theme-preset-row[data-preset-key='sub-heading']")).containsText("Not styled yet")
 
         page.openDialogByTrigger(
             page.locator("[data-testid='theme-usage-open-action']"),

@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component
  *  - `requireCatalogEditable` — a catalog that cannot be changed here (e.g. `system`) rejects the
  *    delete with `CatalogReadOnlyException`, the same exception every other
  *    catalog-mutating command throws.
- *  - Usage guard — a font referenced by a theme or template refuses with
+ *  - Usage guard — a font referenced by a theme, template or stencil refuses with
  *    [FontInUseException] (mirrors `AssetInUseException`).
  *
  * A font is a draft row naming its content (ADR 0033), and its faces' files are binaries of that

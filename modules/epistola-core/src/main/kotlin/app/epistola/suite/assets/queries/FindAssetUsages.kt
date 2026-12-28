@@ -21,8 +21,8 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 
 /**
- * Finds the template variants of each catalog's next version, and the catalog presentations, that
- * reference a given asset.
+ * Finds the template variants and stencils of each catalog's next version, and the catalog
+ * presentations, that reference a given asset.
  */
 data class FindAssetUsages(
     val tenantId: TenantKey,
@@ -53,6 +53,14 @@ class FindAssetUsagesHandler(
                         AND dt.resource_id = tv.template_resource_id
                     CROSS JOIN LATERAL jsonb_each(tv.template_model -> 'nodes') AS n(key, value)
                     WHERE tv.tenant_key = :tenantId AND ${inVersionOrNext("tv", "version")}
+                      AND n.value -> 'props' ->> 'imageKey' = :assetId
+
+                    UNION ALL
+
+                    SELECT 'Stencil: ' || s.name, NULL
+                    FROM version_stencils s
+                    CROSS JOIN LATERAL jsonb_each(s.content -> 'nodes') AS n(key, value)
+                    WHERE s.tenant_key = :tenantId AND ${inVersionOrNext("s", "version")}
                       AND n.value -> 'props' ->> 'imageKey' = :assetId
 
                     UNION ALL

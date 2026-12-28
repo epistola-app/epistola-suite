@@ -85,6 +85,7 @@ import app.epistola.suite.templates.contracts.DataContractUnresolvedException
 import app.epistola.suite.templates.services.AmbiguousVariantResolutionException
 import app.epistola.suite.templates.services.NoMatchingVariantException
 import app.epistola.suite.tenants.TenantNotFoundException
+import app.epistola.suite.themes.ThemeBasesUnresolvedException
 import app.epistola.suite.themes.ThemeInUseException
 import app.epistola.suite.themes.ThemeNotFoundException
 import app.epistola.suite.validation.DuplicateIdException
@@ -271,6 +272,13 @@ object ApiExceptionMappings {
             defaultDetail = "Theme is in use and cannot be deleted",
             extensions = { mapOf("themeKey" to it.themeId.value) },
             logMessage = { "Theme in use, cannot delete: ${it.themeId}" },
+        )
+
+        builder.register<ThemeBasesUnresolvedException>(
+            problemType = ApiProblemTypes.CONFLICT,
+            defaultDetail = "A theme this one inherits from cannot be resolved",
+            extensions = { mapOf("themeKey" to it.themeId.value) },
+            logMessage = { "Theme bases cannot be resolved: ${it.themeId}" },
         )
 
         builder.register<DefaultVariantDeletionException>(

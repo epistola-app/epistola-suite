@@ -128,6 +128,7 @@ class OperationPermissionContractIT : IntegrationTestBase() {
         "listThemes" to get({ "${it.draft}/themes" }),
         "createTheme" to post({ "${it.draft}/themes" }, { """{"key": "fresh", "name": "Fresh"}""" }),
         "getTheme" to get({ "${it.draft}/themes/brand" }),
+        "getResolvedTheme" to get({ "${it.draft}/themes/brand/resolved" }),
         "updateTheme" to patch({ "${it.draft}/themes/brand" }),
         "deleteTheme" to delete({ "${it.draft}/themes/brand" }),
         "listEnvironments" to get({ "${it.api}/environments" }),
