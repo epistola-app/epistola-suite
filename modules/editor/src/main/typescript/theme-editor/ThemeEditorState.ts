@@ -11,7 +11,13 @@
 
 import type { BlockStylePreset, Theme } from '@epistola.app/epistola-catalog';
 import { COMPOUND_STYLE_TYPES, DEFAULT_SPACING_UNIT } from '../ui/inputs/style-inputs.js';
-import { inheritedFrom, type BaseThemeOption, type ResolvedTheme } from './inheritance.js';
+import {
+  inheritedFrom,
+  sameTheme,
+  type BaseThemeOption,
+  type BaseThemeRef,
+  type ResolvedTheme,
+} from './inheritance.js';
 
 export interface ThemeData {
   id: string;
@@ -23,8 +29,8 @@ export interface ThemeData {
   spacingUnit?: number | null;
   /** Baseline margins of every flow block (`marginTop`/`marginBottom`); absent for the renderer's 6pt. */
   defaultBlockStyles?: Record<string, unknown> | null;
-  /** The theme it is based on; without a catalogKey one of the same catalog. */
-  basedOn?: { key: string; catalogKey?: string | null } | null;
+  /** The themes it inherits from, a later one winning. */
+  inheritsFrom?: BaseThemeRef[] | null;
 }
 
 export class ThemeEditorState extends EventTarget {
@@ -34,8 +40,8 @@ export class ThemeEditorState extends EventTarget {
   readonly baseOptions: BaseThemeOption[];
 
   /**
-   * [baseOptions] are the themes it can be based on; [resolved] is the theme with what it inherits,
-   * null when its base cannot be read, absent when it has none.
+   * [baseOptions] are the themes it can inherit from; [resolved] is the theme with what it inherits,
+   * null when a base cannot be read, absent when it has none.
    */
   constructor(
     initial: ThemeData,
@@ -58,24 +64,49 @@ export class ThemeEditorState extends EventTarget {
   }
 
   // -----------------------------------------------------------------------
-  // Base theme
+  // Base themes
   // -----------------------------------------------------------------------
 
-  /** The theme with what it inherits as last saved; undefined while the chosen base is not saved yet. */
+  /** The theme with what it inherits as last saved; undefined while the chosen bases are not saved yet. */
   get resolved(): ResolvedTheme | undefined {
-    return this._baseChanged ? undefined : (this._resolved ?? undefined);
+    return this._basesChanged ? undefined : (this._resolved ?? undefined);
   }
 
   get baseUnresolved(): boolean {
-    return this._current.basedOn != null && !this._baseChanged && this._resolved === null;
+    return this.bases.length > 0 && !this._basesChanged && this._resolved === null;
   }
 
   setResolved(resolved: ResolvedTheme | null | undefined): void {
     this._resolved = resolved;
   }
 
-  updateBasedOn(basedOn: { key: string; catalogKey?: string } | undefined): void {
-    this._current.basedOn = basedOn;
+  /** The themes it inherits from, a later one winning. */
+  get bases(): readonly BaseThemeRef[] {
+    return this._current.inheritsFrom ?? [];
+  }
+
+  /** Adds a theme after the others, so it wins over them. */
+  addBase(base: BaseThemeRef): void {
+    if (this.bases.some((present) => sameTheme(present, base))) return;
+    this._setBases([...this.bases, base]);
+  }
+
+  removeBase(index: number): void {
+    this._setBases(this.bases.filter((_, i) => i !== index));
+  }
+
+  /** Swaps the theme at [index] with the one before it (-1) or after it (1). */
+  moveBase(index: number, by: -1 | 1): void {
+    const bases = [...this.bases];
+    const [moved, other] = [bases[index], bases[index + by]];
+    if (!moved || !other) return;
+    bases[index + by] = moved;
+    bases[index] = other;
+    this._setBases(bases);
+  }
+
+  private _setBases(bases: BaseThemeRef[]): void {
+    this._current.inheritsFrom = bases;
     this._fireChange();
   }
 
@@ -97,7 +128,7 @@ export class ThemeEditorState extends EventTarget {
       : undefined;
   }
 
-  /** The presets it has only from the themes it is based on. */
+  /** The presets it has only from the themes it inherits from. */
   get inheritedPresets(): [string, BlockStylePreset][] {
     return Object.entries(this.resolved?.theme.blockStylePresets ?? {}).filter(
       ([name]) => !this._current.blockStylePresets[name] && !this._original.blockStylePresets[name],
@@ -112,8 +143,12 @@ export class ThemeEditorState extends EventTarget {
     this._fireChange();
   }
 
-  private get _baseChanged(): boolean {
-    return !sameBase(this._current.basedOn, this._original.basedOn);
+  private get _basesChanged(): boolean {
+    const original = this._original.inheritsFrom ?? [];
+    return (
+      this.bases.length !== original.length ||
+      this.bases.some((base, i) => !sameTheme(base, original[i]!))
+    );
   }
 
   // -----------------------------------------------------------------------
@@ -339,13 +374,8 @@ export class ThemeEditorState extends EventTarget {
       }
     }
 
-    if (this._baseChanged) {
-      if (this._current.basedOn) {
-        patch.basedOn = this._current.basedOn;
-      } else {
-        patch.clearBasedOn = true;
-      }
-    }
+    // The whole list; an empty one removes them.
+    if (this._basesChanged) patch.inheritsFrom = this.bases;
 
     return patch;
   }
@@ -364,8 +394,4 @@ export class ThemeEditorState extends EventTarget {
   private _fireChange(): void {
     this.dispatchEvent(new Event('change'));
   }
-}
-
-function sameBase(a: ThemeData['basedOn'], b: ThemeData['basedOn']): boolean {
-  return a?.key === b?.key && (a?.catalogKey ?? null) === (b?.catalogKey ?? null);
 }

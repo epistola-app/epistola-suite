@@ -31,13 +31,13 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
-/** One theme of a chain: the catalog that holds it, on its [registry], and the release it is read from, null for a draft. */
+/** One of the themes a theme was resolved from: the catalog that holds it, on its [registry], and the release it is read from, null for a draft. */
 data class ThemeChainEntry(val catalog: CatalogId, val registry: String, val version: String?, val key: ThemeKey, val name: String)
 
 /**
  * A theme with what it inherits filled in (contract ADR 0015).
  *
- * @property chain the themes it came from: the theme itself, its base, and so on.
+ * @property chain the themes it came from, the strongest first: the theme itself, then its bases.
  * @property sources the index in [chain] of the theme that set each value, by JSON Pointer.
  */
 data class InheritedTheme(val theme: Theme, val chain: List<ThemeChainEntry>, val sources: Map<String, Int>)
@@ -55,7 +55,7 @@ class ThemeInheritanceResult internal constructor(
 }
 
 /**
- * Themes based on other themes, as the suite stores them (contract ADR 0015). The merge is the
+ * Themes that inherit from other themes, as the suite stores them (contract ADR 0015). The merge is the
  * contract's ([ThemeBases]); this finds each base where the version that uses it reads it: in the
  * version itself, or in the release or draft its declarations name ([DraftDependencyView]).
  */
@@ -101,21 +101,21 @@ class ThemeInheritance(
     }
 
     /**
-     * Refuses what saving theme [key] of draft [at] on another base made of its bases: a chain that
-     * comes back to a theme in it, or is too long, for the theme itself and for every theme of the
-     * draft based on it. A base that is not there is the save guard's to refuse, as for any reference
+     * Refuses what saving theme [key] of draft [at] on other bases made of them: a theme that inherits
+     * from itself, or from too many, for the theme itself and for every theme of the draft that inherits
+     * from it. A base that is not there is the save guard's to refuse, as for any reference
      * ([app.epistola.suite.catalog.revisions.DraftReferenceGuard]).
      */
     fun requireSound(handle: Handle, at: ContentVersion, key: ThemeKey) {
         val based = based(handle, at)
         val changed = based.firstOrNull { it.id == key } ?: return
-        val alias = changed.basedOn?.catalogKey
-        if (!CatalogReferences.own(at.catalog, alias) && dependencyStore.declarations(handle, at).none { it.alias == alias }) {
-            throw ValidationException("basedOn", "This catalog does not depend on '$alias': declare it as a dependency first", ValidationCode.DEPENDENCY_CATALOG_UNDECLARED)
+        val foreign = changed.inheritsFrom.map { it.catalogKey }.filterNot { CatalogReferences.own(at.catalog, it) }
+        val declared = if (foreign.isEmpty()) emptySet() else dependencyStore.declarations(handle, at).map { it.alias }.toSet()
+        foreign.firstOrNull { it !in declared }?.let { alias ->
+            throw ValidationException("inheritsFrom", "This catalog does not depend on '$alias': declare it as a dependency first", ValidationCode.DEPENDENCY_CATALOG_UNDECLARED)
         }
         val dependencies = dependencyViews.of(at)
-        val byKey = based.associateBy { it.id }
-        based.filter { it.id == key || basedOnThrough(it, key, at.catalog, byKey) }.forEach { theme ->
+        inheriting(based, key, at.catalog).forEach { theme ->
             resolve(theme, at, dependencies).findings.forEach { finding -> refusal(finding)?.let { throw it } }
         }
     }
@@ -126,27 +126,30 @@ class ThemeInheritance(
         if (based.isEmpty()) return
         val dependencies = dependencyViews.of(at)
         based.flatMap { resolve(it, at, dependencies).findings }.firstOrNull()?.let { finding ->
-            throw refusal(finding) ?: ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.CATALOG_REFERENCE_UNRESOLVED)
+            throw refusal(finding) ?: ValidationException("inheritsFrom", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.CATALOG_REFERENCE_UNRESOLVED)
         }
     }
 
-    /** The themes of [at] that have a base. */
+    /** The themes of [at] that inherit from another. */
     private fun based(handle: Handle, at: ContentVersion): List<Theme> = handle
-        .createQuery("SELECT $THEME_COLUMNS FROM version_themes t WHERE t.tenant_key = :t AND t.version_id = :v AND jsonb_exists(COALESCE(t.payload -> 'resource', t.payload), 'basedOn') ORDER BY t.id")
+        .createQuery("SELECT $THEME_COLUMNS FROM version_themes t WHERE t.tenant_key = :t AND t.version_id = :v AND jsonb_exists(COALESCE(t.payload -> 'resource', t.payload), 'inheritsFrom') ORDER BY t.id")
         .bind("t", at.tenantKey)
         .bindVersion("v", at.versionId)
         .map(ThemeRows.of(objectMapper, at.catalog))
         .list()
 
-    private fun basedOnThrough(theme: Theme, key: ThemeKey, catalog: CatalogId, byKey: Map<ThemeKey, Theme>): Boolean = generateSequence(theme) { current ->
-        current.basedOn?.takeIf { CatalogReferences.own(catalog, it.catalogKey) }?.let { base -> ThemeKey.validateOrNull(base.key) }?.let(byKey::get)
-    }.take(byKey.size + 1).drop(1).any { it.id == key } ||
-        // The last one with a base may name [key] when that one has none itself.
-        theme.basedOn?.let { CatalogReferences.own(catalog, it.catalogKey) && it.key == key.value } == true
+    /** Theme [key] and those of [based], the themes of a draft of [catalog] with bases, that inherit from it, directly or through others. */
+    private fun inheriting(based: List<Theme>, key: ThemeKey, catalog: CatalogId): List<Theme> {
+        val found = mutableSetOf(key.value)
+        do {
+            val more = based.filter { theme -> theme.id.value !in found && theme.inheritsFrom.any { CatalogReferences.own(catalog, it.catalogKey) && it.key in found } }
+        } while (found.addAll(more.map { it.id.value }))
+        return based.filter { it.id.value in found }
+    }
 
     private fun refusal(finding: ThemeBaseFinding): ValidationException? = when (finding.code) {
-        ThemeBaseFindingCodes.BASE_CYCLE -> ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASE_CYCLE)
-        ThemeBaseFindingCodes.BASE_TOO_DEEP -> ValidationException("basedOn", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASE_TOO_DEEP)
+        ThemeBaseFindingCodes.BASE_CYCLE -> ValidationException("inheritsFrom", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASE_CYCLE)
+        ThemeBaseFindingCodes.TOO_MANY_BASES -> ValidationException("inheritsFrom", "Theme '${finding.theme.key}': ${finding.message}", ValidationCode.THEME_BASES_TOO_MANY)
         else -> null
     }
 
@@ -190,7 +193,7 @@ private fun Theme.with(resolved: ThemeResource): Theme = copy(
     blockStylePresets = resolved.blockStylePresets?.let(::BlockStylePresets),
     spacingUnit = resolved.spacingUnit,
     defaultBlockStyles = resolved.defaultBlockStyles,
-    basedOn = null,
+    inheritsFrom = emptyList(),
 )
 
 /**

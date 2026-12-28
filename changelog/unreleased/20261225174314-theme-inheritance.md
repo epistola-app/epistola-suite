@@ -2,15 +2,17 @@
 type: feat
 scopes: [themes, editor, api, mcp]
 issues: [1550]
-title: A theme can be based on another theme.
+title: A theme can inherit from other themes.
 ---
 
-A theme can name another theme as its base, from its own catalog or from one it depends on, and then
-holds only what differs. Everything else (styles, page settings, presets, spacing) is inherited, so a
-change to the house style reaches every theme based on it. The theme editor shows for each empty
-field what applies and from which theme, and a theme's usage lists what uses it through another. A release keeps rendering with the bases it was published
-with. Over REST, `basedOn` is on themes and `.../themes/{themeKey}/resolved` gives a theme with what
-it inherits; `ping` lists the feature as `theme-inheritance`. Over MCP, `create_theme` and
-`update_theme` take `basedOn`, and `get_theme` takes `resolved`.
+A theme can list the themes it inherits from, of its own catalog or of the catalogs it depends on, and
+then holds only what differs. Everything else (styles, page settings, presets, spacing) is inherited, so
+a change to the house style reaches every theme that inherits from it. A later theme in the list wins
+over an earlier one, so a department can combine the house style with, for example, shared form styles.
+The theme editor shows for each empty field what applies and from which theme, and a theme's usage lists
+what uses it through another. A release keeps rendering with the themes it was published with. Over REST,
+`inheritsFrom` is on themes and `.../themes/{themeKey}/resolved` gives a theme with what it inherits;
+`ping` lists the feature as `theme-inheritance`. Over MCP, `create_theme` and `update_theme` take
+`inheritsFrom`, and `get_theme` takes `resolved`.
 
-Existing themes have no base and render as before.
+It is optional: existing themes inherit from none and render as before.

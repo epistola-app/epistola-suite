@@ -34,7 +34,7 @@ enum class ReferenceSiteKind(
     val relativeWhenUnqualified: Boolean,
     /** `type` a node must declare for a reference carried in its `props`, else null. */
     val nodeType: String? = null,
-    /** Field holding the reference object, for references not carried in a node's `props`. */
+    /** Field holding the reference object, or a list of them, for references not carried in a node's `props`. */
     val containerField: String? = null,
     /** Whether the reference is a member of the resource itself, never of something inside it. */
     val onResourceOnly: Boolean = false,
@@ -48,10 +48,10 @@ enum class ReferenceSiteKind(
     CODE_LIST_BINDING(CatalogResourceType.CODE_LIST, "code-list-binding", ReferenceSemantics.RUNTIME, "key", true, containerField = "codeListBinding"),
 
     /**
-     * The theme a theme is based on (`ThemeResource.basedOn`, contract ADR 0015). Only on the resource
-     * itself: the word is ordinary enough to appear in the data examples of a template.
+     * The themes a theme inherits from (`ThemeResource.inheritsFrom`, contract ADR 0015). Only on the resource
+     * itself: the words are ordinary enough to appear in the data examples of a template.
      */
-    THEME_BASE(CatalogResourceType.THEME, "theme-base", ReferenceSemantics.RUNTIME, "key", true, containerField = "basedOn", onResourceOnly = true),
+    THEME_BASE(CatalogResourceType.THEME, "theme-base", ReferenceSemantics.RUNTIME, "key", true, containerField = "inheritsFrom", onResourceOnly = true),
     ;
 
     internal fun locationIn(path: String) = if (nodeType != null) "$path.props.$keyField" else "$path.$containerField"
@@ -176,12 +176,16 @@ object ResourceReferenceSites {
             val nodeType = node.path("type").textOrNull()
             for (kind in ReferenceSiteKind.entries) {
                 if (kind.onResourceOnly && !onResource) continue
-                val holder = when {
+                val carrier = when {
                     kind.nodeType != null -> node.path("props").takeIf { nodeType == kind.nodeType }
                     else -> node.path(kind.containerField!!)
-                } as? ObjectNode ?: continue
-                if (holder.path(kind.keyField).textOrNull() == null) continue
-                into += ReferenceSite(kind, holder, kind.locationIn(path))
+                } ?: continue
+                val location = kind.locationIn(path)
+                val holders = if (carrier.isArray) carrier.mapIndexed { index, item -> item to "$location[$index]" } else listOf(carrier to location)
+                for ((holder, at) in holders) {
+                    if (holder !is ObjectNode || holder.path(kind.keyField).textOrNull() == null) continue
+                    into += ReferenceSite(kind, holder, at)
+                }
             }
             // Stored content holds the resource in an envelope, as its `resource`.
             node.properties().forEach { (key, child) -> collect(child, "$path.$key", into, onResource = onResource && key == "resource") }

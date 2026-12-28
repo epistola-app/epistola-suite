@@ -340,19 +340,20 @@ class McpWriteToolsIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `a theme is based on another, read with what it inherits, and loses its base`() {
+    fun `a theme inherits from others, is read with what it inherits, and loses its bases`() {
         val tenantId = newTenant()
         runAsApiKey(tenantId) {
             themeTools.createTheme("default", "house", "House", null, """{"color": "#111111", "fontSize": "10pt"}""", null, null, null)
-            themeTools.createTheme("default", "parks", "Parks", null, """{"color": "#1f5130"}""", null, null, null, basedOn = "house")
+            themeTools.createTheme("default", "forms", "Forms", null, """{"fontSize": "9pt"}""", null, null, null)
+            themeTools.createTheme("default", "parks", "Parks", null, """{"color": "#1f5130"}""", null, null, null, inheritsFrom = listOf("house", "default/forms"))
         }
         val stored = runAsApiKey(tenantId) { themeTools.getTheme("default", "parks") }!!
-        assertThat(stored.basedOn).isEqualTo("default/house")
+        assertThat(stored.inheritsFrom).containsExactly("default/house", "default/forms")
         assertThat(stored.documentStyles).isEqualTo(mapOf("color" to "#1f5130"))
-        assertThat(runAsApiKey(tenantId) { themeTools.getTheme("default", "parks", resolved = true) }!!.documentStyles).isEqualTo(mapOf("color" to "#1f5130", "fontSize" to "10pt"))
+        assertThat(runAsApiKey(tenantId) { themeTools.getTheme("default", "parks", resolved = true) }!!.documentStyles).isEqualTo(mapOf("color" to "#1f5130", "fontSize" to "9pt"))
 
-        val cleared = runAsApiKey(tenantId) { themeTools.updateTheme("default", "parks", null, null, null, null, null, null, null, null, basedOn = "") }
-        assertThat(cleared.basedOn).isNull()
+        val cleared = runAsApiKey(tenantId) { themeTools.updateTheme("default", "parks", null, null, null, null, null, null, null, null, inheritsFrom = emptyList()) }
+        assertThat(cleared.inheritsFrom).isNull()
     }
 
     @Test

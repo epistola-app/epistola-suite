@@ -38,7 +38,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.test.context.ActiveProfiles
 import java.util.UUID
 
-/** Themes based on other themes over REST (contract ADR 0015). */
+/** Themes that inherit from other themes over REST (contract ADR 0015). */
 @Import(
     TestcontainersConfiguration::class,
     UnloggedTablesTestConfiguration::class,
@@ -60,16 +60,16 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
     private lateinit var restTemplate: TestHttpClient
 
     @Test
-    fun `a theme is created on a base, read as stored and resolved, and loses its base again`() {
+    fun `a theme is created with a base, read as stored and resolved, and loses it again`() {
         val (tenant, key) = seedTenantAndKey()
         val catalog = testCatalog(TenantId(tenant), CatalogKey.DEFAULT)
         withMediator { CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", documentStyles = mapOf("color" to "#111111", "fontSize" to "10pt"), catalogVersion = null).execute() }
         val themes = "${withMediator { CatalogApiPaths.version(tenant, CatalogKey.DEFAULT.value, "next") }}/themes"
 
-        val created = call(HttpMethod.POST, themes, key, """{"key": "parks", "name": "Parks", "documentStyles": {"color": "#1f5130"}, "basedOn": {"key": "house"}}""")
+        val created = call(HttpMethod.POST, themes, key, """{"key": "parks", "name": "Parks", "documentStyles": {"color": "#1f5130"}, "inheritsFrom": [{"key": "house"}]}""")
         assertThat(created.statusCode).`as`(created.body).isEqualTo(HttpStatus.CREATED)
-        assertThat(JsonPath.read<String>(created.body!!, "$.basedOn.key")).isEqualTo("house")
-        assertThat(readOptional<Any?>(created.body!!, "$.basedOn.catalogKey")).`as`("its own catalog is not named").isNull()
+        assertThat(JsonPath.read<String>(created.body!!, "$.inheritsFrom[0].key")).isEqualTo("house")
+        assertThat(readOptional<Any?>(created.body!!, "$.inheritsFrom[0].catalogKey")).`as`("its own catalog is not named").isNull()
 
         val stored = call(HttpMethod.GET, "$themes/parks", key, null)
         assertThat(JsonPath.read<Map<String, Any>>(stored.body!!, "$.documentStyles")).isEqualTo(mapOf("color" to "#1f5130"))
@@ -81,22 +81,19 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<Map<String, Int>>(resolved.body!!, "$.sources")).isEqualTo(mapOf("/documentStyles/color" to 0, "/documentStyles/fontSize" to 1))
         assertThat(readOptional<Any?>(resolved.body!!, "$.chain[0].version")).`as`("a draft has no version").isNull()
 
-        val cycle = call(HttpMethod.PATCH, "$themes/house", key, """{"basedOn": {"key": "parks"}}""")
+        val cycle = call(HttpMethod.PATCH, "$themes/house", key, """{"inheritsFrom": [{"key": "parks"}]}""")
         assertThat(cycle.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(cycle.body).contains("catalog-theme-base-cycle")
 
         val inUse = call(HttpMethod.DELETE, "$themes/house", key, null)
         assertThat(inUse.statusCode).isEqualTo(HttpStatus.CONFLICT)
 
-        val both = call(HttpMethod.PATCH, "$themes/parks", key, """{"basedOn": {"key": "house"}, "clearBasedOn": true}""")
-        assertThat(both.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        val kept = call(HttpMethod.PATCH, "$themes/parks", key, """{"name": "Parks department", "inheritsFrom": null}""")
+        assertThat(JsonPath.read<String>(kept.body!!, "$.inheritsFrom[0].key")).`as`("null keeps it").isEqualTo("house")
 
-        val kept = call(HttpMethod.PATCH, "$themes/parks", key, """{"name": "Parks department", "basedOn": null}""")
-        assertThat(JsonPath.read<String>(kept.body!!, "$.basedOn.key")).`as`("null keeps it").isEqualTo("house")
-
-        val cleared = call(HttpMethod.PATCH, "$themes/parks", key, """{"clearBasedOn": true}""")
+        val cleared = call(HttpMethod.PATCH, "$themes/parks", key, """{"inheritsFrom": []}""")
         assertThat(cleared.statusCode).`as`(cleared.body).isEqualTo(HttpStatus.OK)
-        assertThat(readOptional<Any?>(cleared.body!!, "$.basedOn")).isNull()
+        assertThat(readOptional<Any?>(cleared.body!!, "$.inheritsFrom")).isNull()
     }
 
     @Test
@@ -105,7 +102,7 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
         val catalog = testCatalog(TenantId(tenant), CatalogKey.DEFAULT)
         withMediator {
             CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", catalogVersion = null).execute()
-            CreateTheme(ThemeId(ThemeKey.of("parks"), catalog), "Parks", basedOn = app.epistola.catalog.protocol.CatalogThemeRef("house"), catalogVersion = null).execute()
+            CreateTheme(ThemeId(ThemeKey.of("parks"), catalog), "Parks", inheritsFrom = listOf(app.epistola.catalog.protocol.CatalogThemeRef("house")), catalogVersion = null).execute()
             MarkCatalogReady(catalog, catalogVersion = null).execute()
             ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
         }
@@ -120,9 +117,9 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
         val catalog = testCatalog(TenantId(tenant), CatalogKey.DEFAULT)
         withMediator {
             CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", catalogVersion = null).execute()
-            CreateTheme(ThemeId(ThemeKey.of("parks"), catalog), "Parks", basedOn = app.epistola.catalog.protocol.CatalogThemeRef("house"), catalogVersion = null).execute()
+            CreateTheme(ThemeId(ThemeKey.of("parks"), catalog), "Parks", inheritsFrom = listOf(app.epistola.catalog.protocol.CatalogThemeRef("house")), catalogVersion = null).execute()
             // An import may leave a draft with a cycle; saving one through the API is refused.
-            app.epistola.suite.themes.commands.ImportTheme(catalog, catalogVersion = null, slug = "house", name = "House", basedOn = app.epistola.catalog.protocol.CatalogThemeRef("parks")).execute()
+            app.epistola.suite.themes.commands.ImportTheme(catalog, catalogVersion = null, slug = "house", name = "House", inheritsFrom = listOf(app.epistola.catalog.protocol.CatalogThemeRef("parks"))).execute()
         }
         val parks = "${withMediator { CatalogApiPaths.version(tenant, CatalogKey.DEFAULT.value, "next") }}/themes/parks"
 
@@ -133,7 +130,7 @@ class ThemeInheritanceApiIT : IntegrationTestBase() {
     }
 
     @Test
-    fun `ping says that themes can be based on another`() {
+    fun `ping says that themes can inherit from others`() {
         val (_, key) = seedTenantAndKey()
         val ping = call(HttpMethod.POST, "/api/ping", key, "{}")
         assertThat(ping.statusCode).`as`(ping.body).isEqualTo(HttpStatus.OK)

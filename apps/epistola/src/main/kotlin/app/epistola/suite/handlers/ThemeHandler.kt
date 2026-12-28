@@ -85,9 +85,8 @@ data class UpdateThemeRequest(
     /** Baseline margins of every flow block (`marginTop`/`marginBottom`). */
     val defaultBlockStyles: Map<String, Any?>? = null,
     val clearDefaultBlockStyles: Boolean = false,
-    /** The theme it is based on; without a catalogKey one of the same catalog. */
-    val basedOn: CatalogThemeRef? = null,
-    val clearBasedOn: Boolean = false,
+    /** The themes it inherits from, a later one winning; without a catalogKey one of the same catalog. Empty removes them. */
+    val inheritsFrom: List<CatalogThemeRef>? = null,
     /** The theme's revision as the editor last read or saved it; a save over someone else's is refused. */
     val expectedRevision: Long? = null,
 )
@@ -273,7 +272,7 @@ class ThemeHandler(
             "blockStylePresets" to (theme.blockStylePresets ?: emptyMap()),
             "spacingUnit" to theme.spacingUnit,
             "defaultBlockStyles" to theme.defaultBlockStyles,
-            "basedOn" to baseOf(theme),
+            "inheritsFrom" to basesOf(theme),
             "revision" to theme.revision,
         )
 
@@ -292,18 +291,18 @@ class ThemeHandler(
         }
     }
 
-    /** The theme's base as the editor names it: without a catalog when it is the theme's own. */
-    private fun baseOf(theme: Theme): Map<String, String?>? = theme.basedOn?.let { mapOf("key" to it.key, "catalogKey" to it.catalogKey?.takeUnless { key -> key == theme.catalogKey.value }) }
+    /** The themes it inherits from as the editor names them: without a catalog when it is the theme's own. */
+    private fun basesOf(theme: Theme): List<Map<String, String?>> = theme.inheritsFrom.map { mapOf("key" to it.key, "catalogKey" to it.catalogKey?.takeUnless { key -> key == theme.catalogKey.value }) }
 
     /**
-     * The themes [theme] can be based on: those of its catalog and of the catalogs it depends on,
-     * without the theme itself and those that are based on it, which would come back to it.
+     * The themes [theme] can inherit from: those of its catalog and of the catalogs it depends on,
+     * without the theme itself and those that inherit from it, which would come back to it.
      */
     private fun baseOptions(theme: Theme, visible: List<Theme>): List<Map<String, String?>> {
         val siblings = visible.filter { it.catalogId == theme.catalogId }
         val excluded = mutableSetOf(theme.id.value)
         while (true) {
-            val more = siblings.filter { it.id.value !in excluded && baseOf(it)?.let { base -> base["catalogKey"] == null && base["key"] in excluded } == true }
+            val more = siblings.filter { it.id.value !in excluded && basesOf(it).any { base -> base["catalogKey"] == null && base["key"] in excluded } }
             if (more.isEmpty()) break
             excluded += more.map { it.id.value }
         }
@@ -312,9 +311,9 @@ class ThemeHandler(
         }
     }
 
-    /** [theme] with what it inherits, for the editor to show; null without a base, or when its base cannot be read. */
+    /** [theme] with what it inherits, for the editor to show; null without a base, or when one cannot be read. */
     private fun resolvedJson(theme: Theme, version: CatalogReleaseRef?): Map<String, Any?>? {
-        if (theme.basedOn == null) return null
+        if (theme.inheritsFrom.isEmpty()) return null
         val resolved = try {
             GetResolvedTheme(ThemeId(theme.id, theme.catalogId), catalogVersion = version).query() ?: return null
         } catch (_: ThemeBasesUnresolvedException) {
@@ -397,8 +396,7 @@ class ThemeHandler(
                 clearSpacingUnit = updateRequest.clearSpacingUnit,
                 defaultBlockStyles = updateRequest.defaultBlockStyles,
                 clearDefaultBlockStyles = updateRequest.clearDefaultBlockStyles,
-                basedOn = updateRequest.basedOn,
-                clearBasedOn = updateRequest.clearBasedOn,
+                inheritsFrom = updateRequest.inheritsFrom,
                 catalogVersion = request.catalogVersion(),
                 expectedRevision = updateRequest.expectedRevision,
             ).execute()
@@ -420,7 +418,7 @@ class ThemeHandler(
                     "blockStylePresets" to theme.blockStylePresets,
                     "spacingUnit" to theme.spacingUnit,
                     "defaultBlockStyles" to theme.defaultBlockStyles,
-                    "basedOn" to baseOf(theme),
+                    "inheritsFrom" to basesOf(theme),
                     "resolved" to resolvedJson(theme, request.catalogVersion()),
                     "updatedAt" to theme.updatedAt,
                     "revision" to theme.revision,

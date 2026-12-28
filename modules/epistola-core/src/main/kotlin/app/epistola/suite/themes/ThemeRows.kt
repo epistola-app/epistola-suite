@@ -63,7 +63,7 @@ object ThemeContent {
             blockStylePresets = payload.value("blockStylePresets")?.let { objectMapper.treeToValue(it, BlockStylePresets::class.java) },
             spacingUnit = payload.value("spacingUnit")?.floatValue(),
             defaultBlockStyles = payload.value("defaultBlockStyles")?.takeIf { it.isObject && !it.isEmpty }?.let { objectMapper.readValue(it.toString(), BLOCK_STYLES) },
-            basedOn = payload.value("basedOn")?.let { objectMapper.treeToValue(it, CatalogThemeRef::class.java) },
+            inheritsFrom = payload.value("inheritsFrom")?.values().orEmpty().map { objectMapper.treeToValue(it, CatalogThemeRef::class.java) },
             createdAt = createdAt,
             updatedAt = updatedAt,
             createdBy = createdBy,

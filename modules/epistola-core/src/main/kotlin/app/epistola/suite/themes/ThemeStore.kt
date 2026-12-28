@@ -34,12 +34,12 @@ data class ThemeFields(
     val defaultBlockStyles: Map<String, Any?>? = null,
     /** Producer metadata to store (contract `CatalogResource.metadata`); null keeps what the draft holds, empty clears it. */
     val metadata: app.epistola.suite.catalog.revisions.ProducerMetadata? = null,
-    /** The theme this one is based on (contract `basedOn`); null for none. */
-    val basedOn: CatalogThemeRef? = null,
+    /** The themes this one inherits from (contract `inheritsFrom`), a later one winning; empty for none. */
+    val inheritsFrom: List<CatalogThemeRef> = emptyList(),
 )
 
 /** What [this] theme says. */
-fun Theme.fields(): ThemeFields = ThemeFields(name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit, defaultBlockStyles = defaultBlockStyles, basedOn = basedOn)
+fun Theme.fields(): ThemeFields = ThemeFields(name, description, documentStyles, pageSettings, blockStylePresets, spacingUnit, defaultBlockStyles = defaultBlockStyles, inheritsFrom = inheritsFrom)
 
 /**
  * Writes the themes of a draft (ADR 0033): its content, the theme's wire form (`ThemeResource`), to
@@ -73,7 +73,7 @@ class ThemeStore(
         blockStylePresets = fields.blockStylePresets?.toMap(),
         spacingUnit = fields.spacingUnit?.let(::stored),
         defaultBlockStyles = fields.defaultBlockStyles?.filterValues { it != null }?.takeIf { it.isNotEmpty() },
-        basedOn = fields.basedOn,
+        inheritsFrom = fields.inheritsFrom.takeIf { it.isNotEmpty() },
     )
 
     /** The spacing unit as stored: two decimals. */
@@ -106,7 +106,7 @@ class ThemeStore(
             spacingUnit = fields.spacingUnit?.let(::stored),
             defaultBlockStyles = fields.defaultBlockStyles?.filterValues { it != null }?.takeIf { it.isNotEmpty() },
             // As a read gives it: its own catalog by its key.
-            basedOn = fields.basedOn?.let { it.copy(catalogKey = it.catalogKey ?: current.catalogKey.value) },
+            inheritsFrom = fields.inheritsFrom.map { it.copy(catalogKey = it.catalogKey ?: current.catalogKey.value) },
             revision = updated.revision,
             updatedAt = updated.updatedAt,
             updatedBy = actor?.let(app.epistola.suite.common.ids.UserKey::of),

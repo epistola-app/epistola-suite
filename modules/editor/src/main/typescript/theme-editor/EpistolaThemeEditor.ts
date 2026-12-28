@@ -20,7 +20,7 @@ import { renderDocumentStylesSection } from './sections/DocumentStylesSection.js
 import { renderPageSettingsSection } from './sections/PageSettingsSection.js';
 import { renderPresetsSection } from './sections/PresetsSection.js';
 
-/** Saves the changes; gives the theme with what it now inherits, null when its base cannot be read. */
+/** Saves the changes; gives the theme with what it now inherits, null when a base cannot be read. */
 export type SaveTheme = (payload: object) => Promise<ResolvedTheme | null | undefined | void>;
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';

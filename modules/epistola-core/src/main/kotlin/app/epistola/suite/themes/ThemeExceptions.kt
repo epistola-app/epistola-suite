@@ -22,7 +22,7 @@ class ThemeInUseException(
     reason: String,
 ) : RuntimeException("Cannot delete theme $themeId: $reason")
 
-/** Thrown when a theme is asked for with what it inherits, and a theme it is based on cannot be read (contract ADR 0015). */
+/** Thrown when a theme is asked for with what it inherits, and a theme it inherits from cannot be read (contract ADR 0015). */
 class ThemeBasesUnresolvedException(
     val themeId: ThemeKey,
     reason: String,

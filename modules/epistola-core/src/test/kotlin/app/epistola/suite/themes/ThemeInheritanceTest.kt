@@ -54,12 +54,15 @@ import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.JsonNodeFactory
 
 /**
- * Themes based on other themes (contract ADR 0015), as the suite stores, checks and renders them. How
+ * Themes that inherit from other themes (contract ADR 0015), as the suite stores, checks and renders them. How
  * the values merge is the contract's, and tested there; here each test shows where a base is read from.
  */
 class ThemeInheritanceTest : IntegrationTestBase() {
     @Autowired
     private lateinit var source: ReleaseRenderSource
+
+    @Autowired
+    private lateinit var jdbi: org.jdbi.v3.core.Jdbi
 
     @Test
     fun `a theme is stored with only what it sets, and renders with what it inherits`() {
@@ -71,7 +74,7 @@ class ThemeInheritanceTest : IntegrationTestBase() {
 
         val stored = withMediator { GetTheme(id(letters, "parks"), catalogVersion = null).query() }!!
         assertThat(stored.documentStyles).isEqualTo(mapOf("color" to "#1f5130"))
-        assertThat(stored.basedOn).isEqualTo(CatalogThemeRef("house", "letters"))
+        assertThat(stored.inheritsFrom).containsExactly(CatalogThemeRef("house", "letters"))
 
         template(letters, "parks", letters)
         val draft = prepared(letters).theme
@@ -82,6 +85,46 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         val released = released(letters, "1.0.0").resolvedTheme
         assertThat(released.documentStyles).isEqualTo(draft.documentStyles)
         assertThat(released.blockStylePresets).isEqualTo(draft.blockStylePresets)
+    }
+
+    @Test
+    fun `of several bases the later one wins, in the order they are given, in a draft and in its release`() {
+        val brand = catalog("inherit-several", "brand")
+        withMediator { theme(brand, "house", mapOf("color" to "#111111", "fontSize" to "10pt", "lineHeight" to 1.4)) }
+        release(brand, "1.0.0")
+        val letters = catalogIn(brand.tenantKey, "letters")
+        val bases = listOf(CatalogThemeRef("house", "brand"), CatalogThemeRef("forms", "letters"))
+        withMediator {
+            declareDependency(brand.tenantKey, letters.key, on = brand.key)
+            theme(letters, "forms", mapOf("fontSize" to "9pt"))
+            CreateTheme(id(letters, "parks"), "Parks", documentStyles = mapOf("color" to "#1f5130"), inheritsFrom = bases, catalogVersion = null).execute()
+        }
+        template(letters, "parks", letters)
+
+        assertThat(withMediator { GetTheme(id(letters, "parks"), catalogVersion = null).query() }!!.inheritsFrom).isEqualTo(bases)
+        assertThat(prepared(letters).theme.documentStyles).isEqualTo(mapOf("color" to "#1f5130", "fontSize" to "9pt", "lineHeight" to 1.4))
+        withMediator {
+            // Each of the bases holds on to its theme, not only the first.
+            assertThatThrownBy { DeleteTheme(id(letters, "forms"), catalogVersion = null).execute() }.isInstanceOf(ThemeInUseException::class.java)
+            assertThat(GetThemeUsagePage(id(letters, "forms"), catalogVersion = null).query().items.map { it.throughTheme }).containsExactly("Parks")
+            assertThat(GetThemeUsagePage(id(brand, "house"), catalogVersion = null).query().items.map { it.throughTheme }).containsExactly("Parks")
+            UpdateTheme(id(letters, "parks"), inheritsFrom = bases.reversed(), catalogVersion = null).execute()
+        }
+        val reversed = mapOf("color" to "#1f5130", "fontSize" to "10pt", "lineHeight" to 1.4)
+        assertThat(prepared(letters).theme.documentStyles).isEqualTo(reversed)
+
+        release(letters, "1.0.0")
+        assertThat(released(letters, "1.0.0").resolvedTheme.documentStyles).isEqualTo(reversed)
+    }
+
+    @Test
+    fun `a theme that inherits from none is stored as before`() {
+        val letters = catalog("inherit-none", "letters")
+        withMediator { theme(letters, "house", mapOf("color" to "#111111")) }
+        val stored = jdbi.withHandle<String, Exception> { handle ->
+            handle.createQuery("SELECT payload::text FROM version_themes WHERE tenant_key = :t AND id = 'house'").bind("t", letters.tenantKey).mapTo(String::class.java).one()
+        }
+        assertThat(stored).doesNotContain("inheritsFrom")
     }
 
     @Test
@@ -141,21 +184,21 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         withMediator {
             theme(letters, "house")
             theme(letters, "parks", base = CatalogThemeRef("house"))
-            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), basedOn = CatalogThemeRef("parks"), catalogVersion = null).execute() }
-            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), basedOn = CatalogThemeRef("house"), catalogVersion = null).execute() }
+            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), inheritsFrom = listOf(CatalogThemeRef("parks")), catalogVersion = null).execute() }
+            refused(ValidationCode.THEME_BASE_CYCLE) { UpdateTheme(id(letters, "house"), inheritsFrom = listOf(CatalogThemeRef("house")), catalogVersion = null).execute() }
         }
-        assertThat(withMediator { GetTheme(id(letters, "house"), catalogVersion = null).query() }!!.basedOn).isNull()
+        assertThat(withMediator { GetTheme(id(letters, "house"), catalogVersion = null).query() }!!.inheritsFrom).isEmpty()
     }
 
     @Test
-    fun `a sixth theme is refused, also when it is put under the others`() {
+    fun `an eleventh theme is refused, also when it is put under the others`() {
         val letters = catalog("inherit-deep", "letters")
         withMediator {
             theme(letters, "theme-1")
-            (2..5).forEach { theme(letters, "theme-$it", base = CatalogThemeRef("theme-${it - 1}")) }
-            refused(ValidationCode.THEME_BASE_TOO_DEEP) { theme(letters, "theme-6", base = CatalogThemeRef("theme-5")) }
+            (2..10).forEach { theme(letters, "theme-$it", base = CatalogThemeRef("theme-${it - 1}")) }
+            refused(ValidationCode.THEME_BASES_TOO_MANY) { theme(letters, "theme-11", base = CatalogThemeRef("theme-10")) }
             theme(letters, "ground")
-            refused(ValidationCode.THEME_BASE_TOO_DEEP) { UpdateTheme(id(letters, "theme-1"), basedOn = CatalogThemeRef("ground"), catalogVersion = null).execute() }
+            refused(ValidationCode.THEME_BASES_TOO_MANY) { UpdateTheme(id(letters, "theme-1"), inheritsFrom = listOf(CatalogThemeRef("ground")), catalogVersion = null).execute() }
         }
     }
 
@@ -177,27 +220,27 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         withMediator {
             theme(letters, "house")
             theme(letters, "parks", base = CatalogThemeRef("house"))
-            ImportTheme(letters, catalogVersion = null, slug = "house", name = "House", basedOn = CatalogThemeRef("parks")).execute()
-            assertThatThrownBy { release(letters, "1.0.0") }.hasMessageContaining("is based on itself")
+            ImportTheme(letters, catalogVersion = null, slug = "house", name = "House", inheritsFrom = listOf(CatalogThemeRef("parks"))).execute()
+            assertThatThrownBy { release(letters, "1.0.0") }.hasMessageContaining("inherits from itself")
             assertThatThrownBy { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }.isInstanceOf(ThemeBasesUnresolvedException::class.java)
         }
     }
 
     @Test
-    fun `a theme another is based on cannot be deleted until its base is removed`() {
+    fun `a theme another inherits from cannot be deleted until that one lets go of it`() {
         val letters = catalog("inherit-delete", "letters")
         withMediator {
             theme(letters, "house")
             theme(letters, "parks", base = CatalogThemeRef("house"))
             assertThatThrownBy { DeleteTheme(id(letters, "house"), catalogVersion = null).execute() }
                 .isInstanceOf(ThemeInUseException::class.java).hasMessageContaining("theme parks")
-            assertThat(UpdateTheme(id(letters, "parks"), clearBasedOn = true, catalogVersion = null).execute()!!.basedOn).isNull()
+            assertThat(UpdateTheme(id(letters, "parks"), inheritsFrom = emptyList(), catalogVersion = null).execute()!!.inheritsFrom).isEmpty()
             assertThat(DeleteTheme(id(letters, "house"), catalogVersion = null).execute()).isTrue()
         }
     }
 
     @Test
-    fun `a theme's usage includes what uses a theme based on it`() {
+    fun `a theme's usage includes what uses a theme that inherits from it`() {
         val brand = catalog("inherit-usage", "brand")
         withMediator {
             theme(brand, "house")
@@ -231,7 +274,7 @@ class ThemeInheritanceTest : IntegrationTestBase() {
     private fun fontOf(styles: Map<String, Any>): Pair<String?, String> = (styles.getValue("fontFamily") as Map<*, *>).let { it["catalogKey"] as String? to it["key"] as String }
 
     private fun theme(catalog: CatalogId, key: String, styles: Map<String, Any> = emptyMap(), base: CatalogThemeRef? = null, presets: BlockStylePresets? = null) {
-        CreateTheme(id(catalog, key), key, documentStyles = styles, blockStylePresets = presets, basedOn = base, catalogVersion = null).execute()
+        CreateTheme(id(catalog, key), key, documentStyles = styles, blockStylePresets = presets, inheritsFrom = listOfNotNull(base), catalogVersion = null).execute()
     }
 
     private fun id(catalog: CatalogId, key: String) = ThemeId(ThemeKey.of(key), catalog)

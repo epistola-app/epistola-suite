@@ -90,11 +90,13 @@ class DeleteThemeHandler(
                 SELECT 'the catalog''s default theme' FROM catalog_versions v, theme
                 WHERE v.tenant_key = :tenantId AND v.version_id = :v AND v.default_theme_resource_id = theme.resource_id
                 UNION ALL
-                -- A theme based on it (contract ADR 0015); stored, one of its own catalog names none.
+                -- A theme that inherits from it (contract ADR 0015); stored, one of its own catalog names none.
                 SELECT 'theme ' || based.id FROM version_themes based
                 WHERE based.tenant_key = :tenantId AND based.version_id = :v AND based.id <> :themeId
-                  AND COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'key' = :themeId
-                  AND COALESCE(COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'catalogKey', :catalogKey) = :catalogKey
+                  AND EXISTS (
+                      SELECT 1 FROM jsonb_array_elements(COALESCE(based.payload -> 'resource', based.payload) -> 'inheritsFrom') ref
+                      WHERE ref ->> 'key' = :themeId AND COALESCE(ref ->> 'catalogKey', :catalogKey) = :catalogKey
+                  )
                 UNION ALL
                 SELECT 'template ' || dt.id FROM version_templates dt, theme
                 WHERE dt.tenant_key = :tenantId AND dt.version_id = :v AND dt.theme_resource_id = theme.resource_id

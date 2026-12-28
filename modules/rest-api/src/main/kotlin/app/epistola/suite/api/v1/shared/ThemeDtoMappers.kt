@@ -26,7 +26,7 @@ internal fun Theme.toDto() = ThemeDto(
     defaultBlockStyles = defaultBlockStyles?.let { BLOCK_STYLES_MAPPER.valueToTree<tools.jackson.databind.node.ObjectNode>(it) },
     createdAt = createdAt,
     lastModified = updatedAt,
-    basedOn = basedOn?.let { CatalogThemeReference(key = it.key, catalogKey = it.catalogKey?.takeUnless { key -> key == catalogKey.value }) },
+    inheritsFrom = inheritsFrom.takeIf { it.isNotEmpty() }?.map { CatalogThemeReference(key = it.key, catalogKey = it.catalogKey?.takeUnless { key -> key == catalogKey.value }) },
 )
 
 internal fun CatalogThemeReference.toDomain() = CatalogThemeRef(key = key, catalogKey = catalogKey)

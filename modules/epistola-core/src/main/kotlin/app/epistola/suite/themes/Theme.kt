@@ -119,10 +119,10 @@ data class Theme(
      */
     @Json val defaultBlockStyles: Map<String, Any?>? = null,
     /**
-     * The theme this one is based on (contract ADR 0015), its catalog by alias, its own catalog's key
+     * The themes this one inherits from (contract ADR 0015), a later one winning, each catalog by alias, its own catalog's key
      * included. The other members then hold only what this theme sets itself ([ThemeInheritance]).
      */
-    @Json val basedOn: CatalogThemeRef? = null,
+    @Json val inheritsFrom: List<CatalogThemeRef> = emptyList(),
 ) {
     /** Its catalog, by its address. */
     val catalogId: app.epistola.suite.common.ids.CatalogId get() = app.epistola.suite.common.ids.CatalogId(namespace, catalogKey, app.epistola.suite.common.ids.TenantId(tenantKey))

@@ -47,8 +47,8 @@ data class CreateTheme(
     val spacingUnit: Float? = null,
     /** The baseline margins of every flow block (`marginTop`/`marginBottom`); null for the renderer's fallback. */
     val defaultBlockStyles: Map<String, Any?>? = null,
-    /** The theme it is based on, of its own catalog or a declared dependency by alias (contract ADR 0015). */
-    val basedOn: CatalogThemeRef? = null,
+    /** The themes it inherits from, of its own catalog or a declared dependency by alias, a later one winning (contract ADR 0015). */
+    val inheritsFrom: List<CatalogThemeRef> = emptyList(),
     /** The catalog version this addresses; null for its catalog's current version. */
     override val catalogVersion: CatalogReleaseRef?,
 ) : CatalogReleaseScoped,
@@ -88,9 +88,9 @@ class CreateThemeHandler(
                     handle,
                     at,
                     command.id,
-                    ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles, basedOn = command.basedOn),
+                    ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles, inheritsFrom = command.inheritsFrom),
                     auditUser,
-                ).also { if (it.basedOn != null) inheritance.requireSound(handle, at, it.id) }
+                ).also { if (it.inheritsFrom.isNotEmpty()) inheritance.requireSound(handle, at, it.id) }
             }
         }
     }

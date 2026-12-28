@@ -38,8 +38,8 @@ async function mount(container) {
     theme: themeData,
     readonly: !editable,
     baseOptions: config.baseOptions,
-    // Null means that its base cannot be read, which only a theme with a base can have.
-    resolved: themeData.basedOn ? config.resolved : undefined,
+    // Null means that a base cannot be read, which only a theme with bases can have.
+    resolved: themeData.inheritsFrom?.length ? config.resolved : undefined,
     fontOptions: {
       listFonts: async () => {
         const resp = await fetch(
@@ -129,7 +129,7 @@ async function mount(container) {
         'update',
       );
 
-      return result.basedOn ? result.resolved : undefined;
+      return result.inheritsFrom?.length ? result.resolved : undefined;
     },
   });
 }

@@ -156,11 +156,11 @@ class ThemeStyleResolver(
 
     /**
      * [theme] with what it inherits (contract ADR 0015), its inherited fonts naming where they are
-     * read when it is [forRendering]. A draft whose theme cannot be followed to its last base, which
+     * read when it is [forRendering]. A draft whose theme cannot be resolved with its bases, which
      * no save makes and no release accepts, is shown with what the theme sets itself.
      */
     private fun inherited(theme: Theme, template: ContentVersion, dependencies: DraftDependencyView?, forRendering: Boolean): Theme {
-        if (theme.basedOn == null) return theme
+        if (theme.inheritsFrom.isEmpty()) return theme
         val result = inheritance.resolve(theme, template, dependencies ?: DraftDependencyView.live(template.catalog, references))
         val resolved = result.theme ?: return theme.also { log.warn("Theme shown without its base catalog={} theme={} reasons=\"{}\"", theme.catalogKey.value, theme.id.value, result.findings.map { it.code }) }
         if (!forRendering) return resolved

@@ -41,7 +41,7 @@ data class ThemeUsage(
     val source: ThemeUsageSource,
     /** The namespace of the template's catalog: with [templateCatalogKey], its address (ADR 0034, section 9). */
     val templateCatalogNamespace: String = "",
-    /** The name of the theme the variant uses, when that one is based on this theme; null when it uses this theme itself. */
+    /** The name of the theme the variant uses, when that one inherits from this theme; null when it uses this theme itself. */
     val throughTheme: String? = null,
 ) {
     /** The template's catalog's address, `namespace/key`. */
@@ -55,7 +55,7 @@ data class ThemeUsagePage(
 
 /**
  * Lists draft and published template versions whose current theme selection
- * cascade resolves to [themeId], or to a theme based on it, directly or through
+ * cascade resolves to [themeId], or to a theme that inherits from it, directly or through
  * others (contract ADR 0015).
  *
  * Resolution mirrors [app.epistola.suite.themes.ThemeStyleResolver]:
@@ -89,7 +89,7 @@ class GetThemeUsagePageHandler(
         val rows = handle.createQuery(
             """
             WITH RECURSIVE using_theme AS (
-                -- The theme itself, and every theme based on it (contract ADR 0015). UNION, so that a
+                -- The theme itself, and every theme that inherits from it (contract ADR 0015). UNION, so that a
                 -- cycle a draft may hold ends.
                 SELECT CAST(:themeKey AS text) AS theme_key,
                        ${catalogAt("tenantKey", "themeCatalog")} AS catalog_id,
@@ -100,18 +100,19 @@ class GetThemeUsagePageHandler(
                 JOIN version_themes based
                   ON based.tenant_key = :tenantKey
                  AND ${inVersionOrNext("based", "version")}
-                 AND COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'key' = base.theme_key
+                CROSS JOIN LATERAL jsonb_array_elements(COALESCE(based.payload -> 'resource', based.payload) -> 'inheritsFrom') ref
                 JOIN catalogs based_catalog
                   ON based_catalog.tenant_key = based.tenant_key
                  AND based_catalog.catalog_id = based.catalog_id
-                WHERE base.catalog_id = CASE
-                          WHEN COALESCE(COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'catalogKey', based_catalog.catalog_key) = based_catalog.catalog_key
+                WHERE ref ->> 'key' = base.theme_key
+                  AND base.catalog_id = CASE
+                          WHEN COALESCE(ref ->> 'catalogKey', based_catalog.catalog_key) = based_catalog.catalog_key
                               THEN based.catalog_id
                           ELSE (SELECT epistola_catalog_id(dep.tenant_key, dep.namespace, dep.dependency_key)
                                 FROM catalog_version_dependencies dep
                                 WHERE dep.tenant_key = based.tenant_key
                                   AND dep.version_id = based.version_id
-                                  AND dep.alias = COALESCE(based.payload -> 'resource', based.payload) -> 'basedOn' ->> 'catalogKey')
+                                  AND dep.alias = ref ->> 'catalogKey')
                       END
                   AND NOT (based.id = :themeKey AND based.catalog_id = ${catalogAt("tenantKey", "themeCatalog")})
             ),

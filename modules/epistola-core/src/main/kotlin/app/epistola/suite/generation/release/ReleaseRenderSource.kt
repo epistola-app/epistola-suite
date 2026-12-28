@@ -243,7 +243,7 @@ class ReleaseRenderSource(
      * the theme naming it is in, or one that release pins. Its inherited fonts name where they are read.
      */
     private fun withBases(scope: Scope, release: ReleaseRef, theme: ThemeResource): ThemeResource {
-        if (theme.basedOn == null) return theme
+        if (theme.inheritsFrom.isNullOrEmpty()) return theme
         val resolution = ThemeBases.resolve(ScopedTheme(theme, ReleasedThemes(scope, release)))
         return resolution.resolved?.let(InheritedFonts::forRendering)
             ?: throw ReleaseRenderException("Release ${release.label()} cannot supply theme '${theme.key}' with its bases: ${resolution.findings.joinToString("; ") { it.message }}")

@@ -83,7 +83,7 @@ class EpistolaThemeApi : ThemesApi {
             blockStylePresets = createThemeRequest.blockStylePresets.toDomainPresets(),
             spacingUnit = createThemeRequest.spacingUnit?.toFloat(),
             defaultBlockStyles = createThemeRequest.defaultBlockStyles.toBlockStyles(),
-            basedOn = createThemeRequest.basedOn?.toDomain(),
+            inheritsFrom = createThemeRequest.inheritsFrom.orEmpty().map { it.toDomain() },
             catalogVersion = draft.ref,
         ).execute()
 
@@ -139,8 +139,7 @@ class EpistolaThemeApi : ThemesApi {
             blockStylePresets = updateThemeRequest.blockStylePresets.toDomainPresets(),
             spacingUnit = updateThemeRequest.spacingUnit?.toFloat(),
             defaultBlockStyles = updateThemeRequest.defaultBlockStyles,
-            basedOn = updateThemeRequest.basedOn?.toDomain(),
-            clearBasedOn = updateThemeRequest.clearBasedOn == true,
+            inheritsFrom = updateThemeRequest.inheritsFrom?.map { it.toDomain() },
             clearPageSettings = updateThemeRequest.clearPageSettings == true,
             clearSpacingUnit = updateThemeRequest.clearSpacingUnit == true,
             catalogVersion = draft.ref,

@@ -3,23 +3,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * What a theme inherits from the themes it is based on, as the server resolved it. The theme editor
+ * What a theme inherits from other themes, as the server resolved it. The theme editor
  * edits only what the theme sets itself; this says what applies where it sets nothing.
  */
 
 import type { Theme } from '@epistola.app/epistola-catalog';
 import type { ThemeData } from './ThemeEditorState.js';
 
-/** A theme this one can be based on. Without a catalogKey it is one of the same catalog. */
-export interface BaseThemeOption {
+/** A reference to a theme; without a catalogKey one of the same catalog. */
+export interface BaseThemeRef {
   key: string;
   catalogKey?: string | null;
+}
+
+/** A theme this one can inherit from. */
+export interface BaseThemeOption extends BaseThemeRef {
   name: string;
+}
+
+export function sameTheme(a: BaseThemeRef, b: BaseThemeRef): boolean {
+  return a.key === b.key && (a.catalogKey ?? null) === (b.catalogKey ?? null);
 }
 
 /** The theme with what it inherits, and which theme each value came from. */
 export interface ResolvedTheme {
-  /** The names of the themes it was resolved from: the theme itself first, then its base, and so on. */
+  /** The names of the themes it was resolved from, the strongest first: the theme itself, then its bases. */
   chain: string[];
   theme: {
     documentStyles?: Record<string, unknown> | null;

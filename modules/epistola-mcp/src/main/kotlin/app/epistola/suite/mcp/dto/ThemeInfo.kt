@@ -49,8 +49,8 @@ data class ThemeInfo(
     val updatedAt: OffsetDateTime,
     /** Pass back as `expectedRevision` when updating: the update is refused if someone changed it since. */
     val revision: Long? = null,
-    /** The theme it is based on, `catalogKey/themeKey`; null for none. The styling is then only what differs. */
-    val basedOn: String? = null,
+    /** The themes it inherits from, each `catalogKey/themeKey`, a later one winning; null for none. The styling is then only what differs. */
+    val inheritsFrom: List<String>? = null,
 ) {
     companion object {
         fun from(theme: Theme): ThemeInfo = ThemeInfo(
@@ -66,7 +66,7 @@ data class ThemeInfo(
             createdAt = theme.createdAt,
             updatedAt = theme.updatedAt,
             revision = theme.revision,
-            basedOn = theme.basedOn?.let { "${it.catalogKey ?: theme.catalogKey.value}/${it.key}" },
+            inheritsFrom = theme.inheritsFrom.takeIf { it.isNotEmpty() }?.map { "${it.catalogKey ?: theme.catalogKey.value}/${it.key}" },
         )
     }
 }

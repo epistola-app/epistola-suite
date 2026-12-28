@@ -11,7 +11,7 @@ const parks: ThemeData = {
   name: 'Parks',
   documentStyles: { color: '#1f5130' },
   blockStylePresets: { heading: { label: 'Heading', styles: { color: '#1f5130' } } },
-  basedOn: { key: 'house', catalogKey: null },
+  inheritsFrom: [{ key: 'house', catalogKey: null }],
 };
 
 const resolved: ResolvedTheme = {
@@ -78,23 +78,49 @@ describe('inheritedStyle', () => {
   });
 });
 
-describe('a theme based on another', () => {
-  it('sends a new base, and the removal of it', () => {
+describe('a theme that inherits from others', () => {
+  it('sends the whole list when it changes, and an empty one when the last is removed', () => {
     const state = based();
     expect(state.isDirty).toBe(false);
-    state.updateBasedOn({ key: 'corporate', catalogKey: 'demo' });
+    state.addBase({ key: 'corporate', catalogKey: 'demo' });
     expect(state.computePatchPayload()).toEqual({
-      basedOn: { key: 'corporate', catalogKey: 'demo' },
+      inheritsFrom: [
+        { key: 'house', catalogKey: null },
+        { key: 'corporate', catalogKey: 'demo' },
+      ],
     });
-    state.updateBasedOn(undefined);
-    expect(state.computePatchPayload()).toEqual({ clearBasedOn: true });
-    state.updateBasedOn({ key: 'house' });
+    state.removeBase(1);
     expect(state.computePatchPayload()).toEqual({});
+    state.removeBase(0);
+    expect(state.computePatchPayload()).toEqual({ inheritsFrom: [] });
+  });
+
+  it('keeps the order, which decides which one wins, and holds each theme once', () => {
+    const state = based();
+    state.addBase({ key: 'forms' });
+    state.addBase({ key: 'house' });
+    expect(state.bases.map((base) => base.key)).toEqual(['house', 'forms']);
+    state.moveBase(1, 1);
+    expect(state.bases.map((base) => base.key)).toEqual(['house', 'forms']);
+    state.moveBase(1, -1);
+    expect(state.bases.map((base) => base.key)).toEqual(['forms', 'house']);
+    state.markSaved();
+    state.moveBase(0, 1);
+    expect(state.computePatchPayload()).toEqual({
+      inheritsFrom: [{ key: 'house', catalogKey: null }, { key: 'forms' }],
+    });
+  });
+
+  it('leaves a theme without bases as it was', () => {
+    const state = new ThemeEditorState({ ...parks, inheritsFrom: undefined });
+    expect(state.isDirty).toBe(false);
+    state.updateName('Parks department');
+    expect(state.computePatchPayload()).toEqual({ name: 'Parks department' });
   });
 
   it('shows nothing as inherited until a new base is saved and resolved', () => {
     const state = based();
-    state.updateBasedOn({ key: 'corporate' });
+    state.addBase({ key: 'corporate' });
     expect(state.resolved).toBeUndefined();
     expect(state.baseUnresolved).toBe(false);
     state.markSaved();

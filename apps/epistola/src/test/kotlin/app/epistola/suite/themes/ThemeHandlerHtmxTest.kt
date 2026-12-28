@@ -279,7 +279,7 @@ class ThemeHandlerHtmxTest : BaseIntegrationTest() {
             withMediator {
                 val catalogId = CatalogId.default(TenantId(testTenant.id))
                 CreateTheme(ThemeId(ThemeKey.of("house"), catalogId), "House style", catalogVersion = null).execute()
-                CreateTheme(ThemeId(ThemeKey.of("parks"), catalogId), "Parks", basedOn = CatalogThemeRef("house"), catalogVersion = null).execute()
+                CreateTheme(ThemeId(ThemeKey.of("parks"), catalogId), "Parks", inheritsFrom = listOf(CatalogThemeRef("house")), catalogVersion = null).execute()
                 val templateId = TemplateId(TestIdHelpers.nextTemplateId(), catalogId)
                 CreateDocumentTemplate(templateId, "Permit", catalogVersion = null).execute()
                 UpdateDocumentTemplate(id = templateId, themeId = ThemeKey.of("parks"), themeCatalog = catalogId, catalogVersion = null).execute()

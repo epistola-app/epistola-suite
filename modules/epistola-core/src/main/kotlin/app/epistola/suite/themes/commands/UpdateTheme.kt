@@ -61,9 +61,8 @@ data class UpdateTheme(
     /** The baseline margins of every flow block (`marginTop`/`marginBottom`); null keeps them. */
     val defaultBlockStyles: Map<String, Any?>? = null,
     val clearDefaultBlockStyles: Boolean = false,
-    /** The theme it is based on from now on (contract ADR 0015); null keeps the current one. */
-    val basedOn: CatalogThemeRef? = null,
-    val clearBasedOn: Boolean = false,
+    /** The themes it inherits from now on (contract ADR 0015); null keeps the current ones, an empty list removes them. */
+    val inheritsFrom: List<CatalogThemeRef>? = null,
     /** The catalog version this addresses; null for its catalog's current version. */
     override val catalogVersion: CatalogReleaseRef?,
     /** The theme's revision the change was made against; null to write whatever it is at now. */
@@ -87,7 +86,6 @@ data class UpdateTheme(
         validate("removeBlockStylePresets", mergeBlockStylePresets?.keys.orEmpty().none { it in removeBlockStylePresets }) {
             "A preset cannot be merged and removed in the same update"
         }
-        validate("clearBasedOn", !(clearBasedOn && basedOn != null)) { "Give a theme another base, or remove it, not both" }
         validate("clearPageSettings", !(clearPageSettings && pageSettings != null)) { "Set the page settings, or remove them, not both" }
         validate("clearSpacingUnit", !(clearSpacingUnit && spacingUnit != null)) { "Set the spacing unit, or remove it, not both" }
         validate("defaultBlockStyles", defaultBlockStyles.orEmpty().keys.all { it == "marginTop" || it == "marginBottom" }) { "A theme's default block styles set marginTop and marginBottom only" }
@@ -123,14 +121,14 @@ class UpdateThemeHandler(
                 "A theme has at most ${FieldLimits.MAX_BLOCK_STYLE_PRESETS} block style presets"
             }
             themes.save(handle, at, current, updated, currentUserIdOrNull()?.value)
-                ?.also { if (command.basedOn != null) inheritance.requireSound(handle, at, it.id) }
+                ?.also { if (!command.inheritsFrom.isNullOrEmpty()) inheritance.requireSound(handle, at, it.id) }
         }
     }
 
     private fun UpdateTheme.changesSomething(): Boolean = name != null || clearDescription || description != null || documentStyles != null ||
         clearPageSettings || pageSettings != null || clearBlockStylePresets || blockStylePresets != null ||
         mergeBlockStylePresets != null || removeBlockStylePresets.isNotEmpty() || clearSpacingUnit || spacingUnit != null ||
-        clearDefaultBlockStyles || defaultBlockStyles != null || clearBasedOn || basedOn != null
+        clearDefaultBlockStyles || defaultBlockStyles != null || inheritsFrom != null
 
     /** [current] with this update's changes: only the fields it names, as a partial update. */
     private fun UpdateTheme.applyTo(current: ThemeFields): ThemeFields = current.copy(
@@ -156,6 +154,6 @@ class UpdateThemeHandler(
         },
         spacingUnit = if (clearSpacingUnit) null else spacingUnit ?: current.spacingUnit,
         defaultBlockStyles = if (clearDefaultBlockStyles) null else defaultBlockStyles ?: current.defaultBlockStyles,
-        basedOn = if (clearBasedOn) null else basedOn ?: current.basedOn,
+        inheritsFrom = inheritsFrom ?: current.inheritsFrom,
     )
 }

@@ -4,17 +4,7 @@
     "type": "theme",
     "key": "decisions",
     "name": "Decisions",
-    "description": "The corporate theme for formal decisions. It is based on Corporate Theme and sets only what differs: more line height, a wider left margin for filing, and a bluer muted text. The font, sizes, colors and block spacing are inherited.",
-    "documentStyles": {
-      "lineHeight": 1.6
-    },
-    "pageSettings": {
-      "format": "A4",
-      "orientation": "portrait",
-      "margins": {
-        "left": 30
-      }
-    },
+    "description": "The theme for formal decisions. It inherits from Corporate Theme and then from Formal Text, which wins where both set something, and sets only a bluer muted text itself.",
     "blockStylePresets": {
       "muted": {
         "label": "Muted Text",
@@ -23,8 +13,13 @@
         }
       }
     },
-    "basedOn": {
-      "key": "corporate"
-    }
+    "inheritsFrom": [
+      {
+        "key": "corporate"
+      },
+      {
+        "key": "formal-text"
+      }
+    ]
   }
 }

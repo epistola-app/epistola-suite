@@ -17,6 +17,7 @@ import { pageFormatOptions } from '../../ui/page-format-options.js';
 
 export function renderPageSettingsSection(state: ThemeEditorState, readOnly = false): unknown {
   const settings = state.theme.pageSettings;
+  const inherits = state.bases.length > 0;
   const inheritedSettings = settings ? undefined : state.inheritedPageSettings;
   const format = settings?.format ?? inheritedSettings?.format ?? 'A4';
   const orientation = settings?.orientation ?? inheritedSettings?.orientation ?? 'portrait';
@@ -39,14 +40,14 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
     <div class="theme-section theme-section-page">
       <h3 class="theme-section-label">Page Settings</h3>
       ${
-        settings && state.theme.basedOn && !readOnly
+        settings && inherits && !readOnly
           ? html`<button
               type="button"
               class="ep-btn ep-btn-outline ep-btn-sm"
               data-testid="theme-inherit-page-settings"
               @click=${() => state.clearPageSettings()}
             >
-              Use the page settings of the base theme
+              Use the inherited page settings
             </button>`
           : nothing
       }
@@ -163,18 +164,16 @@ export function renderPageSettingsSection(state: ThemeEditorState, readOnly = fa
           max="16"
           step="0.5"
           placeholder=${String(state.spacingUnit)}
-          .value=${String(
-            state.theme.spacingUnit ?? (state.theme.basedOn ? '' : DEFAULT_SPACING_UNIT),
-          )}
+          .value=${String(state.theme.spacingUnit ?? (inherits ? '' : DEFAULT_SPACING_UNIT))}
           ?disabled=${readOnly}
           @change=${(e: Event) => {
             const raw = (e.target as HTMLInputElement).value;
             const val = parseFloat(raw);
             if (val >= 1 && val <= 16) {
-              // On a base, the default is a value like any other: it can differ from the inherited one.
-              const unset = val === DEFAULT_SPACING_UNIT && !state.theme.basedOn;
+              // With a base, the default is a value like any other: it can differ from the inherited one.
+              const unset = val === DEFAULT_SPACING_UNIT && !inherits;
               state.updateSpacingUnit(unset ? null : val);
-            } else if (raw === '' && state.theme.basedOn) {
+            } else if (raw === '' && inherits) {
               state.updateSpacingUnit(null);
             }
           }}

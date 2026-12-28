@@ -36,9 +36,9 @@ export interface ThemeEditorOptions {
   container: HTMLElement;
   /** Initial theme data from the backend */
   theme: ThemeData;
-  /** The themes it can be based on. */
+  /** The themes it can inherit from. */
   baseOptions?: BaseThemeOption[];
-  /** The theme with what it inherits; null when its base cannot be read, absent when it has none. */
+  /** The theme with what it inherits; null when a base cannot be read, absent when it has none. */
   resolved?: ResolvedTheme | null;
   /** Callback when saving — receives the minimal PATCH payload, gives the theme resolved again */
   onSave: SaveTheme;

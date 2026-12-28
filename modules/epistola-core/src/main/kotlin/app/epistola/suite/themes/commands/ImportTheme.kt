@@ -51,8 +51,8 @@ data class ImportTheme(
     val defaultBlockStyles: Map<String, Any?>? = null,
     /** Producer metadata (contract `CatalogResource.metadata`), as received; null keeps what the draft holds. */
     val metadata: app.epistola.suite.catalog.revisions.ProducerMetadata? = null,
-    /** The theme it is based on (contract `basedOn`). */
-    val basedOn: CatalogThemeRef? = null,
+    /** The themes it inherits from (contract `inheritsFrom`). */
+    val inheritsFrom: List<CatalogThemeRef> = emptyList(),
 ) : CatalogReleaseScoped,
     Command<InstallStatus>,
     RequiresPermission {
@@ -93,7 +93,7 @@ class ImportThemeHandler(
                 handle,
                 at,
                 ThemeId(themeKey, command.catalog),
-                ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles, command.metadata, command.basedOn),
+                ThemeFields(command.name, command.description, command.documentStyles, command.pageSettings, command.blockStylePresets, command.spacingUnit, command.defaultBlockStyles, command.metadata, command.inheritsFrom),
                 auditUser,
             )
         }

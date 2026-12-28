@@ -41,8 +41,8 @@
   },
   "release": {
     "version": "6.16.0",
-    "releasedAt": "2026-12-25T00:00:00Z",
-    "fingerprint": "v6:dce4fd43c7adbef40872e1234e1c2c983f871350236a1daad7e2adf89616f67e"
+    "releasedAt": "2026-12-28T00:00:00Z",
+    "fingerprint": "v6:ff6fc4c865ec02672e4be316eaca5459fc646bf1cbaadf3a226dfc2810dfee5c"
   },
   "catalogDependencies": [
     {
@@ -91,9 +91,17 @@
       "type": "theme",
       "key": "decisions",
       "name": "Decisions",
-      "description": "The corporate theme for formal decisions. It is based on Corporate Theme and sets only what differs: more line height, a wider left margin for filing, and a bluer muted text. The font, sizes, colors and block spacing are inherited.",
-      "updatedAt": "2026-12-25T00:00:00Z",
+      "description": "The theme for formal decisions. It inherits from Corporate Theme and then from Formal Text, which wins where both set something, and sets only a bluer muted text itself.",
+      "updatedAt": "2026-12-28T00:00:00Z",
       "detailUrl": "./resources/themes/decisions.json"
+    },
+    {
+      "type": "theme",
+      "key": "formal-text",
+      "name": "Formal Text",
+      "description": "What a formal text needs, for other themes to inherit: more line height and a wider left margin for filing. It sets nothing else.",
+      "updatedAt": "2026-12-28T00:00:00Z",
+      "detailUrl": "./resources/themes/formal-text.json"
     },
     {
       "type": "stencil",

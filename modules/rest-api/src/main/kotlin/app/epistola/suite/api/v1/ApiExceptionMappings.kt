@@ -276,7 +276,7 @@ object ApiExceptionMappings {
 
         builder.register<ThemeBasesUnresolvedException>(
             problemType = ApiProblemTypes.CONFLICT,
-            defaultDetail = "A theme this one is based on cannot be resolved",
+            defaultDetail = "A theme this one inherits from cannot be resolved",
             extensions = { mapOf("themeKey" to it.themeId.value) },
             logMessage = { "Theme bases cannot be resolved: ${it.themeId}" },
         )

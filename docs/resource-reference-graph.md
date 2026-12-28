@@ -36,7 +36,7 @@ The following references are currently extracted:
 | Template  | Attribute                   | Variant authoring and validation        |
 | Stencil   | Stencil, asset, font, theme | References in the stencil's content     |
 | Theme     | Font                        | Document styles and block style presets |
-| Theme     | Theme                       | The theme it is based on                |
+| Theme     | Theme                       | The themes it inherits from             |
 | Attribute | Code list                   | Allowed-value binding                   |
 | Font      | Asset                       | Uploaded font-face binary               |
 
