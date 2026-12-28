@@ -74,6 +74,7 @@ SKIP_NAMES = {
     ".gitattributes",
     ".gitignore",
     ".helmignore",
+    ".npmrc",
 }
 
 SKIP_EXTENSIONS = {

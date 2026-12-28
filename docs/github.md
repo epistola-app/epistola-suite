@@ -18,6 +18,7 @@ This document explains how GitHub is configured for the Epistola Suite project, 
 - [Pull Requests](#pull-requests)
 - [Security](#security)
   - [Signatures of epistola-contract](#signatures-of-epistola-contract)
+  - [Where epistola-contract comes from](#where-epistola-contract-comes-from)
   - [Docker Image Signing](#docker-image-signing)
 - [GitHub Discussions](#github-discussions)
 - [GitHub App for Project Sync](#github-app-for-project-sync)
@@ -439,6 +440,18 @@ repository it can come from, so a registry that was broken into cannot feed us a
   `@epistola.app/epistola-catalog`, for which `pnpm-lock.yaml` pins a checksum.
 - The key expires on 27 December 2027. When it is renewed or replaced, update the keyring file, and
   for a new key also the fingerprint, before the first contract release that uses it.
+
+### Where epistola-contract comes from
+
+Releases and pre-releases of `epistola-contract` are on our own public registry, `packages.epistola.app`,
+from 2.2.0-rc.3 on. Reading it takes no token. It fetches them from the contract's GitHub release, and
+publishes only what Epistola signed.
+
+- **Gradle** looks on Maven Central first, and there for `app.epistola.contract` when Central does not
+  have the version, as with every pre-release (`settings.gradle.kts`).
+- **pnpm** takes all of `@epistola.app` from there and nothing from npmjs, because npm knows one registry
+  per scope (`.npmrc`). A version from before 2.2.0-rc.3 is not found.
+- A version that was just released can take some 10 minutes to appear.
 
 ### Docker Image Signing
 

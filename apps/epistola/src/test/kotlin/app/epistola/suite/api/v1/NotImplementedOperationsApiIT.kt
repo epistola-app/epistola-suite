@@ -34,7 +34,7 @@ import java.util.UUID
  * Operations contract 2.0.0-alpha.6 added that the suite does not support yet answer
  * `501 operation-not-implemented`, as the contract asks, rather than 404 (an unmapped route) or a
  * request accepted with part of it dropped: tenant search (ADR 0043), quality profiles (ADR 0046),
- * a `quality` binding in a template request, and the consumers API.
+ * a `quality` binding in a template request, and the consumers API. So does theme inheritance, from 2.2.0-rc.3.
  */
 @Import(
     TestcontainersConfiguration::class,
@@ -86,6 +86,16 @@ class NotImplementedOperationsApiIT : IntegrationTestBase() {
         assertNotImplemented(response, "createTemplate with a quality binding")
         val get = restTemplate.exchange("$draft/templates/bound", HttpMethod.GET, HttpEntity<Void>(headers(key)), String::class.java)
         assertThat(get.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `resolving a theme with what it inherits answers 501`() {
+        val (tenantKey, key) = seedTenantAndKey()
+        val draft = withMediator { CatalogApiPaths.version(tenantKey) }
+
+        val response = restTemplate.exchange("$draft/themes/brand/resolved", HttpMethod.GET, HttpEntity<Void>(headers(key)), String::class.java)
+
+        assertNotImplemented(response, "getResolvedTheme")
     }
 
     @Test
