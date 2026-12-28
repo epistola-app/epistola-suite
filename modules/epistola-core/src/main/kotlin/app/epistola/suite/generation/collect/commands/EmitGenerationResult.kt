@@ -86,14 +86,14 @@ class EmitGenerationResultHandler(
             handle.createQuery(
                 """
                 WITH q AS (
-                    SELECT catalog_version_id, application_id, is_interactive, created_at, data
+                    SELECT catalog_version_id, application_id, is_interactive, created_at, data, context
                     FROM document_generation_requests WHERE id = :requestId
                 )
                 INSERT INTO generation_results (
                     partition, request_id, batch_id, tenant_key, routing_key, status,
                     document_id, correlation_id, template_id, variant_id, version_id, release_version, draft_id, draft_label,
                     registry, namespace, catalog_key, catalog_version_id, filename, content_type, size_bytes, error, completed_at,
-                    application_id, cancel_reason, data, edited_fields
+                    application_id, cancel_reason, data, edited_fields, context
                 )
                 VALUES (
                     :partition, :requestId, :batchId, :tenantKey, :routingKey, :status,
@@ -108,13 +108,14 @@ class EmitGenerationResultHandler(
                     END,
                     CASE WHEN (SELECT is_interactive FROM q) AND :status <> 'CANCELLED' THEN
                         (SELECT i.edited_fields FROM q JOIN generation_request_interactions i ON i.request_id = :requestId AND i.created_at = q.created_at)
-                    END
+                    END,
+                    (SELECT context FROM q)
                 )
                 RETURNING sequence, partition, created_at, request_id, batch_id, tenant_key,
                           routing_key, status, document_id, correlation_id, template_id,
                           variant_id, version_id, release_version, draft_id, draft_label, registry, namespace, catalog_key, catalog_version_id,
                           filename, content_type, size_bytes,
-                          error, completed_at, cancel_reason, data, edited_fields
+                          error, completed_at, cancel_reason, data, edited_fields, context
                 """,
             )
                 .bind("partition", partition)

@@ -6,6 +6,7 @@ package app.epistola.suite.api.v1.shared
 
 import app.epistola.api.model.AttributeDto
 import app.epistola.api.model.CatalogReleaseRefDto
+import app.epistola.api.model.CatalogThemeReference
 import app.epistola.api.model.CodeListBindingRef
 import app.epistola.api.model.DataExampleDto
 import app.epistola.api.model.EnvironmentDto
@@ -92,6 +93,9 @@ internal fun DocumentTemplate.toDto(
     createdAt = createdAt,
     lastModified = updatedAt,
     checkFormats = contract?.checkFormats,
+    // Its Default theme setting; a theme of its own catalog is named by key alone, as the release's
+    // defaultTheme is.
+    theme = themeKey?.let { CatalogThemeReference(key = it.value, catalogKey = themeCatalogKey?.takeUnless { key -> key == catalogKey }?.value) },
 )
 
 internal fun VariantSummary.toDto(status: ResourceStatus) = VariantSummaryDto(

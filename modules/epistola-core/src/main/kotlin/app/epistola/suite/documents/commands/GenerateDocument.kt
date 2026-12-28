@@ -15,6 +15,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.CallerContexts
 import app.epistola.suite.documents.DefaultVariantNotFoundException
 import app.epistola.suite.documents.DocumentVisibility
 import app.epistola.suite.documents.EnvironmentNotFoundException
@@ -83,6 +84,8 @@ import tools.jackson.databind.node.ObjectNode
  *   tells. Either way it is logged as a warning.
  * @property requestId The new request's id. A fresh one by default; the web UI chooses it up front,
  *   because the return URL it hands the form carries a token signed over it.
+ * @property context The caller's own context (contract 2.2, [CallerContexts]): stored with the
+ *   request and returned unchanged with its result. Never read, logged or indexed.
  */
 data class GenerateDocument(
     /** The template's catalog, by its address (ADR 0034, section 9). */
@@ -98,6 +101,7 @@ data class GenerateDocument(
     val routingKey: String? = null,
     val interactive: InteractiveGeneration? = null,
     val requestId: GenerationRequestKey = GenerationRequestKey.generate(),
+    val context: Map<String, String>? = null,
 ) : Command<DocumentGenerationRequest>,
     RequiresPermission,
     NotAudited,
@@ -111,6 +115,7 @@ data class GenerateDocument(
         require(variantId == null || variantSelectionCriteria == null) {
             "Cannot specify both variantId and variantSelectionCriteria"
         }
+        CallerContexts.validate("context", context)
     }
 }
 
@@ -158,7 +163,7 @@ class GenerateDocumentHandler(
                 INSERT INTO document_generation_requests (
                     id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key,
                     environment_key, release_version, draft_id, draft_label, catalog_version_id, template_resource_id, data, filename, correlation_id, routing_key, document_key, status,
-                    application_id, is_interactive
+                    application_id, is_interactive, context
                 )
                 VALUES (:id, NULL, :tenantId, :catalogKey,
                         (SELECT registry FROM catalogs WHERE tenant_key = :tenantId AND catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey)),
@@ -168,10 +173,10 @@ class GenerateDocumentHandler(
                         COALESCE(:draftId, (SELECT r.version_key FROM catalog_versions r JOIN catalogs c ON c.tenant_key = r.tenant_key AND c.catalog_id = r.catalog_id
                          WHERE r.state = 'released' AND c.tenant_key = :tenantId AND c.catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey) AND r.version = :releaseVersion)),
                         :templateResourceId, :data::jsonb, :filename, :correlationId, :routingKey, NULL, :status,
-                        :applicationId, :isInteractive)
+                        :applicationId, :isInteractive, :context::jsonb)
                 RETURNING id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key, environment_key,
                           release_version, draft_id, draft_label, catalog_version_id, data, filename, correlation_id, routing_key, document_key, status, claimed_by,
-                          claimed_at, error_message, created_at, started_at, completed_at, expires_at, is_interactive
+                          claimed_at, error_message, created_at, started_at, completed_at, expires_at, is_interactive, context
                 """,
             )
                 .bind("id", requestId)
@@ -192,6 +197,7 @@ class GenerateDocumentHandler(
                 // From the credential, never the request body (ADR 0054).
                 .bind("applicationId", application?.value)
                 .bind("isInteractive", form != null)
+                .bind("context", command.context?.let { objectMapper.writeValueAsString(it) })
                 .mapTo<DocumentGenerationRequest>()
                 .one()
 
