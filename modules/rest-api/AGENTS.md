@@ -40,7 +40,8 @@ Three files move together, to the exact same released version:
 | `pnpm-lock.yaml`              | regenerate with `pnpm install`   |
 
 `./gradlew checkContractVersionAlignment` fails on drift and CI runs it, so a half-finished bump
-does not merge. Renovate keeps the Maven and npm packages in one group. The `contract-bump` skill
+does not merge. A pre-release is on `packages.epistola.app` only
+([`docs/github.md`](../../docs/github.md#where-epistola-contract-comes-from)). Renovate keeps the Maven and npm packages in one group. The `contract-bump` skill
 has the full walkthrough.
 
 ## Verify

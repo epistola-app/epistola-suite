@@ -18,6 +18,12 @@ and the editor's component registry, which is why a bump spans backend and front
 They must match exactly. `./gradlew checkContractVersionAlignment` fails on drift, and CI runs it in
 the compile job, so a half-finished bump does not merge.
 
+Gradle also checks that the artifacts are signed by Epistola. If that fails, stop: see "Signatures of
+epistola-contract" in `docs/github.md`. A contract built locally needs a `-local.<suffix>` version.
+
+A pre-release is not on Maven Central or npmjs but on our own registry, `packages.epistola.app`, some 10
+minutes after its release workflow is done ("Where epistola-contract comes from" in `docs/github.md`).
+
 ## Changing an endpoint
 
 - Controllers live in `modules/rest-api/src/main/kotlin/app/epistola/suite/api/v1/`, one per resource

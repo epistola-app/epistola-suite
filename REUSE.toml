@@ -29,6 +29,7 @@ path = [
   ".gitleaks.toml",
   ".helmignore",
   "**/.helmignore",
+  ".npmrc",
   ".husky/**",
   "LICENSE",
   "README.md",
@@ -37,6 +38,7 @@ path = [
   "DISCLAIMER.md",
   "gradlew",
   "gradlew.bat",
+  "gradle/verification-keyring.keys",
   "settings.gradle.kts",
   "SUPPORT_POLICY.md",
 ]
