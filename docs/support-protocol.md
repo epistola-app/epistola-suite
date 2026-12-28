@@ -457,6 +457,9 @@ installation through the changes feed. The requested priority stays as the submi
 `authorName` is at most 200 characters, `authorEmail` at most 320, `body` at most 256 KiB.
 `201`/`200` with `{ "messageId": "0193…" }`, idempotent on `suiteMessageId`.
 
+A `REPLY` the installation passes on from another connection (ADR 0053 §1) keeps what that connection
+said of its author: `from`, `via` and `authorRef` as the changes feed gave them (below, ADR 0065).
+
 ### Attach a file
 
 `PUT {requests}/{requestId}/attachments/{suiteAttachmentId}` — the raw bytes, `Content-Type` one
@@ -465,16 +468,21 @@ of `image/png`, `image/jpeg`, `image/webp`; optional header `X-Epistola-Filename
 
 ### Changes from Epistola
 
-`POST {requests}/changes` with `{ "acknowledgeUpTo": 40, "limit": 100 }` returns what Epistola
-staff did — replies, status and priority set in the backoffice, never the installation's own writes —
-for this installation only, in order after what it acknowledged. It works like collecting generated
+`POST {requests}/changes` with `{ "acknowledgeUpTo": 40, "limit": 100, "accepts": ["customer-replies"] }`
+returns what Epistola staff did — replies, status and priority set in the backoffice, never the
+installation's own writes — and what the customer wrote to Epistola elsewhere, for this installation only,
+in order after what it acknowledged. It works like collecting generated
 documents (`/generation/collect`):
 
 - **The service keeps the position**, per installation. The installation sends `acknowledgeUpTo`
   with its next call: the `sequence` of the last change it handled. The page that comes back starts
   after that. A change handed out but not acknowledged comes again, so an installation that handled
   part of a page acknowledges the last change it handled and gets the rest again.
-- Both fields are optional; `limit` defaults to 100 and is clamped to 1..500. An acknowledgement never
+- `accepts` names what the installation understands in a change beyond what every version does
+  (ADR 0065 §3); the only name so far is `customer-replies`. A reply written by the customer
+  (`from: CUSTOMER`) is handed only to an installation whose call accepted it, and skipped for any other.
+  Unknown names are ignored.
+- The fields are optional; `limit` defaults to 100 and is clamped to 1..500. An acknowledgement never
   moves back, and one beyond the last change handed out, or negative, is `400 invalid_request`.
 - An installation that handled a page acknowledges it on its next call, also when that call finds
   nothing new: it calls until a page comes back empty, so what it handled is acknowledged within
@@ -504,11 +512,29 @@ documents (`/generation/collect`):
       "tenantKey": "acme",
       "suiteRequestId": "…",
       "occurredAt": "…",
+      "type": "MESSAGE",
+      "message": {
+        "messageId": "0193…",
+        "kind": "REPLY",
+        "from": "CUSTOMER",
+        "via": "PORTAL",
+        "authorRef": "epistola:p-3f9a1c0b7e2d4a61",
+        "authorName": "Anna de Vries",
+        "authorEmail": null,
+        "body": "…"
+      }
+    },
+    {
+      "sequence": 43,
+      "requestId": "0193…",
+      "tenantKey": "acme",
+      "suiteRequestId": "…",
+      "occurredAt": "…",
       "type": "STATUS",
       "status": "RESOLVED"
     },
     {
-      "sequence": 43,
+      "sequence": 44,
       "requestId": "0193…",
       "tenantKey": "acme",
       "suiteRequestId": "…",
@@ -517,7 +543,7 @@ documents (`/generation/collect`):
       "priority": "LOW"
     },
     {
-      "sequence": 44,
+      "sequence": 45,
       "requestId": "0193…",
       "tenantKey": "acme",
       "suiteRequestId": "…",
@@ -527,7 +553,7 @@ documents (`/generation/collect`):
     }
   ],
   "hasMore": false,
-  "lastSequence": 44
+  "lastSequence": 45
 }
 ```
 
@@ -535,6 +561,22 @@ documents (`/generation/collect`):
 the asking one escalates to, as its support desk would, while the tenant shares support requests with
 that connection, and tells its desk in an internal note; when that cannot be done, the note says why.
 The asking connection keeps the request; it learns of the other party's replies as of any reply.
+
+A `REPLY` says who wrote it and where (ADR 0065):
+
+- `from`: `SUPPORT` (somebody of the support party) or `CUSTOMER` (somebody of the customer, who wrote to
+  the support party elsewhere). Left out: `SUPPORT`.
+- `via`: where it was written: `DESK` (the support party's backoffice or ticketing), `PORTAL` (its
+  website or portal), `EMAIL`, `PHONE` (written down from a call). Left out: `DESK`.
+- `authorRef`: who, as a reference. With an issuer (`epistola:p-…`, at most 64 characters of
+  `[a-z0-9-]` after the colon) it is the support party's pseudonym for the person, stable towards this
+  installation and no other; without one it is the installation's own person reference, sent only when
+  the support party knows it for certain. Evidence of who wrote, never grounds to grant anything.
+- `authorName` comes with every reply; `authorEmail` only when the customer made it visible for this.
+
+The installation shows a customer's reply as the customer's ("Anna de Vries, via the support portal"),
+never under the support party's name, and passes `from`, `via` and `authorRef` on with it to the request's
+other connections.
 
 Requests that start elsewhere (a support portal) will arrive here as their own change type; an
 installation skips types it does not know and still acknowledges them.
