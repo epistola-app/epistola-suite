@@ -58,6 +58,7 @@ SKIP_PREFIXES = (
 
 SKIP_FILES = {
     "LICENSE",
+    "gradle/verification-keyring.keys",
     "gradlew",
     "gradlew.bat",
     "pnpm-lock.yaml",

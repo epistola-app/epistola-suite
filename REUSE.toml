@@ -37,6 +37,7 @@ path = [
   "DISCLAIMER.md",
   "gradlew",
   "gradlew.bat",
+  "gradle/verification-keyring.keys",
   "settings.gradle.kts",
   "SUPPORT_POLICY.md",
 ]

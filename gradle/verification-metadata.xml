@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The build accepts an epistola-contract artifact only with a valid signature from the key
+  below, wherever it was downloaded from. The public key is in verification-keyring.keys;
+  Gradle asks no key server. Why and how: docs/github.md, "Signatures of epistola-contract".
+-->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>true</verify-signatures>
+      <keyring-format>armored</keyring-format>
+      <key-servers enabled="false"/>
+      <trusted-artifacts>
+         <!-- Not checked: everything that is not the contract. -->
+         <trust group="^(?!app\.epistola\.contract(\.|$)).*" regex="true"/>
+         <!-- Not checked: a contract you built yourself, published to ~/.m2 as <version>-local.<commit>. -->
+         <trust group="^app\.epistola\.contract$" version="^.+-local(\..+)?$" regex="true"/>
+      </trusted-artifacts>
+      <trusted-keys>
+         <trusted-key id="9ADB87298F6CA9ADE75FC3352B9D737342102D96" group="app.epistola.contract"/>
+      </trusted-keys>
+   </configuration>
+   <components/>
+</verification-metadata>
