@@ -28,6 +28,16 @@ import {
 
 const BORDER_KEYS = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'] as const;
 
+/**
+ * Writes the `border` shorthand of [styles] as the four sides it stands for; a side of its own wins, as in a
+ * render. This editor writes sides only, but a theme written over MCP or REST, or imported, may hold it.
+ */
+function expandBorderShorthand(styles: Record<string, unknown>): void {
+  if (styles.border == null) return;
+  for (const key of BORDER_KEYS) styles[key] ??= styles.border;
+  delete styles.border;
+}
+
 /** A side without a border, which replaces an inherited one. */
 const NO_BORDER = '0pt none';
 
@@ -333,10 +343,10 @@ export class ThemeEditorState extends EventTarget {
     const inherited = this.resolved?.theme.blockStylePresets?.[name]?.styles ?? {};
     const pointer = `/blockStylePresets/${escapePointer(name)}/styles`;
     const styles = { ...this._current.blockStylePresets[name]?.styles } as Record<string, unknown>;
+    expandBorderShorthand(styles);
     for (const key of BORDER_KEYS) {
-      if (styles[key] == null && inheritedFrom(this.resolved, `${pointer}/${key}`)) {
-        styles[key] = inherited[key];
-      }
+      const from = [key, 'border'].find((k) => inheritedFrom(this.resolved, `${pointer}/${k}`));
+      if (styles[key] == null && from) styles[key] = inherited[from];
     }
     return readBorderFromStyles(styles);
   }
@@ -354,6 +364,7 @@ export class ThemeEditorState extends EventTarget {
     const shown: Record<string, unknown> = {};
     const border = this.presetBorder(name);
     if (border) expandBorderToStyles(border, shown);
+    expandBorderShorthand(styles);
     for (const key of BORDER_KEYS) {
       if (next[key] === shown[key]) continue;
       if (next[key] != null) styles[key] = next[key];
@@ -369,7 +380,7 @@ export class ThemeEditorState extends EventTarget {
       | Record<string, unknown>
       | undefined;
     if (!styles) return;
-    for (const key of BORDER_KEYS) delete styles[key];
+    for (const key of ['border', ...BORDER_KEYS]) delete styles[key];
     this._fireChange();
   }
 

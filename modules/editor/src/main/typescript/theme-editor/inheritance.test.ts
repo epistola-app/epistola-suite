@@ -204,6 +204,47 @@ describe('a theme that inherits from others', () => {
     expect(state.presetBorder('heading')!.top.style).toBe('solid');
   });
 
+  it('reads a border written as one value, inherited or its own, as its four sides', () => {
+    const bordered = structuredClone(resolved);
+    const styles = bordered.theme.blockStylePresets!.heading.styles as Record<string, unknown>;
+    styles.border = '1pt solid #000000';
+    bordered.sources['/blockStylePresets/heading/styles/border'] = 1;
+    const none = { width: '1pt', style: 'none', color: '#000000' };
+    const off = { top: none, right: none, bottom: none, left: none };
+
+    const inheriting = new ThemeEditorState(parks, [], bordered);
+    const shown = inheriting.presetBorder('heading')!;
+    expect([shown.top, shown.right, shown.bottom, shown.left].map((side) => side.style)).toEqual(
+      Array(4).fill('solid'),
+    );
+    inheriting.updatePresetBorder('heading', off);
+    expect(inheriting.theme.blockStylePresets.heading.styles).toEqual({
+      color: '#1f5130',
+      borderTop: '0pt none',
+      borderRight: '0pt none',
+      borderBottom: '0pt none',
+      borderLeft: '0pt none',
+    });
+
+    const ownBorder = structuredClone(parks);
+    ownBorder.blockStylePresets.heading.styles = { border: '2pt dashed #ff0000' };
+    const own = new ThemeEditorState(ownBorder, [], bordered);
+    const ownStyles = () => own.theme.blockStylePresets.heading.styles;
+    expect(own.presetBorder('heading')!.left.style).toBe('dashed');
+    own.updatePresetBorder('heading', { ...own.presetBorder('heading')!, top: none });
+    expect(ownStyles()).toEqual({
+      borderTop: '0pt none',
+      borderRight: '2pt dashed #ff0000',
+      borderBottom: '2pt dashed #ff0000',
+      borderLeft: '2pt dashed #ff0000',
+    });
+
+    const cleared = new ThemeEditorState(ownBorder, [], bordered);
+    cleared.clearPresetBorder('heading');
+    expect(cleared.theme.blockStylePresets.heading.styles).toEqual({});
+    expect(cleared.presetBorder('heading')!.top.style).toBe('solid');
+  });
+
   it('stores a setting that is turned off, which replaces the inherited one', () => {
     const state = based();
     state.updatePresetStyle('heading', 'keepTogether', false, 'boolean');

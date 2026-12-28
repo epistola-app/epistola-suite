@@ -33,7 +33,7 @@ import {
 } from '../inheritance.js';
 import { renderInheritedHint } from './InheritedHint.js';
 
-const BORDER_SIDES = ['borderTop', 'borderRight', 'borderBottom', 'borderLeft'];
+const OWN_BORDER = ['border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft'];
 
 /** Node types available for applicableTo multi-select. */
 const NODE_TYPES = [
@@ -207,7 +207,7 @@ function renderPresetBody(
                   ),
                   readOnly,
                   inherits,
-                  isBorder && BORDER_SIDES.some((side) => styles[side] != null)
+                  isBorder && OWN_BORDER.some((key) => styles[key] != null)
                     ? () => state.clearPresetBorder(name)
                     : undefined,
                 );
