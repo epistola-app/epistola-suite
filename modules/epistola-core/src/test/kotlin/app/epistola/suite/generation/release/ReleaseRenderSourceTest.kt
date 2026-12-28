@@ -220,7 +220,9 @@ class ReleaseRenderSourceTest : IntegrationTestBase() {
         }
 
         val inputs = source.resolve(tenantOf(letters), ReleaseRef(letters, "1.0.0"), "invoice", VariantKey.INITIAL.value)
-        val face = inputs.fontFamilyResolver.resolve("base", "brand-sans", 400, false)
+        // As the renderer asks for it: by the reference the resolved theme holds.
+        val font = inputs.resolvedTheme.documentStyles!!.getValue("fontFamily") as Map<*, *>
+        val face = inputs.fontFamilyResolver.resolve(font["catalogKey"] as String, font["key"] as String, 400, false)
         assertThat(face?.bytes)
             .`as`("base@1.0.0, which shared@1.0.0 pinned, reached through shared's theme")
             .isEqualTo(regular)

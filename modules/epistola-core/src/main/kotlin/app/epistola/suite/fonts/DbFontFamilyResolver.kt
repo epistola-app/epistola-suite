@@ -17,16 +17,17 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.fonts.queries.ResolveFontFace
 import app.epistola.suite.fonts.queries.pickNearestFace
 import app.epistola.suite.mediator.query
-import app.epistola.suite.themes.InheritedFonts
+import app.epistola.suite.themes.ThemeFonts
 
 /**
- * Builds a tenant + owning-catalog scoped [FontFamilyResolver] for a single
+ * Builds a tenant + template-catalog scoped [FontFamilyResolver] for a single
  * render. Not a Spring bean — the resolver carries per-render scope, so it's
  * constructed inline at the render call sites exactly like `AssetResolver`.
  *
  * Resolution: the generation layer hands us the structured `fontFamily` ref
  * (`{ slug, catalogKey }`) plus the requested CSS face (numeric `weight` +
- * `italic`). We resolve `catalogKey` to the owning catalog when absent (same
+ * `italic`). We resolve `catalogKey` to the catalog of what names the font
+ * (the theme that set it, [ThemeFonts], else the template) when absent (same
  * convention as code-list / asset bindings), validate the slug, and dispatch
  * [ResolveFontFace] — which owns the nearest-weight matching against the
  * family's actual faces. A null return means "not found" — `FontCache` then
@@ -36,20 +37,20 @@ import app.epistola.suite.themes.InheritedFonts
  * render call sites already are.
  */
 fun fontFamilyResolver(
-    /** The catalog of the content the references are written in: they name other catalogs by alias from it (ADR 0034, section 9). */
-    owning: CatalogId,
+    /** The template's catalog: a font no theme set is written in it, and names other catalogs by alias from it (ADR 0034, section 9). */
+    template: CatalogId,
     /** The catalog version the render reads, for a render outside the message that targets it. */
     catalogVersion: CatalogReleaseRef? = null,
     /** Where a draft reads other catalogs' fonts: the release it pins, or the draft it names. */
     dependencies: DraftDependencyView,
 ): FontFamilyResolver = FontFamilyResolver { alias, slug, weight, italic ->
     val fontKey = FontKey.validateOrNull(slug) ?: return@FontFamilyResolver null
-    // A font a theme inherits is named as the theme that wrote it names it (contract ADR 0015).
-    val inherited = InheritedFonts.parse(alias)
-    val from = inherited?.let { CatalogId(it.namespace, it.catalogKey, owning.tenantId) } ?: owning
-    val named = if (inherited != null) inherited.alias else alias
+    // A font a theme set is named as that theme names it (contract ADR 0015).
+    val themed = ThemeFonts.parse(alias)
+    val from = themed?.let { CatalogId(it.namespace, it.catalogKey, template.tenantId) } ?: template
+    val named = if (themed != null) themed.alias else alias
     // Written in a release, it is of that release, or of one that release pins.
-    val pinned = inherited?.version?.let { dependencies.releaseNamedBy(DraftDependencyView.Source.Release(from, it), named) }
+    val pinned = themed?.version?.let { dependencies.releaseNamedBy(DraftDependencyView.Source.Release(from, it), named) }
     val catalog = pinned?.catalog ?: dependencies.resolve(from, named) ?: return@FontFamilyResolver null
     val release = pinned ?: dependencies.releaseOf(catalog)
     if (release != null) {
