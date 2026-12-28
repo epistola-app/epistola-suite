@@ -44,10 +44,11 @@ a structured reference, mirroring `codeListBinding`:
 { "slug": "inter", "catalogKey": "system" }
 ```
 
-`catalogKey` omitted/null = the catalog of the theme or template it is written in; given, it is
-an alias as that catalog's version declares it. So a font a template sets is never looked up in the
-theme's catalog, nor the other way round: for a render, each font of a theme is marked with the theme
-that set it (`ThemeFonts`), and any other is the template's. The single
+`catalogKey` omitted/null = the catalog of the theme, template or stencil it is written in; given, it
+is an alias as that catalog's version declares it. So a font a template sets is never looked up in the
+theme's or a stencil's catalog, nor the other way round: for a render, each font a theme or stencil
+sets is marked with where it was written, catalog and release (`ContentOrigin`), and any other is the
+template's. A stencil's images are marked the same way. The single
 canonical parser is `FontRefs.parse` (generation); `StyleApplicator` wraps it
 with a warn-on-malformed, and `DependencyScanner` reuses it for cross-catalog
 dependency detection. The contract type is `app.epistola.catalog.protocol.FontRef`.

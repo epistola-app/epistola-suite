@@ -22,7 +22,7 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 
 /**
- * Finds the themes and templates of each catalog's next version that reference a given font family via a
+ * Finds the themes, templates and stencils of each catalog's next version that reference a given font family via a
  * structured `fontFamily` style ref (`{ "key": ..., "catalogKey": ... }`, or `slug` in content
  * stored before 2.0).
  *
@@ -33,7 +33,8 @@ import org.springframework.stereotype.Component
  *  - `themes.document_styles` (top-level + nested) and
  *    `themes.block_style_presets` (per-preset styles),
  *  - `template_variants.template_model` (node-level
- *    `documentStylesOverride` / inline styles), each variant's working model.
+ *    `documentStylesOverride` / inline styles), each variant's working model,
+ *  - `stencils.content` (inline styles).
  *
  * The recursive `jsonpath` (`$.**.fontFamily ? (...)`) finds a `fontFamily` at any depth, so we
  * don't have to enumerate every nesting path.
@@ -114,6 +115,26 @@ class FindFontUsagesHandler(
             .map { rs, _ -> FontUsage(kind = "template", name = rs.getString("name")) }
             .list()
 
-        themeUsages + templateUsages
+        val stencilUsages = handle.createQuery(
+            """
+            SELECT DISTINCT s.name AS name
+            FROM version_stencils s
+            WHERE s.tenant_key = :tenantKey AND ${inVersionOrNext("s", "version")}
+              AND (jsonb_path_exists(s.content, CAST(:jsonPath AS jsonpath), CAST(:vars AS jsonb))
+                   OR (s.catalog_id = ${catalogAt("tenantKey", "fontCatalog")}
+                       AND jsonb_path_exists(s.content, CAST(:relativePath AS jsonpath), CAST(:vars AS jsonb))))
+            ORDER BY s.name
+            """,
+        )
+            .bind("tenantKey", query.fontId.tenantKey)
+            .bindVersion("version", handle.addressedVersion(query))
+            .bindCatalog("fontCatalog", query.fontId.catalogId)
+            .bind("relativePath", relativePath)
+            .bind("jsonPath", jsonPath)
+            .bind("vars", vars)
+            .map { rs, _ -> FontUsage(kind = "stencil", name = rs.getString("name")) }
+            .list()
+
+        themeUsages + templateUsages + stencilUsages
     }
 }

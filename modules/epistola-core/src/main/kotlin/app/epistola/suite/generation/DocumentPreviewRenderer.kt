@@ -66,7 +66,7 @@ class DocumentPreviewRenderer(
         // The draft's declarations say where other catalogs come from, as its release would render.
         val catalog = at.catalog
         val dependencies = dependencyViews.of(at)
-        val expandedModel = stencilResolvers.expandWithWorkingCopies(at, templateModel, dependencies)
+        val expandedModel = stencilResolvers.expandForRendering(at, templateModel, dependencies)
 
         @Suppress("UNCHECKED_CAST")
         val dataMap = objectMapper.convertValue(data, Map::class.java) as Map<String, Any?>

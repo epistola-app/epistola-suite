@@ -127,7 +127,7 @@ class PrepareDraftRenderHandler(
         }
 
         val dependencies = dependencyViews.of(at)
-        val expanded = stencilResolvers.expandWithWorkingCopies(at, model, dependencies)
+        val expanded = stencilResolvers.expandForRendering(at, model, dependencies)
         // The catalog's own default theme (contract ADR 0007): what a template naming none renders with.
         val catalogTheme = GetCatalogThemeSettings(query.catalog, catalogVersion = draft).query().defaultTheme
         val theme = generationService.resolveTheme(

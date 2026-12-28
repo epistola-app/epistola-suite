@@ -285,6 +285,18 @@ class AssetIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `an image a stencil uses cannot be deleted`(): Unit = withMediator {
+        val tenant = createTenant("Test Tenant")
+        val catalog = testCatalog(tenant.id, CatalogKey.DEFAULT)
+        val asset = UploadAsset(catalog, "logo.png", AssetMediaType.PNG, testPngBytes, 1, 1, catalogVersion = null).execute()
+        val stencilId = app.epistola.suite.common.ids.StencilId(app.epistola.suite.common.ids.StencilKey.of("header"), catalog)
+        app.epistola.suite.stencils.commands.CreateStencil(stencilId, "Header", content = buildTemplateModelWithAsset(asset.id), catalogVersion = null).execute()
+
+        assertThat(FindAssetUsages(tenantId = tenant.id, assetId = asset.id, catalogVersion = null).query().map { it.templateName }).containsExactly("Stencil: Header")
+        assertThatThrownBy { DeleteAsset(tenantId = tenant.id, assetId = asset.id, catalogVersion = null).execute() }.isInstanceOf(AssetInUseException::class.java)
+    }
+
+    @Test
     fun `find asset usages returns empty for unused asset`(): Unit = withMediator {
         val tenant = createTenant("Test Tenant")
         val asset = UploadAsset(testCatalog(tenant.id, CatalogKey.DEFAULT), "unused.png", AssetMediaType.PNG, testPngBytes, 1, 1, catalogVersion = null).execute()

@@ -14,6 +14,7 @@ import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.datatypes.DataContractResolver
+import app.epistola.suite.generation.writtenIn
 import app.epistola.suite.stencils.model.StencilInstances
 import app.epistola.suite.templates.model.TemplateDocument
 import org.jdbi.v3.core.Handle
@@ -39,29 +40,42 @@ class StencilResolvers(
 ) {
     /**
      * [document], of version [at] of its catalog, with its stencil instances expanded from the working
-     * copies, for rendering outside a release. An instance that does not fit renders as the expansion
-     * leaves it, so a preview stays usable while the author fixes it; publishing refuses it.
+     * copies, for the editor. An instance that does not fit stays as the expansion leaves it, so the
+     * author can fix it; publishing refuses it.
      */
-    fun expandWithWorkingCopies(at: ContentVersion, document: TemplateDocument, dependencies: DraftDependencyView? = null): TemplateDocument = StencilInstances.expand(document, at.catalog.address, workingCopies(at, dependencies ?: DraftDependencyView.live(at.catalog, references))).document
+    fun expandWithWorkingCopies(at: ContentVersion, document: TemplateDocument, dependencies: DraftDependencyView? = null): TemplateDocument = expand(at, document, dependencies, forRendering = false)
+
+    /** [expandWithWorkingCopies] for rendering: the fonts and images of a stencil say where it is of ([app.epistola.suite.generation.ContentOrigin]). */
+    fun expandForRendering(at: ContentVersion, document: TemplateDocument, dependencies: DraftDependencyView): TemplateDocument = expand(at, document, dependencies, forRendering = true)
+
+    private fun expand(at: ContentVersion, document: TemplateDocument, dependencies: DraftDependencyView?, forRendering: Boolean): TemplateDocument = StencilInstances.expand(document, at.catalog.address, workingCopies(at, dependencies ?: DraftDependencyView.live(at.catalog, references), forRendering)).document
 
     /**
      * Stencils as [dependencies] says version [at] reads them: its own catalog's in [at], another
      * catalog's from the release it pins or the draft it names, else from that catalog's next version,
-     * each reference resolved from the catalog of the content it is in ([DraftDependencyView.resolve]).
-     * Catalogs are named by address.
+     * each reference resolved from the catalog, and the release, of the content it is in
+     * ([DraftDependencyView.named]). Catalogs are named by address.
      */
-    fun workingCopies(at: ContentVersion, dependencies: DraftDependencyView): StencilInstances.Resolver {
-        val cache = mutableMapOf<Pair<String, CatalogId>, StencilInstances.Content?>()
-        val tenantId = dependencies.ownCatalog.tenantId
+    fun workingCopies(at: ContentVersion, dependencies: DraftDependencyView, forRendering: Boolean = false): StencilInstances.Resolver {
+        val cache = mutableMapOf<Pair<String, DraftDependencyView.Named>, StencilInstances.Content?>()
+        val origins = mutableMapOf(at.catalog.address to DraftDependencyView.Named(at.catalog, release = null))
         return StencilInstances.Resolver { stencilKey, alias, from ->
-            val catalog = dependencies.resolve(CatalogId.of(from, tenantId), alias) ?: return@Resolver null
-            cache.getOrPut(stencilKey to catalog) { load(at, catalog, stencilKey, dependencies) }
+            val (catalog, release) = origins[from] ?: DraftDependencyView.Named(CatalogId.of(from, dependencies.ownCatalog.tenantId), release = null)
+            val named = dependencies.named(catalog, release?.version, alias) ?: return@Resolver null
+            val origin = named.catalog.address + named.release?.let { "@${it.version}" }.orEmpty()
+            origins[origin] = named
+            cache.getOrPut(stencilKey to named) {
+                load(at, named, stencilKey, dependencies)?.let { content ->
+                    content.copy(document = if (forRendering) content.document.writtenIn(named.catalog, named.release?.version, objectMapper) else content.document, origin = origin)
+                }
+            }
         }
     }
 
-    private fun load(at: ContentVersion, catalog: CatalogId, stencilKey: String, dependencies: DraftDependencyView): StencilInstances.Content? {
-        dependencies.releaseOf(catalog)?.let { release ->
-            return (dependencies.released(catalog, "stencil", stencilKey) as? StencilResource)
+    private fun load(at: ContentVersion, named: DraftDependencyView.Named, stencilKey: String, dependencies: DraftDependencyView): StencilInstances.Content? {
+        val catalog = named.catalog
+        named.release?.let { release ->
+            return (dependencies.released(release, "stencil", stencilKey) as? StencilResource)
                 // Released with its own-catalog references relative: qualified, so they keep meaning its catalog when inlined.
                 ?.let { stencil ->
                     // Its parameters as the release it is read from resolves them (ADR 0062 section 2).
