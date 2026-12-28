@@ -18,7 +18,6 @@ jobs:
       security-events: write
       contents: read
       actions: read
-      packages: read # epistola-contract pre-releases
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +75,6 @@ jobs:
         # with "OutOfMemoryError: Java heap space". Cap CodeQL's budget to leave
         # headroom and give the Gradle/Kotlin JVMs explicit, bounded heaps.
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CODEQL_RAM: "6144"
           CODEQL_EXTRACTOR_JAVA_RAM: "6144"
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g"

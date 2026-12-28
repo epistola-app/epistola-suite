@@ -69,6 +69,8 @@ data class GenerationResultRow(
     @Json val data: ObjectNode? = null,
     /** JSON Pointers where [data] differs from what the caller sent; set exactly when [data] is. */
     @Json val editedFields: List<String>? = null,
+    /** The request's `context`, copied when the result was emitted; null when it gave none (contract 2.2). */
+    @Json val context: Map<String, String>? = null,
 )
 
 /** Terminal status at the time the result was emitted. Mirrors the contract enum. */

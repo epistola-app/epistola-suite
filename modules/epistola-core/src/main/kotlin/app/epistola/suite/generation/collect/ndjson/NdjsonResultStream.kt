@@ -128,6 +128,7 @@ class NdjsonResultStream(
         "cancelReason" to cancelReason?.name?.lowercase(),
         "data" to data,
         "editedFields" to editedFields,
+        "context" to context,
     )
 
     /** Final `_meta` line shape per the spec. */

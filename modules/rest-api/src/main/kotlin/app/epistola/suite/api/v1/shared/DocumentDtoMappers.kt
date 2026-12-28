@@ -124,6 +124,7 @@ internal fun DocumentGenerationRequest.toItemDto(catalog: CatalogName?) = Docume
     // job cancelled before submission (contract ADR 0011).
     data = data.takeIf { interactive?.editedFields != null },
     editedFields = interactive?.editedFields,
+    context = context,
 )
 
 // ==================== Generation Job Result ====================
@@ -154,6 +155,7 @@ internal fun GenerateDocumentRequest.toCommand(
         correlationId = correlationId,
         routingKey = routingKey,
         interactive = interactive?.toDomain(),
+        context = context,
     )
 }
 
@@ -175,6 +177,7 @@ internal fun app.epistola.api.model.BatchGenerationItem.toBatchItem(
         filename = filename,
         correlationId = correlationId,
         routingKey = routingKey,
+        context = context,
     )
 }
 

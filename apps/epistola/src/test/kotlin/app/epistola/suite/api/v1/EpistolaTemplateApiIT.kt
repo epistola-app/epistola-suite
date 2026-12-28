@@ -17,12 +17,15 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.ThemeId
+import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantRole
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.UpdateDocumentTemplate
 import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
@@ -32,6 +35,7 @@ import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
 import app.epistola.suite.testing.default
+import app.epistola.suite.themes.commands.CreateTheme
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -258,6 +262,26 @@ class EpistolaTemplateApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(json, "$.key")).isEqualTo(slug)
         assertThat(JsonPath.read<String>(json, "$.name")).isEqualTo("Get Test")
         assertThat(JsonPath.read<String>(json, "$.tenantKey")).isEqualTo(tenantKey.value)
+    }
+
+    @Test
+    fun `get template names its own default theme, and none when it sets none`() {
+        val (tenantKey, key) = seedTenantAndKey()
+        val catalog = CatalogId.default(TenantId(tenantKey))
+        withMediator {
+            CreateTheme(id = ThemeId(ThemeKey.of("house-style"), catalog), name = "House style", catalogVersion = null).execute()
+            CreateDocumentTemplate(id = TemplateId(TemplateKey.of("themed"), catalog), name = "Themed", catalogVersion = null).execute()
+            CreateDocumentTemplate(id = TemplateId(TemplateKey.of("plain"), catalog), name = "Plain", catalogVersion = null).execute()
+            UpdateDocumentTemplate(id = TemplateId(TemplateKey.of("themed"), catalog), themeId = ThemeKey.of("house-style"), themeCatalog = catalog, catalogVersion = null).execute()
+        }
+
+        val themed = restTemplate.exchange("${draft(tenantKey)}/templates/themed", HttpMethod.GET, HttpEntity<String>(null, baseHeaders(key)), String::class.java)
+        val plain = restTemplate.exchange("${draft(tenantKey)}/templates/plain", HttpMethod.GET, HttpEntity<String>(null, baseHeaders(key)), String::class.java)
+
+        assertThat(themed.statusCode).describedAs(themed.body).isEqualTo(HttpStatus.OK)
+        assertThat(JsonPath.read<String>(themed.body!!, "$.theme.key")).isEqualTo("house-style")
+        assertThat(readOptional<Any?>(themed.body!!, "$.theme.catalogKey")).`as`("a theme of the template's own catalog is named by key alone").isNull()
+        assertThat(readOptional<Any?>(plain.body!!, "$.theme")).isNull()
     }
 
     @Test

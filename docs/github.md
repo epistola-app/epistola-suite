@@ -17,6 +17,8 @@ This document explains how GitHub is configured for the Epistola Suite project, 
   - [Labels](#labels)
 - [Pull Requests](#pull-requests)
 - [Security](#security)
+  - [Signatures of epistola-contract](#signatures-of-epistola-contract)
+  - [Where epistola-contract comes from](#where-epistola-contract-comes-from)
   - [Docker Image Signing](#docker-image-signing)
 - [GitHub Discussions](#github-discussions)
 - [GitHub App for Project Sync](#github-app-for-project-sync)
@@ -421,6 +423,36 @@ Do not push the advisory record, proof of concept, or fix to any public branch
 before a patched release is ready. GitHub deletes the temporary private fork
 when the advisory is published.
 
+### Signatures of epistola-contract
+
+The build accepts an `app.epistola.contract` artifact only when it carries a valid signature from
+Epistola's signing key, `9ADB 8729 8F6C A9AD E75F C335 2B9D 7373 4210 2D96`. This holds for every
+repository it can come from, so a registry that was broken into cannot feed us another contract.
+
+- The rule is in `gradle/verification-metadata.xml`, the public key in
+  `gradle/verification-keyring.keys`. Gradle asks no key server.
+- A version bump needs no change here. **"Dependency verification failed" on a contract artifact
+  means it is not what Epistola signed**: find out why, and do not add a checksum or another key to
+  get past it.
+- A contract you built yourself is not signed. Publish it to `~/.m2` as `<version>-local.<suffix>`,
+  the only versions that are accepted without a signature. Never merge such a version.
+- Only the contract's Maven artifacts are checked: not other dependencies, and not the npm package
+  `@epistola.app/epistola-catalog`, for which `pnpm-lock.yaml` pins a checksum.
+- The key expires on 27 December 2027. When it is renewed or replaced, update the keyring file, and
+  for a new key also the fingerprint, before the first contract release that uses it.
+
+### Where epistola-contract comes from
+
+Releases and pre-releases of `epistola-contract` are on our own public registry, `packages.epistola.app`,
+from 2.2.0-rc.3 on. Reading it takes no token. It fetches them from the contract's GitHub release, and
+publishes only what Epistola signed.
+
+- **Gradle** looks on Maven Central first, and there for `app.epistola.contract` when Central does not
+  have the version, as with every pre-release (`settings.gradle.kts`).
+- **pnpm** takes all of `@epistola.app` from there and nothing from npmjs, because npm knows one registry
+  per scope (`.npmrc`). A version from before 2.2.0-rc.3 is not found.
+- A version that was just released can take some 10 minutes to appear.
+
 ### Docker Image Signing
 
 All published Docker images are cryptographically signed using [Cosign](https://docs.sigstore.dev/cosign/overview/) with keyless OIDC signing via GitHub Actions.
@@ -589,24 +621,6 @@ Recommended settings:
 | `GITHUB_TOKEN`            | Automatically provided by GitHub Actions                                        |
 | `PROJECT_APP_ID`          | GitHub App ID for project sync (see [GitHub App](#github-app-for-project-sync)) |
 | `PROJECT_APP_PRIVATE_KEY` | GitHub App private key for project sync                                         |
-
-### Pre-releases of epistola-contract
-
-Releases of `epistola-contract` are on Maven Central and need nothing. Its pre-releases (`2.2.0-rc.3`)
-and snapshots have their Maven artifacts on GitHub Packages only, which wants a token even though the
-packages are public. The npm package of a pre-release is on npmjs as always.
-
-Gradle reads the token from the property `githubPackagesToken`, or else from the environment variable
-`GITHUB_TOKEN`. Without one it does not ask GitHub Packages, and a version that is only there fails with
-"Could not find app.epistola.contract:…". It is used for the group `app.epistola.contract` alone.
-
-- **In a terminal**, with the GitHub CLI: `gh auth refresh -s read:packages` once, then
-  `GITHUB_TOKEN=$(gh auth token) ./gradlew …`.
-- **Everywhere, an IDE included**: a classic personal access token with only `read:packages`, as
-  `githubPackagesToken=…` in `~/.gradle/gradle.properties`. Never in the repository's
-  `gradle.properties`.
-- **In CI**: a job that runs Gradle has `packages: read`, and the step gets `GITHUB_TOKEN`. A new
-  Gradle step needs both.
 
 ---
 

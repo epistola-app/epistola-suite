@@ -93,6 +93,30 @@ on `local`. A request for a tenant's own catalog without `registry: "local"` is 
 `not-found` with `missing.kind = catalog`. The catalog page and a template's API tab show the values
 to send. `versionRange` picks among the releases deployed to the environment; without it, the highest.
 
+### The caller's context
+
+A request (or each item of a batch) may carry `context`: data of the caller's own, which Epistola
+stores with the job and returns unchanged on the result line from collect, whatever its status, and on
+the job's item. A caller that keeps no state, such as a notification handler, can then act on the
+result without fetching what it needs again (contract 2.2, epistola-suite#1590):
+
+```json
+"context": { "caseId": "ZAAK-2026-0042", "notifyReference": "6f1c2a90" }
+```
+
+It is a flat object of up to 25 strings of at most 255 characters, under keys of 1 to 64 letters,
+digits, `_`, `.` or `-`, and at most 3072 bytes of UTF-8 for keys and values together
+(`CallerContexts`). A context over a limit is refused with 400 `validation-error`, naming the field (in
+a batch, `items[i].context`) and the limit: `max-items`, `pattern`, `max-length`, or
+`context-too-large` for the bytes. Nothing is cut off.
+
+Epistola does not read it: it never reaches a template or the PDF's [generation context](#generation-context),
+and it is not logged, traced or indexed. It is stored on the request and copied onto the result
+(`context` on `document_generation_requests` and `generation_results`), and goes when their partitions
+are dropped; a deleted tenant's results lose it with their form data. It is meant for references (ids,
+keys, codes), not personal data. The web UI and MCP do not take one: a person starting a document has
+no state to carry.
+
 ### Asking a person for the data first (alpha)
 
 With `interactive` in the request and the `interactive-generation` toggle on, a job whose data does
@@ -540,8 +564,8 @@ A property without a value is left out. The values are the ones the request reco
 accepted. A preview through the REST API (`/documents/preview`) of a release carries the context
 with `preview` true and no request; the editor's preview of the working copy carries none.
 
-**Never in it:** the submitted data, and the caller's `correlationId`, which often holds a case
-number — a PDF travels further than its request did. Epistola does not keep the data needed to
+**Never in it:** the submitted data, and the caller's `correlationId` and `context`, which often hold
+a case number — a PDF travels further than its request did. Epistola does not keep the data needed to
 render a document again for long (`epistola.partitions.retentionMonths`); the calling system keeps
 its own submission, and the context tells it which release to send it to.
 

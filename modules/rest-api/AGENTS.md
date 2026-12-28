@@ -31,8 +31,7 @@ interface, it needs a contract release first.
 
 ## Bumping the contract
 
-Three files move together, to the exact same version (a pre-release needs a GitHub token to resolve:
-[`docs/github.md`](../../docs/github.md#pre-releases-of-epistola-contract)):
+Three files move together, to the exact same released version:
 
 | File                          | What                             |
 | ----------------------------- | -------------------------------- |
@@ -41,7 +40,8 @@ Three files move together, to the exact same version (a pre-release needs a GitH
 | `pnpm-lock.yaml`              | regenerate with `pnpm install`   |
 
 `./gradlew checkContractVersionAlignment` fails on drift and CI runs it, so a half-finished bump
-does not merge. Renovate keeps the Maven and npm packages in one group. The `contract-bump` skill
+does not merge. A pre-release is on `packages.epistola.app` only
+([`docs/github.md`](../../docs/github.md#where-epistola-contract-comes-from)). Renovate keeps the Maven and npm packages in one group. The `contract-bump` skill
 has the full walkthrough.
 
 ## Verify

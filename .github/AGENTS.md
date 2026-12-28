@@ -32,6 +32,3 @@ changing it.
 - Workflow files are owned via `CODEOWNERS`; understand a workflow's blast radius before changing
   it, and say in the PR what you verified.
 - Pin third-party actions by commit SHA, as the existing steps do.
-- **A step that runs Gradle gets `GITHUB_TOKEN`, its job `packages: read`** (unenforced): a pre-release of
-  `epistola-contract` is on GitHub Packages only. On the step, not the job, so that `pnpm install` scripts
-  do not see it.

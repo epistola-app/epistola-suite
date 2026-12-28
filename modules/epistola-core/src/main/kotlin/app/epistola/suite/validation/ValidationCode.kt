@@ -169,9 +169,9 @@ enum class ValidationCode(val wire: String) {
     URL_NOT_ALLOWED("URL_NOT_ALLOWED"),
 
     /**
-     * An interactive generation request with `trigger: always` that no form can serve: the
-     * installation has no public base URL, or the tenant has the feature off. Suite's own code, not
-     * (yet) one the contract registers, so the API sends the entry without it.
+     * An interactive generation request that needs a person (`trigger: always`, or `incomplete` with
+     * incomplete data) when no form can be served: the installation has no public base URL, or the
+     * tenant has the feature off (contract 2.2, `interactive-generation-unavailable`).
      */
     INTERACTIVE_GENERATION_UNAVAILABLE("INTERACTIVE_GENERATION_UNAVAILABLE"),
 
@@ -181,6 +181,24 @@ enum class ValidationCode(val wire: String) {
      * domain rule reuses when the bound is the installation's rather than the schema's.
      */
     MAXIMUM("MAXIMUM"),
+
+    /**
+     * A list or object with more entries than a domain rule allows, such as a generation request's
+     * `context` above 25 members: the contract's constraint code `max-items`.
+     */
+    MAX_ITEMS("MAX_ITEMS"),
+
+    /** A text longer than a domain rule allows, such as a `context` key or value: the constraint code `max-length`. */
+    MAX_LENGTH("MAX_LENGTH"),
+
+    /** A text that does not have the form a domain rule asks, such as a `context` key: the constraint code `pattern`. */
+    PATTERN("PATTERN"),
+
+    /**
+     * A generation request's `context` is over 3072 bytes of UTF-8, its keys and values together
+     * (contract 2.2, `context-too-large`). Nothing is cut off.
+     */
+    CONTEXT_TOO_LARGE("CONTEXT_TOO_LARGE"),
 
     /**
      * A new resource key is one of the suite's reserved words (`NewResourceKeys`). Not registered by
