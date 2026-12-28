@@ -7,7 +7,7 @@ plugins {
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.0")
+        mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.1")
     }
 }
 

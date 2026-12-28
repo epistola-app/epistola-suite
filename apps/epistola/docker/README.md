@@ -24,6 +24,12 @@ docker compose -f apps/epistola/docker/docker-compose.yaml up -d postgres
 
 PostgreSQL data is stored in tmpfs (RAM) — it resets on container restart. Flyway migrations and the DemoLoader will set up schema and sample data automatically on each app start.
 
+The Compose project is named `epistola`. A stack started before the file had that name runs under the project `docker` and still holds the container names, so `up` fails with a name conflict until it is removed once:
+
+```bash
+docker compose -p docker -f apps/epistola/docker/docker-compose.yaml down
+```
+
 ## With Keycloak (OAuth2)
 
 ```bash

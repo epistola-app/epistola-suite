@@ -9,7 +9,7 @@
     "start": "node wrapper.mjs"
   },
   "dependencies": {
-    "@discourse/mcp": "0.3.1",
+    "@discourse/mcp": "0.3.2",
     "keytar": "^7.9.0"
   },
   "engines": {
