@@ -8,7 +8,9 @@ import app.epistola.suite.catalog.queries.GetCatalog
 import app.epistola.suite.catalog.queries.IsCatalogEditable
 import app.epistola.suite.catalog.releases.CatalogDefaultTheme
 import app.epistola.suite.catalog.releases.CatalogPreset
+import app.epistola.suite.catalog.releases.DeclareCatalogPreset
 import app.epistola.suite.catalog.releases.GetCatalogThemeSettings
+import app.epistola.suite.catalog.releases.GetPresetUsage
 import app.epistola.suite.catalog.releases.SetCatalogDefaultTheme
 import app.epistola.suite.catalog.releases.SetCatalogPresets
 import app.epistola.suite.common.ids.CatalogKey
@@ -25,9 +27,11 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
 import app.epistola.suite.security.requirePermission
 import app.epistola.suite.validation.ValidationException
+import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.function.ServerRequest
 import org.springframework.web.servlet.function.ServerResponse
+import tools.jackson.databind.ObjectMapper
 
 /**
  * A catalog version's theme settings on its Themes page (contract ADR 0007): the default theme its
@@ -35,7 +39,7 @@ import org.springframework.web.servlet.function.ServerResponse
  * after it, and saved in place.
  */
 @Component
-class CatalogThemeSettingsHandler {
+class CatalogThemeSettingsHandler(private val objectMapper: ObjectMapper) {
 
     /**
      * A theme the default can be: one of the catalog's own, or of a catalog it depends on. [declares]
@@ -72,6 +76,22 @@ class CatalogThemeSettingsHandler {
         return section(request, saved = error == null, error = error)
     }
 
+    /** A preset made in the theme editor: declared by the catalog, so every theme and template of it has it. */
+    data class NewPreset(val key: String, val name: String)
+
+    fun declarePreset(request: ServerRequest): ServerResponse {
+        val tenantId = request.tenantId()
+        val segment = request.catalogSegment()
+        val catalog = segment.catalogIn(tenantId.key)
+        val preset = objectMapper.readValue(request.body(String::class.java), NewPreset::class.java)
+        val available = try {
+            DeclareCatalogPreset(catalog, CatalogPreset(preset.key.trim(), preset.name.trim()), catalogVersion = segment.ref(tenantId.key)).execute()
+        } catch (e: ValidationException) {
+            return ServerResponse.unprocessableContent().contentType(MediaType.APPLICATION_JSON).body(mapOf("error" to e.message))
+        }
+        return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).body(PresetView.of(available, catalog))
+    }
+
     private fun section(request: ServerRequest, saved: Boolean, error: UiText?): ServerResponse {
         val tenantId = request.tenantId()
         val segment = request.catalogSegment()
@@ -83,6 +103,7 @@ class CatalogThemeSettingsHandler {
                 "segmentValue" to segment.value
                 "editable" to IsCatalogEditable(catalog.catalogId).query()
                 "settings" to settings
+                "presetUsage" to GetPresetUsage(segment.catalogIn(tenantId.key), catalogVersion = segment.ref(tenantId.key)).query().mapValues { (_, users) -> users.map { it.name }.distinct() }
                 "defaultThemeValue" to settings.defaultTheme?.let { "${it.catalogKey.value}/${it.themeKey.value}" }
                 "themeOptions" to themeOptions(tenantId.key, segment)
                 "declareUrl" to declareUrl(tenantId.key, segment)

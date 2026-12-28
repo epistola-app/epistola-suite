@@ -138,6 +138,13 @@ declares any, and the quality ledger reports a block whose preset its theme does
 settings are on the catalog's Themes page, over REST on a catalog version, and over MCP
 (`get_catalog_theme_settings`, `set_catalog_theme_settings`, `apply_house_theme`).
 
+The theme editor lists the available presets, each styled by this theme, inherited or not styled yet,
+and then the presets only this theme or one it inherits from has. A new preset is added to the catalog's list
+(`DeclareCatalogPreset`), as can be one only a theme has. The first preset a catalog has available
+brings along those its themes style and its blocks name, because from then on a block naming another
+one is refused. The theme editor and the catalog's list show which templates and stencils use a preset
+(`GetPresetUsage`), in this catalog and in those that depend on it.
+
 ### Multi-Tenancy
 
 All data is isolated per tenant. Every entity (templates, themes, environments) belongs to a tenant via foreign keys with cascading deletes. Tenants are identified by a slug (e.g. `acme-corp`). Users are linked to tenants through memberships with roles.

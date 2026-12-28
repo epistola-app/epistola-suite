@@ -117,6 +117,7 @@ class CatalogRoutes(
         GET("/{catalogId}/settings", handler::settingsPage)
         GET("/{catalogId}/theme-settings", themeSettings::show)
         POST("/{catalogId}/theme-settings", themeSettings::save)
+        POST("/{catalogId}/presets", themeSettings::declarePreset)
         GET("/{catalogId}/bar-status", handler::barStatus)
         GET("/{catalogId}/releases/{version}", releaseActions::releaseDetail)
         POST("/{catalogId}/releases/{version}/delete", releaseActions::deleteRelease)

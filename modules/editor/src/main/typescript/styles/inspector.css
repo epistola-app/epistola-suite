@@ -181,6 +181,24 @@
     flex-shrink: 0;
   }
 
+  /* No colour chosen: a colour input always shows one, and black would look like a choice. */
+  .style-color-picker-unset {
+    background: linear-gradient(
+      to top right,
+      white calc(50% - 1px),
+      var(--ep-destructive),
+      white calc(50% + 1px)
+    );
+
+    &::-webkit-color-swatch {
+      opacity: 0;
+    }
+
+    &::-moz-color-swatch {
+      opacity: 0;
+    }
+  }
+
   .style-color-text {
     flex: 1;
     min-width: 0;

@@ -201,6 +201,33 @@ describe('EpistolaInspector generic presentation hook', () => {
     expect(html).not.toContain('Muted (theme label)');
   });
 
+  it('leaves out a preset the theme keeps for other blocks, unless the block has it', () => {
+    const { engine, inspector, textNodeId } = setupInspector();
+    engine.setTheme({
+      blockStylePresets: {
+        grid: { label: 'Grid', styles: {}, applicableTo: ['table'] },
+        muted: { label: 'Muted', styles: {}, applicableTo: ['text'] },
+      },
+      availablePresets: [
+        { key: 'grid', name: 'Grid lines' },
+        { key: 'muted', name: 'Muted text' },
+      ],
+    });
+    const offered = () => {
+      inspector.doc = engine.doc;
+      const section = inspector as unknown as {
+        _renderStylePresetSection: (node: unknown) => unknown;
+      };
+      return templateToHtml(section._renderStylePresetSection(engine.getNode(textNodeId)!));
+    };
+
+    expect(offered()).toContain('Muted text');
+    expect(offered()).not.toContain('Grid lines');
+
+    engine.dispatch({ type: 'SetStylePreset', nodeId: textNodeId, stylePreset: 'grid' });
+    expect(offered()).toContain('Grid lines');
+  });
+
   it('uses the theme spacing unit when converting component unit properties', () => {
     const { engine, inspector, textNodeId } = setupInspector();
     const unitField = { key: 'width', label: 'Width', type: 'unit', units: ['pt', 'sp'] } as const;

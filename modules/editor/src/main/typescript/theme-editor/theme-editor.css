@@ -185,6 +185,7 @@
   }
 
   .theme-section-presets {
+    display: block;
     grid-column: 1 / -1;
   }
 
@@ -271,10 +272,6 @@
   }
 
   .theme-preset-header {
-    display: flex;
-    align-items: center;
-    gap: var(--ep-space-2);
-    padding: var(--ep-space-2) var(--ep-space-3);
     background-color: var(--ep-muted);
     cursor: pointer;
     user-select: none;
@@ -305,45 +302,119 @@
     transition: rotate 150ms ease;
   }
 
+  /* Columns line up over all rows: name, sample, status, action. */
+  .theme-preset-row,
+  .theme-preset-header {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) 7rem;
+    align-items: center;
+    gap: var(--ep-space-3);
+    min-height: 3.25rem;
+    padding: var(--ep-space-2) var(--ep-space-3);
+  }
+
+  .theme-preset-row {
+    border: 1px dashed var(--ep-border-color);
+    border-radius: var(--ep-radius-md);
+  }
+
+  .theme-preset-row > .theme-preset-name {
+    grid-column: 2;
+  }
+
   .theme-preset-name {
     font-size: var(--ep-text-sm);
     font-weight: 500;
     color: var(--ep-foreground);
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+  }
+
+  .theme-preset-key,
+  .theme-preset-status {
+    font-size: var(--ep-text-xs);
+    font-weight: 400;
+    color: var(--ep-muted-foreground);
   }
 
   .theme-preset-key {
-    font-size: var(--ep-text-xs);
-    color: var(--ep-muted-foreground);
-    font-family: var(--ep-font-mono);
-    flex-shrink: 0;
+    display: block;
   }
 
-  .theme-preset-remove {
+  /* Paper, so a style looks as it does in a document. A large one is cut off, not the row grown. */
+  .theme-preset-sample-cell {
+    display: block;
+    overflow: hidden;
+    max-height: 4rem;
+  }
+
+  .theme-preset-sample {
+    display: block;
+    padding: var(--ep-space-1) var(--ep-space-2);
+    background: white;
+    color: black;
+    white-space: nowrap;
+  }
+
+  .theme-preset-create {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    margin-bottom: var(--ep-space-4);
+
+    & > .ep-input {
+      flex: 1;
+      max-width: 24rem;
+    }
+
+    & > .inspector-field-label {
+      margin-bottom: 0;
+    }
+  }
+
+  .theme-preset-error {
+    margin: 0 0 var(--ep-space-3);
+    color: var(--ep-destructive);
+    font-size: var(--ep-text-sm);
+  }
+
+  .theme-preset-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-3);
+    margin-bottom: var(--ep-space-4);
+    padding: var(--ep-space-3);
+    border-radius: var(--ep-radius-md);
+    background: var(--ep-muted);
+    font-size: var(--ep-text-sm);
+
+    & > p {
+      flex: 1;
+      min-width: 16rem;
+      margin: 0;
+    }
+  }
+
+  .theme-preset-field-heading {
     display: flex;
     align-items: center;
-    justify-content: center;
-    height: var(--ep-h-8);
-    padding: 0 var(--ep-space-2);
-    color: var(--ep-muted-foreground);
-    background-color: transparent;
-    border: 1px solid transparent;
+    justify-content: space-between;
+  }
+
+  .theme-preset-remove,
+  .theme-preset-clear {
+    padding: var(--ep-space-1) var(--ep-space-2);
+    border: 0;
     border-radius: var(--ep-radius-sm);
-    cursor: pointer;
+    background: transparent;
+    color: var(--ep-muted-foreground);
     font-size: var(--ep-text-xs);
-    font-weight: 500;
-    line-height: 1;
-    flex-shrink: 0;
-    transition: var(--ep-transition-colors);
+    cursor: pointer;
 
     &:hover {
       color: var(--ep-destructive);
       background-color: var(--ep-red-50);
-      border-color: var(--ep-red-200);
     }
 
     &:focus-visible {
@@ -352,25 +423,37 @@
     }
   }
 
+  .theme-preset-remove {
+    margin-top: var(--ep-space-3);
+  }
+
+  .theme-preset-clear {
+    font-size: var(--ep-text-base);
+    line-height: 1;
+  }
+
+  .theme-editor-panel .theme-preset-add-property {
+    width: auto;
+    margin-top: var(--ep-space-3);
+  }
+
+  .theme-preset-types {
+    margin-top: var(--ep-space-4);
+  }
+
   .theme-preset-body {
     padding: var(--ep-space-4);
     border-top: 1px solid var(--ep-border-color);
   }
 
-  .theme-preset-meta-grid,
   .theme-preset-style-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--ep-space-4);
   }
 
-  .theme-preset-meta-grid {
-    margin-bottom: var(--ep-space-4);
-  }
-
   .theme-preset-style-grid {
     align-items: start;
-    margin-top: var(--ep-space-5);
   }
 
   .theme-preset-style-group {
@@ -404,7 +487,7 @@
   }
 
   .theme-preset-hint {
-    font-size: 10px;
+    font-size: var(--ep-text-xs);
     color: var(--ep-muted-foreground);
   }
 
@@ -467,20 +550,6 @@
     color: var(--ep-destructive);
   }
 
-  .theme-preset-inherited {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--ep-space-2);
-    padding: var(--ep-space-2) var(--ep-space-3);
-    border: 1px dashed var(--ep-border-color);
-    border-radius: var(--ep-radius-md);
-  }
-
-  .theme-preset-inherited > .ep-btn {
-    margin-left: auto;
-  }
-
   /* --------------------------------------------------------------------------
    * Inspector style groups (shared with document styles)
    * ---------------------------------------------------------------------- */
@@ -509,8 +578,22 @@
   }
 
   @media (max-width: 48rem) {
+    .theme-preset-row,
+    .theme-preset-header {
+      grid-template-columns: 1rem minmax(0, 1fr) auto;
+    }
+
+    .theme-preset-sample-cell,
+    .theme-preset-status,
+    .theme-preset-row > .ep-btn {
+      grid-column: 2 / -1;
+    }
+
+    .theme-preset-sample-cell:empty {
+      display: none;
+    }
+
     .theme-editor-panel,
-    .theme-preset-meta-grid,
     .theme-preset-style-grid {
       grid-template-columns: 1fr;
     }

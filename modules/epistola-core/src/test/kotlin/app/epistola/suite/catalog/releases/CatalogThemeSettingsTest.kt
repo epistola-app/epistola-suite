@@ -15,17 +15,22 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
+import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.generation.PrepareDraftRender
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.stencils.stencilDocument
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.variants.UpdateVariantContent
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.declares
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
+import app.epistola.suite.themes.BlockStylePresets
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.validation.ValidationException
+import app.epistola.template.model.BlockStylePreset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -90,6 +95,70 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
             .isInstanceOf(ValidationException::class.java)
         assertThatThrownBy { CatalogPreset("Not A Key", "Bad") }.isInstanceOf(ValidationException::class.java)
         assertThatThrownBy { CatalogPreset("a".repeat(51), "Too long") }.isInstanceOf(ValidationException::class.java)
+    }
+
+    /** A template of [catalog] called [name] with a block that names [preset], or none. */
+    private fun templateUsing(catalog: CatalogId, name: String, preset: String?) {
+        val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of(name.lowercase()), catalog))
+        CreateDocumentTemplate(variant.templateId, name, catalogVersion = null).execute()
+        val document = stencilDocument {
+            text("line", "Hello")
+            build("line")
+        }
+        UpdateVariantContent(variant, document.copy(nodes = document.nodes.mapValues { (id, node) -> if (id == "line") node.copy(stylePreset = preset) else node }), catalogVersion = null).execute()
+    }
+
+    @Test
+    fun `the first preset a catalog declares brings the ones already in use, so its content can still be saved`() {
+        val catalog = lettersIn("First Preset")
+        withMediator {
+            CreateTheme(ThemeId(ThemeKey.of("brand"), catalog), "Brand", blockStylePresets = BlockStylePresets.of("muted" to BlockStylePreset("Muted text", mapOf("color" to "#666666"))), catalogVersion = null).execute()
+            templateUsing(catalog, "Invoice", "small-print")
+
+            val available = DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute()
+
+            assertThat(available.map { it.key to it.name }).containsExactly("callout" to "Callout", "muted" to "Muted text", "small-print" to "small-print")
+            templateUsing(catalog, "Reminder", "small-print")
+
+            // Only the first does: from then on the list is what its author makes it.
+            SetCatalogPresets(catalog, listOf(CatalogPreset("callout", "Callout")), catalogVersion = null).execute()
+            assertThat(DeclareCatalogPreset(catalog, CatalogPreset("quote", "Quote"), catalogVersion = null).execute().map { it.key }).containsExactly("callout", "quote")
+            assertThatThrownBy { DeclareCatalogPreset(catalog, CatalogPreset("quote", "Again"), catalogVersion = null).execute() }
+                .isInstanceOf(ValidationException::class.java).hasMessageContaining("already has a preset 'quote'")
+        }
+    }
+
+    @Test
+    fun `a preset in use under a key no catalog can declare is named, not left to break the next save`() {
+        val catalog = lettersIn("Undeclarable Preset")
+        withMediator {
+            templateUsing(catalog, "Invoice", "Small Print")
+
+            assertThatThrownBy { DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute() }
+                .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
+            assertThat(GetAvailablePresets(catalog, catalogVersion = null).query()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `the use of a preset is that of its catalog and of the catalogs that depend on it`() {
+        val catalog = lettersIn("Preset Usage")
+        val invoices = testCatalog(catalog.tenantKey, CatalogKey.of("invoices"))
+        val other = testCatalog(catalog.tenantKey, CatalogKey.of("other"))
+        withMediator {
+            listOf(invoices, other).forEach { CreateCatalog(tenantKey = catalog.tenantKey, id = it.key, name = it.key.value).execute() }
+            SetCatalogPresets(catalog, listOf(CatalogPreset("callout", "Callout")), catalogVersion = null).execute()
+            declares(invoices, catalog)
+            templateUsing(catalog, "Letter", "callout")
+            templateUsing(catalog, "Plain", null)
+            templateUsing(invoices, "Invoice", "callout")
+            // Has a preset of the same key, which is another one.
+            templateUsing(other, "Elsewhere", "callout")
+
+            assertThat(GetPresetUsage(catalog, catalogVersion = null).query()).isEqualTo(
+                mapOf("callout" to listOf(PresetUser("template", "Invoice", "invoices"), PresetUser("template", "Letter", "letters"))),
+            )
+        }
     }
 
     @Test

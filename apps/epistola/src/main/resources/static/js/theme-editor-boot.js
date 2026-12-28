@@ -40,6 +40,29 @@ async function mount(container) {
     baseOptions: config.baseOptions,
     // Null means that a base cannot be read, which only a theme with bases can have.
     resolved: themeData.inheritsFrom?.length ? config.resolved : undefined,
+    presets: { catalog: config.catalogPresets, usage: config.presetUsage },
+    // Makes a preset the catalog's, for all its themes and templates; gives the catalog's list again.
+    declarePreset: config.mayDeclarePresets
+      ? async (preset) => {
+          const response = await fetch(
+            '/tenants/' + tenantId + '/catalogs/' + catalogPath(catalogSegment) + '/presets',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-XSRF-TOKEN': window.getCsrfToken(),
+              },
+              body: JSON.stringify(preset),
+            },
+          );
+          const result = await response.json().catch(() => null);
+          if (!response.ok) {
+            throw new Error(result?.error || result?.detail || 'The preset could not be added.');
+          }
+          return result;
+        }
+      : undefined,
     fontOptions: {
       listFonts: async () => {
         const resp = await fetch(

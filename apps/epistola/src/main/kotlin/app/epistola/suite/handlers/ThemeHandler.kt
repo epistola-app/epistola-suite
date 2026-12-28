@@ -11,7 +11,9 @@ import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.catalog.releases.ApplyHouseTheme
 import app.epistola.suite.catalog.releases.CatalogDefaultTheme
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.GetAvailablePresets
 import app.epistola.suite.catalog.releases.GetCatalogThemeSettings
+import app.epistola.suite.catalog.releases.GetPresetUsage
 import app.epistola.suite.catalog.releases.SetCatalogDefaultTheme
 import app.epistola.suite.common.ResourceModifiedException
 import app.epistola.suite.common.ids.CatalogId
@@ -24,6 +26,7 @@ import app.epistola.suite.handlers.CatalogDraftBar
 import app.epistola.suite.handlers.CatalogPages
 import app.epistola.suite.handlers.FromOtherCatalog
 import app.epistola.suite.handlers.FromOtherCatalogs
+import app.epistola.suite.handlers.PresetView
 import app.epistola.suite.handlers.ThemePicker
 import app.epistola.suite.htmx.CatalogSegment
 import app.epistola.suite.htmx.ModelBuilder
@@ -44,6 +47,7 @@ import app.epistola.suite.htmx.themeId
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.Permission
+import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.requirePermission
 import app.epistola.suite.templates.model.DocumentStyles
 import app.epistola.suite.templates.model.PageSettings
@@ -288,6 +292,9 @@ class ThemeHandler(
             "baseOptions" to if (editable) baseOptions(theme, ThemePicker.of(theme.catalogId, draftBar.ref, segment).themes) else emptyList<Any>()
             "resolvedJson" to resolvedJson(theme, draftBar.ref)
             "editable" to editable
+            "catalogPresets" to PresetView.of(GetAvailablePresets(theme.catalogId, catalogVersion = draftBar.ref).query(), theme.catalogId)
+            "mayDeclarePresets" to (editable && SecurityContext.current().hasPermission(theme.tenantKey, Permission.TEMPLATE_EDIT))
+            "presetUsage" to GetPresetUsage(theme.catalogId, catalogVersion = draftBar.ref).query()
         }
     }
 

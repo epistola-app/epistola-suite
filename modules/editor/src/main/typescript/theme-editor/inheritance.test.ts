@@ -152,7 +152,7 @@ describe('a theme that inherits from others', () => {
   it('lists the presets it only inherits, and changes one without copying its styles', () => {
     const state = based();
     expect(state.inheritedPresets.map(([name]) => name)).toEqual(['muted']);
-    state.overridePreset('muted');
+    state.stylePreset('muted', 'Muted');
     expect(state.theme.blockStylePresets.muted).toEqual({ label: 'Muted', styles: {} });
     expect(state.inheritedPresets).toEqual([]);
   });
@@ -199,7 +199,7 @@ describe('a theme that inherits from others', () => {
     state.updatePresetBorder('heading', { top: none, right: none, bottom: none, left: none });
     expect(own().borderLeft).toBe('0pt none');
 
-    state.clearPresetBorder('heading');
+    state.clearPresetProperty('heading', 'border');
     expect(own()).toEqual({ color: '#1f5130' });
     expect(state.presetBorder('heading')!.top.style).toBe('solid');
   });
@@ -240,7 +240,7 @@ describe('a theme that inherits from others', () => {
     });
 
     const cleared = new ThemeEditorState(ownBorder, [], bordered);
-    cleared.clearPresetBorder('heading');
+    cleared.clearPresetProperty('heading', 'border');
     expect(cleared.theme.blockStylePresets.heading.styles).toEqual({});
     expect(cleared.presetBorder('heading')!.top.style).toBe('solid');
   });

@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ThemeEditorState } from '../ThemeEditorState.js';
-import { renderPresetItem } from './PresetItem.js';
+import { renderPresetItem, type PresetActions } from './PresetItem.js';
 
 function templateToHtml(value: unknown): string {
   if (value == null || value === false || typeof value === 'symbol') return '';
@@ -18,6 +18,17 @@ function templateToHtml(value: unknown): string {
   }
   return '';
 }
+
+const nothing = () => undefined;
+const actions: PresetActions = {
+  readOnly: false,
+  removing: false,
+  style: nothing,
+  askRemove: nothing,
+  cancelRemove: nothing,
+  remove: nothing,
+  openProperty: nothing,
+};
 
 describe('PresetItem spacing controls', () => {
   it('renders compound margin and padding controls without longhand duplicates', () => {
@@ -34,12 +45,13 @@ describe('PresetItem spacing controls', () => {
       spacingUnit: 6,
     });
 
-    const html = templateToHtml(
-      renderPresetItem(state, 'card', state.theme.blockStylePresets.card, () => undefined),
-    );
+    const html = templateToHtml(renderPresetItem(state, state.presetRows[0]!, actions));
 
-    expect(html.match(/>Margin</g)).toHaveLength(1);
-    expect(html.match(/>Padding</g)).toHaveLength(1);
+    expect(html.match(/>Margin<\/label>/g)).toHaveLength(1);
+    expect(html.match(/>Padding<\/label>/g)).toHaveLength(1);
+    // What it does not set is offered, not shown.
+    expect(html).not.toContain('>Color</label>');
+    expect(html).toContain('>Color</option>');
     expect(html).not.toContain('Top Margin');
     expect(html).not.toContain('Left Padding');
   });
