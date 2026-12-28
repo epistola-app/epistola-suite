@@ -368,6 +368,7 @@ class ThemeHandler(
 
     private fun ModelBuilder.themeUsageModel(usagePage: ThemeUsagePage, page: Int) {
         "usage" to usagePage.items
+        "inheritedBy" to usagePage.inheritedBy
         "usageTotal" to usagePage.total
         "usagePage" to page
         "usageTotalPages" to maxOf(1, (usagePage.total + THEME_USAGE_PAGE_SIZE - 1) / THEME_USAGE_PAGE_SIZE)

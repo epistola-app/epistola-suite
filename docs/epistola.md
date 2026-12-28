@@ -105,7 +105,7 @@ of a catalog it depends on, that it inherits from (`inheritsFrom`), and then sto
   it pins, in a draft as in a release, also when two catalogs pin different releases of a third.
 - A theme and everything it inherits from are at most ten themes, and a theme never inherits from itself.
   A theme another one inherits from cannot be deleted. A theme's usage lists what uses it through
-  another theme.
+  another theme, and the themes that inherit from it.
 - The theme editor shows what each empty field inherits and from which theme. Over REST,
   `.../themes/{themeKey}/resolved` gives the theme with what it inherits and where each value came
   from; `get_theme` with `resolved` does so over MCP, without the origins.

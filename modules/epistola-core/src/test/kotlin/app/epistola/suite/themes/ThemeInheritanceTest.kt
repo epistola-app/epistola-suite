@@ -365,6 +365,18 @@ class ThemeInheritanceTest : IntegrationTestBase() {
             assertThat(through(brand, "house")).containsExactly("playgrounds")
             assertThat(through(letters, "house")).isEmpty()
             assertThat(through(brand, "other")).isEmpty()
+
+            fun heirs(catalog: CatalogId, key: String) = GetThemeUsagePage(id(catalog, key), catalogVersion = null).query().inheritedBy.map { it.name }
+            assertThat(heirs(brand, "house")).containsExactly("parks", "playgrounds")
+            assertThat(heirs(letters, "parks")).containsExactly("playgrounds")
+            assertThat(heirs(letters, "playgrounds")).isEmpty()
+            assertThat(heirs(letters, "house")).isEmpty()
+
+            // Also while no template uses the theme that inherits.
+            theme(letters, "forms")
+            theme(letters, "counters", base = CatalogThemeRef("forms"))
+            assertThat(through(letters, "forms")).isEmpty()
+            assertThat(heirs(letters, "forms")).containsExactly("counters")
         }
     }
 
