@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "theme",
+    "key": "formal-text",
+    "name": "Formal Text",
+    "description": "What a formal text needs, for other themes to inherit: more line height and a wider left margin for filing. It sets nothing else.",
+    "documentStyles": {
+      "lineHeight": 1.6
+    },
+    "pageSettings": {
+      "format": "A4",
+      "orientation": "portrait",
+      "margins": {
+        "left": 30
+      }
+    }
+  }
+}

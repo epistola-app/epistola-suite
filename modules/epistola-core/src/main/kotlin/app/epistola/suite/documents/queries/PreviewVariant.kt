@@ -4,7 +4,6 @@
 
 package app.epistola.suite.documents.queries
 
-import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.ContentVersion
@@ -51,7 +50,6 @@ data class PreviewVariant(
     val variantId: VariantKey,
     val data: ObjectNode,
     val templateModel: TemplateDocument? = null,
-    val resolvedTheme: ResolvedTheme? = null,
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
     /** Rendered for a [PreviewDocument], which is the preview itself: counted once, as that (generation statistics). */
@@ -125,7 +123,6 @@ class PreviewVariantHandler(
             tenant = tenant,
             data = effectiveData,
             culture = culture,
-            resolvedThemeOverride = query.resolvedTheme,
         )
     }
 }

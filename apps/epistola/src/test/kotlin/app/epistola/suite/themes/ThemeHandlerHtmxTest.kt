@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.common.ids.CatalogId
@@ -266,6 +267,38 @@ class ThemeHandlerHtmxTest : BaseIntegrationTest() {
             assertThat(response.body).contains("Template default")
             assertThat(response.body).contains("/catalogs/${testTenant.id}/default/templates/${templateId.key}")
             assertThat(response.body).doesNotContain("<html")
+        }
+    }
+
+    @Test
+    fun `theme usage names the theme it goes through`() = fixture {
+        lateinit var testTenant: Tenant
+
+        given {
+            testTenant = tenant("Theme Usage Through")
+            withMediator {
+                val catalogId = CatalogId.default(TenantId(testTenant.id))
+                CreateTheme(ThemeId(ThemeKey.of("house"), catalogId), "House style", catalogVersion = null).execute()
+                CreateTheme(ThemeId(ThemeKey.of("parks"), catalogId), "Parks", inheritsFrom = listOf(CatalogThemeRef("house")), catalogVersion = null).execute()
+                val templateId = TemplateId(TestIdHelpers.nextTemplateId(), catalogId)
+                CreateDocumentTemplate(templateId, "Permit", catalogVersion = null).execute()
+                UpdateDocumentTemplate(id = templateId, themeId = ThemeKey.of("parks"), themeCatalog = catalogId, catalogVersion = null).execute()
+            }
+        }
+
+        whenever {
+            restTemplate.exchange(
+                "/tenants/${testTenant.id}/catalogs/${testTenant.id}/default/themes/house/usage",
+                HttpMethod.GET,
+                HttpEntity<Void>(htmxHeaders()),
+                String::class.java,
+            )
+        }
+
+        then {
+            val response = result<org.springframework.http.ResponseEntity<String>>()
+            assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+            assertThat(response.body).contains("Permit").contains("Through the theme Parks")
         }
     }
 

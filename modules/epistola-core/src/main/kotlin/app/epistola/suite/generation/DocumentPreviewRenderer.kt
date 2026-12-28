@@ -9,7 +9,6 @@ import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.PdfMetadata
 import app.epistola.generation.pdf.RenderingDefaults
-import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.suite.assets.draftAssetResolver
 import app.epistola.suite.assets.queries.GetAssetContent
 import app.epistola.suite.catalog.dependencies.DraftDependencyViews
@@ -62,7 +61,6 @@ class DocumentPreviewRenderer(
         tenant: Tenant,
         data: ObjectNode,
         culture: RenderCulture = RenderCulture.DEFAULT,
-        resolvedThemeOverride: ResolvedTheme? = null,
     ): ByteArray {
         val outputStream = ByteArrayOutputStream()
         // The draft's declarations say where other catalogs come from, as its release would render.
@@ -84,7 +82,7 @@ class DocumentPreviewRenderer(
         // catalog's default theme's catalog → the template's own catalog).
         val owning = template.themeCatalogId ?: catalogTheme?.catalog ?: catalog
         val fontResolver = fontFamilyResolver(owning, catalogVersion = at.ref, dependencies = dependencies)
-        val theme = resolvedThemeOverride ?: generationService.resolveTheme(
+        val theme = generationService.resolveTheme(
             at,
             expandedModel,
             template.themeKey,

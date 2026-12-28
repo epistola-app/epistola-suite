@@ -14,10 +14,14 @@
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { ThemeEditorState, type ThemeData } from './ThemeEditorState.js';
+import type { BaseThemeOption, ResolvedTheme } from './inheritance.js';
 import { renderBasicInfoSection } from './sections/BasicInfoSection.js';
 import { renderDocumentStylesSection } from './sections/DocumentStylesSection.js';
 import { renderPageSettingsSection } from './sections/PageSettingsSection.js';
 import { renderPresetsSection } from './sections/PresetsSection.js';
+
+/** Saves the changes; gives the theme with what it now inherits, null when a base cannot be read. */
+export type SaveTheme = (payload: object) => Promise<ResolvedTheme | null | undefined | void>;
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -29,7 +33,7 @@ export class EpistolaThemeEditor extends LitElement {
 
   // Injected from outside
   themeState?: ThemeEditorState;
-  onSave?: (payload: object) => Promise<void>;
+  onSave?: SaveTheme;
   private _readOnly = false;
 
   @state() private _saveState: SaveState = 'idle';
@@ -40,8 +44,14 @@ export class EpistolaThemeEditor extends LitElement {
   private _boundKeydown = this._handleKeydown.bind(this);
   private _boundBeforeUnload = this._handleBeforeUnload.bind(this);
 
-  init(themeData: ThemeData, onSave: (payload: object) => Promise<void>, readOnly = false): void {
-    this.themeState = new ThemeEditorState(themeData);
+  init(
+    themeData: ThemeData,
+    onSave: SaveTheme,
+    readOnly = false,
+    baseOptions: BaseThemeOption[] = [],
+    resolved?: ResolvedTheme | null,
+  ): void {
+    this.themeState = new ThemeEditorState(themeData, baseOptions, resolved);
     this.onSave = onSave;
     this._readOnly = readOnly;
 
@@ -137,8 +147,9 @@ export class EpistolaThemeEditor extends LitElement {
     this.requestUpdate();
 
     try {
-      await this.onSave(payload);
+      const resolved = await this.onSave(payload);
       this.themeState.markSaved();
+      this.themeState.setResolved(resolved ?? (resolved === null ? null : undefined));
       this._saveState = 'saved';
       this._savedTimer = setTimeout(() => {
         this._saveState = 'idle';

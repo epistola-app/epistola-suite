@@ -2308,7 +2308,7 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
         }
 
         @Test
-        fun `POST live preview uses the editor theme spacing unit`() = fixture {
+        fun `POST live preview uses the spacing unit of the theme as it is now`() = fixture {
             lateinit var testTenant: Tenant
             lateinit var template: DocumentTemplate
             var variantId: VariantKey? = null
@@ -2320,7 +2320,7 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
             }
 
             whenever {
-                fun preview(spacingUnit: Int): ByteArray {
+                fun preview(): ByteArray {
                     val headers = HttpHeaders()
                     headers.contentType = MediaType.APPLICATION_JSON
                     val textNodes = (1..5).joinToString(",") { index ->
@@ -2335,12 +2335,6 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
                     val textChildren = (1..5).joinToString(",") { index -> "\"text-$index\"" }
                     val body = """{
                         "data": {},
-                        "theme": {
-                            "documentStyles": {},
-                            "pageSettings": null,
-                            "blockStylePresets": null,
-                            "spacingUnit": $spacingUnit
-                        },
                         "templateModel": {
                             "modelVersion": 1,
                             "root": "root-1",
@@ -2363,8 +2357,18 @@ class DocumentTemplateRoutesTest : BaseIntegrationTest() {
                     )
                 }
 
-                val defaultPdf = preview(spacingUnit = 4)
-                val largePdf = preview(spacingUnit = 20)
+                val defaultPdf = preview()
+                withMediator {
+                    val catalogId = CatalogId.default(TenantId(testTenant.id))
+                    CreateTheme(id = ThemeId(ThemeKey.of("spacious"), catalogId), name = "Spacious", spacingUnit = 20f, catalogVersion = null).execute()
+                    UpdateDocumentTemplate(
+                        id = TemplateId(template.id, catalogId),
+                        themeId = ThemeKey.of("spacious"),
+                        themeCatalog = testCatalog(testTenant.id, catalogId.key),
+                        catalogVersion = null,
+                    ).execute()
+                }
+                val largePdf = preview()
                 pdfPageCount(defaultPdf) to pdfPageCount(largePdf)
             }
 

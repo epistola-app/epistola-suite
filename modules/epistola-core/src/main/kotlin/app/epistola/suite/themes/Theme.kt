@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeKey
@@ -117,6 +118,11 @@ data class Theme(
      * renderer's own fallback.
      */
     @Json val defaultBlockStyles: Map<String, Any?>? = null,
+    /**
+     * The themes this one inherits from (contract ADR 0015), a later one winning, each catalog by alias, its own catalog's key
+     * included. The other members then hold only what this theme sets itself ([ThemeInheritance]).
+     */
+    @Json val inheritsFrom: List<CatalogThemeRef> = emptyList(),
 ) {
     /** Its catalog, by its address. */
     val catalogId: app.epistola.suite.common.ids.CatalogId get() = app.epistola.suite.common.ids.CatalogId(namespace, catalogKey, app.epistola.suite.common.ids.TenantId(tenantKey))

@@ -380,7 +380,6 @@ async function mount(container) {
             // would need permission to edit the template (PreviewVariant), which it may not have.
             templateModel: config.canSave === false ? null : doc,
             data: data?.data ?? data,
-            theme: config.theme ?? null,
           }),
           signal: signal,
         },

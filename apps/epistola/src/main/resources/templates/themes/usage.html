@@ -65,6 +65,8 @@
                             <td>
                                 <span class="badge badge-outline"
                                       th:text="${item.source.name() == 'VARIANT_OVERRIDE'} ? #{ep.app.themes.variant-override} : (${item.source.name() == 'TEMPLATE_DEFAULT'} ? #{ep.app.themes.template-default} : #{ep.app.themes.catalog-default})"></span>
+                                <span class="theme-usage-resource-meta" th:if="${item.throughTheme != null}"
+                                      th:text="#{ep.app.themes.usage-through(${item.throughTheme})}">Through Parks</span>
                             </td>
                         </tr>
                     </tbody>
