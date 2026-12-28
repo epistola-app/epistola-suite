@@ -38,7 +38,7 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
 
     @Autowired private lateinit var templateTools: TemplateMcpTools
 
-    private fun doc(words: String, path: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"id":"${path.replace(Regex("[^a-z0-9]+"), "-")}","path":"$path"}}]}]}"""
+    private fun doc(words: String, path: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"id":"${path.replace(Regex("[^a-z0-9]+"), "-").trim('-')}","expression":"$path","label":"$path"}}]}]}"""
 
     private val alternatives = """[{"language":"nl","content":${doc("Beste ", "applicant")}},{"language":"en","content":${doc("Dear ", "applicant")}}]"""
 
@@ -116,7 +116,7 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
             assertThat(textTools.listTexts(catalogId = "default", search = null, tag = "decision", page = null).map { it.id }).containsExactly("granted")
             assertThat(textTools.getText(catalogId = "default", textId = "granted")?.name).isEqualTo("Objection granted")
 
-            // A placeholder the data type does not have is refused, by the same check as everywhere.
+            // An expression that cannot be parsed is refused, by the same check as everywhere.
             assertThatThrownBy {
                 textTools.updateText(
                     catalogId = "default",
@@ -125,7 +125,7 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
                     description = null,
                     tags = null,
                     dataType = null,
-                    alternatives = """[{"language":"nl","content":${doc("Beste ", "salary")}}]""",
+                    alternatives = """[{"language":"nl","content":${doc("Beste ", "\$uppercase(salary")}}]""",
                 )
             }.isInstanceOf(ValidationException::class.java).hasMessageContaining("salary")
 

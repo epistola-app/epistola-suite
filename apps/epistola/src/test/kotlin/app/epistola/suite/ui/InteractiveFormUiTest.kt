@@ -169,7 +169,7 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
             TextId(TextKey.of("granted"), catalog),
             "Granted",
             dataType = "epistola:dataType/case",
-            alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(paragraph(words("Granted to "), field("id" to "name", "path" to "name"), words(".")))))),
+            alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(paragraph(words("Granted to "), field("id" to "name", "expression" to "name", "label" to "Name"), words(".")))))),
             catalogVersion = null,
         ).execute()
         CreateText(

@@ -86,7 +86,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
                     "en",
                     mapOf(
                         "type" to "doc",
-                        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("id" to "applicant", "path" to "applicant"))))),
+                        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("id" to "applicant", "expression" to "applicant", "label" to "Applicant"))))),
                     ),
                 ),
             ),
