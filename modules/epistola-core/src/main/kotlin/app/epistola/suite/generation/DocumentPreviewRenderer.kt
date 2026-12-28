@@ -77,11 +77,7 @@ class DocumentPreviewRenderer(
         val assetResolver = draftAssetResolver(catalog, at.ref, dependencies)
         // The catalog's own default theme (contract ADR 0007): what a template naming none renders with.
         val catalogTheme = GetCatalogThemeSettings(catalog, catalogVersion = at.ref).query().defaultTheme
-        // Owning catalog for unqualified font refs: same cascade the theme
-        // resolution + asset binding use (template theme catalog → the
-        // catalog's default theme's catalog → the template's own catalog).
-        val owning = template.themeCatalogId ?: catalogTheme?.catalog ?: catalog
-        val fontResolver = fontFamilyResolver(owning, catalogVersion = at.ref, dependencies = dependencies)
+        val fontResolver = fontFamilyResolver(catalog, catalogVersion = at.ref, dependencies = dependencies)
         val theme = generationService.resolveTheme(
             at,
             expandedModel,

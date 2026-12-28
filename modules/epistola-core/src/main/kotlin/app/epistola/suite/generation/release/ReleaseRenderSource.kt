@@ -41,7 +41,7 @@ import app.epistola.suite.stencils.qualifiedIn
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.tenants.Tenant
-import app.epistola.suite.themes.InheritedFonts
+import app.epistola.suite.themes.ThemeFonts
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRefOverride
 import com.github.benmanes.caffeine.cache.Caffeine
@@ -162,7 +162,7 @@ class ReleaseRenderSource(
         // variant entry, so the default variant's model is the template's.
         val model = expandStencils(scope, variant.templateModel ?: template.templateModel)
 
-        val (themeCatalog, theme) = resolveTheme(scope, tenant, template, model)
+        val theme = resolveTheme(scope, tenant, template, model)
 
         val templateResourceId = requireNotNull(templateResourceId(tenantKey, release, templateKey)) {
             "Release ${release.label()} has no entry for template '$templateKey'"
@@ -180,7 +180,7 @@ class ReleaseRenderSource(
             dataModel = template.dataModel?.let { resolvedContract(release, templateKey, objectMapper.valueToTree(it), template.checkFormats) },
             firstDataExample = template.dataExamples?.firstOrNull()?.let { firstExample(release, it) },
             assetResolver = assetResolver(scope),
-            fontFamilyResolver = fontResolver(scope, owning = themeCatalog ?: release),
+            fontFamilyResolver = fontResolver(scope),
         )
     }
 
@@ -216,10 +216,9 @@ class ReleaseRenderSource(
     /**
      * The theme cascade, read from releases: the variant's own theme, then the template's, then the
      * default theme the release was published with (contract ADR 0007; the tenant's house theme is
-     * never read here). Returns the theme's catalog alongside it, because unqualified font references
-     * resolve in the catalog of the theme that styles the document.
+     * never read here).
      */
-    private fun resolveTheme(scope: Scope, tenant: Tenant, template: TemplateResource, model: TemplateDocument): Pair<ReleaseRef?, ThemeResource?> {
+    private fun resolveTheme(scope: Scope, tenant: Tenant, template: TemplateResource, model: TemplateDocument): ThemeResource? {
         val ref = model.themeRef
         val releaseDefault by lazy { assembler.readCatalogInfo(scope.release.catalog, scope.release.version)?.defaultTheme }
         // Each by alias, from the release rendered (ADR 0034, section 9).
@@ -227,7 +226,7 @@ class ReleaseRenderSource(
             ref is ThemeRefOverride -> ref.themeKey to ref.catalogKey
             template.themeKey != null -> template.themeKey!! to template.themeCatalogKey
             releaseDefault != null -> releaseDefault!!.key to releaseDefault!!.catalogKey
-            else -> return null to null
+            else -> return null
         }
         val release = scope.releaseFor(scope.release, alias)
         val theme = read(release, "theme", themeKey) as? ThemeResource
@@ -235,17 +234,16 @@ class ReleaseRenderSource(
                 "Release ${scope.release.label()} renders with theme '$themeKey' of catalog '${release.catalog.address}', " +
                     "which ${release.label()} does not contain",
             )
-        return release to withBases(scope, release, theme)
+        return withBases(scope, release, theme)
     }
 
     /**
      * [theme] of [release] with everything it inherits (contract ADR 0015): each base from the release
-     * the theme naming it is in, or one that release pins. Its inherited fonts name where they are read.
+     * the theme naming it is in, or one that release pins. Its fonts name the theme that set them ([ThemeFonts]).
      */
     private fun withBases(scope: Scope, release: ReleaseRef, theme: ThemeResource): ThemeResource {
-        if (theme.inheritsFrom.isNullOrEmpty()) return theme
         val resolution = ThemeBases.resolve(ScopedTheme(theme, ReleasedThemes(scope, release)))
-        return resolution.resolved?.let(InheritedFonts::forRendering)
+        return resolution.resolved?.let(ThemeFonts::forRendering)
             ?: throw ReleaseRenderException("Release ${release.label()} cannot supply theme '${theme.key}' with its bases: ${resolution.findings.joinToString("; ") { it.message }}")
     }
 
@@ -297,11 +295,11 @@ class ReleaseRenderSource(
      * were looked up by in the content-addressed store, so it is exact and spares the font cache
      * hashing them again.
      */
-    private fun fontResolver(scope: Scope, owning: ReleaseRef): FontFamilyResolver = FontFamilyResolver { alias, slug, weight, italic ->
-        // A font a theme inherits is read from the release of the theme that wrote it (contract ADR 0015).
-        val inherited = InheritedFonts.parse(alias)
-        val from = inherited?.let { ReleaseRef(CatalogId(it.namespace, it.catalogKey, owning.catalog.tenantId), requireNotNull(it.version)) } ?: owning
-        val family = read(scope.releaseFor(from, if (inherited != null) inherited.alias else alias), "font", slug) as? FontResource
+    private fun fontResolver(scope: Scope): FontFamilyResolver = FontFamilyResolver { alias, slug, weight, italic ->
+        // A font a theme set is read as the release of that theme names it (contract ADR 0015), any other as the template's.
+        val themed = ThemeFonts.parse(alias)
+        val from = themed?.let { ReleaseRef(CatalogId(it.namespace, it.catalogKey, scope.release.catalog.tenantId), requireNotNull(it.version)) } ?: scope.release
+        val family = read(scope.releaseFor(from, if (themed != null) themed.alias else alias), "font", slug) as? FontResource
             ?: return@FontFamilyResolver null
         val face = pickNearestFace(family.variants, { it.weight }, { it.italic }, weight, italic)
             ?: return@FontFamilyResolver null

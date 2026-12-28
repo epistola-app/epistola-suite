@@ -13,7 +13,6 @@ import app.epistola.catalog.theme.ThemeBases
 import app.epistola.catalog.theme.ThemeCatalog
 import app.epistola.catalog.theme.ThemeLookup
 import app.epistola.catalog.theme.ThemeScope
-import app.epistola.generation.pdf.FontRefs
 import app.epistola.suite.catalog.CatalogReferences
 import app.epistola.suite.catalog.bindVersion
 import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
@@ -22,7 +21,6 @@ import app.epistola.suite.catalog.dependencies.DraftDependencyViews
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.common.ids.CatalogId
-import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -222,44 +220,3 @@ private fun Theme.with(resolved: ThemeResource): Theme = copy(
     defaultBlockStyles = resolved.defaultBlockStyles,
     inheritsFrom = emptyList(),
 )
-
-/**
- * Inherited fonts (contract ADR 0015 part 3). A `fontFamily` names its catalog by an alias of the
- * theme that wrote it, but a render resolves every font of a theme from that one theme's catalog. So
- * for rendering, an inherited one gets an alias that says where to read it, which only a font
- * resolver of this suite sees ([parse]).
- */
-object InheritedFonts {
-    private const val PREFIX = "inherited:"
-    private const val FONT_FAMILY = "fontFamily"
-
-    /** A font of an inherited value: [alias] as content of [catalog] (`namespace/key`) at [version] names it. */
-    data class Origin(val namespace: String, val catalogKey: CatalogKey, val version: String?, val alias: String?)
-
-    /** The resolved theme for rendering: each inherited font reference says which catalog it is read from. */
-    fun forRendering(bases: ResolvedThemeBases): ThemeResource {
-        fun marked(styles: Map<String, Any?>?, pointer: String): Map<String, Any?>? {
-            val index = bases.sources["$pointer/$FONT_FAMILY"]?.takeIf { it > 0 } ?: return styles
-            val font = FontRefs.parse(styles?.get(FONT_FAMILY)) ?: return styles
-            val catalog = bases.chain[index].scope.catalog
-            val alias = "$PREFIX${catalog.namespace}/${catalog.key}@${catalog.version.orEmpty()}|${font.catalogKey.orEmpty()}"
-            return styles.orEmpty() + (FONT_FAMILY to mapOf("key" to font.key, "catalogKey" to alias))
-        }
-        val theme = bases.theme
-        return theme.copy(
-            documentStyles = marked(theme.documentStyles, "/documentStyles"),
-            blockStylePresets = theme.blockStylePresets?.mapValues { (name, preset) ->
-                val pointer = "/blockStylePresets/${name.replace("~", "~0").replace("/", "~1")}/styles"
-                preset.copy(styles = marked(preset.styles, pointer).orEmpty().filterNonNull())
-            },
-        )
-    }
-
-    /** Where the font named by [alias] is read, or null when it is not an inherited one. */
-    fun parse(alias: String?): Origin? {
-        if (alias == null || !alias.startsWith(PREFIX)) return null
-        val (origin, own) = alias.removePrefix(PREFIX).split('|', limit = 2)
-        val (address, version) = origin.split('@', limit = 2)
-        return Origin(address.substringBeforeLast('/'), CatalogKey.of(address.substringAfterLast('/')), version.ifEmpty { null }, own.ifEmpty { null })
-    }
-}

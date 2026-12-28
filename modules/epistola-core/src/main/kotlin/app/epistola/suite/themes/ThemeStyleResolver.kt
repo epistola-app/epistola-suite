@@ -5,6 +5,7 @@
 package app.epistola.suite.themes
 
 import app.epistola.catalog.protocol.ThemeResource
+import app.epistola.catalog.theme.ThemeCatalog
 import app.epistola.generation.pdf.SpacingScale
 import app.epistola.suite.catalog.ProtocolMapper
 import app.epistola.suite.catalog.bindCatalog
@@ -155,16 +156,18 @@ class ThemeStyleResolver(
     }
 
     /**
-     * [theme] with what it inherits (contract ADR 0015), its inherited fonts naming where they are
-     * read when it is [forRendering]. A draft whose theme cannot be resolved with its bases, which
+     * [theme] with what it inherits (contract ADR 0015), its fonts naming the theme that set them
+     * when it is [forRendering] ([ThemeFonts]). A draft whose theme cannot be resolved with its bases, which
      * no save makes and no release accepts, is shown with what the theme sets itself.
      */
     private fun inherited(theme: Theme, template: ContentVersion, dependencies: DraftDependencyView?, forRendering: Boolean): Theme {
-        if (theme.inheritsFrom.isEmpty()) return theme
-        val result = inheritance.resolve(theme, template, dependencies ?: DraftDependencyView.live(template.catalog, references))
-        val resolved = result.theme ?: return theme.also { log.warn("Theme shown without its base catalog={} theme={} reasons=\"{}\"", theme.catalogKey.value, theme.id.value, result.findings.map { it.code }) }
+        val view = dependencies ?: DraftDependencyView.live(template.catalog, references)
+        fun alone(): Theme = if (forRendering) ThemeFonts.forRendering(theme, ThemeCatalog(null, theme.namespace, theme.catalogKey.value, view.releaseOf(theme.catalogId)?.version)) else theme
+        if (theme.inheritsFrom.isEmpty()) return alone()
+        val result = inheritance.resolve(theme, template, view)
+        val resolved = result.theme ?: return alone().also { log.warn("Theme shown without its base catalog={} theme={} reasons=\"{}\"", theme.catalogKey.value, theme.id.value, result.findings.map { it.code }) }
         if (!forRendering) return resolved
-        val fonts = InheritedFonts.forRendering(requireNotNull(result.bases))
+        val fonts = ThemeFonts.forRendering(requireNotNull(result.bases))
         return resolved.copy(documentStyles = fonts.documentStyles.orEmpty().filterNonNull(), blockStylePresets = fonts.blockStylePresets?.let(::BlockStylePresets))
     }
 

@@ -177,7 +177,7 @@ class ThemeInheritanceTest : IntegrationTestBase() {
 
         val draft = prepared(letters)
         val (draftAlias, draftKey) = fontOf(draft.theme.documentStyles!!)
-        val fromDraft = withMediator { fontFamilyResolver(draft.owning, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
+        val fromDraft = withMediator { fontFamilyResolver(letters, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
         assertThat(fromDraft?.bytes).isEqualTo(brandFont)
 
         release(letters, "1.0.0")
@@ -219,7 +219,7 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         val draft = prepared(letters)
         assertThat(draft.theme.documentStyles).containsEntry("color", "#111111")
         val (draftAlias, draftKey) = fontOf(draft.theme.documentStyles!!)
-        val fromDraft = withMediator { fontFamilyResolver(draft.owning, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
+        val fromDraft = withMediator { fontFamilyResolver(letters, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(draftAlias, draftKey, 400, false) }
         assertThat(fromDraft?.bytes).isEqualTo(first)
         val resolved = withMediator { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }!!
         assertThat(resolved.chain.map { it.key.value to it.version }).containsExactly("parks" to null, "house" to "1.0.0", "base" to "1.0.0")
