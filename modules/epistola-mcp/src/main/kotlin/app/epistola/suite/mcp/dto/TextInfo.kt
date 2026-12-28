@@ -22,8 +22,8 @@ data class TextInfo(
     val dataType: String?,
     /**
      * Its wording per language (BCP 47): each `content` a text-content-v1 document, where
-     * `{"type": "field", "attrs": {"id": "name", "path": "applicant.name"}}` is a value of the data
-     * type, one with `expression` and `label` an expression over it, and
+     * `{"type": "field", "attrs": {"id": "name", "expression": "applicant.name", "label": "Applicant"}}`
+     * is computed by a JSONata expression over the data type, and
      * `{"type": "field", "attrs": {"id": "reason", "label": "Reason"}}` a blank the person fills in.
      */
     val alternatives: List<TextAlternative>,

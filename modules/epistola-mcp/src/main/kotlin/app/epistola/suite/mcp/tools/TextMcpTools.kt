@@ -82,7 +82,7 @@ class TextMcpTools(
     @McpTool(
         name = "get_text",
         description = "Fetch a standard text (alpha) with its data type and its wording per language, each a " +
-            "richtext-block-v2 document.",
+            "text-content-v1 document.",
         annotations = McpTool.McpAnnotations(readOnlyHint = true, idempotentHint = true),
     )
     @McpPermission(Permission.REFERENCE_VIEW)
@@ -101,8 +101,8 @@ class TextMcpTools(
     @McpTool(
         name = "create_text",
         description = "Create a standard text (alpha) in a catalog that can be changed here, written against a " +
-            "data type, with its wording per language. A value's path must be a simple field of the data type " +
-            "outside any list. A template offers it from a rich-text field whose `x-epistola-texts` has a source for its " +
+            "data type, with its wording per language. Each expression is JSONata over one object of the data type " +
+            "and must parse. A template offers it from a rich-text field whose `x-epistola-texts` has a source for its " +
             "catalog that lists its key, names one of its tags, or names neither, when the template's contract has a " +
             "field of the same data type. " +
             "Requires the REFERENCE_EDIT permission.",
@@ -202,13 +202,14 @@ class TextMcpTools(
             "Without one a text has only blanks."
         const val ALTERNATIVES_DESCRIPTION = "Its wording per language, a JSON array string of " +
             "`{\"language\": \"nl\", \"content\": {...}}`, one per BCP 47 language (offered in letters whose " +
-            "language is that or starts with it, `nl` fits `nl-NL`). Each content is a richtext-block-v2 document: " +
+            "language is that or starts with it, `nl` fits `nl-NL`). Each content is a text-content-v1 document: " +
             "`{\"type\": \"doc\", \"content\": [{\"type\": \"paragraph\", \"content\": [{\"type\": \"text\", \"text\": \"Dear \"}, " +
-            "{\"type\": \"field\", \"attrs\": {\"id\": \"name\", \"path\": \"applicant.name\"}}]}]}` (text-content-v1). " +
-            "Each placeholder is a `field` node with an `id` unique in its content: a value (`path` into the data type, " +
-            "optional `format`: a date pattern, a number picture, or uppercase/lowercase/capitalized for text), an " +
-            "expression (`expression` in JSONata over the data type, with a `label`, and `optional: true` when it may " +
-            "give nothing), or a blank (`label` only), which the person replaces with words."
+            "{\"type\": \"field\", \"attrs\": {\"id\": \"name\", \"expression\": \"applicant.name\", \"label\": \"Applicant\"}}]}]}`. " +
+            "Each placeholder is a `field` node with an `id` unique in its content and a `label`: computed, with an " +
+            "`expression` in JSONata over the data type (a field's name is the simplest), optional `format` " +
+            "(`{\"type\": \"date\", \"pattern\": \"d MMMM yyyy\"}`; types date, date-time, number, boolean, " +
+            "uppercase, lowercase, capitalized; a pattern for dates and numbers) and `optional: true` when it may give " +
+            "nothing; or a blank (`label` only), which the person replaces with words."
         val ALTERNATIVES = object : TypeReference<List<TextAlternative>>() {}
     }
 }
