@@ -121,7 +121,9 @@ class StandardTexts(
     /**
      * What [field] (its place in the data, list positions given) of [templateId] offers in
      * [variantKey] at [at]: the texts of its offer that carry every one of [tags] and hold [words] in
-     * their name or description, by name, at most [limit], each filled in from [data].
+     * their name or description, by name, at most [limit], each filled in from [data]. Every text
+     * is read to count what the field offers, but only those answered are filled in: filling runs
+     * each placeholder's expression over [data], which a form sends in on every change.
      */
     fun offered(
         templateId: TemplateId,
@@ -131,7 +133,7 @@ class StandardTexts(
         data: Map<String, Any?>?,
         tags: List<String> = emptyList(),
         words: String? = null,
-        limit: Int = Int.MAX_VALUE,
+        limit: Int,
     ): OfferedTexts = asSystem(templateId.tenantKey) {
         val site = site(templateId, variantKey, at)
         val schemaPath = inSchema(field)
@@ -143,26 +145,27 @@ class StandardTexts(
             val reached = reading.reach(offer)
             val catalogs = reached.catalogs
             val candidates = texts.offered(handle, templateId.tenantKey, catalogs.mapValues { it.value.catalog }, reached.selections, tags, words)
-            val options = candidates.flatMap { text ->
+            val fitting = candidates.flatMap { text ->
                 val alias = catalogs.entries.firstOrNull { it.value.catalog == text.id.catalogId }?.value?.alias
                 val wording = alternative(text.resource, site.language) ?: return@flatMap emptyList()
                 val fits = reading.fieldsFor(text.resource, alias, schemaPath) ?: return@flatMap emptyList()
-                fits.places.map { about ->
-                    val filled = reading.fill(wording, about, field, data, FillOutput.MARKED, null)
-                    TextOption(
-                        key = text.key.value,
-                        catalog = alias,
-                        about = about,
-                        name = text.name,
-                        description = text.description,
-                        tags = text.resource.tags,
-                        content = filled.blocks,
-                        missing = filled.missing,
-                        block = block(text.key.value, alias, about.takeIf { fits.places.size > 1 }),
-                    )
-                }
+                fits.places.map { about -> Fitting(text, alias, wording, about, fits.places.size > 1) }
             }
-            OfferedTexts(site.language, options.size, options.take(limit))
+            val options = fitting.take(limit).map { (text, alias, wording, about, oneOfMany) ->
+                val filled = reading.fill(wording, about, field, data, FillOutput.MARKED, null)
+                TextOption(
+                    key = text.key.value,
+                    catalog = alias,
+                    about = about,
+                    name = text.name,
+                    description = text.description,
+                    tags = text.resource.tags,
+                    content = filled.blocks,
+                    missing = filled.missing,
+                    block = block(text.key.value, alias, about.takeIf { oneOfMany }),
+                )
+            }
+            OfferedTexts(site.language, fitting.size, options)
         }
     }
 
@@ -224,6 +227,9 @@ class StandardTexts(
 
     /** The catalog versions an offer reaches, by version id, the template's own first; and what each of its sources selects in them. */
     private class Reach(val catalogs: Map<UUID, Source>, val selections: List<TextSelection>)
+
+    /** A text that fits a field: in [wording], about the object at [about], which says which when [oneOfMany] places fit. */
+    private data class Fitting(val text: Text, val alias: String?, val wording: TextAlternative, val about: String?, val oneOfMany: Boolean)
 
     /** Where the contract has a text's data type: [places] are the paths of its fields, or one null for a text without a data type. */
     private class Fits(val places: List<String?>)

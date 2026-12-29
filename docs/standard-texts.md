@@ -283,7 +283,9 @@ Left out of the alpha on purpose, until it shows how people write and pick texts
 - **Texts in a catalog's overview.** The overview's contents and the catalog browser do not list
   texts yet; they are reached through _Standard texts_ in the side nav.
 - **Paging the options in the database.** The texts are narrowed by source, tags and words in SQL;
-  which fit the contract and the language is decided after.
+  which fit the contract and the language is decided after. Only the texts answered are filled in.
+  The interactive form asks for at most 500, the API's highest `limit`, and has no search yet, so a
+  field that offers more shows only the first 500 by name.
 - **Setting the offer on the template's canvas.** ADR 0059 has the rich-text component on the canvas
   edit the field's sources too; for now they are set in the data contract editor only.
 - **A declared catalog's text written against a data type that catalog declares in turn.** The

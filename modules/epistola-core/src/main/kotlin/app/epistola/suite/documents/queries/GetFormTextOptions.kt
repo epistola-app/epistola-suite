@@ -36,8 +36,8 @@ sealed interface FormTextOptionsOutcome {
 /**
  * What rich-text [field] offers on [requestId]'s form (docs/standard-texts.md), for a person
  * holding [session], in the release or draft the request was bound to (contract ADR 0011: never
- * resolved again), each text filled in from [data]. Null when the session is not a live
- * session on this form.
+ * resolved again), each text filled in from [data]: at most [GetTextOptions.MAX_LIMIT], since the
+ * form offers them all in one menu. Null when the session is not a live session on this form.
  *
  * [SystemInternal]: the session is the authority, as for [PreviewInteractiveForm]; the texts are
  * read as the tenant's system user, as the form's contract is.
@@ -75,7 +75,7 @@ class GetFormTextOptionsHandler(
             ?: error("A request bound to neither a release nor a draft predates 2.0 and has no form")
         return SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) {
             standardTexts.requireAvailable(request.tenantKey)
-            val offered = standardTexts.offered(TemplateId(request.templateKey, request.catalogId), request.variantKey, at, query.field, query.data)
+            val offered = standardTexts.offered(TemplateId(request.templateKey, request.catalogId), request.variantKey, at, query.field, query.data, limit = GetTextOptions.MAX_LIMIT)
             FormTextOptionsOutcome.Offered(TextOptions(request.releaseVersion, request.variantKey, offered.language, offered.total, offered.texts))
         }
     }
