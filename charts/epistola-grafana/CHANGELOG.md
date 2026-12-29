@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The chart is signed with cosign.** To check version X.Y.Z:
+  `cosign verify ghcr.io/epistola-app/charts/epistola-grafana:X.Y.Z --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/epistola-app/epistola-suite/.github/workflows/helm.yml@refs/tags/epistola-grafana-X.Y.Z`
+
 ## [0.2.0] - 2026-10-13
 
 ### Added

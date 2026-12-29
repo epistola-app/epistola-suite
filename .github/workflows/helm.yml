@@ -93,6 +93,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # cosign signs as this workflow
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -103,6 +104,9 @@ jobs:
         uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
         with:
           version: "v4.3.2"
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       - name: Publish the tagged chart
         env:
@@ -135,4 +139,11 @@ jobs:
           echo "${GITHUB_TOKEN}" | helm registry login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
           mkdir -p .helm-packages
           helm package "${DIR}" --destination .helm-packages
-          helm push ".helm-packages/${CHART}-${VERSION}.tgz" "oci://${REGISTRY}/epistola-app/charts"
+          helm push ".helm-packages/${CHART}-${VERSION}.tgz" "oci://${REGISTRY}/epistola-app/charts" 2>&1 | tee push.log
+
+          # Signed on this chart's own tag, which the signature names: packages.epistola.app only takes
+          # a chart that is.
+          DIGEST="$(sed -n 's/^Digest: //p' push.log)"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::helm push named no digest"; exit 1; }
+          echo "${GITHUB_TOKEN}" | cosign login "${REGISTRY}" -u "${{ github.actor }}" --password-stdin
+          cosign sign --yes "${REGISTRY}/epistola-app/charts/${CHART}@${DIGEST}"
