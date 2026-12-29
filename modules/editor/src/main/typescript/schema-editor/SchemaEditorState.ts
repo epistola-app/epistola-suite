@@ -55,7 +55,6 @@ export class SchemaEditorState extends EventTarget {
 
   private _schemaEditMode: SchemaEditMode = 'visual';
   private _rawJsonSchema: object | null = null;
-  private _committedRawJsonSchema: object | null = null;
 
   private _callbacks: SaveCallbacks;
   private readonly _examplesRequired: boolean;
@@ -197,10 +196,7 @@ export class SchemaEditorState extends EventTarget {
 
   get isSchemaDirty(): boolean {
     if (this._draftCheckFormats !== this._committedCheckFormats) return true;
-    if (this._schemaEditMode === 'json-only') {
-      return JSON.stringify(this._rawJsonSchema) !== JSON.stringify(this._committedRawJsonSchema);
-    }
-    return JSON.stringify(this._draftSchema) !== JSON.stringify(this._committedSchema);
+    return JSON.stringify(this.schemaToSave) !== JSON.stringify(this._committedSchema);
   }
 
   get isExamplesDirty(): boolean {
@@ -226,7 +222,6 @@ export class SchemaEditorState extends EventTarget {
     // Also update the draft schema for validation purposes (cast through unknown)
     this._draftSchema = schema as unknown as JsonSchema | null;
     if (asCommitted) {
-      this._committedRawJsonSchema = schema ? structuredClone(schema) : null;
       this._committedSchema = structuredClone(this._draftSchema);
     }
     this._fireChange();
@@ -294,6 +289,10 @@ export class SchemaEditorState extends EventTarget {
       const schemaToSave = this.schemaToSave;
       const examples = includeExamples ? this._draftExamples : undefined;
       const checkFormats = this._checkFormatsToSave;
+      // What is saved is what is sent now: the author can go on editing until the answer comes.
+      const sentSchema = structuredClone(schemaToSave);
+      const sentExamples = structuredClone(examples);
+      const sentFromSetting = this._draftCheckFormats;
       // Where there is no setting to send, the host is called as it was before there was one.
       const result = await (checkFormats === undefined
         ? this._callbacks.onSaveSchema(schemaToSave, forceUpdate, examples)
@@ -301,13 +300,11 @@ export class SchemaEditorState extends EventTarget {
       if (result.success) {
         if (checkFormats !== undefined) {
           this._committedCheckFormats = checkFormats;
-          this._draftCheckFormats = checkFormats;
+          if (this._draftCheckFormats === sentFromSetting) this._draftCheckFormats = checkFormats;
         }
-        this._markSchemaCommitted();
-        if (includeExamples) {
-          this._adoptStoredExamples(result.dataExamples);
-          this._markExamplesCommitted();
-        }
+        this._committedSchema = sentSchema;
+        this._fireChange();
+        if (sentExamples) this._commitExamples(sentExamples, result.dataExamples);
       }
       return {
         success: result.success,
@@ -331,11 +328,11 @@ export class SchemaEditorState extends EventTarget {
     }
 
     try {
+      const sentExamples = structuredClone(examples);
       const result = await this._callbacks.onSaveDataExamples(examples);
       if (result.success) {
-        this._draftExamples = examples;
-        this._adoptStoredExamples(result.dataExamples);
-        this._markExamplesCommitted();
+        if (examplesToSave) this._draftExamples = examplesToSave;
+        this._commitExamples(sentExamples, result.dataExamples);
       }
       return {
         success: result.success,
@@ -363,10 +360,12 @@ export class SchemaEditorState extends EventTarget {
     try {
       const result = await this._callbacks.onUpdateDataExample(exampleId, updates, forceUpdate);
       if (result.success && result.example) {
-        this._draftExamples = this._draftExamples.map((e) =>
-          e.id === exampleId ? result.example! : e,
-        );
-        this._markExamplesCommitted();
+        const stored = result.example;
+        const withStored = (examples: DataExample[]) =>
+          examples.map((e) => (e.id === exampleId ? stored : e));
+        this._draftExamples = withStored(this._draftExamples);
+        this._committedExamples = structuredClone(withStored(this._committedExamples));
+        this._fireChange();
       }
       return result;
     } catch (error) {
@@ -426,14 +425,6 @@ export class SchemaEditorState extends EventTarget {
   // Internal
   // ---------------------------------------------------------------------------
 
-  private _markSchemaCommitted(): void {
-    this._committedSchema = structuredClone(this._draftSchema);
-    if (this._schemaEditMode === 'json-only') {
-      this._committedRawJsonSchema = structuredClone(this._rawJsonSchema);
-    }
-    this._fireChange();
-  }
-
   /** The ids the last save gave the examples (`new id` by old id), for a selection to follow. */
   get storedIds(): Map<string, string> {
     return this._storedIds;
@@ -442,24 +433,24 @@ export class SchemaEditorState extends EventTarget {
   private _storedIds = new Map<string, string>();
 
   /**
-   * Takes the examples as the server stored them: it addresses each by its key, which it derives
-   * for an example that has none, so an id the editor gave a new example is replaced (matched by
-   * position, which the server keeps).
+   * Records [sent] as saved, under the ids the server stored them with ([stored]): it addresses
+   * each by its key, which it derives for an example that has none, so an id the editor gave a new
+   * example is replaced (matched by position, which the server keeps). The examples being edited
+   * take the new ids and keep what was changed since they were sent.
    */
-  private _adoptStoredExamples(stored: DataExample[] | undefined): void {
+  private _commitExamples(sent: DataExample[], stored: DataExample[] | undefined): void {
     this._storedIds = new Map();
-    if (!stored || stored.length !== this._draftExamples.length) return;
-    this._draftExamples.forEach((draft, index) => {
-      if (draft.id !== stored[index].id) this._storedIds.set(draft.id, stored[index].id);
-    });
-    this._draftExamples = this._draftExamples.map((draft, index) => ({
-      ...draft,
-      id: stored[index].id,
-    }));
-  }
-
-  private _markExamplesCommitted(): void {
-    this._committedExamples = structuredClone(this._draftExamples);
+    if (stored && stored.length === sent.length) {
+      sent.forEach((example, index) => {
+        if (example.id !== stored[index].id) this._storedIds.set(example.id, stored[index].id);
+      });
+    }
+    const withStoredId = (example: DataExample) => {
+      const id = this._storedIds.get(example.id);
+      return id === undefined ? example : { ...example, id };
+    };
+    this._committedExamples = sent.map(withStoredId);
+    this._draftExamples = this._draftExamples.map(withStoredId);
     this._fireChange();
   }
 

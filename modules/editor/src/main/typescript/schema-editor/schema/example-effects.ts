@@ -114,6 +114,16 @@ export class ExampleEffectHistory {
     return effect;
   }
 
+  /** Follows examples whose id a save replaced ([ids], new by old), so undo still finds them. */
+  renameExamples(ids: ReadonlyMap<string, string>): void {
+    for (const effect of [...this.undoStack, ...this.redoStack]) {
+      if (effect?.type !== 'remove') continue;
+      effect.before = Object.fromEntries(
+        Object.entries(effect.before).map(([id, data]) => [ids.get(id) ?? id, data]),
+      );
+    }
+  }
+
   clear(): void {
     this.undoStack = [];
     this.redoStack = [];

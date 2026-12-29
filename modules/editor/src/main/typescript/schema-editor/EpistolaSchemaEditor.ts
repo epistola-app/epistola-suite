@@ -1359,9 +1359,12 @@ export class EpistolaSchemaEditor extends LitElement {
           }
           return;
         }
-        this._commandHistory.clear();
-        this._exampleEffects.clear();
-        this._schemaDocuments.clear();
+        // A change made while the save was under way is still unsaved, and can still be undone.
+        if (!state.isSchemaDirty) {
+          this._commandHistory.clear();
+          this._exampleEffects.clear();
+          this._schemaDocuments.clear();
+        }
         // What the saved schema breaks of the baseline stays, now marked as saved: ask again.
         if (schemaDirty && state.canCheckCompatibility) void this._checkBreakingChanges();
         this._revalidate();
@@ -1369,11 +1372,6 @@ export class EpistolaSchemaEditor extends LitElement {
           this._schemaWarnings = Object.values(schemaResult.warnings).flat();
         } else {
           this._schemaWarnings = [];
-        }
-        if (examplesDirty) {
-          // Examples were saved with the schema — clear histories
-          this._exampleHistories.clear();
-          this._syncExampleUndoRedoState();
         }
       }
 
@@ -1388,18 +1386,11 @@ export class EpistolaSchemaEditor extends LitElement {
           }
           return;
         }
-        // Clear all example undo/redo histories on successful save
-        this._exampleHistories.clear();
-        this._syncExampleUndoRedoState();
       }
 
-      // The server addresses examples by key: the one being edited follows its new id.
-      const storedId = this._editingExampleId
-        ? state.storedIds.get(this._editingExampleId)
-        : undefined;
-      if (storedId) this._editingExampleId = storedId;
+      if (examplesDirty) this._followSavedExamples();
 
-      this._saveSuccess = true;
+      this._saveSuccess = !state.isDirty;
       this._scheduleSuccessClear(() => {
         this._saveSuccess = false;
       });
@@ -1409,6 +1400,25 @@ export class EpistolaSchemaEditor extends LitElement {
       this._saving = false;
       this.requestUpdate();
     }
+  }
+
+  /**
+   * After the examples were saved: their undo history goes, unless one was changed while the save
+   * was under way. The server addresses examples by key, so what the editor holds by an example's
+   * id follows its new one.
+   */
+  private _followSavedExamples(): void {
+    const state = this.contractState!;
+    const ids = state.storedIds;
+    if (this._editingExampleId) {
+      this._editingExampleId = ids.get(this._editingExampleId) ?? this._editingExampleId;
+    }
+    this._exampleEffects.renameExamples(ids);
+    this._exampleHistories = state.isExamplesDirty
+      ? new Map([...this._exampleHistories].map(([id, history]) => [ids.get(id) ?? id, history]))
+      : new Map();
+    this._revalidate();
+    this._syncExampleUndoRedoState();
   }
 
   /**

@@ -86,4 +86,15 @@ describe('ExampleEffectHistory', () => {
     history.push(null);
     expect(history.redo()).toBeNull();
   });
+
+  it('finds the values of an example a save gave another id', () => {
+    const history = new ExampleEffectHistory();
+    const data: JsonObject = { note: 'x' };
+    history.push({ type: 'remove', path: [], name: 'note', before: { new: data, kept: {} } });
+    history.renameExamples(new Map([['new', 'stored']]));
+
+    const effect = history.undo()!;
+    expect(revertExampleEffect({}, 'stored', effect)).toEqual(data);
+    expect(effect).toMatchObject({ before: { stored: data, kept: {} } });
+  });
 });
