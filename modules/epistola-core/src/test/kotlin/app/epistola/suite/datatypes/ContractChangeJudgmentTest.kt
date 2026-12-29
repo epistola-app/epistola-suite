@@ -22,6 +22,7 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.MarkVariantReady
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
+import app.epistola.suite.templates.contracts.queries.CheckDataContractChange
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.releaseNext
@@ -160,5 +161,30 @@ class ContractChangeJudgmentTest : IntegrationTestBase() {
         }
 
         assertThat(templateReasons(released)).containsExactly("template 'letter': its data contract accepts more input")
+    }
+
+    private fun check(released: Released, contract: ObjectNode) = withMediator { CheckDataContractChange(released.template, contract).query() }
+
+    @Test
+    fun `the contract editor's check says what the release counts, data types resolved`() {
+        val released = released("contract-check-resolved")
+
+        // The data type's fields written out, and back: nothing changes for a caller.
+        assertThat(check(released, contract(address)).breakingChanges).isEmpty()
+
+        // The same contract, its data type narrowed: the release counts it, already there before a save.
+        changeDataType(released, address + ("required" to listOf("street")))
+        val narrowed = check(released, contract(mapOf("\$ref" to "epistola:dataType/address")))
+        assertThat(narrowed.breakingChanges.map { it.description }).containsExactly("\"street\" is now required")
+        assertThat(narrowed.added).isEmpty()
+        assertThat(templateReasons(released)).singleElement().asString().contains("\"street\" is now required")
+    }
+
+    @Test
+    fun `the contract editor's check says that a data type checks a format that was not`() {
+        val released = releasedWith("contract-check-format-moved", email)
+
+        assertThat(check(released, contract(mapOf("\$ref" to "epistola:dataType/email"))).breakingChanges.map { it.description })
+            .containsExactly("its data contract's formats are checked now, which rejects values that do not match them")
     }
 }

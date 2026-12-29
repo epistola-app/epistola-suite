@@ -236,8 +236,10 @@ other data types and stencil parameter schemas include by reference (contract AD
 - **Resolving.** Validation, defaults, field discovery and the example checks use the contract with
   every data type it includes resolved at the catalog version being read: the own draft, or the
   release each declaration pins. A reference that does not resolve refuses the save. The number a
-  release needs judges contracts, parameter schemas and data types as they resolve, and a release
-  is refused when an example no longer fits the data types it is released with (ADR 0061 section 7).
+  release needs, and what the contract editor warns about, judges contracts, parameter schemas and
+  data types as they resolve (ADR 0061 section 7): replacing fields by a data type that holds the same
+  ones breaks nothing, and narrowing a data type breaks the contracts that include it. A release
+  is refused when an example no longer fits the data types it is released with.
   An example something in the draft takes its value from is not removed, by a save or by a merge.
 - **Size.** References are copied out where fields are listed and examples are checked, so
   definitions that each refer twice to the next double at every level. A schema or an example that

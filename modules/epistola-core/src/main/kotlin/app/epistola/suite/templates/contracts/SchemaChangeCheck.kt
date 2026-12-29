@@ -35,36 +35,26 @@ data class SchemaChangeCheck(
 
         /**
          * [next] measured against [released], the schema in release [base] (null for none, which a
-         * release counts as accepting anything); [stored] is the draft's schema as saved now. Each
-         * `…Checks` is that contract's `checkFormats`: formats checked in [next] that [released]
-         * did not check break too ([FormatCheckChange]).
+         * release counts as accepting anything); [stored] is the draft's schema as saved now.
+         * Formats checked in [next] that [released] did not check break too ([FormatCheckChange]).
          */
-        fun measure(
-            base: String,
-            released: ObjectNode?,
-            stored: ObjectNode?,
-            next: ObjectNode?,
-            releasedChecks: Boolean? = null,
-            storedChecks: Boolean? = null,
-            nextChecks: Boolean? = null,
-        ): SchemaChangeCheck {
-            val breaking = checker.checkCompatibility(released, next).breakingChanges + formatChange(released, releasedChecks, next, nextChecks)
+        fun measure(base: String, released: JudgedSchema?, stored: JudgedSchema?, next: JudgedSchema?): SchemaChangeCheck {
+            val breaking = breaking(released, next)
             if (breaking.isEmpty()) return SchemaChangeCheck(base, breaking, emptyList())
-            val saved = (checker.checkCompatibility(released, stored).breakingChanges + formatChange(released, releasedChecks, stored, storedChecks))
-                .map { it.type to it.path }.toSet()
+            val saved = breaking(released, stored).map { it.type to it.path }.toSet()
             return SchemaChangeCheck(base, breaking, breaking.filter { (it.type to it.path) !in saved })
         }
 
-        private fun formatChange(old: ObjectNode?, oldChecks: Boolean?, new: ObjectNode?, newChecks: Boolean?): List<BreakingChange> {
-            val change = FormatCheckChange.of(old?.let { asContract(it, oldChecks) }, new?.let { asContract(it, newChecks) })
-            return if (change == FormatCheckChange.TURNED_ON) listOf(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", change.description)) else emptyList()
+        private fun breaking(old: JudgedSchema?, new: JudgedSchema?): List<BreakingChange> {
+            val changes = checker.checkCompatibility(old?.fields, new?.fields).breakingChanges
+            val formats = FormatCheckChange.of(old?.contract, new?.contract)
+            return if (formats == FormatCheckChange.TURNED_ON) changes + BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", formats.description) else changes
         }
-
-        private fun asContract(schema: ObjectNode, checkFormats: Boolean?) = asMap(schema).let { FormatCheckChange.Contract(it, it, checkFormats) }
-
-        private val mapper = tools.jackson.databind.json.JsonMapper()
-
-        @Suppress("UNCHECKED_CAST")
-        private fun asMap(node: ObjectNode): Map<String, Any?> = mapper.convertValue(node, Map::class.java) as Map<String, Any?>
     }
+
+    /**
+     * A schema as a change to it is judged: its [fields] as its version resolves them, the data types
+     * it includes followed (ADR 0061 section 7), and the same as a [contract] with its formats.
+     */
+    class JudgedSchema(val contract: FormatCheckChange.Contract, val fields: ObjectNode)
 }
