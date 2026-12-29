@@ -16,8 +16,6 @@ import app.epistola.generation.FillOutput
 import app.epistola.generation.FilledText
 import app.epistola.generation.MissingPlaceholder
 import app.epistola.generation.MissingReason
-import app.epistola.generation.PlaceholderField
-import app.epistola.generation.PlaceholderFields
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.StandardTextFilling
 import app.epistola.suite.catalog.dependencies.VisibleVersions
@@ -150,7 +148,7 @@ class StandardTexts(
                 val wording = alternative(text.resource, site.language) ?: return@flatMap emptyList()
                 val fits = reading.fieldsFor(text.resource, alias, schemaPath) ?: return@flatMap emptyList()
                 fits.places.map { about ->
-                    val filled = reading.fill(wording, fits, about, field, data, FillOutput.MARKED, null)
+                    val filled = reading.fill(wording, about, field, data, FillOutput.MARKED, null)
                     TextOption(
                         key = text.key.value,
                         catalog = alias,
@@ -227,8 +225,8 @@ class StandardTexts(
     /** The catalog versions an offer reaches, by version id, the template's own first; and what each of its sources selects in them. */
     private class Reach(val catalogs: Map<UUID, Source>, val selections: List<TextSelection>)
 
-    /** A text's data type and where the contract has it: [places] are the paths of its fields, or one null for a text without a data type. */
-    private class Fits(val places: List<String?>, val fields: PlaceholderFields)
+    /** Where the contract has a text's data type: [places] are the paths of its fields, or one null for a text without a data type. */
+    private class Fits(val places: List<String?>)
 
     /** Reads on one open [handle]. */
     private inner class Reading(private val handle: Handle, private val site: Site) {
@@ -269,18 +267,13 @@ class StandardTexts(
          * can reach. Null when it fits nowhere, or its data type cannot be found.
          */
         fun fieldsFor(text: TextResource, alias: String?, schemaPath: String): Fits? {
-            val reference = text.dataType?.reference ?: return Fits(listOf(null), PlaceholderFields.NONE)
+            val reference = text.dataType?.reference ?: return Fits(listOf(null))
             val version = versionOf(alias) ?: return null
             val type = reference as? SchemaReference.DataType ?: return null
             val scope = if (alias == null) ownScope else scopes.of(handle, version)
             val found = scope.find(type.alias, type.key) as? DataTypeLookup.Found ?: return null
             val places = placesOf(found.dataType.identity, schemaPath)
-            if (places.isEmpty()) return null
-
-            @Suppress("UNCHECKED_CAST")
-            val view = DataContracts.fieldView(mapOf("\$ref" to text.dataType!!.ref), scope)
-            val fields = TextFields.simpleFields(view, throughLists = false).associate { it.path to PlaceholderField(it.type, it.format, it.required, it.label) }
-            return Fits(places, PlaceholderFields(fields))
+            return places.takeIf { it.isNotEmpty() }?.let(::Fits)
         }
 
         private fun placesOf(identity: DataTypeIdentity, schemaPath: String): List<String> = typeFields
@@ -289,13 +282,13 @@ class StandardTexts(
             .distinct()
 
         /** [wording] filled from the object at [about] in [data], as it is for the field at [dataPath]; or [edited], a person's version of it. */
-        fun fill(wording: TextAlternative, fits: Fits, about: String?, dataPath: String, data: Map<String, Any?>?, output: FillOutput, edited: List<Any?>?): FilledText {
+        fun fill(wording: TextAlternative, about: String?, dataPath: String, data: Map<String, Any?>?, output: FillOutput, edited: List<Any?>?): FilledText {
             @Suppress("UNCHECKED_CAST")
             val source = about?.let { objectAt(data, it, dataPath) as? Map<String, Any?> }
             return if (edited == null) {
-                StandardTextFilling.fill(wording.content, source, fits.fields, site.culture, output)
+                StandardTextFilling.fill(wording.content, source, site.culture, output)
             } else {
-                StandardTextFilling.fillEdited(edited, wording.content, source, fits.fields, site.culture, output)
+                StandardTextFilling.fillEdited(edited, wording.content, source, site.culture, output)
             }
         }
 
@@ -335,7 +328,7 @@ class StandardTexts(
                 fits.places.size == 1 -> fits.places.single()
                 else -> return refuse("the standard text $named fits ${fits.places.joinToString { "'$it'" }}; the block says which with 'about'")
             }
-            val filled = fill(wording, fits, about, dataPath, data, FillOutput.PRINTED, block.content)
+            val filled = fill(wording, about, dataPath, data, FillOutput.PRINTED, block.content)
             filled.missing.forEach { missing ->
                 val message = when (missing.reason) {
                     MissingReason.VALUE -> "the standard text $named needs a value for '${missing.label}'"

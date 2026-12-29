@@ -15,16 +15,17 @@ class StandardTextFillingTest {
     private val english = RenderCulture(Locale.forLanguageTag("en"), ZoneId.of("Europe/Amsterdam"))
     private val dutch = RenderCulture(Locale.forLanguageTag("nl-NL"), ZoneId.of("Europe/Amsterdam"))
 
-    private val fields = PlaceholderFields(
-        mapOf(
-            "applicant.name" to PlaceholderField("string", null, required = true, label = "Applicant"),
-            "applicant.nickname" to PlaceholderField("string", null, required = false, label = "Nickname"),
-            "caseReference" to PlaceholderField("string", null, required = false, label = "Case reference"),
-            "decisionDate" to PlaceholderField("string", "date", required = true, label = "Decision date"),
-            "heardAt" to PlaceholderField("string", "date-time", required = false, label = "Heard at"),
-            "fee" to PlaceholderField("number", null, required = false, label = "Fee"),
-            "paid" to PlaceholderField("boolean", null, required = false, label = "Paid"),
-        ),
+    /** What the tests' `path` shorthand writes out: a field of the case as an expression, with its label, optionality and format. */
+    private data class Shorthand(val type: String, val format: String?, val required: Boolean, val label: String)
+
+    private val shorthands = mapOf(
+        "applicant.name" to Shorthand("string", null, required = true, label = "Applicant"),
+        "applicant.nickname" to Shorthand("string", null, required = false, label = "Nickname"),
+        "caseReference" to Shorthand("string", null, required = false, label = "Case reference"),
+        "decisionDate" to Shorthand("string", "date", required = true, label = "Decision date"),
+        "heardAt" to Shorthand("string", "date-time", required = false, label = "Heard at"),
+        "fee" to Shorthand("number", null, required = false, label = "Fee"),
+        "paid" to Shorthand("boolean", null, required = false, label = "Paid"),
     )
 
     private val case = mapOf(
@@ -49,7 +50,7 @@ class StandardTextFillingTest {
                 putAll(attrs)
                 val path = remove("path") as? String
                 if (path != null && !containsKey("expression")) {
-                    val source = fields.byPath[path]!!
+                    val source = shorthands.getValue(path)
                     put("expression", path)
                     put("label", source.label)
                     put("optional", !source.required)
@@ -80,21 +81,13 @@ class StandardTextFillingTest {
 
     private fun FilledText.printed(): String = inline().joinToString("") { it["text"] as String }
 
-    private fun printed(culture: RenderCulture, vararg inline: Map<String, Any?>, source: Map<String, Any?>? = case) = StandardTextFilling.fill(doc(*inline), source, fields, culture, FillOutput.PRINTED)
-
-    @Test
-    fun `legacy local definitions are converted once without changing their identity`() {
-        val content = doc(mapOf("type" to "field", "attrs" to mapOf("id" to "name", "path" to "applicant.name")))
-        val upgraded = StandardTextFilling.upgradeLegacyContent(content, fields)
-        assertEquals("jane Jansen", StandardTextFilling.fill(upgraded, case, PlaceholderFields.NONE, english, FillOutput.PRINTED).printed())
-        assertEquals(upgraded, StandardTextFilling.upgradeLegacyContent(upgraded, PlaceholderFields.NONE))
-    }
+    private fun printed(culture: RenderCulture, vararg inline: Map<String, Any?>, source: Map<String, Any?>? = case) = StandardTextFilling.fill(doc(*inline), source, culture, FillOutput.PRINTED)
 
     @Test
     fun `computed formatting and optionality are independent of data type fields`() {
-        val filled = StandardTextFilling.fill(doc(field("id" to "fee", "label" to "Total", "expression" to "fee * 2", "format" to mapOf("type" to "number", "pattern" to "#,##0.00"))), case, PlaceholderFields.NONE, dutch, FillOutput.PRINTED)
+        val filled = StandardTextFilling.fill(doc(field("id" to "fee", "label" to "Total", "expression" to "fee * 2", "format" to mapOf("type" to "number", "pattern" to "#,##0.00"))), case, dutch, FillOutput.PRINTED)
         assertEquals("2.469,00", filled.printed())
-        val missing = StandardTextFilling.fill(doc(field("id" to "name", "label" to "Name", "expression" to "applicant.nickname")), case, fields, english, FillOutput.PRINTED)
+        val missing = StandardTextFilling.fill(doc(field("id" to "name", "label" to "Name", "expression" to "applicant.nickname")), case, english, FillOutput.PRINTED)
         assertEquals(listOf("name"), missing.missing.map { it.id })
     }
 
@@ -171,7 +164,6 @@ class StandardTextFillingTest {
                 field("id" to "reason", "label" to "Reason"),
             ),
             case,
-            fields,
             english,
             FillOutput.MARKED,
         )
@@ -204,7 +196,7 @@ class StandardTextFillingTest {
             ),
         )
 
-        val filled = StandardTextFilling.fillEdited(edited, upheld, case, fields, english, FillOutput.PRINTED)
+        val filled = StandardTextFilling.fillEdited(edited, upheld, case, english, FillOutput.PRINTED)
 
         assertEquals("You are right, Jane Jansen. [Old value]", filled.printed())
         assertEquals(listOf(MissingPlaceholder("gone", "Old value", MissingReason.UNKNOWN)), filled.missing)

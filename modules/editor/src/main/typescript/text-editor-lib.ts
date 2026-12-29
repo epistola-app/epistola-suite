@@ -20,7 +20,6 @@ import type {
   PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
-import { upgradeLegacyContent } from './prosemirror/textContentSchema.js';
 import type { PlaceholderFormat } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
@@ -306,7 +305,6 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   function add(language: string, content: JsonValue | null): void {
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
     input.mode = 'text-content';
-    content = upgradeLegacyContent(content, placeholders) as JsonValue | null;
     input.value = content;
     input.readOnly = readOnly;
     input.dataset.language = language;

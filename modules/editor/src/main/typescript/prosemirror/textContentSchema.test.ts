@@ -10,7 +10,6 @@ import {
   kindOf,
   placeholderId,
   textContentSchema,
-  upgradeLegacyContent,
 } from './textContentSchema.js';
 
 const doc = {
@@ -64,35 +63,5 @@ describe("a standard text's own content", () => {
     for (const id of ['applicant-name', 'decision-date', 'een', 'name-3', long]) {
       expect(PLACEHOLDER_ID_PATTERN.test(id)).toBe(true);
     }
-  });
-});
-
-describe('legacy content at the read boundary', () => {
-  it('converts an old field into explicit settings once, preserving its id', () => {
-    const old = {
-      type: 'field',
-      attrs: { id: 'date', path: 'decisionDate', format: 'dd-MM-yyyy' },
-    };
-    const converted = upgradeLegacyContent(old, [
-      {
-        path: 'decisionDate',
-        label: 'Decision date',
-        type: 'string',
-        format: 'date',
-        required: true,
-      },
-    ]);
-    expect(converted).toEqual({
-      type: 'field',
-      attrs: {
-        id: 'date',
-        expression: 'decisionDate',
-        label: 'Decision date',
-        optional: false,
-        format: { type: 'date', pattern: 'dd-MM-yyyy' },
-      },
-    });
-    expect(upgradeLegacyContent(converted, [])).toEqual(converted);
-    expect(old.attrs.path).toBe('decisionDate');
   });
 });
