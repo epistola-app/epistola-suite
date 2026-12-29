@@ -56,3 +56,31 @@ describe('PresetItem spacing controls', () => {
     expect(html).not.toContain('Left Padding');
   });
 });
+
+describe('PresetItem notice', () => {
+  const small = { label: 'Small print', styles: {} };
+  const user = { kind: 'template', name: 'Invoice', catalogKey: 'letters' };
+  const noticeOf = (users: (typeof user)[]) => {
+    const state = new ThemeEditorState(
+      { id: 't', name: 'T', documentStyles: {}, blockStylePresets: { 'Small Print': small } },
+      [],
+      undefined,
+      { usage: { 'Small Print': users } },
+    );
+    return templateToHtml(renderPresetItem(state, state.presetRows[0]!, actions)).replace(
+      /\s+/g,
+      ' ',
+    );
+  };
+
+  it('says what to do first when blocks use a preset the catalog cannot have', () => {
+    // A new preset is refused while a block still uses this one.
+    expect(noticeOf([user])).toContain(
+      'first choose another preset, or none, for the blocks that use it, then make a new preset',
+    );
+  });
+
+  it('says to make a new preset when no block uses it', () => {
+    expect(noticeOf([])).toContain('cannot be used in a catalog: make a new preset instead');
+  });
+});
