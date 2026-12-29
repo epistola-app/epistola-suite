@@ -142,7 +142,9 @@ API, Epistola first tries to convert it losslessly to the visual subset. It can:
 If fields or constraints conflict, a reference is unresolved or recursive, a union has multiple
 meaningful branches, a member restricts the fields it does not name (`additionalProperties`) while
 another adds fields, a kept keyword refers to a definition, or another conversion would discard
-meaning, Epistola preserves the original schema and switches to JSON-only mode.
+meaning, Epistola preserves the original schema and switches to JSON-only mode. So does a rule
+beside a `$ref` in Draft 7 or older, such as `maxLength`: those dialects ignore it there, and
+inlining the reference would make it apply. In 2019-09 and 2020-12 it applies already, and is merged.
 
 An opened schema is not rewritten by opening it: it stays stored as it is until the author saves a
 change, which stores the normalized form. A banner says so when normalization applied.

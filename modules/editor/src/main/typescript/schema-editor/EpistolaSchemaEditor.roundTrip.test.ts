@@ -161,6 +161,10 @@ const READ_ONLY: Record<string, Json> = {
     { prices: { type: 'object', additionalProperties: { $ref: '#/$defs/price' } } },
     { $defs: { price: { type: 'number', minimum: 0 } } },
   ),
+  'a rule beside a reference, which Draft 7 ignores': contract(
+    { code: { $ref: '#/definitions/code', maxLength: 5 } },
+    { $schema: DRAFT_7, definitions: { code: { type: 'string', maxLength: 50 } } },
+  ),
 };
 
 describe('saving an unrelated change', () => {

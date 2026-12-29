@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { schemaDialectOf } from '@epistola.app/epistola-catalog';
 import { basedOnOf } from './based-on.js';
 import type { JsonObject, JsonSchema } from '../types.js';
 import { checkSchemaCompatibility, type CompatibilityIssue } from './compatibility.js';
@@ -22,6 +23,8 @@ export interface SchemaNormalizationResult {
 
 interface NormalizationContext {
   root: SchemaNode;
+  /** Whether the schema's dialect ignores the keywords beside a `$ref`, as Draft 7 and older do. */
+  ignoresRefSiblings: boolean;
   changes: SchemaNormalizationChange[];
   issues: CompatibilityIssue[];
 }
@@ -48,6 +51,7 @@ export function normalizeSchemaForVisualEditor(schema: unknown): SchemaNormaliza
 
   const context: NormalizationContext = {
     root: schema,
+    ignoresRefSiblings: DIALECTS_IGNORING_REF_SIBLINGS.has(schemaDialectOf(schema.$schema)),
     changes: [],
     issues: [],
   };
@@ -97,6 +101,7 @@ function normalizeNode(
     activeRefs = nextRefs;
     const resolvedTarget = normalizeNode(target, referenceToPath(reference), context, nextRefs);
     const { $ref: _reference, ...siblings } = normalized;
+    if (context.ignoresRefSiblings) rejectIgnoredRules(siblings, reference, path, context);
     const normalizedSiblings = normalizeNode(siblings, path, context, nextRefs);
     normalized = mergeSchemas(resolvedTarget, normalizedSiblings, path, context);
     context.changes.push({
@@ -171,6 +176,49 @@ function normalizeNode(
   }
 
   return normalized;
+}
+
+const DIALECTS_IGNORING_REF_SIBLINGS: ReadonlySet<ReturnType<typeof schemaDialectOf>> = new Set([
+  'draft-04',
+  'draft-06',
+  'draft-07',
+] as const);
+
+/** Keywords that accept and reject the same data beside a `$ref` whether they are read or ignored. */
+const ALIKE_BESIDE_REF = new Set([
+  '$schema',
+  '$id',
+  'id',
+  '$defs',
+  'definitions',
+  '$comment',
+  'title',
+  'description',
+  'default',
+  'examples',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+]);
+
+/**
+ * Reports the rules beside a `$ref` in a dialect that ignores them there: inlining the reference
+ * would put them to work, so the saved schema would reject data it accepted (#1660).
+ */
+function rejectIgnoredRules(
+  siblings: SchemaNode,
+  reference: string,
+  path: string,
+  context: NormalizationContext,
+): void {
+  for (const keyword of Object.keys(siblings)) {
+    if (ALIKE_BESIDE_REF.has(keyword) || keyword.startsWith('x-')) continue;
+    context.issues.push({
+      path: `${path}.${keyword}`,
+      feature: 'ref-sibling',
+      description: `"${keyword}" beside the reference "${reference}" is ignored in this schema's dialect, and would apply once inlined`,
+    });
+  }
 }
 
 function normalizeSingleMemberComposition(
