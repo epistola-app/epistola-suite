@@ -43,17 +43,12 @@ class DatatableNodeRenderer : NodeRenderer {
         val expression = extractExpression(node.props?.get("expression"), context.defaultExpressionLanguage)
             ?: return emptyList()
 
-        // Get the iterable from the expression
-        val iterable = context.expressionEvaluator.evaluateIterable(
-            expression,
-            context.effectiveData,
-            context.loopContext,
-        )
+        val items = LoopItems.of(node, expression, context)
 
         val headerEnabled = node.props?.get("headerEnabled") as? Boolean ?: true
 
         // If no data and no header, nothing to render
-        if (iterable.isEmpty() && !headerEnabled) return emptyList()
+        if (items.isEmpty() && !headerEnabled) return items.marked(emptyList())
 
         // Find column nodes from the "columns" slot
         val columnsSlotId = node.slots.firstOrNull() ?: return emptyList()
@@ -111,25 +106,16 @@ class DatatableNodeRenderer : NodeRenderer {
         }
 
         // Render data rows
-        val itemAlias = node.props?.get("itemAlias") as? String ?: "item"
-        val indexAlias = node.props?.get("indexAlias") as? String
 
         // Compute inherited styles once for all row iterations
         val inheritedContext = context.withInheritedStylesFrom(node)
 
-        for ((index, item) in iterable.withIndex()) {
-            // Create loop context with current item
-            val itemContext = context.loopContext.toMutableMap()
-            itemContext[itemAlias] = item
-            itemContext["${itemAlias}_index"] = index
-            itemContext["${itemAlias}_first"] = (index == 0)
-            itemContext["${itemAlias}_last"] = (index == iterable.size - 1)
-
-            if (indexAlias != null) {
-                itemContext[indexAlias] = index
+        for (index in 0 until items.size) {
+            if (items.isPlaceholder(index)) {
+                items.placeholderNote?.let { table.addCell(Cell(1, columnNodes.size).setPadding(context.renderingDefaults.tableCellPadding).add(it)) }
             }
 
-            val childContext = inheritedContext.copy(loopContext = itemContext)
+            val childContext = inheritedContext.copy(loopContext = items.variables(index, context))
 
             // Render each column's body slot with the loop context
             for (columnNode in columnNodes) {
@@ -155,7 +141,7 @@ class DatatableNodeRenderer : NodeRenderer {
             }
         }
 
-        return listOf(table)
+        return items.marked(listOf(table))
     }
 
     /**

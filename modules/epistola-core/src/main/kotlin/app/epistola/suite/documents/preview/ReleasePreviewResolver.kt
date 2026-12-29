@@ -55,11 +55,13 @@ class ReleasePreviewResolver(
         criteria: VariantSelectionCriteria?,
         environmentKey: EnvironmentKey?,
         releaseVersion: String? = null,
+        /** Whether empty data stands for itself, rather than for the release's first example. */
+        emptyDataAsGiven: Boolean = false,
     ): ReleasePreview {
         val tenant = mediator.query(GetTenant(id = catalog.tenantKey)) ?: throw TenantNotFoundException(catalog.tenantKey)
         val target = targetResolver.resolve(catalog, templateKey, variantKey, criteria, environmentKey, releaseVersion)
         val inputs = renderSource.resolve(tenant, target.release, templateKey.value, target.variantKey.value, environment = environmentKey)
-        val requested = if (data.isEmpty) inputs.firstDataExample ?: data else data
+        val requested = if (data.isEmpty && !emptyDataAsGiven) inputs.firstDataExample ?: data else data
         val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it.fields, requested) } ?: requested
         return ReleasePreview(tenant, inputs, target.variantKey, effective)
     }

@@ -4,6 +4,8 @@
 
 package app.epistola.generation.pdf
 
+import app.epistola.generation.marking.DataFault
+import app.epistola.generation.marking.DataMarking
 import app.epistola.generation.testing.RegistryExamples
 import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
@@ -68,6 +70,24 @@ class PdfConformanceTest {
     fun `a preview watermark conforms`() {
         val document = registryExamples().first { it.first == "text/minimal" }.second
         assertConforms(render(document, pdfa = true, watermarkText = "PREVIEW"))
+    }
+
+    /** Every component, with its data used, missing and wrong: the markings add boxes, lines and notes to all of them. */
+    @TestFactory
+    fun `every component example conforms with its data marked`(): List<DynamicTest> {
+        fun faults(kind: DataFault.Kind) = sampleData.keys.map { DataFault("/$it", kind) }
+        val markings = mapOf(
+            "used" to (sampleData to DataMarking(markUsage = true)),
+            "missing" to (emptyMap<String, Any?>() to DataMarking(faults(DataFault.Kind.MISSING), markUsage = true)),
+            "invalid" to (sampleData to DataMarking(faults(DataFault.Kind.INVALID), markUsage = true)),
+        )
+        return registryExamples().flatMap { (name, document) ->
+            markings.map { (kind, marked) ->
+                dynamicTest("$name $kind") {
+                    assertConforms(render(document, pdfa = true, data = marked.first, dataMarking = marked.second), expected = KNOWN_VIOLATIONS[name].orEmpty())
+                }
+            }
+        }
     }
 
     @Test
@@ -258,6 +278,7 @@ class PdfConformanceTest {
         theme: ResolvedTheme = ResolvedTheme(),
         fonts: FontFamilyResolver? = null,
         assetResolver: AssetResolver = assets,
+        dataMarking: DataMarking? = null,
     ): ByteArray {
         val out = ByteArrayOutputStream()
         renderer.render(
@@ -278,6 +299,7 @@ class PdfConformanceTest {
             fontFamilyResolver = fonts,
             renderMode = RenderMode.STRICT,
             watermarkText = watermarkText,
+            dataMarking = dataMarking,
         )
         return out.toByteArray()
     }

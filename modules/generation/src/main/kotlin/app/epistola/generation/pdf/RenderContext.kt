@@ -125,6 +125,8 @@ data class RenderContext(
      * including while band content itself renders.
      */
     val pageBands: PageBandCollector? = null,
+    /** Marks where data is missing, invalid or used; null in every render but a marked preview. */
+    val marking: RenderMarking? = null,
 ) {
     /**
      * The default styles a block of [componentType] starts from: the rendering defaults' spacing, with
@@ -179,6 +181,9 @@ data class RenderContext(
      */
     val effectiveData: Map<String, Any?>
         get() {
+            if (marking != null) {
+                return marking.scope(data, if (systemParams.isEmpty()) parameterScopes else mapOf("sys" to systemParams) + parameterScopes)
+            }
             if (systemParams.isEmpty() && parameterScopes.isEmpty()) return data
             var result: Map<String, Any?> = data
             if (systemParams.isNotEmpty()) result = result + ("sys" to systemParams)

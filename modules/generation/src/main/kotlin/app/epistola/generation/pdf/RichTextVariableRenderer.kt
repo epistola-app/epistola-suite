@@ -4,7 +4,9 @@
 
 package app.epistola.generation.pdf
 
+import app.epistola.generation.expression.ExpressionEvaluator
 import app.epistola.generation.expression.UnsupportedExpressionLanguages
+import app.epistola.generation.marking.Traced
 import app.epistola.template.model.Node
 import app.epistola.template.model.TemplateDocument
 import com.itextpdf.layout.element.Div
@@ -62,24 +64,40 @@ class RichTextVariableRenderer : NodeRenderer {
         UnsupportedExpressionLanguages.rejectJavaScript(node.props?.get("language") as? String)
         val language = context.defaultExpressionLanguage
 
-        val value = context.expressionEvaluator.evaluate(
+        val marking = context.marking
+        val value = marking?.let {
+            it.tracer.whole(it.evaluate(context.expressionEvaluator, binding, language, context.effectiveData, context.loopContext))
+        } ?: context.expressionEvaluator.evaluate(
             binding,
             language,
             context.effectiveData,
             context.loopContext,
         )
 
-        if (!isRichTextDoc(value)) {
+        val outcome = value as? Traced
+        if (marking != null && outcome != null && (outcome.missing.isNotEmpty() || outcome.invalid.isNotEmpty())) {
+            div.add(
+                if (outcome.missing.isEmpty() && outcome.shown != null) {
+                    marking.invalidText(plainText(outcome.shown), outcome)
+                } else {
+                    marking.note(if (outcome.missing.isEmpty()) MarkStyle.INVALID else MarkStyle.MISSING, marking.faultText(outcome))
+                },
+            )
+            return listOf(div)
+        }
+        val content = if (outcome != null) outcome.shown else value
+
+        if (!isRichTextDoc(content)) {
             log.debug(
                 "richTextVariable binding did not resolve to a rich-text doc binding={} type={}",
                 binding,
-                value?.javaClass?.simpleName,
+                content?.javaClass?.simpleName,
             )
             return listOf(div)
         }
 
         @Suppress("UNCHECKED_CAST")
-        val doc = value as Map<String, Any>
+        val doc = content as Map<String, Any>
 
         val rawStyles = buildMap<String, Any> {
             putAll(context.inheritedStyles)
@@ -104,7 +122,7 @@ class RichTextVariableRenderer : NodeRenderer {
             rawStyles["textAlign"]?.let { put("textAlign", it) }
         }
 
-        val elements = context.proseMirrorConverter.convert(
+        val elements = context.proseMirrorConverter.showing(outcome).convert(
             doc,
             context.effectiveData,
             context.loopContext,
@@ -117,6 +135,17 @@ class RichTextVariableRenderer : NodeRenderer {
         }
 
         return listOf(div)
+    }
+
+    /** The text of [value], when it is a rich-text doc, or else all of it as it is. */
+    private fun plainText(value: Any?): String {
+        if (!isRichTextDoc(value)) return ExpressionEvaluator.valueToString(value)
+        fun texts(node: Any?): List<String> = when (node) {
+            is Map<*, *> -> listOfNotNull(node["text"] as? String) + texts(node["content"])
+            is List<*> -> node.flatMap(::texts)
+            else -> emptyList()
+        }
+        return texts(value).joinToString(" ").ifEmpty { ExpressionEvaluator.valueToString(value) }
     }
 
     private fun isRichTextDoc(value: Any?): Boolean {

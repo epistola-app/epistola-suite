@@ -29,6 +29,7 @@ import app.epistola.suite.documents.commands.GenerateDocument
 import app.epistola.suite.documents.commands.GenerateDocumentBatch
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.model.RequestStatus
+import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.GetDocument
 import app.epistola.suite.documents.queries.GetGenerationJob
@@ -228,6 +229,30 @@ class DraftDeploymentTest : IntegrationTestBase() {
             PreviewDocument(testCatalog(setup.tenant, default), setup.variant.templateId.key, data("reference"), variantId = setup.variant.key, environmentId = test, catalogVersion = null).query()
         }
         assertThat(String(preview, 0, 5)).`as`("previewing through the environment renders the draft").isEqualTo("%PDF-")
+    }
+
+    @Test
+    fun `a preview through an environment marks missing data, in its draft and in its release, and generation still fails`() {
+        val setup = setup("override-marked")
+        val nothing = objectMapper.createObjectNode()
+        fun preview(handling: PreviewDataHandling) = withMediator {
+            PreviewDocument(testCatalog(setup.tenant, default), setup.variant.templateId.key, nothing, variantId = setup.variant.key, environmentId = test, dataHandling = handling, catalogVersion = null).query()
+        }
+
+        for (serves in listOf("a release", "a draft")) {
+            if (serves == "a draft") deployDraft(setup, test)
+            assertThat(String(preview(PreviewDataHandling(markMissing = true)), 0, 5)).`as`(serves).isEqualTo("%PDF-")
+            // Named rather than missing data, which marking used data alone does not excuse.
+            if (serves == "a draft") assertThatThrownBy { preview(PreviewDataHandling(markUsed = true)) }.`as`(serves).hasMessageContaining("name")
+
+            val accepted = withMediator {
+                GenerateDocument(catalog = testCatalog(setup.tenant, default), templateId = setup.variant.templateId.key, variantId = setup.variant.key, environmentId = test, data = nothing, filename = null).execute()
+            }
+            withMediator { realExecutor.execute(accepted) }
+            val request = withMediator { GetGenerationJob(setup.tenant, accepted.id).query()!! }.request
+            assertThat(request.status).`as`(serves).isEqualTo(RequestStatus.FAILED)
+            assertThat(request.errorMessage).`as`(serves).contains("name")
+        }
     }
 
     @Test

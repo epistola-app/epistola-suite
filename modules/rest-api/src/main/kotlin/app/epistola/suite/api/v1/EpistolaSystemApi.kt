@@ -91,7 +91,7 @@ class EpistolaSystemApi : SystemApi {
                     partitions = partitions,
                     // What a client cannot tell from an answer: a server without it ignores the member (contract ADR 0014).
                     // What this version can do, whatever a tenant has turned on: add one only once it works as the contract says.
-                    features = listOf(ServerFeature.INTERACTIVE_GENERATION, ServerFeature.THEME_INHERITANCE),
+                    features = listOf(ServerFeature.INTERACTIVE_GENERATION, ServerFeature.THEME_INHERITANCE, ServerFeature.PREVIEW_DATA_HANDLING),
                 ),
             ),
         )
