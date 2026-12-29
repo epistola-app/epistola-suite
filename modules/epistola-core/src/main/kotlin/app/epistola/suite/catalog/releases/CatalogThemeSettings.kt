@@ -294,7 +294,8 @@ class GetAvailablePresetsHandler : QueryHandler<GetAvailablePresets, List<Availa
 /**
  * The block style presets a template or stencil may name (contract ADR 0007): once its catalog declares
  * presets, a block naming one that is not among the available presets is refused when saved. A catalog
- * that declares none is not checked, so older content and imported archives keep working.
+ * that declares none is not checked, whatever the catalogs it depends on declare, so older content and
+ * imported archives keep working.
  */
 object PresetUse {
     fun requireAvailable(
@@ -304,8 +305,8 @@ object PresetUse {
     ) {
         val named = document.nodes.values.mapNotNull { it.stylePreset?.takeIf(String::isNotBlank) }.toSet()
         if (named.isEmpty()) return
+        if (GetCatalogThemeSettings(catalog, catalogVersion).query().presets.isEmpty()) return
         val available = GetAvailablePresets(catalog, catalogVersion).query().map { it.key }.toSet()
-        if (available.isEmpty()) return
         val unknown = (named - available).sorted()
         if (unknown.isNotEmpty()) {
             throw ValidationException(

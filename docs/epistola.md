@@ -134,15 +134,15 @@ house theme.
 **Presets.** A catalog declares the block style presets its content may use (key, name, description);
 each theme gives them their styles. Its available presets are its own plus those of the catalogs it
 depends on; the editor offers exactly those, a block naming another one is refused once the catalog
-declares any, and the quality ledger reports a block whose preset its theme does not style. Both
+itself declares any, and the quality ledger reports a block whose preset its theme does not style. Both
 settings are on the catalog's Themes page, over REST on a catalog version, and over MCP
 (`get_catalog_theme_settings`, `set_catalog_theme_settings`, `apply_house_theme`).
 
 The theme editor lists the available presets, each styled by this theme, inherited or not styled yet,
 and then the presets only this theme or one it inherits from has. A new preset is added to the catalog's list
-(`DeclareCatalogPreset`), as can be one only a theme has. The first preset a catalog has available
-brings along those its themes style and its blocks name, because from then on a block naming another
-one is refused. The theme editor and the catalog's list show which templates and stencils use a preset
+(`DeclareCatalogPreset`), as can be one only a theme has. The first preset a catalog declares
+brings along those its themes style and its blocks name, but for those a catalog it depends on
+declares, because from then on a block naming another one is refused. The theme editor and the catalog's list show which templates and stencils use a preset
 (`GetPresetUsage`), in this catalog and in those that depend on it.
 
 ### Multi-Tenancy
