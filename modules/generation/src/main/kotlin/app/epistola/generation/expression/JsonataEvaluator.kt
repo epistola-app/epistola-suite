@@ -95,7 +95,7 @@ class JsonataEvaluator(
             throw e.forExpression(trimmed)
         } catch (e: JException) {
             // A bound the library enforces is a limit too; any other JSONata error renders as empty.
-            if (e.isRuntimeBound()) throw ExpressionLimitException(e.message ?: "it ran past its limits").forExpression(trimmed)
+            if (e.isRuntimeBound()) throw ExpressionLimitException(e.message ?: "it ran past its limits", timedOut = LIBRARY_TIMEOUT in e.message.orEmpty()).forExpression(trimmed)
             (e.cause as? ExpressionLimitException)?.let { throw it.forExpression(trimmed) }
             null
         } catch (_: StackOverflowError) {

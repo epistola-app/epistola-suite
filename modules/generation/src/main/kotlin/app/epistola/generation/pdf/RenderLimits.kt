@@ -33,8 +33,13 @@ data class RenderLimits(
     }
 }
 
-/** A render stopped by its [RenderLimits]. */
-class RenderLimitExceededException(message: String) : RuntimeException(message)
+/**
+ * A render stopped by its [RenderLimits].
+ *
+ * @property timedOut Whether it ran past [RenderLimits.timeout]. That depends on how busy the machine is,
+ *   so the same document may render the next time; one with too many elements never will.
+ */
+class RenderLimitExceededException(message: String, val timedOut: Boolean = false) : RuntimeException(message)
 
 /**
  * What one rendering pass has spent of its [RenderLimits]. Created per pass, so a two-pass render
@@ -61,7 +66,7 @@ class RenderBudget internal constructor(
     /** Throws once the render has run past its deadline. */
     fun checkDeadline() {
         if (deadlineNanos != null && System.nanoTime() - deadlineNanos > 0) {
-            throw RenderLimitExceededException("The document took longer than ${timeout!!.toSeconds()} seconds to render, so it was stopped.")
+            throw RenderLimitExceededException("The document took longer than ${timeout!!.toSeconds()} seconds to render, so it was stopped.", timedOut = true)
         }
     }
 

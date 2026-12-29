@@ -118,7 +118,9 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     private val complete = """{"customer": {"name": "Ada"}, "invoiceDate": "2026-11-19"}"""
 
     /** Prints `customer.name`, so the analysis knows the template reads it. */
-    private fun templateReadingName(): TemplateDocument {
+    private fun templateReadingName(): TemplateDocument = templatePrinting("customer.name")
+
+    private fun templatePrinting(expression: String): TemplateDocument {
         val text = Node(
             id = "text",
             type = "text",
@@ -128,7 +130,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
                     "content" to listOf(
                         mapOf(
                             "type" to "paragraph",
-                            "content" to listOf(mapOf("type" to "expression", "attrs" to mapOf("expression" to "customer.name"))),
+                            "content" to listOf(mapOf("type" to "expression", "attrs" to mapOf("expression" to expression))),
                         ),
                     ),
                 ),
@@ -142,7 +144,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         )
     }
 
-    private fun withReleasedTemplate(featureOn: Boolean = true, block: ThenScope.(DocumentSetup) -> Unit) = scenario {
+    private fun withReleasedTemplate(featureOn: Boolean = true, model: TemplateDocument = templateReadingName(), block: ThenScope.(DocumentSetup) -> Unit) = scenario {
         given {
             val tenant = tenant("Interactive Tenant")
             val template = template(tenant.id, "Invoice")
@@ -156,7 +158,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
                 dataExamples = listOf(DataExample("example-1", "Example 1", json(complete))),
                 catalogVersion = null,
             ).let(::execute)
-            val published = released(variantId, templateReadingName())
+            val published = released(variantId, model)
             if (featureOn) execute(SaveFeatureToggle(tenant.id, KnownFeatures.INTERACTIVE_GENERATION, true))
             DocumentSetup(tenant, template, variant, published)
         }.whenever { it }.then { setup, _ -> block(setup) }
@@ -583,6 +585,24 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a preview that ran out of time says nothing about the data`() = withReleasedTemplate(model = templatePrinting(SLOW)) { setup ->
+        val request = execute(setup.generate("{}", incomplete))
+
+        val outcome = query(PreviewInteractiveForm(request.id, sessionOn(request), json(complete)))
+
+        assertThat(outcome).isEqualTo(FormPreviewOutcome.TimedOut)
+    }
+
+    @Test
+    fun `a preview of a document that can never be made says so`() = withReleasedTemplate(model = templatePrinting("\$pad('x', 500)")) { setup ->
+        val request = execute(setup.generate("{}", incomplete))
+
+        val outcome = query(PreviewInteractiveForm(request.id, sessionOn(request), json(complete)))
+
+        assertThat(outcome).isEqualTo(FormPreviewOutcome.Unrenderable)
+    }
+
+    @Test
     fun `refused previews count against an allowance no one reaches by typing`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate("{}", incomplete))
         val session = sessionOn(request)
@@ -825,5 +845,10 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
             .bind("id", request.id.value)
             .map { rs, _ -> ResultLine(rs.getString("status"), rs.getString("cancel_reason"), rs.getBoolean("has_data")) }
             .list()
+    }
+
+    private companion object {
+        /** A hundred million steps: past the time one expression gets on any machine. */
+        const val SLOW = "\$sum(\$map([1..10000], function(\$i) { \$sum(\$map([1..10000], function(\$j) { \$i * \$j })) }))"
     }
 }

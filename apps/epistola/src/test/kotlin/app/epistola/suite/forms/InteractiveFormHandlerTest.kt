@@ -34,6 +34,9 @@ import app.epistola.suite.testing.publishAndRelease
 import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.time.EpistolaClock
+import app.epistola.template.model.Node
+import app.epistola.template.model.Slot
+import app.epistola.template.model.TemplateDocument
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -285,6 +288,19 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(status(request)).isEqualTo(RequestStatus.AWAITING_INPUT)
     }
 
+    @Test
+    fun `a preview that ran out of time is a preview that could not be had, not data to correct`() {
+        val request = waitingRequest(model = SLOW)
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val response = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane","motivation":"Because."}""")
+
+        // The page holds only what a 200 or a 422 says against the data (interactive-form.js).
+        assertThat(response.statusCode()).isEqualTo(503)
+        assertPrivateBytes(response)
+    }
+
     /** Data of about [size] bytes that the contract refuses, so its size decides only which refusal it gets. */
     private fun wrongData(size: Int): String = """{"name":5,"motivation":"${"a".repeat(size)}"}"""
 
@@ -354,6 +370,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         dataModel: ObjectNode = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
         data: ObjectNode = json("""{"name": "Jane"}"""),
         locale: String? = null,
+        model: TemplateDocument = TestTemplateBuilder.buildMinimal(name = "Letter"),
     ): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformhandlert-${UUID.randomUUID().toString().take(8)}")
         createTenant(tenant, "Form Tenant")
@@ -365,7 +382,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"name": "Ada", "motivation": "An example."}"""))),
             catalogVersion = null,
         ).execute()
-        UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
+        UpdateVariantContent(variant, model, catalogVersion = null).execute()
         mediator.publishAndRelease(variant)
         mediator.releaseNext(variant.templateId.catalogId)
         SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()
@@ -389,5 +406,18 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         /** Either side of the default `epistola.generation.interactive.max-data-size`, 1 MB. */
         const val OVER_LIMIT = 1_100_000
         const val UNDER_LIMIT = 900_000
+
+        /** A condition of a hundred million steps: past the time one expression gets on any machine. */
+        val SLOW = TemplateDocument(
+            root = "root",
+            nodes = mapOf(
+                "root" to Node(id = "root", type = "root", slots = listOf("s-root")),
+                "c" to Node(id = "c", type = "conditional", slots = listOf("s-c"), props = mapOf("condition" to mapOf("raw" to "\$sum(\$map([1..10000], function(\$i) { \$sum(\$map([1..10000], function(\$j) { \$i * \$j })) })) > 0", "language" to "jsonata"))),
+            ),
+            slots = mapOf(
+                "s-root" to Slot(id = "s-root", nodeId = "root", name = "children", children = listOf("c")),
+                "s-c" to Slot(id = "s-c", nodeId = "c", name = "body", children = emptyList()),
+            ),
+        )
     }
 }

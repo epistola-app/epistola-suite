@@ -40,6 +40,9 @@ sealed interface FormPreviewOutcome {
     /** No document can be made from this data: it costs too much to render, or holds what cannot be. */
     data object Unrenderable : FormPreviewOutcome
 
+    /** The render ran out of time. That may be the node rather than the data, about which it says nothing. */
+    data object TimedOut : FormPreviewOutcome
+
     /** This form is over its preview limits; try again shortly. */
     data object Limited : FormPreviewOutcome
 
@@ -80,6 +83,10 @@ class PreviewInteractiveFormHandler(
             preview.render(form.request, query.data, MARK_MISSING.takeIf { missing != null })
         } catch (refused: RuntimeException) {
             if (!refused.isAboutTheDocument()) throw refused
+            if (refused.ranOutOfTime()) {
+                log.info("Interactive form preview ran out of time request={}", query.requestId)
+                return FormPreviewOutcome.TimedOut
+            }
             log.info("Interactive form preview cannot be rendered request={} reason={}", query.requestId, refused.javaClass.simpleName)
             return FormPreviewOutcome.Unrenderable
         }
@@ -101,6 +108,8 @@ class PreviewInteractiveFormHandler(
         is ExpressionLimitException, is RenderLimitExceededException, is ImageRenderException, is ImageDecodeBudgetException, is UnrenderableCharacterException -> true
         else -> false
     }
+
+    private fun RuntimeException.ranOutOfTime(): Boolean = (this as? RenderLimitExceededException)?.timedOut == true || (this as? ExpressionLimitException)?.timedOut == true
 
     private val log = LoggerFactory.getLogger(javaClass)
 

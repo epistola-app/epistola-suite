@@ -134,6 +134,9 @@ class InteractiveFormHandler(
 
             FormPreviewOutcome.Unrenderable -> previewAnswer(HttpStatus.UNPROCESSABLE_CONTENT, "unrenderable")
 
+            // The page says the preview could not be had, and holds nothing against the data.
+            FormPreviewOutcome.TimedOut -> ServerResponse.status(HttpStatus.SERVICE_UNAVAILABLE).headers(::privatePage).build()
+
             FormPreviewOutcome.Limited -> ServerResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, "10")
                 .headers(::privatePage)
