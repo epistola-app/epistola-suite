@@ -192,9 +192,9 @@ not judged. Saving a breaking change asks for confirmation, as saving a contract
 A `ReleaseCheck` (`ReleaseDataTypeCheck`) runs the contract validator over the draft's contracts,
 parameter schemas, data types and their examples with the data types of the releases it pins
 (contract ADR 0009 part 6), which the validator does not have when it judges the content on its own.
-`ResourceType.changes(old, new)` gets a context that resolves references on both
-sides, so a template's change is judged on its resolved contract and a data type's on itself, in one
-place.
+`ResourceType.changes(old, new)` gets a context that resolves references on both sides, so a
+template's, a stencil's and a data type's change is judged on its resolved form, in one place: a
+catalog that uses only a data type including the one that changed is told too.
 
 ### 8. Older versions do not know data types
 
