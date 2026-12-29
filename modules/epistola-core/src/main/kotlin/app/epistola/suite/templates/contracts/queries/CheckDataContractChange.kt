@@ -40,7 +40,8 @@ data class CheckDataContractChange(
 ) : Query<SchemaChangeCheck>,
     CatalogReleaseScoped,
     RequiresPermission {
-    override val permission = Permission.TEMPLATE_VIEW
+    // It compares a schema of the caller's own, which only an editor of the template has.
+    override val permission = Permission.TEMPLATE_EDIT
     override val tenantKey: TenantKey get() = templateId.tenantKey
 }
 

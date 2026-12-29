@@ -96,7 +96,7 @@ How it compares:
 - **Field counts.** A new `maxProperties` or `minProperties` compares with what the old object could
   hold: its fields when it took no others, its required fields.
 - **References.** Local `$ref`s are followed, so a change in a definition shows where it is used; a
-  recursive definition is compared once. An `allOf` whose parts do not conflict is compared as one
+  definition, recursive or not, is compared once with the same counterpart. An `allOf` whose parts do not conflict is compared as one
   schema.
 - **Defaults.** A `default` excuses a missing field only where generation fills it in: along
   `properties`, not inside list items, fields the contract does not name, or a `$ref`.
@@ -108,7 +108,9 @@ anything depends on the contract's declared version. Draft 7 and earlier check f
 editor declares Draft 7); 2019-09, 2020-12 and a contract without `$schema` treat them as labels,
 except `date-time`, which the suite always checks. The check does not read `$schema` yet, so it
 counts a format change as breaking either way. A rule the check cannot judge in an old schema, such
-as an `anyOf`, makes every change within it uncertain too.
+as an `anyOf`, makes every change within it uncertain too. A schema that takes more steps than the
+check allows ("too complex to compare"), or that it fails on, counts as one uncertain breaking
+change, so it never keeps a catalog from being released.
 
 `SchemaCompatibilityOracleTest` holds all of this to the JSON Schema validator itself: every pair
 of some 90 field schemas, in six places in a contract, against a set of values. Its schemas declare

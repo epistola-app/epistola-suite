@@ -9,8 +9,10 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.time.Duration
 
 class SchemaCompatibilityCheckerTest {
 
@@ -591,6 +593,76 @@ class SchemaCompatibilityCheckerTest {
             ).single()
 
             assertThat(change.description).isEqualTo("The schema could not be compared, so it may reject data accepted before")
+            assertThat(change.certain).isFalse()
+        }
+    }
+
+    /** What a comparison may cost, whatever the schemas (#1646). */
+    @Nested
+    inner class Limits {
+        private val note = ""","note":{"type":"string"}"""
+
+        /** `r` is the first of [count] definitions, each with a field per definition [refersTo] gives it. */
+        private fun contract(count: Int, more: String = "", leaf: String = "", refersTo: (Int) -> List<Int>): ObjectNode {
+            val definitions = (0 until count).joinToString(",") { i ->
+                val fields = refersTo(i).joinToString(",") { """"f$it":{"${'$'}ref":"#/${'$'}defs/d$it"}""" }
+                """"d$i":{"type":"object","properties":{$fields}${if (i == count - 1) leaf else ""}}"""
+            }
+            return schema("""{"type":"object","properties":{"r":{"${'$'}ref":"#/${'$'}defs/d0"}$more},"${'$'}defs":{$definitions}}""")
+        }
+
+        @Test
+        fun `definitions that all refer to each other are each compared once`() {
+            val everyOther = { i: Int -> (0 until 11).filter { it != i } }
+
+            val result = assertTimeoutPreemptively(Duration.ofSeconds(10)) { checker.checkCompatibility(contract(11, refersTo = everyOther), contract(11, note, refersTo = everyOther)) }
+
+            assertThat(result.breakingChanges).isEmpty()
+        }
+
+        @Test
+        fun `a change in definitions that all refer to each other is reported, not for every path to it`() {
+            val everyOther = { i: Int -> (0 until 7).filter { it != i } }
+
+            val result = checker.checkCompatibility(contract(7, refersTo = everyOther), contract(7, leaf = ""","required":["f0"]""", refersTo = everyOther))
+
+            assertThat(result.breakingChanges).isNotEmpty().hasSizeLessThan(200)
+            assertThat(result.breakingChanges.map { it.description }.distinct()).containsExactly("\"f0\" is now required")
+        }
+
+        @Test
+        fun `a definition used in two places is reported at both`() {
+            fun twice(city: String) = schema("""{"type":"object","properties":{"home":{"${'$'}ref":"#/${'$'}defs/address"},"work":{"${'$'}ref":"#/${'$'}defs/address"}},"${'$'}defs":{"address":{"type":"object","properties":{"city":$city}}}}""")
+
+            assertThat(checker.checkCompatibility(twice("""{"type":"string"}"""), twice("""{"type":"integer"}""")).breakingChanges.map { it.path })
+                .containsExactly("home.city", "work.city")
+        }
+
+        @Test
+        fun `a long chain of definitions is compared to its end`() {
+            val next = { i: Int -> if (i < 59) listOf(i + 1) else emptyList() }
+
+            assertThat(checker.checkCompatibility(contract(60, refersTo = next), contract(60, note, refersTo = next)).breakingChanges).isEmpty()
+            assertThat(checker.checkCompatibility(contract(60, refersTo = next), contract(60, leaf = ""","required":["z"]""", refersTo = next)).breakingChanges.map { it.description })
+                .containsExactly("\"z\" added as required")
+        }
+
+        @Test
+        fun `a rule beside a recursive reference is compared`() {
+            fun node(rule: String) = schema("""{"type":"object","properties":{"f":{"${'$'}ref":"#/${'$'}defs/node"}},"${'$'}defs":{"node":{"type":"object","properties":{"child":{"${'$'}ref":"#/${'$'}defs/node"$rule}}}}}""")
+            assertThat(checker.checkCompatibility(node(""), node(""","minProperties":1""")).breakingChanges.map { it.description })
+                .containsExactly("\"child\" must now have at least 1 field")
+        }
+
+        @Test
+        fun `a schema whose reading multiplies is too complex, one uncertain breaking change`() {
+            // Each definition doubles the next: 2^18 readings from about a kilobyte.
+            val definitions = (0 until 18).joinToString(",") { """"d$it":{"allOf":[{"${'$'}ref":"#/${'$'}defs/d${it + 1}"},{"${'$'}ref":"#/${'$'}defs/d${it + 1}"}]}""" }
+            val doubling = schema("""{"type":"object","allOf":[{"${'$'}ref":"#/${'$'}defs/d0"}],"${'$'}defs":{$definitions,"d18":{"type":"object"}}}""")
+
+            val change = checker.checkCompatibility(schema("""{"type":"object"}"""), doubling).breakingChanges.single()
+
+            assertThat(change.description).isEqualTo("The schema is too complex to compare, so it may reject data accepted before")
             assertThat(change.certain).isFalse()
         }
     }
