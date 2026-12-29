@@ -6,6 +6,12 @@ package app.epistola.suite.datatypes
 
 import app.epistola.catalog.migration.CatalogWireSchema
 import app.epistola.catalog.protocol.ResourceDetail
+import app.epistola.catalog.schema.DataTypeLookup
+import app.epistola.catalog.schema.DataTypeScope
+import app.epistola.catalog.schema.ExampleReferences
+import app.epistola.catalog.schema.LocatedExampleReference
+import app.epistola.catalog.schema.SchemaReference
+import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.catalog.validation.CatalogValidationCodes
 import app.epistola.catalog.validation.CatalogValidationFinding
 import app.epistola.catalog.validation.ResourceResolution
@@ -28,7 +34,8 @@ import org.springframework.stereotype.Component
  *
  * A reference to a data type that is not there, and one through an alias the draft does not declare,
  * are left to [app.epistola.suite.catalog.revisions.DraftReferenceGuard], which refuses one when it
- * is new and keeps one that already dangled, as for every other reference.
+ * is new and keeps one that already dangled, as for every other reference. A reference through the
+ * catalog's own key is refused here, as in a contract.
  */
 @Component
 class DataTypeChecks(private val scopes: DataTypeScopes) {
@@ -36,6 +43,7 @@ class DataTypeChecks(private val scopes: DataTypeScopes) {
     fun requireValid(handle: Handle, at: ContentVersion, key: String, fields: DataTypeFields) {
         val resource = fields.resource(key).copy(metadata = fields.metadata?.takeIf { it.isNotEmpty() })
         val scope = scopes.of(handle, at, listOf(resource))
+        ownKeyReference(at.catalog.key.value, fields, scope)?.let { throw it }
         // Before the validator, which follows references without a limit.
         ResourceExpansion.findings(resource, scope, "$PATH.resource").firstOrNull()?.let { throw refusal(it) }
         val context = ResourceValidationContext(
@@ -51,6 +59,21 @@ class DataTypeChecks(private val scopes: DataTypeScopes) {
             .minByOrNull { it.path }
             ?: return
         throw refusal(finding)
+    }
+
+    /**
+     * The refusal of a reference through the catalog's own key [own]: content names its own catalog
+     * without an alias (contract ADR 0003), and neither the validator, judging a resource on its own,
+     * nor the reference guard, which reads the own key as the catalog itself, says so. Null when
+     * there is none, or when the catalog declares another one under that alias.
+     */
+    private fun ownKeyReference(own: String, fields: DataTypeFields, scope: DataTypeScope): ValidationException? {
+        val inSchema = SchemaReferences.find(fields.schema).mapNotNull { located -> (located.reference as? SchemaReference.DataType)?.let { Triple("schema#${located.pointer}", it.alias, it.key) } }
+        val inExamples = fields.dataExamples.flatMapIndexed { index, example ->
+            ExampleReferences.find(example.data).mapNotNull { located -> (located as? LocatedExampleReference.Valid)?.let { Triple("dataExamples[$index].data#${it.pointer}", it.reference.alias, it.reference.key) } }
+        }
+        val (field, _, key) = (inSchema + inExamples).firstOrNull { (_, alias, key) -> alias == own && scope.find(alias, key) == DataTypeLookup.UndeclaredAlias } ?: return null
+        return ValidationException(field, "'$own' is this catalog itself: name its data type '$key' without a catalog", ValidationCode.DEPENDENCY_CATALOG_UNDECLARED)
     }
 
     private fun refusal(finding: CatalogValidationFinding) = ValidationException(

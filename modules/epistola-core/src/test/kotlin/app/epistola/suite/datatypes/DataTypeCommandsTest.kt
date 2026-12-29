@@ -223,4 +223,18 @@ class DataTypeCommandsTest : IntegrationTestBase() {
 
         assertThat(update(listOf(utrecht))!!.dataExamples).`as`("one nothing takes").containsExactly(utrecht)
     }
+
+    @Test
+    fun `a reference through the own catalog's key is refused, as in a contract`() {
+        val tenant = tenant("datatype-own-key")
+        create(tenant, "address", addressSchema)
+
+        val refused = refused { create(tenant, "party", mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/letters/address")))) }
+
+        assertThat(refused.code).isEqualTo(ValidationCode.DEPENDENCY_CATALOG_UNDECLARED)
+        assertThat(refused.field).isEqualTo("schema#/properties/address/\$ref")
+
+        val example = DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/letters/address#utrecht")))
+        assertThat(refused { create(tenant, "client", mapOf("type" to "object"), listOf(example)) }.field).isEqualTo("dataExamples[0].data#/address")
+    }
 }
