@@ -360,6 +360,29 @@ class ThemeInheritanceTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a base named twice is refused, also when once by the catalog's own key`() {
+        val letters = catalog("inherit-twice", "letters")
+        withMediator {
+            theme(letters, "house")
+            theme(letters, "parks")
+            for (twice in listOf(listOf(CatalogThemeRef("house"), CatalogThemeRef("house")), listOf(CatalogThemeRef("house"), CatalogThemeRef("house", "letters")))) {
+                assertThatThrownBy { UpdateTheme(id(letters, "parks"), inheritsFrom = twice, catalogVersion = null).execute() }
+                    .isInstanceOf(ValidationException::class.java).hasMessageContaining("'house' more than once")
+                assertThatThrownBy { CreateTheme(id(letters, "forms"), "Forms", inheritsFrom = twice, catalogVersion = null).execute() }
+                    .isInstanceOf(ValidationException::class.java).hasMessageContaining("'house' more than once")
+            }
+        }
+    }
+
+    @Test
+    fun `more bases than a theme can have are refused before any is looked up`() {
+        val letters = catalog("inherit-many", "letters")
+        withMediator {
+            refused(ValidationCode.THEME_BASES_TOO_MANY) { theme(letters, "parks", bases = (1..10).map { CatalogThemeRef("nowhere-$it") }) }
+        }
+    }
+
+    @Test
     fun `a base that is not there, or of a catalog not declared, is refused`() {
         val brand = catalog("inherit-missing", "brand")
         withMediator { theme(brand, "house") }
@@ -442,8 +465,8 @@ class ThemeInheritanceTest : IntegrationTestBase() {
 
     private fun fontOf(styles: Map<String, Any>): Pair<String?, String> = (styles.getValue("fontFamily") as Map<*, *>).let { it["catalogKey"] as String? to it["key"] as String }
 
-    private fun theme(catalog: CatalogId, key: String, styles: Map<String, Any> = emptyMap(), base: CatalogThemeRef? = null, presets: BlockStylePresets? = null) {
-        CreateTheme(id(catalog, key), key, documentStyles = styles, blockStylePresets = presets, inheritsFrom = listOfNotNull(base), catalogVersion = null).execute()
+    private fun theme(catalog: CatalogId, key: String, styles: Map<String, Any> = emptyMap(), base: CatalogThemeRef? = null, presets: BlockStylePresets? = null, bases: List<CatalogThemeRef> = listOfNotNull(base)) {
+        CreateTheme(id(catalog, key), key, documentStyles = styles, blockStylePresets = presets, inheritsFrom = bases, catalogVersion = null).execute()
     }
 
     private fun id(catalog: CatalogId, key: String) = ThemeId(ThemeKey.of(key), catalog)

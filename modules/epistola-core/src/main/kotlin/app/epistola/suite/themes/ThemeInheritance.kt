@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.theme.ResolvedThemeBases
 import app.epistola.catalog.theme.ScopedTheme
@@ -21,9 +22,11 @@ import app.epistola.suite.catalog.dependencies.DraftDependencyViews
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
+import app.epistola.suite.validation.validate
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
@@ -219,3 +222,16 @@ private fun Theme.with(resolved: ThemeResource): Theme = copy(
     defaultBlockStyles = resolved.defaultBlockStyles,
     inheritsFrom = emptyList(),
 )
+
+/**
+ * Refuses [bases] for theme [id] when one has no key, one is named twice, or there are more than a theme can
+ * ever have, before any is looked up. What they inherit from in turn counts too ([ThemeInheritance.requireSound]).
+ */
+internal fun validateBases(id: ThemeId, bases: List<CatalogThemeRef>) {
+    validate("inheritsFrom", bases.all { ThemeKey.validateOrNull(it.key) != null }) { "Each theme to inherit from needs its key" }
+    val twice = bases.groupBy { it.catalogKey.takeUnless { alias -> CatalogReferences.own(id.catalogId, alias) } to it.key }.values.firstOrNull { it.size > 1 }?.first()
+    validate("inheritsFrom", twice == null) { "This names the theme '${twice?.key}' more than once: a theme inherits from each only once" }
+    if (bases.size >= ThemeBases.MAX_THEMES) {
+        throw ValidationException("inheritsFrom", "A theme and the themes it inherits from are at most ${ThemeBases.MAX_THEMES} themes", ValidationCode.THEME_BASES_TOO_MANY)
+    }
+}
