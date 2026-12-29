@@ -16,8 +16,9 @@ import org.springframework.stereotype.Component
 /**
  * The release check for standard texts (ADR 0059, "What is checked"): every text in the content being
  * released passes what saving it checks ([TextChecks]), against the data types as the draft now
- * resolves them, those of the catalogs it declares included. A data type changed since a text was
- * saved, so that a placeholder's path no longer names one of its simple fields, stops the release.
+ * resolves them, those of the catalogs it declares included. It does not see whether an expression
+ * still finds what it reads: an expression is free JSONata, and one that reads a field its data type
+ * no longer has gives nothing, so a letter that needs the value is refused when it is sent in.
  *
  * Every text and every problem is named at once: one changed field can leave many texts behind, and
  * they are mended in one round, not one refused release at a time.
