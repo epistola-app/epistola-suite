@@ -211,6 +211,10 @@ class ThemeMcpTools(
         expectedRevision: Long? = null,
         @McpToolParam(description = "$INHERITS_FROM The list replaces the current one; an empty list removes it.", required = false)
         inheritsFrom: List<String>? = null,
+        @McpToolParam(description = "True removes the theme's own page settings, so that it inherits them or takes the defaults. Not together with `pageSettings`.", required = false)
+        clearPageSettings: Boolean? = null,
+        @McpToolParam(description = "True removes the theme's own spacing unit, so that it inherits one or takes the default. Not together with `spacingUnit`.", required = false)
+        clearSpacingUnit: Boolean? = null,
     ): ThemeInfo = mcpOperation(this::updateTheme) {
         UpdateTheme(
             id = themeId(catalogId, themeId),
@@ -233,7 +237,9 @@ class ThemeMcpTools(
                 removeBlockStylePresets,
                 Array<String>::class.java,
             )?.toSet().orEmpty(),
+            clearPageSettings = clearPageSettings == true,
             spacingUnit = spacingUnit,
+            clearSpacingUnit = clearSpacingUnit == true,
             defaultBlockStyles = parseBlockStyles(defaultBlockStyles),
             inheritsFrom = inheritsFrom?.map(::parseBase),
             catalogVersion = catalogVersionRef(catalogId, catalogVersion),
