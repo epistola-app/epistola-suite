@@ -1723,7 +1723,9 @@ export class EpistolaSchemaEditor extends LitElement {
     this._exampleValidationErrors = newErrors;
     // A schema shown read-only has no fields to mark: what they would mean is not what it says.
     this._schemaFieldErrors =
-      state.schemaEditMode === 'json-only' ? [] : validateSchemaFields(this._visualSchema.fields);
+      state.schemaEditMode === 'json-only'
+        ? []
+        : validateSchemaFields(this._visualSchema.fields, { checkFormats: state.checkFormats });
   }
 
   // ---------------------------------------------------------------------------

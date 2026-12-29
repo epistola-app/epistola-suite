@@ -90,6 +90,22 @@ describe('the format check switch (contract ADR 0009 part 2)', () => {
     expect(onSaveSchema.mock.calls[0][3]).toBe(false);
   });
 
+  it('decides whether the format of a default is checked too', async () => {
+    const withDefault = {
+      $schema: DRAFT_2020,
+      type: 'object',
+      properties: { contact: { type: 'string', format: 'email', default: 'n/a' } },
+    } as unknown as JsonSchema;
+    const { editor, toggle } = await mount({ checkFormats: false }, {}, withDefault);
+    expect(editor.textContent).not.toContain('must be a valid email address');
+
+    const input = toggle()!;
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+    expect(editor.textContent).toContain('"Default value" must be a valid email address');
+  });
+
   it('is locked on, and says why, when the contract includes a data type', async () => {
     const based = {
       $schema: DRAFT_2020,
