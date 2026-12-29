@@ -421,56 +421,56 @@ describe('parameters from a data type (ADR 0062)', () => {
   });
 });
 
-describe('refreshing an instance around a stencil being edited (#1637)', () => {
-  const shell = (header = 'Shell header') =>
-    workingCopy('shell', [text('sh', header), container('sbox'), placeholder('sp', 'body')]);
-  const signature = () => workingCopy('signature', [text('st', 'Kind regards'), container('box')]);
-  /** `page`'s own content holds a `signature`. */
-  const page = () => workingCopy('page', [text('pt', 'Page'), storedInstance('sig', 'signature')]);
+const shell = (header = 'Shell header') =>
+  workingCopy('shell', [text('sh', header), container('sbox'), placeholder('sp', 'body')]);
+const signature = () => workingCopy('signature', [text('st', 'Kind regards'), container('box')]);
+/** `page`'s own content holds a `signature`. */
+const page = () => workingCopy('page', [text('pt', 'Page'), storedInstance('sig', 'signature')]);
 
-  /** A template with [instances], the callbacks storing what is saved. */
-  function template(instances: Parameters<typeof buildDocument>[0]) {
-    const copies = [shell(), signature(), page()];
-    const callbacks = createMockCallbacks(copies);
-    const saved: { key: string; texts: (string | undefined)[] }[] = [];
-    callbacks.saveStencil = async (ref, update) => {
-      const identity = stencilIdentity(ref);
-      saved.push({ key: ref.stencilKey, texts: textsOf(update.content) });
-      callbacks.copies.set(identity, {
-        ...callbacks.copies.get(identity)!,
-        content: update.content,
-      });
-    };
-    const fetched = new Map(copies.map((c) => [stencilIdentity(c.ref), c]));
-    const { document } = expand(buildDocument(instances), CATALOG, resolverOver(fetched));
-    const env = setupEngine(callbacks, document);
-    const ctx = (id: string): actions.StencilActionContext => ({
-      engine: env.engine,
-      callbacks,
-      editing: env.editing,
-      stencilNodeId: id as NodeId,
+/** A template with [instances], the callbacks storing what is saved. */
+function template(instances: Parameters<typeof buildDocument>[0]) {
+  const copies = [shell(), signature(), page()];
+  const callbacks = createMockCallbacks(copies);
+  const saved: { key: string; texts: (string | undefined)[] }[] = [];
+  callbacks.saveStencil = async (ref, update) => {
+    const identity = stencilIdentity(ref);
+    saved.push({ key: ref.stencilKey, texts: textsOf(update.content) });
+    callbacks.copies.set(identity, {
+      ...callbacks.copies.get(identity)!,
+      content: update.content,
     });
-    const type = (slotId: string, value: string) =>
-      insertText(env.engine, env.registry, slotId as SlotId, value);
-    const beforeSave = () => env.registry.get('stencil')!.onBeforeSave!(env.engine);
-    /** The stored text of stencil [key]. */
-    const stored = (key: string) => textsOf(callbacks.copies.get(`${CATALOG}/${key}`)!.content);
-    const failToLoad = (key: string) => {
-      const load = callbacks.getStencil;
-      callbacks.getStencil = async (ref) => {
-        if (ref.stencilKey === key) throw new Error('Failed to load the stencil');
-        return load(ref);
-      };
+  };
+  const fetched = new Map(copies.map((c) => [stencilIdentity(c.ref), c]));
+  const { document } = expand(buildDocument(instances), CATALOG, resolverOver(fetched));
+  const env = setupEngine(callbacks, document);
+  const ctx = (id: string): actions.StencilActionContext => ({
+    engine: env.engine,
+    callbacks,
+    editing: env.editing,
+    stencilNodeId: id as NodeId,
+  });
+  const type = (slotId: string, value: string) =>
+    insertText(env.engine, env.registry, slotId as SlotId, value);
+  const beforeSave = () => env.registry.get('stencil')!.onBeforeSave!(env.engine);
+  /** The stored text of stencil [key]. */
+  const stored = (key: string) => textsOf(callbacks.copies.get(`${CATALOG}/${key}`)!.content);
+  const failToLoad = (key: string) => {
+    const load = callbacks.getStencil;
+    callbacks.getStencil = async (ref) => {
+      if (ref.stencilKey === key) throw new Error('Failed to load the stencil');
+      return load(ref);
     };
-    return { ...env, callbacks, ctx, type, beforeSave, stored, saved, failToLoad };
-  }
+  };
+  return { ...env, callbacks, ctx, type, beforeSave, stored, saved, failToLoad };
+}
 
-  const textsOf = (doc: TemplateDocument) =>
-    Object.keys(doc.nodes)
-      .map((id) => textOf(doc, id))
-      .filter((t) => t !== undefined)
-      .toSorted();
+const textsOf = (doc: TemplateDocument) =>
+  Object.keys(doc.nodes)
+    .map((id) => textOf(doc, id))
+    .filter((t) => t !== undefined)
+    .toSorted();
 
+describe('refreshing an instance around a stencil being edited (#1637)', () => {
   const signatureInFill = () => [
     storedInstance('S', 'shell', { body: [storedInstance('T', 'signature')] }),
   ];
@@ -574,5 +574,58 @@ describe('refreshing an instance around a stencil being edited (#1637)', () => {
     expect(t.editing.isEditing('S')).toBe(true);
     await t.beforeSave();
     expect(t.stored('shell')).toEqual(['Shell header', 'typed']);
+  });
+});
+
+describe('two instances of one stencil (#1638)', () => {
+  const two = () => template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+
+  it('stores everything that could be typed in either', async () => {
+    const t = two();
+    const typed: string[] = [];
+    for (const id of ['A', 'B']) {
+      // Refused with a message is fine; typing that is accepted and then lost is not.
+      await actions.startEditing(t.ctx(id)).catch(() => undefined);
+    }
+    for (const id of ['A', 'B'].filter((i) => t.editing.isEditing(i))) {
+      t.type(`${id}:s:box:children`, `from ${id}`);
+      typed.push(`from ${id}`);
+    }
+
+    await t.beforeSave();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', ...typed].toSorted());
+    expect(typed).not.toEqual([]);
+  });
+
+  it('refuses to edit the second while the first is, and allows it after', async () => {
+    const t = two();
+    await actions.startEditing(t.ctx('A'));
+
+    await expect(actions.startEditing(t.ctx('B'))).rejects.toThrow('already being edited');
+    expect(t.editing.editedInstances()).toEqual(['A']);
+
+    await actions.stopEditing(t.ctx('A'));
+    await actions.startEditing(t.ctx('B'));
+    expect(t.editing.editedInstances()).toEqual(['B']);
+  });
+
+  it('edits only the second after the first was removed', async () => {
+    const t = two();
+    await actions.startEditing(t.ctx('A'));
+    t.engine.dispatch({ type: 'RemoveNode', nodeId: 'A' as NodeId });
+
+    await actions.startEditing(t.ctx('B'));
+
+    expect(t.editing.editedInstances()).toEqual(['B']);
+  });
+
+  it('still edits two different stencils at once', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('S', 'shell')]);
+    await actions.startEditing(t.ctx('A'));
+    await actions.startEditing(t.ctx('S'));
+
+    expect(t.editing.editedInstances()).toEqual(['A', 'S']);
   });
 });

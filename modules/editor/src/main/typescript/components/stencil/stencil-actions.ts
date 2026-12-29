@@ -62,7 +62,9 @@ export interface StencilActionContext {
 /**
  * Start editing the stencil of this instance, in place. Shows the latest
  * working copy first (keeping the template's fills), then unlocks the
- * instance's content. Refuses a stencil of a read-only catalog.
+ * instance's content. Refuses a stencil of a read-only catalog, and one that
+ * is already being edited in another instance: both would hold their own version
+ * of it, and saving one would replace the other (#1638).
  */
 export async function startEditing(ctx: StencilActionContext): Promise<StencilWorkingCopy> {
   const ref = requireRef(ctx);
@@ -74,7 +76,17 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
       `Stencil '${ref.stencilKey}' belongs to the read-only catalog '${ref.catalogKey}'`,
     );
   }
+  // Checked after the stencil was loaded, so two instances opened at once cannot both pass.
+  if (editedElsewhere(ctx)) {
+    throw new Error(
+      `Stencil '${ref.stencilKey}' is already being edited in another place in this template. Stop editing it there first.`,
+    );
+  }
   refreshOrThrow(ctx, fetched);
+  // An instance no longer in the document would be edited again, beside this one, when its removal is undone.
+  for (const id of ctx.editing.editedInstances()) {
+    if (!ctx.engine.doc.nodes[id as NodeId]) ctx.editing.stop(id);
+  }
   ctx.editing.start(ctx.stencilNodeId, ctx.engine);
   // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
   const resolver = new DataTypeResolver(copy.dataTypes ?? null);
@@ -83,6 +95,17 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   );
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
+}
+
+/** Whether the stencil of this instance is being edited in another instance of it in the document. */
+export function editedElsewhere(ctx: StencilActionContext): boolean {
+  const ref = stencilRef(ctx);
+  if (!ref) return false;
+  return ctx.editing.editedInstances().some((id) => {
+    if (id === ctx.stencilNodeId || !ctx.engine.doc.nodes[id as NodeId]) return false;
+    const other = stencilRef({ ...ctx, stencilNodeId: id as NodeId });
+    return other !== null && stencilIdentity(other) === stencilIdentity(ref);
+  });
 }
 
 /**

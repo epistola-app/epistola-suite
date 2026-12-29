@@ -75,6 +75,7 @@ Rendered by the editor bundle (`modules/editor`), not by a Thymeleaf template.
 | `stencil-picker-insert`       | The picker's Insert button                                 | Inserting the chosen stencil                  |
 | `stencil-picker-error`        | The picker's refusal callout                               | Why a stencil cannot go here (e.g. recursion) |
 | `stencil-start-editing`       | "Edit Stencil" in the stencil inspector                    | Editing the stencil in place                  |
+| `stencil-edited-elsewhere`    | Shown instead when another instance of it is being edited  | The withheld edit control                     |
 | `stencil-read-only`           | Why "Edit Stencil" is withheld (read-only catalog)         | The withheld edit control                     |
 | `stencil-missing`             | Warning that the instance's stencil no longer exists       | A dangling instance                           |
 | `stencil-define-parameters`   | "Define parameters…" while editing the stencil             | The stencil's parameter schema                |
