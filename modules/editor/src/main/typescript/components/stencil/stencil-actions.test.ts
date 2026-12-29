@@ -420,3 +420,159 @@ describe('parameters from a data type (ADR 0062)', () => {
     expect(savedPayload(callbacks)).toMatchObject({ parameterSchema: own });
   });
 });
+
+describe('refreshing an instance around a stencil being edited (#1637)', () => {
+  const shell = (header = 'Shell header') =>
+    workingCopy('shell', [text('sh', header), container('sbox'), placeholder('sp', 'body')]);
+  const signature = () => workingCopy('signature', [text('st', 'Kind regards'), container('box')]);
+  /** `page`'s own content holds a `signature`. */
+  const page = () => workingCopy('page', [text('pt', 'Page'), storedInstance('sig', 'signature')]);
+
+  /** A template with [instances], the callbacks storing what is saved. */
+  function template(instances: Parameters<typeof buildDocument>[0]) {
+    const copies = [shell(), signature(), page()];
+    const callbacks = createMockCallbacks(copies);
+    const saved: { key: string; texts: (string | undefined)[] }[] = [];
+    callbacks.saveStencil = async (ref, update) => {
+      const identity = stencilIdentity(ref);
+      saved.push({ key: ref.stencilKey, texts: textsOf(update.content) });
+      callbacks.copies.set(identity, {
+        ...callbacks.copies.get(identity)!,
+        content: update.content,
+      });
+    };
+    const fetched = new Map(copies.map((c) => [stencilIdentity(c.ref), c]));
+    const { document } = expand(buildDocument(instances), CATALOG, resolverOver(fetched));
+    const env = setupEngine(callbacks, document);
+    const ctx = (id: string): actions.StencilActionContext => ({
+      engine: env.engine,
+      callbacks,
+      editing: env.editing,
+      stencilNodeId: id as NodeId,
+    });
+    const type = (slotId: string, value: string) =>
+      insertText(env.engine, env.registry, slotId as SlotId, value);
+    const beforeSave = () => env.registry.get('stencil')!.onBeforeSave!(env.engine);
+    /** The stored text of stencil [key]. */
+    const stored = (key: string) => textsOf(callbacks.copies.get(`${CATALOG}/${key}`)!.content);
+    const failToLoad = (key: string) => {
+      const load = callbacks.getStencil;
+      callbacks.getStencil = async (ref) => {
+        if (ref.stencilKey === key) throw new Error('Failed to load the stencil');
+        return load(ref);
+      };
+    };
+    return { ...env, callbacks, ctx, type, beforeSave, stored, saved, failToLoad };
+  }
+
+  const textsOf = (doc: TemplateDocument) =>
+    Object.keys(doc.nodes)
+      .map((id) => textOf(doc, id))
+      .filter((t) => t !== undefined)
+      .toSorted();
+
+  const signatureInFill = () => [
+    storedInstance('S', 'shell', { body: [storedInstance('T', 'signature')] }),
+  ];
+
+  it('keeps a stencil edited in its fill when the stencil around it starts being edited', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('T'));
+    t.type('T:s:box:children', 'typed');
+
+    await actions.startEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('keeps a stencil edited in its fill when the stencil around it stops being edited', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('S'));
+    await actions.startEditing(t.ctx('T'));
+    t.type('T:s:box:children', 'typed');
+
+    await actions.stopEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('keeps a stencil edited in the fill of another instance that a save refreshes', async () => {
+    const t = template([storedInstance('S1', 'shell'), ...signatureInFill()]);
+    await actions.startEditing(t.ctx('S1'));
+    await actions.startEditing(t.ctx('T'));
+    t.type('S1:s:sbox:children', 'Shared change');
+
+    await t.beforeSave();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards']);
+    // The other instance was refreshed around the fill.
+    expect(childrenOf(t.engine, 'S:sbox', 'children').map((id) => textOf(t.engine, id))).toEqual([
+      'Shared change',
+    ]);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('keeps what is in a fill when its stencil cannot be loaded during the refresh', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('T'));
+    t.failToLoad('signature');
+
+    await actions.startEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.saved).toEqual([]);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('leaves the other instances alone when the stencil cannot be loaded after a save', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    t.failToLoad('page');
+
+    await actions.saveStencil(t.ctx('P1'));
+
+    expect(textOf(t.engine, 'P2:pt')).toBe('Page');
+  });
+
+  it('does not save a stencil edited in the content of an instance whose refresh cannot load it', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    await actions.startEditing(t.ctx('P2:sig'));
+    t.failToLoad('signature');
+
+    await actions.saveStencil(t.ctx('P1'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards']);
+  });
+
+  it('says so rather than replace a stencil being edited in the content it would show anew', async () => {
+    const t = template([storedInstance('P', 'page')]);
+    await actions.startEditing(t.ctx('P'));
+    await actions.startEditing(t.ctx('P:sig'));
+    t.type('P:sig:s:box:children', 'typed');
+
+    await expect(actions.stopEditing(t.ctx('P'))).rejects.toThrow("'signature'");
+    await t.beforeSave();
+
+    expect(t.editing.isEditing('P')).toBe(true);
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('keeps editing when the saved stencil cannot be loaded to show it again', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('S'));
+    t.type('S:s:sbox:children', 'typed');
+    t.failToLoad('shell');
+
+    await expect(actions.stopEditing(t.ctx('S'))).rejects.toThrow('could not be loaded');
+
+    expect(t.editing.isEditing('S')).toBe(true);
+    await t.beforeSave();
+    expect(t.stored('shell')).toEqual(['Shell header', 'typed']);
+  });
+});

@@ -25,6 +25,7 @@
 import { nanoid } from 'nanoid';
 import type { Node, NodeId, Slot, SlotId, TemplateDocument } from '../../types/index.js';
 import type { EditorEngine } from '../../engine/EditorEngine.js';
+import { isAncestor } from '../../engine/indexes.js';
 import type { StencilCallbacks, StencilRef, StencilWorkingCopy } from './types.js';
 import type { StencilEditingState } from './editing-state.js';
 import {
@@ -66,14 +67,14 @@ export interface StencilActionContext {
 export async function startEditing(ctx: StencilActionContext): Promise<StencilWorkingCopy> {
   const ref = requireRef(ctx);
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-  const copy = fetched.get(stencilIdentity(ref));
+  const copy = loaded(fetched, ref);
   if (!copy) throw new Error(`Stencil '${ref.stencilKey}' no longer exists`);
   if (!copy.editable) {
     throw new Error(
       `Stencil '${ref.stencilKey}' belongs to the read-only catalog '${ref.catalogKey}'`,
     );
   }
-  refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
+  refreshOrThrow(ctx, fetched);
   ctx.editing.start(ctx.stencilNodeId, ctx.engine);
   // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
   const resolver = new DataTypeResolver(copy.dataTypes ?? null);
@@ -211,12 +212,14 @@ export async function saveAndMarkReady(ctx: StencilActionContext): Promise<void>
 
 /**
  * Stop editing: show the stencil's saved working copy again, discarding what
- * was not saved, and lock the content. The template's fills are kept.
+ * was not saved, and lock the content. The template's fills are kept. When the
+ * stencil no longer exists there is nothing to show instead, so the content stays
+ * for the author to detach.
  */
 export async function stopEditing(ctx: StencilActionContext): Promise<void> {
   const ref = requireRef(ctx);
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-  refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
+  if (loaded(fetched, ref)) refreshOrThrow(ctx, fetched);
   ctx.editing.stop(ctx.stencilNodeId, ctx.engine);
 }
 
@@ -243,15 +246,16 @@ export function detach(
 // ---------------------------------------------------------------------------
 
 /**
- * Re-expand instance [instanceId] from [fetched] (which must hold its stencil
- * and every stencil that one uses), keeping its bindings and fills.
+ * Re-expand instance [instanceId] from [fetched] (which must hold its stencil),
+ * keeping its bindings and fills. Changes nothing when that would replace or drop
+ * an instance inside it whose stencil is being edited, and returns that instance:
+ * its changes would be gone, and the next save would store what replaced them.
  */
-export function refreshInstance(
-  engine: EditorEngine,
+function refreshInstance(
+  { engine, editing, callbacks }: Omit<StencilActionContext, 'stencilNodeId'>,
   instanceId: NodeId,
   fetched: FetchedStencils,
-  documentCatalogKey: string,
-): void {
+): NodeId | null {
   const doc = engine.doc;
   const node = doc.nodes[instanceId];
   if (!isStencil(node)) throw new Error(`Stencil node ${instanceId} not found`);
@@ -259,7 +263,7 @@ export function refreshInstance(
   if (!parentSlotId) throw new Error(`Stencil node ${instanceId} has no parent`);
   const parentSlot = doc.slots[parentSlotId];
   const index = parentSlot.children.indexOf(instanceId);
-  const scope = lexicalScopeAt(doc, parentSlotId, engine.indexes, documentCatalogKey);
+  const scope = lexicalScopeAt(doc, parentSlotId, engine.indexes, callbacks.catalogKey);
 
   const expanded = expandInstance(
     node,
@@ -268,6 +272,12 @@ export function refreshInstance(
     resolverOver(fetched),
     scopeRefs(scope),
   );
+  const edited = editing
+    .editedInstances()
+    .find(
+      (id) => isAncestor(id as NodeId, instanceId, engine.indexes) && !expanded.keptNodeIds.has(id),
+    );
+  if (edited) return edited as NodeId;
 
   const wasSelected = engine.selectedNodeId === instanceId;
   engine.dispatch({ type: 'RemoveNode', nodeId: instanceId }, { bypassLock: true });
@@ -283,9 +293,31 @@ export function refreshInstance(
     { bypassLock: true },
   );
   if (wasSelected) engine.selectNode(instanceId);
+  return null;
 }
 
-/** Refresh every instance of [ref] in the document but the one being acted on. */
+/** Refresh the instance [ctx] acts on, or say which stencil being edited in it is in the way. */
+function refreshOrThrow(ctx: StencilActionContext, fetched: FetchedStencils): void {
+  const inTheWay = refreshInstance(ctx, ctx.stencilNodeId, fetched);
+  if (!inTheWay) return;
+  const key = stencilRef({ ...ctx, stencilNodeId: inTheWay })?.stencilKey;
+  throw new Error(`Stencil '${key}' inside it is still being edited. Stop editing that one first.`);
+}
+
+/** The working copy of [ref] in [fetched]; null when there is no such stencil. */
+function loaded(fetched: FetchedStencils, ref: StencilRef): StencilWorkingCopy | null {
+  const copy = fetched.get(stencilIdentity(ref));
+  if (copy === undefined) {
+    throw new Error(`Stencil '${ref.stencilKey}' could not be loaded. Try again.`);
+  }
+  return copy;
+}
+
+/**
+ * Refresh every instance of [ref] in the document but the one being acted on. One that cannot be
+ * refreshed now, because the stencil could not be loaded or another is being edited inside it, keeps
+ * showing what it showed.
+ */
 async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef): Promise<void> {
   const others = Object.values(ctx.engine.doc.nodes).filter((n) => {
     if (n.id === ctx.stencilNodeId) return false;
@@ -294,10 +326,11 @@ async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef)
   });
   if (others.length === 0) return;
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
+  if (!fetched.get(stencilIdentity(ref))) return;
   for (const other of others) {
     // An earlier refresh may have replaced an instance nested in this one.
     if (!ctx.engine.doc.nodes[other.id]) continue;
-    refreshInstance(ctx.engine, other.id, fetched, ctx.callbacks.catalogKey);
+    refreshInstance(ctx, other.id, fetched);
   }
 }
 

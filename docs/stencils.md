@@ -87,6 +87,10 @@ inserts stencils by reference too:
   since it was last saved, so a reload never loses work on a stencil (#1548). **Save and Mark Ready**
   also marks it ready; **Stop Editing** shows the saved working copy again, dropping what was not
   saved yet. Editing is a state of the editor session, never stored with the template.
+  A refresh never touches a stencil being edited (#1637): the template's fills, and the stencils in
+  them, stay as they are; an instance holding an edited stencil in its own content is refreshed only
+  after that one is done, and **Stop Editing** on it says which to stop first. When a stencil cannot
+  be loaded, its instances keep what they show.
 - **Recursion.** The editor refuses, before it happens, an insert or a move that would make a stencil
   contain itself: the picker disables the stencils the insertion point is already the content of, and
   refuses a picked stencil that uses one of them further down, saying which. The check is lexical, as
