@@ -148,6 +148,20 @@ describe('edits next to kept keywords', () => {
     },
   } as unknown as JsonSchema;
 
+  it('removes a description that is emptied, and keeps one the edit does not mention', () => {
+    const described = {
+      type: 'object',
+      properties: { code: { type: 'string', description: 'Four digits' } },
+    } as unknown as JsonSchema;
+    const [code] = jsonSchemaToVisualSchema(described).fields;
+
+    expect(applyFieldUpdate(code, { name: 'zip' }).description).toBe('Four digits');
+    const cleared = applyFieldUpdate(code, { description: undefined });
+    expect(visualSchemaToJsonSchema({ fields: [cleared] }).properties?.code).toEqual({
+      type: 'string',
+    });
+  });
+
   it('keeps every kept keyword when the field is renamed', () => {
     const [code] = jsonSchemaToVisualSchema(schema).fields;
     const renamed = applyFieldUpdate(code, { name: 'postalCode' });

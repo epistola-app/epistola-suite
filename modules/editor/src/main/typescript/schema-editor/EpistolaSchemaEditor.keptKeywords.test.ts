@@ -75,6 +75,20 @@ describe('keywords the visual editor keeps without editing them', () => {
     expect(editor.contractState?.schema).toEqual(expected);
   });
 
+  it('removes the description when it is emptied', async () => {
+    const editor = await mount(objectionDecision);
+
+    const description = editor.querySelector<HTMLTextAreaElement>('.dc-detail-textarea')!;
+    description.value = '';
+    description.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+
+    expect(editor.contractState?.schema?.properties?.caseReference).not.toHaveProperty(
+      'description',
+    );
+    expect(editor.querySelector<HTMLTextAreaElement>('.dc-detail-textarea')!.value).toBe('');
+  });
+
   it('lists the kept keywords of the selected field, and not the ones the panel edits', async () => {
     const editor = await mount(objectionDecision);
 

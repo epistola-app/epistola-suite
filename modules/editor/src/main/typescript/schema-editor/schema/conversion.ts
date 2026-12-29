@@ -571,7 +571,7 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
     id: field.id,
     name: updates.name ?? field.name,
     required: updates.required ?? field.required,
-    description: updates.description ?? field.description,
+    description: 'description' in updates ? updates.description : field.description,
     default: defaultValue,
     ...(title !== undefined ? { title } : {}),
     ...(extraKeywords ? { extraKeywords } : {}),
