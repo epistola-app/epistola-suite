@@ -33,11 +33,15 @@ import app.epistola.suite.validation.ValidationException
 import app.epistola.template.model.BlockStylePreset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
 
 /** A catalog version's own default theme and declared presets (contract ADR 0007). */
 class CatalogThemeSettingsTest : IntegrationTestBase() {
+    @Autowired
+    private lateinit var jdbi: Jdbi
 
     private val letters = CatalogKey.of("letters")
 
@@ -93,8 +97,10 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
         }
         assertThatThrownBy { SetCatalogPresets(testCatalog(catalog.tenantKey, letters), listOf(CatalogPreset("a-b", "One"), CatalogPreset("a-b", "Two")), catalogVersion = null) }
             .isInstanceOf(ValidationException::class.java)
-        assertThatThrownBy { CatalogPreset("Not A Key", "Bad") }.isInstanceOf(ValidationException::class.java)
-        assertThatThrownBy { CatalogPreset("a".repeat(51), "Too long") }.isInstanceOf(ValidationException::class.java)
+        for (bad in listOf(CatalogPreset("Not A Key", "Bad"), CatalogPreset("a".repeat(51), "Too long"), CatalogPreset("nameless", " "))) {
+            assertThatThrownBy { SetCatalogPresets(testCatalog(catalog.tenantKey, letters), listOf(bad), catalogVersion = null) }.isInstanceOf(ValidationException::class.java)
+            assertThatThrownBy { DeclareCatalogPreset(testCatalog(catalog.tenantKey, letters), bad, catalogVersion = null) }.isInstanceOf(ValidationException::class.java)
+        }
     }
 
     /** A template of [catalog] called [name] with a block that names [preset], or none. */
@@ -181,6 +187,25 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
             assertThatThrownBy { DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute() }
                 .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
             assertThat(GetAvailablePresets(catalog, catalogVersion = null).query()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `presets the 1_x upgrade kept that no catalog can declare are still read, and can be replaced`() {
+        val catalog = lettersIn("Kept Presets")
+        // No command stores such presets; the upgrade copied them from the themes as they were.
+        jdbi.useHandle<Exception> { handle ->
+            handle.createUpdate("UPDATE catalog_versions SET presets = CAST(:presets AS JSONB) WHERE tenant_key = :t AND version_id = (SELECT next_version_id FROM catalogs WHERE tenant_key = :t AND catalog_key = 'letters')")
+                .bind("presets", """[{"key": "Small Print", "name": "Small Print", "description": null}, {"key": "muted", "name": "", "description": null}]""")
+                .bind("t", catalog.tenantKey)
+                .execute()
+        }
+        withMediator {
+            assertThat(GetAvailablePresets(catalog, catalogVersion = null).query().map { it.key }).containsExactly("Small Print", "muted")
+
+            assertThatThrownBy { SetCatalogPresets(catalog, GetCatalogThemeSettings(catalog, catalogVersion = null).query().presets, catalogVersion = null).execute() }
+                .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
+            assertThat(SetCatalogPresets(catalog, listOf(CatalogPreset("small-print", "Small Print")), catalogVersion = null).execute().presets.map { it.key }).containsExactly("small-print")
         }
     }
 

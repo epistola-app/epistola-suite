@@ -174,7 +174,7 @@ class MergedContentReader(
                 CatalogSetting.Presets(
                     presets.mapIndexed { index, preset ->
                         try {
-                            CatalogPreset(preset.key, preset.name, preset.description)
+                            CatalogPreset(preset.key, preset.name, preset.description).also { it.requireValid() }
                         } catch (e: ValidationException) {
                             throw ValidationException("$field/presets[$index]", e.message, e.code)
                         }

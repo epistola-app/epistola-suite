@@ -95,6 +95,10 @@ data class DeclareCatalogPreset(
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     override val permission get() = Permission.TEMPLATE_EDIT
+
+    init {
+        preset.requireValid()
+    }
 }
 
 @Component

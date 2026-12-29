@@ -36,9 +36,14 @@ data class CatalogDefaultTheme(val themeKey: ThemeKey, val catalog: CatalogId) {
     val catalogKey: CatalogKey get() = catalog.key
 }
 
-/** A block style preset a catalog version declares (contract ADR 0007); its themes style it. */
+/**
+ * A block style preset a catalog version declares (contract ADR 0007); its themes style it. One that is
+ * stored may break the rules: the 1.x upgrade copied presets as the themes had them. So they are checked
+ * where a catalog is given its presets ([requireValid]), not where they are read.
+ */
 data class CatalogPreset(val key: String, val name: String, val description: String? = null) {
-    init {
+    /** Refuses a preset no catalog can declare. */
+    fun requireValid() {
         validate("presets", isKey(key)) { "Preset key '$key' must be lowercase letters, digits and dashes, at most $MAX_KEY_LENGTH characters" }
         validate("presets", name.isNotBlank() && name.length <= MAX_NAME_LENGTH) { "Preset '$key' needs a name of at most $MAX_NAME_LENGTH characters" }
         validate("presets", (description?.length ?: 0) <= 500) { "The description of preset '$key' is longer than 500 characters" }
@@ -232,6 +237,7 @@ data class SetCatalogPresets(
     init {
         val duplicates = presets.groupBy { it.key }.filterValues { it.size > 1 }.keys
         validate("presets", duplicates.isEmpty()) { "Preset keys must be unique: ${duplicates.joinToString(", ")}" }
+        presets.forEach { it.requireValid() }
     }
 }
 
