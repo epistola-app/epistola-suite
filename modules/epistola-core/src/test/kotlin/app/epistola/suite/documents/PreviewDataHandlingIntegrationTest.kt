@@ -4,6 +4,9 @@
 
 package app.epistola.suite.documents
 
+import app.epistola.generation.marking.DataFault
+import app.epistola.generation.marking.DataMarking
+import app.epistola.generation.pdf.ResolvedTheme
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.TemplateId
@@ -11,6 +14,8 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.documents.queries.PreviewDocument
+import app.epistola.suite.generation.GenerationService
+import app.epistola.suite.generation.RenderPurpose
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.validation.TemplateDataInvalidException
@@ -32,9 +37,11 @@ import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 
 /**
  * What `dataHandling` changes about a preview (contract ADR 0013), for a release and for the working
@@ -43,6 +50,8 @@ import java.io.ByteArrayInputStream
  */
 @Timeout(60)
 class PreviewDataHandlingIntegrationTest : IntegrationTestBase() {
+    @Autowired
+    private lateinit var generationService: GenerationService
 
     private val objectMapper = ObjectMapper()
 
@@ -158,5 +167,17 @@ class PreviewDataHandlingIntegrationTest : IntegrationTestBase() {
     @Test
     fun `a release still previews its example when no data is sent and missing data is refused`() = withLetter { setup ->
         assertThat(preview(setup, workingCopy = false, "{}", PreviewDataHandling(markUsed = true))).contains("Exampleperson")
+    }
+
+    @Test
+    fun `a render that is not a preview refuses to mark, whatever its data`() {
+        for (marking in listOf(DataMarking(), DataMarking(markUsage = true), DataMarking(listOf(DataFault("/name", DataFault.Kind.MISSING))))) {
+            val output = ByteArrayOutputStream()
+            assertThrows<IllegalArgumentException> { generationService.renderPdf(letter(), emptyMap(), output, ResolvedTheme(), dataMarking = marking) }
+            assertThat(output.size()).isZero()
+        }
+        val output = ByteArrayOutputStream()
+        generationService.renderPdf(letter(), emptyMap(), output, ResolvedTheme(), purpose = RenderPurpose.PREVIEW, dataMarking = DataMarking())
+        assertThat(output.size()).isPositive()
     }
 }

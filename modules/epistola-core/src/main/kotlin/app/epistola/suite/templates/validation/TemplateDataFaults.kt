@@ -93,7 +93,7 @@ class TemplateDataFaults(private val schemaValidator: JsonSchemaValidator) {
         }
 
         private fun absent(pointer: String): DataFault {
-            val leastItems = schemas.schemaAt(pointer)?.get("minItems")?.takeIf { it.isNumber }?.asInt() ?: 0
+            val leastItems = schemas.placeAt(pointer)?.get("minItems")?.takeIf { it.isNumber }?.asInt() ?: 0
             return DataFault(pointer, MISSING, if (leastItems > 0) Lacking.Items(leastItems) else null)
         }
 

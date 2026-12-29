@@ -5,6 +5,7 @@
 package app.epistola.generation.marking
 
 import app.epistola.generation.expression.ExpressionEvaluator
+import app.epistola.generation.expression.ExpressionLimitException
 import java.util.Collections
 import java.util.IdentityHashMap
 
@@ -86,27 +87,6 @@ class Traced(val value: Any?, val uses: List<DataUse>) {
 }
 
 /**
- * Stands where the data has nothing (or nothing usable) and something is needed. Any member of it is
- * just as absent, so an expression that goes on into a missing object still names what it wanted.
- */
-class AbsentValue internal constructor(
-    private val tracer: DataTracer,
-    internal val fault: DataFault,
-    /** False when every member is absent because of [fault] itself, which then stays the one named. */
-    private val named: Boolean,
-) : AbstractMap<String, Any?>() {
-    override val entries: Set<Map.Entry<String, Any?>> get() = emptySet()
-
-    override fun get(key: String): Any {
-        val member = if (named) AbsentValue(tracer, DataFault(DataPointers.child(fault.pointer, key), fault.kind), named = true) else this
-        tracer.read(member.fault.pointer, null, listOf(member.fault))
-        return member
-    }
-
-    override fun toString(): String = ""
-}
-
-/**
  * Follows the data through a render's expressions, so that each place in the document knows which data
  * it shows or depends on, and what is wrong with that data.
  *
@@ -116,7 +96,7 @@ class AbsentValue internal constructor(
  *
  * For one render on one thread.
  */
-class DataTracer(faults: List<DataFault>) {
+class DataTracer(faults: List<DataFault>, private val maxReads: Int = MAX_READS) {
     private val faultsAt: Map<String, List<DataFault>> = faults.groupBy { it.pointer }
     private val faultsIn: Map<String, List<DataFault>> = faults.filter { it.pointer.isNotEmpty() }.groupBy { it.pointer.substringBeforeLast('/') }
     private var recording: MutableList<DataUse>? = null
@@ -231,19 +211,41 @@ class DataTracer(faults: List<DataFault>) {
      * knows its own place, any other value takes the reads it was found in.
      */
     fun items(outcome: Traced, items: List<Any?>): List<Any?> = untraced {
+        val list = items as? TracedNode
+        val origins by lazy { ScalarOrigins(outcome, items) }
         items.mapIndexed { index, item ->
             when (item) {
                 is TracedNode -> item
                 is AbsentValue -> Traced(item, listOf(DataUse(item.fault.pointer, null, presented = true, listOf(item.fault))))
-                else -> outcome.builtObject(item) ?: Traced(item, usesOfItem(outcome, items, index, item))
+                else -> outcome.builtObject(item) ?: Traced(item, if (list != null) usesInList(list, index, item) else origins.next(item))
             }
         }
     }
 
-    private fun usesOfItem(outcome: Traced, items: List<Any?>, index: Int, item: Any?): List<DataUse> {
-        if (items is TracedList) return listOf(DataUse(DataPointers.child(items.pointer, index), item, presented = true, wholeFaults(DataPointers.child(items.pointer, index))))
-        val found = if (item is String || item is Number || item is Boolean) outcome.uses.filter { it.presented && it.value == item } else emptyList()
-        return found.ifEmpty { outcome.uses }
+    private fun usesInList(list: TracedNode, index: Int, item: Any?): List<DataUse> {
+        val at = DataPointers.child(list.pointer, index)
+        return listOf(DataUse(at, item, presented = true, wholeFaults(at)))
+    }
+
+    /**
+     * Which reads each text, number or boolean among [items] came from, asked for in their order. Values
+     * are looked up once for all items, and items share what they were found in: a list of the same value
+     * a thousand times must not keep a thousand reads for each.
+     */
+    private class ScalarOrigins(private val outcome: Traced, items: List<Any?>) {
+        private val reads: Map<Any, List<DataUse>> = outcome.uses.filter { it.presented && isScalar(it.value) }.groupBy { it.value!! }
+        private val total: Map<Any?, Int> = items.filter(::isScalar).groupingBy { it }.eachCount()
+        private val seen = HashMap<Any?, Int>()
+
+        fun next(item: Any?): List<DataUse> {
+            if (!isScalar(item)) return outcome.uses
+            val found = reads[item] ?: return outcome.uses
+            val nth = seen.merge(item, 1, Int::plus)!! - 1
+            // Read as often as it occurs, so in the same order; otherwise it may be any of them.
+            return if (found.size == total[item]) listOf(found[nth]) else found
+        }
+
+        private fun isScalar(value: Any?) = value is String || value is Number || value is Boolean
     }
 
     /**
@@ -257,7 +259,7 @@ class DataTracer(faults: List<DataFault>) {
     }
 
     internal fun read(pointer: String, value: Any?, faults: List<DataFault> = wholeFaults(pointer)) {
-        if (!paused) recording?.add(DataUse(pointer, value, presented = !deciding, faults))
+        if (!paused) record(DataUse(pointer, value, presented = !deciding, faults))
     }
 
     internal fun readIfAtFault(pointer: String, value: Any?) {
@@ -265,10 +267,17 @@ class DataTracer(faults: List<DataFault>) {
     }
 
     /** The faults of the value at [pointer] itself. An object with too few members is fine for the ones it has. */
-    private fun wholeFaults(pointer: String): List<DataFault> = faultsAt[pointer].orEmpty().filterNot { it.lacking == DataFault.Lacking.Members }
+    private fun wholeFaults(pointer: String): List<DataFault> = faultsAt[pointer]?.filterNot { it.lacking == DataFault.Lacking.Members }.orEmpty()
 
     internal fun readAgain(uses: List<DataUse>) {
-        if (!paused) uses.forEach { recording?.add(it.decidingIf(deciding)) }
+        if (!paused) uses.forEach { record(it.decidingIf(deciding)) }
+    }
+
+    /** What an expression reads is kept until it is done, unlike the values themselves, so it is bounded. */
+    private fun record(use: DataUse) {
+        val reads = recording ?: return
+        if (reads.size >= maxReads) throw ExpressionLimitException("it reads the data more than $maxReads times, too often for a preview that marks it")
+        reads += use
     }
 
     /** What a variable holds, without reading it. */
@@ -319,136 +328,9 @@ class DataTracer(faults: List<DataFault>) {
         is Iterable<*> -> value.joinToString(", ", "[", "]") { json(it) }
         else -> value.toString()
     }
-}
 
-/** A part of the data that knows its place in it. */
-internal sealed interface TracedNode {
-    val pointer: String
-}
-
-internal class TracedObject(
-    private val tracer: DataTracer,
-    override val pointer: String,
-    private val raw: Map<String, Any?>,
-) : AbstractMap<String, Any?>(),
-    TracedNode {
-    private val children = HashMap<String, Any?>()
-
-    override val size: Int get() = raw.size
-
-    /** The names it has. Who asks for them goes through all of its members, so the ones it lacks count too. */
-    override val keys: Set<String>
-        get() {
-            readAbsentMembers()
-            return present
-        }
-
-    /** The names it has, without going through its members. */
-    val present: Set<String> get() = raw.keys
-
-    override fun isEmpty(): Boolean = raw.isEmpty()
-
-    override fun containsKey(key: String): Boolean = raw.containsKey(key)
-
-    override fun get(key: String): Any? {
-        val at = DataPointers.child(pointer, key)
-        val value = children.getOrPut(key) { tracer.child(at, raw[key]) }
-        tracer.read(at, value)
-        // Nothing names the data as a whole, so what is wrong with it goes with each of its members.
-        if (pointer.isEmpty()) tracer.readIfAtFault(pointer, null)
-        // A member the object does not have may be one of those it has too few of.
-        if (!raw.containsKey(key)) tracer.faultLackingMembers(pointer).takeIf { it.isNotEmpty() }?.let { tracer.read(pointer, null, it) }
-        return value
+    companion object {
+        /** Reads one expression may make: ample for a total over a hundred thousand rows. */
+        const val MAX_READS = 500_000
     }
-
-    override val entries: Set<Map.Entry<String, Any?>>
-        get() {
-            readAbsentMembers()
-            return raw.keys.mapTo(LinkedHashSet()) { Member(it) }
-        }
-
-    private fun readAbsentMembers() {
-        tracer.readAbsentMembers(pointer, raw.keys)
-        tracer.faultLackingMembers(pointer).takeIf { it.isNotEmpty() }?.let { tracer.read(pointer, null, it) }
-    }
-
-    private inner class Member(override val key: String) : Map.Entry<String, Any?> {
-        override val value: Any? get() = this@TracedObject[key]
-
-        override fun equals(other: Any?): Boolean = other is Map.Entry<*, *> && other.key == key && other.value == value
-
-        override fun hashCode(): Int = key.hashCode() xor (value?.hashCode() ?: 0)
-
-        override fun toString(): String = "$key=$value"
-    }
-}
-
-internal class TracedList(
-    private val tracer: DataTracer,
-    override val pointer: String,
-    private val raw: List<Any?>,
-) : AbstractList<Any?>(),
-    TracedNode {
-    private val children = arrayOfNulls<Any?>(raw.size)
-    private val wrapped = BooleanArray(raw.size)
-
-    override val size: Int get() = raw.size
-
-    override fun get(index: Int): Any? {
-        val at = DataPointers.child(pointer, index)
-        if (!wrapped[index]) {
-            children[index] = tracer.child(at, raw[index])
-            wrapped[index] = true
-        }
-        val value = children[index]
-        // Passing over an object on the way to one of its members is not a use of all of it, unless it is at fault itself.
-        if (value !is TracedNode) tracer.read(at, value) else tracer.readIfAtFault(at, value)
-        return value
-    }
-}
-
-/** An object an expression built from the data, such as `{"total": price * 2}`, that knows what each member came from. */
-internal class BuiltObject(private val tracer: DataTracer, private val members: Map<String, Member>) : AbstractMap<String, Any?>() {
-    class Member(val value: Any?, val uses: List<DataUse>)
-
-    val uses: List<DataUse> get() = members.values.flatMap { it.uses }
-
-    override val size: Int get() = members.size
-
-    override fun containsKey(key: String): Boolean = members.containsKey(key)
-
-    override fun get(key: String): Any? = members[key]?.let { member -> member.value.also { tracer.readAgain(member.uses) } }
-
-    override val entries: Set<Map.Entry<String, Any?>>
-        get() = members.keys.mapTo(LinkedHashSet()) { java.util.AbstractMap.SimpleImmutableEntry(it, get(it)) }
-}
-
-/**
- * What an expression sees at its top level in a marked render: the names in [variables] (loop
- * variables, stencil parameters, `sys`) over the names of [data].
- *
- * @param nullIsAbsent Whether a variable without a value is not there at all
- */
-internal class TracedScope(
-    private val tracer: DataTracer,
-    private val variables: Map<String, Any?>,
-    private val data: Map<String, Any?>,
-    private val nullIsAbsent: Boolean = false,
-) : AbstractMap<String, Any?>() {
-    override val keys: Set<String> get() = data.keys + variables.keys.filter(::has)
-    override val size: Int get() = present.size
-
-    override fun isEmpty(): Boolean = present.isEmpty()
-
-    override fun containsKey(key: String): Boolean = if (key in variables) has(key) else data.containsKey(key)
-
-    override fun get(key: String): Any? = if (key in variables) tracer.readVariable(variables[key]) else data[key]
-
-    override val entries: Set<Map.Entry<String, Any?>>
-        get() = keys.mapTo(LinkedHashSet()) { java.util.AbstractMap.SimpleImmutableEntry(it, get(it)) }
-
-    /** The names there are, without going through the members of the data. */
-    private val present: Set<String> get() = ((data as? TracedObject)?.present ?: data.keys) + variables.keys.filter(::has)
-
-    private fun has(key: String): Boolean = !nullIsAbsent || variables[key].let { if (it is Traced) it.value else it } != null
 }

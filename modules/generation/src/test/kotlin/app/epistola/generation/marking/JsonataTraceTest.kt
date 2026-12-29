@@ -5,9 +5,11 @@
 package app.epistola.generation.marking
 
 import app.epistola.generation.expression.CompositeExpressionEvaluator
+import app.epistola.generation.expression.ExpressionLimitException
 import app.epistola.template.model.ExpressionLanguage
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 /** What an expression is seen to read, and whether that can reach its result (contract ADR 0013). */
@@ -188,5 +190,25 @@ class JsonataTraceTest {
         val tracer = DataTracer(listOf(DataFault("/items/1/price", DataFault.Kind.INVALID)))
         val list = CompositeExpressionEvaluator().evaluateTraced("items[price > 1].{'p': price}", ExpressionLanguage.jsonata, TracedScope(tracer, emptyMap(), tracer.wrap(data)), emptyMap(), tracer)
         assertEquals(listOf("/items/1/price"), tracer.aroundItems(list, list.shown as List<*>).invalid.map { it.pointer })
+    }
+
+    @Test
+    fun `equal values in a computed list each keep the one place they came from`() {
+        val tracer = DataTracer(listOf(DataFault("/rows/2/v", DataFault.Kind.INVALID)))
+        val rows = tracer.wrap(mapOf("rows" to List(4) { mapOf("v" to "same") }))
+        val list = CompositeExpressionEvaluator().evaluateTraced("rows.v", ExpressionLanguage.jsonata, TracedScope(tracer, emptyMap(), rows), emptyMap(), tracer)
+        val items = tracer.items(list, list.shown as List<*>).map { it as Traced }
+        assertEquals(List(4) { listOf("/rows/$it/v") }, items.map { item -> item.uses.map { it.pointer } })
+        assertEquals(listOf(false, false, true, false), items.map { it.invalid.isNotEmpty() })
+    }
+
+    @Test
+    fun `an expression that reads the data without end is refused`() {
+        val tracer = DataTracer(emptyList(), maxReads = 100)
+        val scope = TracedScope(tracer, emptyMap(), tracer.wrap(data))
+        val refused = assertFailsWith<ExpressionLimitException> {
+            CompositeExpressionEvaluator().evaluateTraced("\$count([1..1000][\$\$.name = 'x'])", ExpressionLanguage.jsonata, scope, emptyMap(), tracer)
+        }
+        assertEquals(true, "more than 100 times" in refused.message.orEmpty(), refused.message)
     }
 }
