@@ -67,7 +67,11 @@ import type {
   ValidationError,
   VisualSchema,
 } from './types.js';
-import { jsonSchemaToVisualSchema, visualSchemaToJsonSchema } from './schema/conversion.js';
+import {
+  jsonSchemaToVisualSchema,
+  saysNothing,
+  visualSchemaToJsonSchema,
+} from './schema/conversion.js';
 import { validateSchemaFields } from './schema/field-validation.js';
 import type { SchemaCommand } from './schema/commands.js';
 import { SchemaCommandHistory } from './schema/command-history.js';
@@ -1215,13 +1219,11 @@ export class EpistolaSchemaEditor extends LitElement {
     const state = this.contractState!;
     if (state.schemaEditMode === 'json-only') return;
 
-    if (this._visualSchema.fields.length > 0 || this._visualSchema.basedOn !== undefined) {
-      state.setDraftSchema(
-        inWrittenDialect(visualSchemaToJsonSchema(this._visualSchema), this._dataType),
-      );
-    } else {
-      state.setDraftSchema(null);
-    }
+    state.setDraftSchema(
+      saysNothing(this._visualSchema)
+        ? null
+        : inWrittenDialect(visualSchemaToJsonSchema(this._visualSchema), this._dataType),
+    );
   }
 
   private _toggleFieldExpand(fieldId: string): void {

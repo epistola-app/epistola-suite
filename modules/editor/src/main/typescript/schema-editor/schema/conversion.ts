@@ -76,6 +76,19 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
 }
 
 /**
+ * True when the schema says nothing about the data: it has no fields, is not based on a data type,
+ * and its root has only the dialect and an `additionalProperties` that allows any. Such a schema is
+ * stored as none. A root keyword such as `title`, or what the values of a map are, is something.
+ */
+export function saysNothing(visual: VisualSchema): boolean {
+  if (visual.fields.length > 0 || visual.basedOn !== undefined) return false;
+  return Object.entries(visual.rootKeywords ?? {}).every(
+    ([keyword, value]) =>
+      keyword === '$schema' || (keyword === 'additionalProperties' && value === true),
+  );
+}
+
+/**
  * Convert a single field to a JSON Schema property.
  */
 export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaProperty {
