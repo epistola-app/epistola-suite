@@ -629,3 +629,66 @@ describe('two instances of one stencil (#1638)', () => {
     expect(t.editing.editedInstances()).toEqual(['A', 'S']);
   });
 });
+
+describe('undo after a stencil was refreshed (#1640)', () => {
+  const twoShells = () => template([storedInstance('S1', 'shell'), storedInstance('S2', 'shell')]);
+
+  it('undoes the last change, not the refresh of another instance by a save', async () => {
+    const t = twoShells();
+    await actions.startEditing(t.ctx('S1'));
+    const typed = t.type('S1:s:sbox:children', 'typed');
+    await t.beforeSave();
+    expect(childrenOf(t.engine, 'S2:sbox', 'children')).toHaveLength(1);
+
+    expect(t.engine.undo()).toBe(true);
+
+    expect(t.engine.doc.nodes['S2' as NodeId]).toBeDefined();
+    expect(t.engine.doc.nodes[typed]).toBeUndefined();
+  });
+
+  it('can still redo what was undone before the save', async () => {
+    const t = twoShells();
+    await actions.startEditing(t.ctx('S1'));
+    t.type('S1:s:sbox:children', 'first');
+    const second = t.type('S1:s:sbox:children', 'second');
+    t.engine.undo();
+    await t.beforeSave();
+
+    expect(t.engine.redo()).toBe(true);
+    expect(t.engine.doc.nodes[second]).toBeDefined();
+  });
+
+  it('does not remove the instance when undoing right after editing starts or stops', async () => {
+    const t = twoShells();
+    const before = t.type(t.rootSlotId, 'In the template');
+    await actions.startEditing(t.ctx('S1'));
+    await actions.stopEditing(t.ctx('S1'));
+
+    expect(t.engine.undo()).toBe(true);
+
+    expect(t.engine.doc.nodes['S1' as NodeId]).toBeDefined();
+    expect(t.engine.doc.nodes[before]).toBeUndefined();
+  });
+
+  it('keeps an instance that cannot show the changed stencil where it stands', async () => {
+    const t = template([
+      storedInstance('S1', 'shell'),
+      { id: 'footer', type: 'pagefooter', slots: { children: [storedInstance('S2', 'shell')] } },
+    ]);
+    await actions.startEditing(t.ctx('S1'));
+    const { node, slots } = t.registry.createNode('pageheader');
+    const inserted = t.engine.dispatch({
+      type: 'InsertNode',
+      node,
+      slots,
+      targetSlotId: 'S1:s:sbox:children' as SlotId,
+      index: -1,
+    });
+    expect(inserted.ok).toBe(true);
+
+    await t.beforeSave();
+
+    expect(t.engine.doc.nodes['S2' as NodeId]).toBeDefined();
+    expect(textOf(t.engine, 'S2:sh')).toBe('Shell header');
+  });
+});

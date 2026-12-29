@@ -270,15 +270,19 @@ export function detach(
 
 /**
  * Re-expand instance [instanceId] from [fetched] (which must hold its stencil),
- * keeping its bindings and fills. Changes nothing when that would replace or drop
- * an instance inside it whose stencil is being edited, and returns that instance:
- * its changes would be gone, and the next save would store what replaced them.
+ * keeping its bindings and fills. Not a change of the author's, so not one that
+ * undo takes back (#1640).
+ *
+ * Changes nothing, and returns why, when the stencil's content may not stand
+ * where the instance is, or when it would replace or drop an instance inside it
+ * whose stencil is being edited: its changes would be gone, and the next save
+ * would store what replaced them.
  */
 function refreshInstance(
   { engine, editing, callbacks }: Omit<StencilActionContext, 'stencilNodeId'>,
   instanceId: NodeId,
   fetched: FetchedStencils,
-): NodeId | null {
+): string | null {
   const doc = engine.doc;
   const node = doc.nodes[instanceId];
   if (!isStencil(node)) throw new Error(`Stencil node ${instanceId} not found`);
@@ -300,11 +304,15 @@ function refreshInstance(
     .find(
       (id) => isAncestor(id as NodeId, instanceId, engine.indexes) && !expanded.keptNodeIds.has(id),
     );
-  if (edited) return edited as NodeId;
+  if (edited) {
+    const key = stencilRef({ engine, callbacks, stencilNodeId: edited as NodeId })?.stencilKey;
+    return `Stencil '${key}' inside it is still being edited. Stop editing that one first.`;
+  }
 
   const wasSelected = engine.selectedNodeId === instanceId;
-  engine.dispatch({ type: 'RemoveNode', nodeId: instanceId }, { bypassLock: true });
-  engine.dispatch(
+  const silently = { bypassLock: true, skipUndo: true };
+  const removed = engine.dispatch({ type: 'RemoveNode', nodeId: instanceId }, silently);
+  const inserted = engine.dispatch(
     {
       type: 'InsertNode',
       node: expanded.node,
@@ -313,18 +321,17 @@ function refreshInstance(
       index,
       _restoreNodes: expanded.descendants.length > 0 ? expanded.descendants : undefined,
     },
-    { bypassLock: true },
+    silently,
   );
+  if (!inserted.ok && removed.ok && removed.inverse) engine.dispatch(removed.inverse, silently);
   if (wasSelected) engine.selectNode(instanceId);
-  return null;
+  return inserted.ok ? null : inserted.error;
 }
 
-/** Refresh the instance [ctx] acts on, or say which stencil being edited in it is in the way. */
+/** Refresh the instance [ctx] acts on, or say why it cannot be. */
 function refreshOrThrow(ctx: StencilActionContext, fetched: FetchedStencils): void {
-  const inTheWay = refreshInstance(ctx, ctx.stencilNodeId, fetched);
-  if (!inTheWay) return;
-  const key = stencilRef({ ...ctx, stencilNodeId: inTheWay })?.stencilKey;
-  throw new Error(`Stencil '${key}' inside it is still being edited. Stop editing that one first.`);
+  const reason = refreshInstance(ctx, ctx.stencilNodeId, fetched);
+  if (reason) throw new Error(reason);
 }
 
 /** The working copy of [ref] in [fetched]; null when there is no such stencil. */
