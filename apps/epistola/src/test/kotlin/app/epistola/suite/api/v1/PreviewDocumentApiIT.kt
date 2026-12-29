@@ -20,6 +20,8 @@ import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.PdfText
+import app.epistola.suite.testing.SuppliedRichText
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestNamespaces
 import app.epistola.suite.testing.TestTemplateBuilder
@@ -116,6 +118,20 @@ class PreviewDocumentApiIT : IntegrationTestBase() {
     }
 
     @Test
+    fun `preview prints rich text the caller supplies as typed, not as an expression`() {
+        val (tenantKey, apiKey) = seedTenantAndKey()
+        seedSuppliedRichTextTemplate(tenantKey)
+
+        val response = previewPdf(tenantKey, apiKey, SuppliedRichText.DATA)
+
+        assertThat(response.statusCode).describedAs(response.body?.let { String(it) }).isEqualTo(HttpStatus.OK)
+        assertThat(PdfText.of(response.body!!))
+            .describedAs("the supplied text, rendered")
+            .doesNotContain(SuppliedRichText.SECRET)
+            .contains(SuppliedRichText.EXPECTED)
+    }
+
+    @Test
     fun `preview of a catalog with no release is a 404 naming the catalog`() {
         val (tenantKey, apiKey) = seedTenantAndKey()
         withMediator {
@@ -206,6 +222,37 @@ class PreviewDocumentApiIT : IntegrationTestBase() {
         ),
         String::class.java,
     )
+
+    private fun previewPdf(tenantKey: TenantKey, apiKey: String, data: String) = restTemplate.exchange(
+        "/api/tenants/${tenantKey.value}/documents/preview",
+        HttpMethod.POST,
+        HttpEntity(
+            """{"namespace": "${withMediator { CatalogApiPaths.namespace(tenantKey) }}", "catalogKey": "default", "templateKey": "$TEMPLATE", "data": $data}""",
+            HttpHeaders().apply {
+                contentType = MediaType.parseMediaType("application/vnd.epistola.v2+json")
+                accept = listOf(MediaType.APPLICATION_PDF, MediaType.APPLICATION_PROBLEM_JSON)
+                set(HttpHeaders.USER_AGENT, "epistola-contract/1.3.1 preview-it")
+                set("X-EP-Node-Id", "test-node-${UUID.randomUUID()}")
+                set("Authorization", "ApiKey $apiKey")
+            },
+        ),
+        ByteArray::class.java,
+    )
+
+    /** A released template whose one block renders the rich text the caller supplies. */
+    private fun seedSuppliedRichTextTemplate(tenantKey: TenantKey) = withMediator {
+        val templateId = TemplateId(TemplateKey.of(TEMPLATE), CatalogId.default(TenantId(tenantKey)))
+        CreateDocumentTemplate(id = templateId, name = "Supplied", catalogVersion = null).execute()
+        UpdateDataContract(
+            templateId = templateId,
+            dataModel = json(SuppliedRichText.CONTRACT),
+            dataExamples = listOf(DataExample("example-1", "Example 1", json(SuppliedRichText.DATA))),
+            catalogVersion = null,
+        ).execute()
+        val variantId = VariantId(VariantKey.INITIAL, templateId)
+        UpdateVariantContent(variantId = variantId, templateModel = SuppliedRichText.template(), catalogVersion = null).execute()
+        mediator.publishAndRelease(variantId)
+    }
 
     private fun seedPublishedTemplate(tenantKey: TenantKey) = withMediator {
         val templateId = TemplateId(TemplateKey.of(TEMPLATE), CatalogId.default(TenantId(tenantKey)))

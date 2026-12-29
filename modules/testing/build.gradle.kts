@@ -34,6 +34,9 @@ dependencies {
     api(libs.jdbi.core)
     api(libs.jdbi.kotlin)
 
+    // PdfText reads a rendered PDF back as text, so a test asserts on what a reader would see.
+    api(libs.itext.kernel)
+
     // Jackson (needed by FakeDocumentGenerationExecutor)
     implementation("tools.jackson.module:jackson-module-kotlin")
 

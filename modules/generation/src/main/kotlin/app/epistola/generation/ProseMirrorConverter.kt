@@ -49,7 +49,33 @@ class ProseMirrorConverter(
     private val renderingDefaults: RenderingDefaults = RenderingDefaults.CURRENT,
     /** Clean up characters no font draws ([TextCleanup]) in every string this converter sets. */
     private val cleanUpText: Boolean = false,
+    /**
+     * Whether `{{…}}` in text, and `expression` nodes, are evaluated against the document data.
+     * True for text an author wrote into a template. False for [forSuppliedContent].
+     */
+    private val evaluateExpressions: Boolean = true,
 ) {
+    /**
+     * A converter for rich text a caller supplied as data (#1564): its `{{…}}` is characters to print,
+     * and an `expression` node in it is dropped, so what the caller sends can never read the rest of
+     * the document's data or compute. Everything else (marks, lists, headings, bookmarks) is as before.
+     *
+     * A derived instance rather than a setting on this one: a converter is shared by a whole render,
+     * and template text elsewhere in that render must keep evaluating.
+     */
+    fun forSuppliedContent(): ProseMirrorConverter = if (!evaluateExpressions) {
+        this
+    } else {
+        ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, evaluateExpressions = false)
+    }
+
+    /** [text] with its embedded `{{…}}` evaluated, or untouched when this converter prints text as it is. */
+    private fun embeddedExpressions(text: String, data: Map<String, Any?>, loopContext: Map<String, Any?>): String = if (evaluateExpressions) {
+        expressionEvaluator.processTemplate(text, defaultLanguage, data, loopContext)
+    } else {
+        text
+    }
+
     /** [text] as it is set in the PDF: cleaned up ([TextCleanup]) when this render does that. */
     fun renderable(text: String): String = if (cleanUpText) TextCleanup.clean(text) else text
 
@@ -278,10 +304,14 @@ class ProseMirrorConverter(
             when (child["type"] as? String) {
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
-                    append(expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext))
+                    append(embeddedExpressions(textContent, data, loopContext))
                 }
 
                 "expression" -> {
+                    if (!evaluateExpressions) {
+                        log.debug("Skipping expression node in supplied rich text")
+                        continue
+                    }
                     @Suppress("UNCHECKED_CAST")
                     val exprAttrs = child["attrs"] as? Map<String, Any>
                     val expressionRaw = exprAttrs?.get("expression") as? String ?: ""
@@ -453,14 +483,7 @@ class ProseMirrorConverter(
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
                     // Process any embedded expressions in the text using the default language
-                    val processedText = renderable(
-                        expressionEvaluator.processTemplate(
-                            textContent,
-                            defaultLanguage,
-                            data,
-                            loopContext,
-                        ),
-                    )
+                    val processedText = renderable(embeddedExpressions(textContent, data, loopContext))
 
                     // Check for link mark to create a Link element instead of plain Text
                     @Suppress("UNCHECKED_CAST")
@@ -493,6 +516,10 @@ class ProseMirrorConverter(
 
                 "expression" -> {
                     // Expression atom node
+                    if (!evaluateExpressions) {
+                        log.debug("Skipping expression node in supplied rich text")
+                        continue
+                    }
                     @Suppress("UNCHECKED_CAST")
                     val attrs = child["attrs"] as? Map<String, Any>
                     val expressionRaw = attrs?.get("expression") as? String ?: ""
