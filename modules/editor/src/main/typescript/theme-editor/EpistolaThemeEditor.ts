@@ -43,6 +43,8 @@ export class EpistolaThemeEditor extends LitElement {
 
   private _autosaveTimer?: ReturnType<typeof setTimeout>;
   private _savedTimer?: ReturnType<typeof setTimeout>;
+  /** A save is not answered yet. Not `_saveState`, which a change made meanwhile sets to dirty. */
+  private _saving = false;
   private _boundKeydown = this._handleKeydown.bind(this);
   private _boundBeforeUnload = this._handleBeforeUnload.bind(this);
 
@@ -144,7 +146,8 @@ export class EpistolaThemeEditor extends LitElement {
 
   private async _save(): Promise<void> {
     if (!this.themeState || !this.onSave) return;
-    if (this._saveState === 'saving') return;
+    // What changed meanwhile is saved once this one is answered.
+    if (this._saving) return;
     if (!this.themeState.isDirty) return;
 
     if (this._autosaveTimer) clearTimeout(this._autosaveTimer);
@@ -153,21 +156,30 @@ export class EpistolaThemeEditor extends LitElement {
     const payload = this.themeState.computePatchPayload();
     if (Object.keys(payload).length === 0) return;
 
+    const sent = structuredClone(this.themeState.theme);
+    this._saving = true;
     this._saveState = 'saving';
     this.requestUpdate();
 
     try {
       const resolved = await this.onSave(payload);
-      this.themeState.markSaved();
+      this.themeState.markSaved(sent);
       this.themeState.setResolved(resolved ?? (resolved === null ? null : undefined));
-      this._saveState = 'saved';
-      this._savedTimer = setTimeout(() => {
-        this._saveState = 'idle';
-        this.requestUpdate();
-      }, 2000);
+      if (this.themeState.isDirty) {
+        this._saveState = 'dirty';
+        this._scheduleAutosave();
+      } else {
+        this._saveState = 'saved';
+        this._savedTimer = setTimeout(() => {
+          this._saveState = 'idle';
+          this.requestUpdate();
+        }, 2000);
+      }
     } catch (err) {
       this._saveState = 'error';
       this._errorMessage = err instanceof Error ? err.message : 'Save failed';
+    } finally {
+      this._saving = false;
     }
     this.requestUpdate();
   }
