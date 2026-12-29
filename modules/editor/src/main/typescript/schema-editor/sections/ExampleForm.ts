@@ -49,6 +49,14 @@ import { exampleReferenceOf } from '@epistola.app/epistola-catalog';
  */
 let activeReferences: ExampleReferences | null = null;
 
+/**
+ * The object fields being rendered that the example has no value for, outermost first in the same
+ * synchronous render. A schema that refers to itself would nest these without end; one met again is
+ * where it repeats, so there the form stops until the example has a value one level up. Levels that
+ * do have a value end by themselves.
+ */
+const openWithoutValue = new Set<JsonSchemaProperty>();
+
 /** Resolve a JSON Schema property to a simple type label, including ref types. */
 function resolvePropertyType(
   prop: JsonSchemaProperty | null | undefined,
@@ -998,19 +1006,34 @@ function renderOwnValue(
         </div>
       `;
 
-    case 'object':
-      return renderObjectField(
-        name,
-        effectiveSchema,
-        path,
-        rootData,
-        rootSchema,
-        isRequired,
-        onChange,
-        depth,
-        errors,
-        readOnly,
-      );
+    case 'object': {
+      const hasValue = value !== undefined && value !== null;
+      if (!hasValue && openWithoutValue.has(propSchema)) {
+        return html`
+          <div class="dc-tree-row">
+            <span class="dc-tree-label">${name}</span>
+            <span class="dc-tree-hint">Fill in ${path.split('.').at(-2)} first</span>
+          </div>
+        `;
+      }
+      if (!hasValue) openWithoutValue.add(propSchema);
+      try {
+        return renderObjectField(
+          name,
+          effectiveSchema,
+          path,
+          rootData,
+          rootSchema,
+          isRequired,
+          onChange,
+          depth,
+          errors,
+          readOnly,
+        );
+      } finally {
+        if (!hasValue) openWithoutValue.delete(propSchema);
+      }
+    }
 
     case 'array':
       return renderArrayField(
