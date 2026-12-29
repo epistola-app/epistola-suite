@@ -6,8 +6,11 @@ package app.epistola.suite.handlers
 
 import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.catalog.AuthType
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.DeclareCatalogDependency
+import app.epistola.suite.catalog.commands.ExportCatalogZip
+import app.epistola.suite.catalog.commands.RegisterCatalog
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -23,9 +26,11 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.default
+import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
@@ -35,6 +40,10 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.util.LinkedMultiValueMap
 import tools.jackson.databind.json.JsonMapper
+import java.io.ByteArrayInputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.zip.ZipInputStream
 
 /**
  * A catalog's data type pages (contract ADR 0009): the create dialog makes an object without
@@ -56,6 +65,28 @@ class DataTypeHandlerHtmxTest : BaseIntegrationTest() {
         "required" to listOf("city"),
     )
     private val utrecht = DataTypeExampleEntry("utrecht", "Utrecht", mapOf("street" to "Neude 1", "city" to "Utrecht"))
+
+    @Test
+    fun `the resources a catalog's source offers say which are data types`(@TempDir dir: Path) {
+        val producer = testCatalog(createTenant("Data Type Source").id, CatalogKey.of("shared"))
+        val tenant = createTenant("Data Type Browse")
+        withMediator {
+            CreateCatalog(producer.tenantKey, producer.key, "Shared").execute()
+            CreateDataType(DataTypeId(DataTypeKey.of("address"), producer), "Address", schema = addressSchema, catalogVersion = null).execute()
+            ZipInputStream(ByteArrayInputStream(ExportCatalogZip(producer, mediator.releaseNext(producer)).execute().zipBytes)).use { zip ->
+                generateSequence { zip.nextEntry }.filterNot { it.isDirectory }.forEach { entry ->
+                    dir.resolve(entry.name).also { Files.createDirectories(it.parent) }.let { Files.write(it, zip.readAllBytes()) }
+                }
+            }
+            RegisterCatalog(tenantKey = tenant.id, sourceUrl = dir.resolve("catalog.json").toUri().toString(), authType = AuthType.NONE).execute()
+        }
+
+        val page = restTemplate.getForEntity("/tenants/${tenant.id.value}/catalogs/shared/browse", String::class.java).body!!
+
+        val slug = page.indexOf("<code>address</code>")
+        assertThat(slug).`as`("the data type is listed").isPositive()
+        assertThat(page.substring(page.lastIndexOf("<tr", slug), slug)).contains(">data type</span>")
+    }
 
     @Test
     fun `creating a data type makes an object without fields and leads to its page`() {
