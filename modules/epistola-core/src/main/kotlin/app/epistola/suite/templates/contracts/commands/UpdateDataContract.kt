@@ -91,9 +91,12 @@ class UpdateDataContractHandler(
             val checkFormats = command.checkFormats ?: current.checkFormats
             command.dataModel?.let {
                 contracts.requireValid(handle, at, it)
-                jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, it, checkFormats).orThrow())
             }
             val dataModel = if (command.clearDataModel) null else command.dataModel ?: current.dataModel
+            // The stored contract too when only the setting changes: a default may not match a format checked from now on.
+            if (dataModel != null && (command.dataModel != null || checkFormats != current.checkFormats)) {
+                jsonSchemaValidator.requireStorableDataModel(contracts.resolve(handle, at, dataModel, checkFormats).orThrow())
+            }
             val examples = command.dataExamples ?: current.dataExamples
             requireAtLeastOneDataExample(examples)
 
@@ -122,7 +125,7 @@ class UpdateDataContractHandler(
  * by the same rule.
  */
 internal fun JsonSchemaValidator.requireStorableDataModel(model: app.epistola.suite.templates.validation.ResolvedContract) {
-    requireValidDataContractSchema(model.schema.node)
+    requireValidDataContractSchema(model.schema)
     val invalidNames = validatePropertyNames(model.fields.node)
     if (invalidNames.isNotEmpty()) error("Invalid property names in schema: ${invalidNames.joinToString()}")
 }

@@ -92,8 +92,11 @@ class JsonSchemaValidator(
      * JSON Schema's open vocabulary makes any JSON object (including an object
      * containing only unknown keywords) a technically valid schema. A data
      * contract is narrower: its root must guarantee object-shaped example data.
+     *
+     * [checkFormats] is whether data is checked against each `format`, and so whether a `default`
+     * is, which generation fills in and then checks as data; null leaves it to the dialect.
      */
-    fun validateDataContractSchema(schema: ObjectNode): SchemaValidationResult {
+    fun validateDataContractSchema(schema: ObjectNode, checkFormats: Boolean? = null): SchemaValidationResult {
         // Before compiling the schema, which fails on the same pattern with Java's message and no field.
         findInvalidPattern(schema, "$")?.let { return SchemaValidationResult.Invalid(it) }
 
@@ -121,7 +124,8 @@ class JsonSchemaValidator(
             )
         }
 
-        val compiledSchema = schemaRegistry.getSchema(objectMapper.writeValueAsString(relaxDateTimeForValidation(schema)))
+        val registry = if (checkFormats == null) schemaRegistry else registryFor(BundledSchema(schema, checkFormats))
+        val compiledSchema = registry.getSchema(objectMapper.writeValueAsString(relaxDateTimeForValidation(schema)))
         val invalidDefault = RegexBudget.run {
             findInvalidDefault(schema, "$", NodePath(PathType.JSON_POINTER), compiledSchema)
         }
@@ -840,10 +844,10 @@ sealed class SchemaValidationResult {
 }
 
 fun JsonSchemaValidator.requireValidDataContractSchema(
-    schema: ObjectNode,
+    schema: BundledSchema,
     field: String = "dataModel",
 ) {
-    val result = validateDataContractSchema(schema)
+    val result = validateDataContractSchema(schema.node, schema.checkFormats)
     if (result is SchemaValidationResult.Invalid) {
         throw ValidationException(field, result.message, ValidationCode.DATA_CONTRACT_SCHEMA_INVALID)
     }

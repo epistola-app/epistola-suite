@@ -48,7 +48,9 @@ edited as JSON is never relabelled, and the banner asks for the `$schema` instea
 
 Whether a contract's formats are checked is the template's `checkFormats` (contract ADR 0009 part
 2), stored with the template and carried by its releases: `true` checks them in any dialect,
-`false` leaves them notes, draft 7 included. A template without the setting is judged as its
+`false` leaves them notes, draft 7 included. A field's `default` is judged the same way, when the
+contract or the setting is saved. `date-time` is the exception: its values are always checked, whatever
+the setting and the dialect, because rendering parses them, with or without a time zone. A template without the setting is judged as its
 dialect has it, as before the setting existed: drafts 4, 6 and 7 check formats, 2019-09 and
 2020-12 do not. A contract that includes a data type is checked either way. `UpdateDataContract`,
 `CreateDocumentTemplate` and `ImportTemplates` take it; a release judges data with the setting it
