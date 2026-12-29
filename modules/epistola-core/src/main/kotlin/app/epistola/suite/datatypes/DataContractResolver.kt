@@ -5,6 +5,7 @@
 package app.epistola.suite.datatypes
 
 import app.epistola.catalog.schema.DataContracts
+import app.epistola.catalog.schema.DataTypeScope
 import app.epistola.catalog.schema.SchemaFinding
 import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.suite.catalog.releases.ContentVersion
@@ -16,6 +17,7 @@ import app.epistola.suite.templates.validation.FieldView
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.templates.validation.ValidationError
+import app.epistola.suite.validation.SchemaExpansion
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Handle
@@ -60,13 +62,14 @@ class DataContractResolver(
     /**
      * [stored]'s fields in version [at] (contract ADR 0009 part 3b): what lists or types its fields.
      * Never refused: a reference that cannot be followed stays a reference, which names no field, so
-     * what reads the fields is not certain there and says nothing.
+     * what reads the fields is not certain there and says nothing. So do all of them in a contract that
+     * becomes too large when they are followed ([SchemaExpansion]).
      */
     fun fields(handle: Handle, at: ContentVersion, stored: ObjectNode): FieldView {
         if (!includesDataType(stored)) return FieldView(stored)
         @Suppress("UNCHECKED_CAST")
         val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
-        return FieldView(objectMapper.valueToTree(DataContracts.fieldView(schema, scopes.of(handle, at))))
+        return FieldView(objectMapper.valueToTree(viewed(schema, scopes.of(handle, at))))
     }
 
     /**
@@ -74,30 +77,35 @@ class DataContractResolver(
      * data type references: what a change is judged on (ADR 0061 section 7), and for a stencil's
      * parameter schema its parameters, which an expanded instance carries (ADR 0062 section 2).
      * [stored] itself when it includes no data type, reading nothing; also when [at] finds no
-     * version, where nothing could be followed.
+     * version, where nothing could be followed, and when it becomes too large ([SchemaExpansion]).
      */
     fun fieldsOf(at: (Handle) -> ContentVersion?, stored: Map<String, Any?>?): Map<String, Any?>? {
         if (stored == null || !DataContracts.includesDataType(stored)) return stored
         return jdbi.withHandle<Map<String, Any?>, Exception> { handle ->
-            at(handle)?.let { DataContracts.fieldView(stored, scopes.of(handle, it)) } ?: stored
+            at(handle)?.let { viewed(stored, scopes.of(handle, it)) } ?: stored
         }
     }
 
     /** [fieldsOf] on an open [handle]. */
-    fun fieldsOf(handle: Handle, at: ContentVersion, stored: Map<String, Any?>?): Map<String, Any?>? = if (stored == null || !DataContracts.includesDataType(stored)) stored else DataContracts.fieldView(stored, scopes.of(handle, at))
+    fun fieldsOf(handle: Handle, at: ContentVersion, stored: Map<String, Any?>?): Map<String, Any?>? = if (stored == null || !DataContracts.includesDataType(stored)) stored else viewed(stored, scopes.of(handle, at))
+
+    /** [schema]'s field view, or [schema] itself when that would be too large to build. */
+    private fun viewed(schema: Map<String, Any?>, scope: DataTypeScope): Map<String, Any?> = if (SchemaExpansion.fits(schema, scope)) DataContracts.fieldView(schema, scope) else schema
 
     /**
      * Refuses [stored], a contract or parameter schema being saved in version [at], for what the
      * contract module refuses in one (contract ADR 0009, ADR 0061 section 4): a reference to a schema
      * on the web, a fragment into a data type, a reference that is none, a cycle, the example keyword
-     * in the schema, a data type that is not there or an alias not declared.
+     * in the schema, a data type that is not there or an alias not declared; and for becoming too large
+     * when its references are followed ([SchemaExpansion]), as releasing it would.
      *
      * @throws ValidationException at the first such place, with the contract's code
      */
     fun requireValid(handle: Handle, at: ContentVersion, stored: ObjectNode, field: String = "dataModel") {
         @Suppress("UNCHECKED_CAST")
         val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
-        val finding = DataContracts.check(schema, scopes.of(handle, at)).firstOrNull() ?: return
+        val scope = scopes.of(handle, at)
+        val finding = DataContracts.check(schema, scope).firstOrNull() ?: tooLarge(schema, scope) ?: return
         throw ValidationException(
             field = "$field${finding.pointer}",
             message = finding.message,
@@ -109,18 +117,22 @@ class DataContractResolver(
      * [examples] (a template's data examples, as stored) with each example reference replaced by the
      * data of the data type example it names (contract ADR 0009 part 1a), resolved in version [at].
      * An example that does not resolve keeps what did, and its reasons are in
-     * [ResolvedExamples.errors]. Examples without a reference are returned as they are, reading
-     * nothing.
+     * [ResolvedExamples.errors]; examples that would become too large together ([SchemaExpansion]) are
+     * not resolved. Examples without a reference are returned as they are, reading nothing.
      */
     fun resolveExamples(handle: Handle, at: ContentVersion, examples: List<DataExample>): ResolvedExamples {
         val keyed = assignDataExampleKeys(examples)
         if (keyed.none { includesExampleReference(it.data) }) return ResolvedExamples(keyed, emptyMap())
         val scope = scopes.of(handle, at)
         val errors = mutableMapOf<String, List<ValidationError>>()
-        val resolved = keyed.map { example ->
-            if (!includesExampleReference(example.data)) return@map example
+        val stored = keyed.map { objectMapper.convertValue(it.data, Any::class.java) }
+        if (!SchemaExpansion.examplesFit(stored, scope)) {
+            return ResolvedExamples(keyed, keyed.filter { includesExampleReference(it.data) }.associate { checkNotNull(it.key) to listOf(ValidationError(SchemaExpansion.EXAMPLE_REFUSAL, "")) })
+        }
+        val resolved = keyed.zip(stored) { example, taken ->
+            if (!includesExampleReference(example.data)) return@zip example
             val key = checkNotNull(example.key)
-            val resolution = DataContracts.resolveExample(objectMapper.convertValue(example.data, Any::class.java), scope)
+            val resolution = DataContracts.resolveExample(taken, scope)
             // Located by JSON Pointer, as the validator locates what is wrong with data; "" is the whole example.
             val reasons = resolution.findings.map { ValidationError(it.message, it.pointer) } +
                 resolution.unavailable.map { ValidationError("the content of $it is not at hand", "") }
@@ -151,6 +163,7 @@ class DataContractResolver(
         @Suppress("UNCHECKED_CAST")
         val schema = objectMapper.convertValue(stored, Map::class.java) as Map<String, Any?>
         val scope = scopes.of(handle, at)
+        tooLarge(schema, scope)?.let { return ContractResolution.Unresolved(listOf(it), emptyList()) }
         val bundled = DataContracts.bundle(schema, scope)
         val result = bundled.schema ?: return ContractResolution.Unresolved(bundled.findings, bundled.unavailable)
         return ContractResolution.Resolved(
@@ -161,6 +174,8 @@ class DataContractResolver(
             ),
         )
     }
+
+    private fun tooLarge(schema: Map<String, Any?>, scope: DataTypeScope): SchemaFinding? = if (SchemaExpansion.fits(schema, scope)) null else SchemaFinding(ValidationCode.DATA_CONTRACT_SCHEMA_INVALID.wire, "", SchemaExpansion.SCHEMA_REFUSAL)
 
     private fun includesDataType(node: JsonNode): Boolean = when {
         node.isObject -> node.properties().any { (name, value) ->

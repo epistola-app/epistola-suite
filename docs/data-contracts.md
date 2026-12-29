@@ -236,6 +236,10 @@ other data types and stencil parameter schemas include by reference (contract AD
   release each declaration pins. A reference that does not resolve refuses the save. The
   breaking-change check still compares contracts as stored: a change it cannot judge through a
   data type is counted as breaking, to be safe (ADR 0061 section 7, not built yet).
+- **Size.** References are copied out where fields are listed and examples are checked, so
+  definitions that each refer twice to the next double at every level. A schema or an example that
+  would hold more than 100,000 values that way is refused when it is saved, released, exported or
+  imported (`SchemaExpansion`). One an earlier version stored is still read and rendered.
 - **Pages.** A catalog's data types have a list, which also shows its declared catalogs' data types,
   and a page each, edited in the same schema editor as contracts. A data type whose root is not an
   object is edited as one field, `value`.
