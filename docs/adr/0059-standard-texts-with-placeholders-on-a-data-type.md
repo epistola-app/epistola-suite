@@ -2,7 +2,8 @@
 
 > **Status:** Proposed design; the feature remains alpha behind its toggle.
 
-- **Date:** 2026-12-16 (rewritten; the version of 2026-12-11 let a text travel in the letter's data)
+- **Date:** 2026-12-16 (rewritten; the version of 2026-12-11 let a text travel in the letter's data);
+  amended 2026-12-29: every placeholder that reads data is an expression (see "Amended")
 - **Deciders:** Epistola team
 - **Tags:** texts, catalog, data-types, variants, rich-text, generation
 - **Related:** [ADR 0062](0062-stencil-parameters-from-a-data-type.md) (finding a field of the same
@@ -48,8 +49,8 @@ reviewing it showed five problems, all from the text travelling through the clie
 
 Five rules. The first three are those of the second version.
 
-1. **A text is written against a data type.** A placeholder is a value of that type, an
-   expression over it, or a blank.
+1. **A text is written against a data type.** A placeholder is an expression over that type,
+   or a blank.
 2. **A template can offer a text when its data contract has a field of that type.** Nothing is
    mapped; Epistola finds the field by its type.
 3. **The letter's language picks the wording.** A text is one item with content per language.
@@ -83,23 +84,22 @@ Five rules. The first three are those of the second version.
 ```
 
 `{applicant.name}` is shorthand for a node in the text's rich text (`text-content-v1`). Authored
-content and letter data have separate schemas: only authored content may hold paths and expressions;
-letter data uses `richtext-block-v2` references and marks. A placeholder is one of three:
+content and letter data have separate schemas: only authored content may hold expressions;
+letter data uses `richtext-block-v2` references and marks. A placeholder is one of two:
 
-| Placeholder                     | In the text's content                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------ |
-| a value of the type             | `{ "type": "field", "attrs": { "id": "applicant-name", "path": "applicant.name" } }` |
-| an expression                   | `{ … "attrs": { "id": "salutation", "expression": "…", "label": "Salutation" } }`    |
-| a blank for the letter's writer | `{ … "attrs": { "id": "reason", "label": "Reason" } }`                               |
+| Placeholder                     | In the text's content                                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| an expression over the type     | `{ "type": "field", "attrs": { "id": "applicant-name", "label": "Name", "expression": "applicant.name" } }` |
+| a blank for the letter's writer | `{ … "attrs": { "id": "reason", "label": "Reason" } }`                                                      |
 
 - **Every placeholder has an `id`**, unique in its alternative. It is how a letter refers to the
   placeholder (rule 4).
-- **A value's label and type come from the data type.** An expression and a blank get a label
-  from the text's author.
+- **Every placeholder has a label**, which the text's author gives. An expression may also have a
+  `format` and say that it may be empty (`optional`); a blank has neither.
 - **A text does not get a data type of its own.** Its author picks the one of the organisation
   that has what the text needs, and the smallest that does: a text about an `organisation` fits
   more templates than one about an `objection-case`.
-- **A text without values and expressions needs no data type**, and fits every field.
+- **A text without expressions needs no data type**, and fits every field.
 - A text's data type is one of its own catalog, or of a catalog its catalog declares.
 
 **What a text may contain:**
@@ -107,32 +107,50 @@ letter data uses `richtext-block-v2` references and marks. A placeholder is one 
 | A text may contain                         | Example                                  | How                    |
 | ------------------------------------------ | ---------------------------------------- | ---------------------- |
 | fixed words                                | "We apologise for the delay."            | written                |
-| single values, with a format               | "on 2 October 2026"                      | a value and a format   |
+| single values, with a format               | "on 2 October 2026"                      | a field and a format   |
 | a blank for the person who writes a letter | "because of [reason]"                    | a blank                |
 | a list in a sentence                       | "the objection, the mandate and the map" | an expression          |
 | wording that depends on a value            | "Mr" or "Ms"                             | an expression          |
 | a sentence or a table per item of a list   | one line per document received           | never: a template does |
 
-**A value's format** is chosen from a list that fits its type.
+**An expression** is the expression language of a template, read against the field of the
+text's data type. A single field is the expression `applicant.name`; a list or wording that
+depends on a value is a longer one. It is safe because only Epistola ever reads it: it is in the
+text, and never in a letter's data. It is evaluated on the server only; no client resolves one.
 
-| Value  | Without a format                             | Formats the author can choose              |
-| ------ | -------------------------------------------- | ------------------------------------------ |
-| Date   | `2 October 2026`, in the letter's language   | short, with weekday, or a pattern          |
-| Number | plain, with the language's decimal separator | grouped, two decimals, or a picture        |
-| Text   | as it is                                     | capitals, lower case, first letter capital |
-| Yes/no | "yes" or "no", in the letter's language      | none                                       |
+- An expression says whether its result **may be empty** (`optional`). Without it a value is
+  required.
+- Most authors never write one. The text's page offers the data type's fields by their title.
+  Picking one inserts its path as the expression, its title as the label, whether the data type
+  requires it as `optional`, and a format that fits its type. These are copied once: a title
+  changed in the data type later does not change the text. Writing an expression is the advanced
+  choice.
 
-**An expression** is for what a value and a format cannot say. It is the expression language of a
-template, read against the field of the text's data type, and its result is printed as text. It
-is safe because only Epistola ever reads it: it is in the text, and never in a letter's data.
+**A format** says how the result is printed. Without one it is printed as text.
 
-- An expression says whether its result **may be empty**. A value takes that from the data type.
-- Most authors never write one. The text's page offers values by their title and formats from a
-  list; an expression is the advanced choice.
-- Both forms are resolved on the server. A direct `path` is retained to identify a schema field
-  for its title, type, formats, existence and requiredness; it is not an instruction for a client.
-  JSONata expressions are evaluated against the same matched data-type object. No client resolves
-  either representation.
+| Format                                  | Prints                                                       |
+| --------------------------------------- | ------------------------------------------------------------ |
+| `date`, `date-time`                     | `2 October 2026`, in the letter's language, or by a pattern  |
+| `number`                                | with the language's decimal separator, or by a picture       |
+| `boolean`                               | "yes" or "no", in the letter's language                      |
+| `uppercase`, `lowercase`, `capitalized` | the text in capitals, in lower case, or with a first capital |
+
+### Amended: one kind of placeholder that reads data
+
+The design of 2026-12-16 had a third kind, a value of the type, `{ "id", "path": "applicant.name" }`,
+whose label, type, formats and whether it may be empty came from the data type. Saving checked that
+the path was a single field of the data type and that the format fitted it.
+
+Building it gave two forms for one thing: a field is also a one-word expression. Each layer (the
+content's schema, filling in, the text's page, the options) handled both. They are one now: a value
+is an expression with a label, and the text's page fills that in for a field it offers. The `path`
+form is refused, not read; no Epistola release ever wrote it.
+
+What this costs: saving no longer checks that an expression reads fields its data type has, only
+that it can be read. A template's expressions are checked the same way. Removing or renaming a
+field of a data type is a breaking change of that data type, as it is of a template's data
+contract, so it needs a new major release. A letter whose expression then finds nothing where a
+value is required is refused when it is sent in (rule 5).
 
 ### 2. A template offers a text when its contract has a field of that type
 
@@ -313,8 +331,8 @@ missing.
 | is a blank that nobody filled      | its label, as placeholder | refused, naming it |
 | names a placeholder its text lacks | its label, as placeholder | refused, naming it |
 
-"May be empty" is what the data type says of the property at a value's path, in its own object,
-and what the author says of an expression.
+"May be empty" is what the placeholder says (`optional`). For a field picked on the text's page it
+is copied from the data type when the field is picked.
 
 ## What each person sees
 
@@ -343,9 +361,10 @@ Add a text    [ search…          ]   [ upheld ] [ rejected ]
   paragraph and type it.
 
 **The person who writes a text**, on the text's page: a tab per language, plain writing, and a
-button that inserts a value of the data type by its title, or a blank. Clicking a value shows the
-formats for its type, and whether the value may be missing in a letter. They never see a path or
-a schema. Whoever wants more than a value and a format writes an expression and gives it a label.
+button that inserts a field of the data type by its title, or a blank. A placeholder's settings
+show its label, its format and whether the value may be missing in a letter; its expression is
+under Advanced. Most never see a path or a schema. Whoever wants more than a field and a format
+writes an expression and gives it a label.
 
 **The template's author**, selecting the rich-text component on the canvas: one **Rich text**
 concept, with **Allow standard texts** and a source picker. Each source row chooses the catalog,
@@ -373,9 +392,10 @@ independent rules need independent data fields. There is no hidden canvas or var
 
 ## What is checked
 
-- **Saving a text:** every path exists in its data type and ends at a single value; a format fits
-  the value's type; an expression can be read and has a label; a placeholder's id is unique in
-  its alternative; each alternative has a language (BCP 47) that no other alternative has.
+- **Saving a text:** every placeholder has a label; an expression can be read, and only a text
+  with a data type has one; a pattern is given only to a date or a number; a placeholder's id is
+  unique in its alternative; each alternative has a language (BCP 47) that no other alternative
+  has. Whether an expression reads fields its data type has is not checked, as for a template.
 - **Releasing a catalog:** the same for every text, each named in one message; offers have valid
   sources, aliases are declared, and every explicitly listed text exists even without examples.
 - **Sending a letter in:** rule 5.
@@ -421,7 +441,8 @@ Each of these can be added without changing a text that exists.
   text identity using the document's resolved attributes. This does not introduce per-variant
   allowed-text policies.
 - **A page that shows where a text was used**, from what rule 5 records.
-- **Seeing what a changed data type left behind** before a release refuses it (issue #1581).
+- **Checking that an expression reads fields its data type has**, for templates and texts alike,
+  and seeing what a changed data type left behind (issue #1581).
 
 Four things are hard to change later, so they are fixed now:
 
@@ -449,8 +470,9 @@ Four things are hard to change later, so they are fixed now:
     catalog; the earlier `{tags, from}` shape is replaced, not accepted as a second form;
   - the answer of the options call holds filled texts with marked values, and the block to send
     for each;
-  - a `field` node gets `id` and `expression`, and formats for text. In a letter's data it is a
-    mark: only its `id` counts, and it is allowed only inside a `standardText` block.
+  - a `field` node gets `id`, `label`, `expression`, `optional` and `format`, and no `path`. In a
+    letter's data it is a mark: only its `id` counts, and it is allowed only inside a
+    `standardText` block.
 - **In the suite:** filling moves from the renderer to where a letter is accepted; the form's
   editor shows a picked text as one block, filled in. Discovery, acceptance and reference tracking
   must all use the source rules, including explicitly listed texts that no example names.

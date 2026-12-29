@@ -24,9 +24,10 @@ import org.springframework.stereotype.Component
 /**
  * What saving and releasing a text check (ADR 0059, "What is checked"), by the catalog validator's own
  * rules, in the scope of the version it is in ([DataTypeScopes]): each alternative's content a
- * `text-content-v1` document and its language a BCP 47 tag no other alternative has, every value's
- * path a simple field of the text's data type outside any list, with a format that fits it, and
- * every expression one that can be read.
+ * `text-content-v1` document and its language a BCP 47 tag no other alternative has, every
+ * placeholder's id used once, and every expression one that can be read, in a text with a data
+ * type. Whether an expression reads fields its data type has is not checked, as for a template's
+ * expressions.
  *
  * A data type that is not there, and one through an alias the version does not declare, are left to
  * [app.epistola.suite.catalog.revisions.DraftReferenceGuard], as for every other reference: the text
