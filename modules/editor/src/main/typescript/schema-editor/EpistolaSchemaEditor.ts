@@ -502,8 +502,10 @@ export class EpistolaSchemaEditor extends LitElement {
     return total;
   }
 
+  /** Whether there is an example, where the schema's rules require one. */
   private get _hasRequiredExample(): boolean {
-    return (this.contractState?.dataExamples.length ?? 0) > 0;
+    const state = this.contractState;
+    return state !== undefined && (!state.examplesRequired || state.dataExamples.length > 0);
   }
 
   private get _hasSchemaFieldErrors(): boolean {
