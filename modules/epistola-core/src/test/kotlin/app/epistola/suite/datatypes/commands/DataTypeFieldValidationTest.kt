@@ -68,6 +68,6 @@ class DataTypeFieldValidationTest {
         val tags = (1..20).map { "t".repeat(48) + "%02d".format(it) }
         val created = create(name = "Postal address", description = "a < b".padEnd(1000, '.'), tags = tags)
         assertEquals(1000, created.description!!.length)
-        assertEquals(20, update(tags = tags).tags.size)
+        assertEquals(20, update(tags = tags).tags!!.size)
     }
 }
