@@ -198,7 +198,7 @@ The form follows the contract's rules as you type: allowed values and a fixed va
 a field that may be null has a null toggle, lengths, exclusive bounds, `multipleOf`, unique items,
 `minProperties`/`maxProperties` and fields an object rejects are reported on the field, and an
 explicit `null` is refused where the field does not allow it (leave the field out instead), as the
-server does. A field's title and description show on its label.
+server does. A required field that may be null accepts it: `required` asks only that it is there. A field's title and description show on its label.
 
 Array add actions show where the new item will be inserted. Nested numeric path segments are
 written as item numbers, for example `groups › item 1 › members`, so similarly named arrays remain

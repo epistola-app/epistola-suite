@@ -232,12 +232,18 @@ function detectTypeMismatch(
   value: JsonValue,
   propSchema: JsonSchemaProperty,
 ): MigrationSuggestion | null {
-  const expectedType = propSchema.type as string;
+  const expectedTypes = [propSchema.type ?? []].flat();
   const actualType = getValueType(value);
 
-  if (typeMatches(actualType, expectedType)) {
+  // A field that names no type accepts any as far as this check goes.
+  if (
+    expectedTypes.length === 0 ||
+    expectedTypes.some((expected) => typeMatches(actualType, expected))
+  ) {
     return null;
   }
+
+  const expectedType = expectedTypes.find((expected) => expected !== 'null') ?? expectedTypes[0];
 
   const { suggestedValue, autoMigratable } = tryConvertValue(value, expectedType);
 

@@ -11,7 +11,7 @@ import {
   renameExampleKey,
   type MigrationSuggestion,
 } from './migration.js';
-import type { DataExample, JsonObject, JsonSchema } from '../types.js';
+import type { DataExample, JsonObject, JsonSchema, JsonValue } from '../types.js';
 
 describe('detectMigrations', () => {
   it('returns compatible when schema is null', () => {
@@ -1199,5 +1199,31 @@ describe('rename + detectMigrations integration', () => {
     const result = detectMigrations(schema, examples);
 
     expect(result.migrations.filter((m) => m.issue === 'UNKNOWN_FIELD')).toHaveLength(0);
+  });
+});
+
+describe('detectMigrations for a field with several types, or none', () => {
+  const migrationsFor = (property: object, value: JsonValue) =>
+    detectMigrations({ type: 'object', properties: { a: property } } as unknown as JsonSchema, [
+      { id: '1', name: 'Example', data: { a: value } },
+    ]).migrations;
+
+  it.each([
+    [['string', 'null'], 'text'],
+    [['string', 'null'], null],
+    [['number', 'null'], 1],
+  ])('needs none for %s with %s', (type, value) => {
+    expect(migrationsFor({ type }, value)).toEqual([]);
+    expect(migrationsFor({ type: 'array', items: { type } }, [value])).toEqual([]);
+  });
+
+  it('needs none where the field names no type', () => {
+    expect(migrationsFor({ oneOf: [{ type: 'string' }, { type: 'integer' }] }, 'text')).toEqual([]);
+  });
+
+  it('converts to the type beside null', () => {
+    expect(migrationsFor({ type: ['null', 'integer'] }, '12')).toMatchObject([
+      { issue: 'TYPE_MISMATCH', expectedType: 'integer', suggestedValue: 12, autoMigratable: true },
+    ]);
   });
 });

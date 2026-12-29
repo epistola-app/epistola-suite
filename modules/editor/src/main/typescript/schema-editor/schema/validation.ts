@@ -97,18 +97,25 @@ function validateObjectMembers(
 ): ValidationError[] {
   const errors: ValidationError[] = [];
   const required = new Set(schema.required ?? []);
+  const properties = schema.properties ?? {};
+  // `required` asks only that a field is there, so null fills in one that may be null.
+  const isMissing = (name: string) =>
+    isEmptyValue(value[name]) &&
+    !(
+      value[name] === null &&
+      (!properties[name] || schemaAllowsNull(properties[name], rootSchema))
+    );
 
   for (const field of required) {
-    if (!(field in value) || isEmptyValue(value[field])) {
+    if (isMissing(field)) {
       errors.push({ path: `${path}.${field}`, message: 'is required' });
     }
   }
 
-  const properties = schema.properties ?? {};
   for (const [name, propSchema] of Object.entries(properties)) {
     if (!(name in value)) continue;
     // An empty required field was reported as missing above.
-    if (required.has(name) && isEmptyValue(value[name])) continue;
+    if (required.has(name) && isMissing(name)) continue;
     errors.push(
       ...validateProperty(value[name], propSchema, `${path}.${name}`, rootSchema, {
         ...options,
@@ -180,7 +187,7 @@ export function validateProperty(
   }
 
   // The backend validates an explicit null as sent: only a schema that allows
-  // null accepts it. (A required field that is null is reported as missing.)
+  // null accepts it. (A required field that may not be null is reported as missing.)
   // Resolution picks an editable branch for null, for the form's sake, so every
   // branch is asked here.
   if (value === null) {
