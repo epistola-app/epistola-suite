@@ -205,4 +205,22 @@ class DataTypeCommandsTest : IntegrationTestBase() {
             assertThat(GetDataType(id(b, "party"), catalogVersion = null).query()).isNotNull
         }
     }
+
+    @Test
+    fun `an example another example takes its value from is not removed`() {
+        val tenant = tenant("datatype-example-in-use")
+        val delft = DataTypeExampleEntry("delft", "Delft", mapOf("street" to "Markt 1", "city" to "Delft"))
+        fun update(examples: List<DataTypeExampleEntry>) = withMediator { UpdateDataType(id(tenant, "address"), "Address", schema = addressSchema, dataExamples = examples, catalogVersion = null).execute() }
+        create(tenant, "address", addressSchema, listOf(utrecht, delft))
+        val party = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/address")))
+        create(tenant, "party", party, listOf(DataTypeExampleEntry("someone", "Someone", mapOf("address" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht")))))
+
+        val removed = refused { update(listOf(delft)) }
+        assertThat(removed.code).isEqualTo(ValidationCode.DATA_EXAMPLE_MISSING)
+        assertThat(removed.field).isEqualTo("dataExamples")
+        assertThat(removed.message).contains("'utrecht'").contains("data type 'party'")
+        assertThat(refused { update(listOf(utrecht.copy(key = "utrecht-city"), delft)) }.message).`as`("renamed: gone under the key it is taken by").contains("'utrecht'")
+
+        assertThat(update(listOf(utrecht))!!.dataExamples).`as`("one nothing takes").containsExactly(utrecht)
+    }
 }

@@ -146,8 +146,9 @@ Saving a contract, a parameter schema or a data type refuses an external URL and
 draft. A reference is in the reference index (`ResourceType.references`), so `DraftReferenceGuard`
 refuses a reference to a data type that is not there when it is new, and keeps one that already
 dangled; deleting a data type still in use is refused, as deleting anything in use is (ADR 0038).
-An example's `$epistolaExample` reference is indexed too, with the example it names, so removing or
-renaming an example of a data type that another example still uses is refused in the same way. No
+An example's `$epistolaExample` reference is indexed too, by its data type; removing or renaming an
+example of a data type that another resource of the draft takes a value from is refused by reading
+the examples of those resources (`DataTypeExampleUse`). No
 schema may use `$epistolaExample`, as a property name or in a `const`, `enum`, `default` or
 `examples` value (contract ADR 0009 part 1a).
 
