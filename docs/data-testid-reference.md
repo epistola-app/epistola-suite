@@ -79,6 +79,7 @@ Rendered by the editor bundle (`modules/editor`), not by a Thymeleaf template.
 | `stencil-read-only`           | Why "Edit Stencil" is withheld (read-only catalog)         | The withheld edit control                     |
 | `stencil-missing`             | Warning that the instance's stencil no longer exists       | A dangling instance                           |
 | `stencil-define-parameters`   | "Define parameters…" while editing the stencil             | The stencil's parameter schema                |
+| `parameter-type-kept`         | In Define parameters, for a type the dialog cannot edit    | What the dialog keeps as it is                |
 | `stencil-save`                | "Save Stencil"                                             | Saving the working copy                       |
 | `stencil-save-and-mark-ready` | "Save and Mark Ready"                                      | Saving and marking the stencil ready          |
 | `stencil-stop-editing`        | "Stop Editing"                                             | Back to the saved working copy                |
