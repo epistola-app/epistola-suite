@@ -10,6 +10,7 @@ import app.epistola.suite.documents.interactive.FormOutcome
 import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveFormPreview
 import app.epistola.suite.documents.interactive.InteractiveForms
+import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.SystemInternal
@@ -20,10 +21,13 @@ import tools.jackson.databind.node.ObjectNode
 
 /** What a preview on a form came to. */
 sealed interface FormPreviewOutcome {
-    /** The PDF, as a worker would render it, with the preview watermark. */
-    class Rendered(val pdf: ByteArray) : FormPreviewOutcome
+    /**
+     * The PDF, with the preview watermark: as a worker would render it, or, when [incomplete], with what
+     * is still missing marked in it.
+     */
+    class Rendered(val pdf: ByteArray, val incomplete: Boolean) : FormPreviewOutcome
 
-    /** The data does not satisfy the contract yet: what is still missing or wrong. Nothing was rendered. */
+    /** The data has values the contract refuses: which ones, not what is still missing. Nothing was rendered. */
     data class Invalid(val analysis: TemplateDataAnalysis) : FormPreviewOutcome
 
     /** This form is over its preview limits; try again shortly. */
@@ -35,8 +39,8 @@ sealed interface FormPreviewOutcome {
 
 /**
  * A preview of the document [data] on [requestId]'s form would make, for a person holding [session]
- * (contract ADR 0011). Data that does not validate is not rendered, so a preview is always what
- * submitting would produce. Null when the session is not a live session on this form.
+ * (contract ADR 0011). Data that can be submitted renders as submitting it would; while data is missing,
+ * the preview marks where. A wrong value is not rendered. Null when the session is not a live session on this form.
  *
  * [SystemInternal]: the session is the authority, as for [GetInteractiveForm].
  */
@@ -58,8 +62,15 @@ class PreviewInteractiveFormHandler(
         if (!links.isSession(query.requestId, query.session)) return null
         val form = jdbi.withHandle<_, Exception> { forms.find(it, query.requestId) } ?: return null
         form.outcome?.let { return FormPreviewOutcome.Closed(it) }
-        val analysis = boundContract.analyze(boundContract.of(form.request), query.data)
-        if (!analysis.valid) return FormPreviewOutcome.Invalid(analysis)
-        return preview.render(form.request, query.data)?.let(FormPreviewOutcome::Rendered) ?: FormPreviewOutcome.Limited
+        val contract = boundContract.of(form.request)
+        val incomplete = !boundContract.analyze(contract, query.data).valid
+        // Here, before the preview counts against the form's limits.
+        if (incomplete) boundContract.refusal(contract, query.data, MARK_MISSING)?.let { return FormPreviewOutcome.Invalid(it) }
+        val pdf = preview.render(form.request, query.data, MARK_MISSING.takeIf { incomplete }) ?: return FormPreviewOutcome.Limited
+        return FormPreviewOutcome.Rendered(pdf, incomplete)
+    }
+
+    private companion object {
+        val MARK_MISSING = PreviewDataHandling(markMissing = true)
     }
 }

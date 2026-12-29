@@ -6,9 +6,12 @@ package app.epistola.suite.documents.interactive
 
 import app.epistola.generation.pdf.PdfMetadata
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.preview.PreviewDataHandling
+import app.epistola.suite.documents.preview.PreviewDataMarker
 import app.epistola.suite.generation.DocumentPreviewRenderer
 import app.epistola.suite.generation.DraftDocumentRenderer
 import app.epistola.suite.generation.GenerationService
+import app.epistola.suite.generation.RenderPurpose
 import app.epistola.suite.generation.generationContext
 import app.epistola.suite.generation.release.ReleaseRef
 import app.epistola.suite.generation.release.ReleaseRenderSource
@@ -28,7 +31,9 @@ import java.io.ByteArrayOutputStream
  * Renders the preview on a form (contract ADR 0011: "the renderer, so the form can preview"): the
  * request's own target, its bound release or the draft its environment follows, its variant, with
  * the data on the form and the preview watermark, exactly as a worker would render it after
- * submission. Nothing in the call chooses a template, release or variant.
+ * submission. While data is missing it renders with each gap marked (contract ADR 0013); it is then a
+ * preview only, since that data cannot be submitted. Nothing in the call chooses a template, release or
+ * variant.
  *
  * It is the renderer on a page reachable without signing in, so it is limited per node by
  * [PreviewLimits]: each form one preview at a time and [PREVIEWS_PER_MINUTE] a minute, all forms
@@ -43,24 +48,29 @@ class InteractiveFormPreview(
     private val localeResolver: TenantLocaleResolver,
     private val objectMapper: ObjectMapper,
     private val mediator: Mediator,
+    private val dataMarker: PreviewDataMarker,
     properties: InteractiveGenerationProperties,
 ) {
     private val limits = PreviewLimits(PREVIEWS_PER_MINUTE, properties.previewConcurrency)
 
-    /** The PDF, or null when this form, or the node, is over its preview limits. */
-    fun render(request: DocumentGenerationRequest, data: ObjectNode): ByteArray? = limits.withinLimits(request.id) {
-        SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) { renderNow(request, data) }
+    /**
+     * The PDF, or null when this form, or the node, is over its preview limits. [dataHandling] is null for
+     * data that satisfies the contract, which renders as the document will.
+     */
+    fun render(request: DocumentGenerationRequest, data: ObjectNode, dataHandling: PreviewDataHandling?): ByteArray? = limits.withinLimits(request.id) {
+        SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) { renderNow(request, data, dataHandling) }
     }
 
-    private fun renderNow(request: DocumentGenerationRequest, data: ObjectNode): ByteArray {
+    private fun renderNow(request: DocumentGenerationRequest, data: ObjectNode, dataHandling: PreviewDataHandling?): ByteArray {
         val draftId = request.draftId
         if (draftId != null) {
-            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext()).pdf
+            return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext(), dataHandling).pdf
         }
         val version = requireNotNull(request.releaseVersion) { "A request bound to neither a release nor a draft predates 2.0 and has no form" }
         val tenant = mediator.query(GetTenant(id = request.tenantKey)) ?: throw TenantNotFoundException(request.tenantKey)
         val inputs = releaseRenderSource.resolve(tenant, ReleaseRef(request.catalogId, version), request.templateKey.value, request.variantKey.value, request.environmentKey)
         val effective = inputs.dataModel?.let { schemaValidator.applyDefaults(it.fields, data) } ?: data
+        val marking = dataHandling?.let { dataMarker.marking(inputs.dataModel, effective, inputs.templateModel, it) }
 
         @Suppress("UNCHECKED_CAST")
         val dataMap = objectMapper.convertValue(effective, Map::class.java) as Map<String, Any?>
@@ -72,6 +82,8 @@ class InteractiveFormPreview(
             metadata = PdfMetadata(title = inputs.templateName, author = tenant.name),
             culture = localeResolver.resolveCulture(tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
+            purpose = if (marking == null) RenderPurpose.GENERATION else RenderPurpose.PREVIEW,
+            dataMarking = marking,
         )
         return out.toByteArray()
     }

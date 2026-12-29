@@ -227,7 +227,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `the preview renders the job's own template for valid data and lists what is missing otherwise`() {
+    fun `the preview renders the job's own template for valid data, says when it marks what is missing, and lists wrong values`() {
         val request = waitingRequest()
         val session = open(request)
         val guard = guardOf(get("/forms/${request.id.value}", session).body())
@@ -239,8 +239,13 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertPrivateBytes(pdf)
 
         val missing = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane"}""")
-        assertThat(missing.statusCode()).isEqualTo(422)
-        assertThat(String(missing.body())).contains("/motivation")
+        assertThat(missing.statusCode()).isEqualTo(200)
+        assertThat(missing.headers().firstValue("X-Form-Incomplete")).hasValue("true")
+        assertThat(pdf.headers().firstValue("X-Form-Incomplete")).hasValue("false")
+
+        val wrong = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":5}""")
+        assertThat(wrong.statusCode()).isEqualTo(422)
+        assertThat(String(wrong.body())).contains("/name").doesNotContain("/motivation")
 
         val unguarded = postJson("/forms/${request.id.value}/preview", session, "forged", """{"name":"Jane","motivation":"Because."}""")
         assertThat(unguarded.statusCode()).isEqualTo(404)

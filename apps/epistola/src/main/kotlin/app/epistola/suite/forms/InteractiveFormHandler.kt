@@ -125,6 +125,7 @@ class InteractiveFormHandler(
             is FormPreviewOutcome.Rendered -> ServerResponse.ok()
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"preview.pdf\"")
+                .header(INCOMPLETE_HEADER, outcome.incomplete.toString())
                 .headers(::privatePage)
                 .body(outcome.pdf)
 
@@ -232,6 +233,9 @@ class InteractiveFormHandler(
         const val SESSION_COOKIE = "epistola_form"
         const val AUTH_CODE = "authCode"
         const val GUARD_HEADER = "X-Form-Guard"
+
+        /** On a preview: whether it marks data that is still missing. */
+        const val INCOMPLETE_HEADER = "X-Form-Incomplete"
 
         /** No referrer leaves the page (links on it must not learn its URL), and nothing of it is cached. */
         private const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"

@@ -5,6 +5,7 @@
 package app.epistola.suite.generation
 
 import app.epistola.generation.RenderCulture
+import app.epistola.generation.marking.DataMarking
 import app.epistola.generation.pdf.AssetResolution
 import app.epistola.generation.pdf.AssetResolver
 import app.epistola.generation.pdf.GenerationContext
@@ -31,6 +32,8 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.preview.PreviewDataHandling
+import app.epistola.suite.documents.preview.PreviewDataMarker
 import app.epistola.suite.fonts.fontFamilyResolver
 import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.Mediator
@@ -72,11 +75,15 @@ data class PreparedDraftRender(
     val templateResourceId: UUID?,
     /** Where the draft reads other catalogs' images and fonts, read after this transaction. */
     val dependencies: DraftDependencyView,
+    /** What a preview marks; null for a document, which never does. */
+    val dataMarking: DataMarking? = null,
 )
 
 /**
  * Reads what [DraftDocumentRenderer] renders, on the draft [catalogVersion] names.
  *
+ * @property dataHandling What a preview marks instead of refusing; null, as for a document, refuses all
+ *   data that does not satisfy the contract
  * @throws IllegalArgumentException when [data] does not satisfy the draft's data contract
  */
 data class PrepareDraftRender(
@@ -85,6 +92,7 @@ data class PrepareDraftRender(
     val variantId: VariantKey,
     val data: ObjectNode,
     override val catalogVersion: CatalogReleaseRef,
+    val dataHandling: PreviewDataHandling? = null,
 ) : CatalogReleaseScoped,
     Query<PreparedDraftRender>,
     RequiresPermission {
@@ -102,6 +110,7 @@ class PrepareDraftRenderHandler(
     private val stencilResolvers: StencilResolvers,
     private val generationService: GenerationService,
     private val dependencyViews: DraftDependencyViews,
+    private val dataMarker: PreviewDataMarker,
 ) : QueryHandler<PrepareDraftRender, PreparedDraftRender> {
 
     override fun handle(query: PrepareDraftRender): PreparedDraftRender {
@@ -119,7 +128,8 @@ class PrepareDraftRenderHandler(
         // The draft's contract, as generation from this draft promises it.
         val contract = mediator.query(ResolveDataContract(templateId, catalogVersion = draft))?.contract
         val data = if (contract != null) schemaValidator.applyDefaults(contract.fields, query.data) else query.data
-        if (contract != null) {
+        val marking = query.dataHandling?.let { dataMarker.marking(contract, data, model, it) }
+        if (contract != null && marking == null) {
             val errors = schemaValidator.validate(contract.schema, data)
             if (errors.isNotEmpty()) {
                 throw IllegalArgumentException("Data validation failed: ${errors.joinToString("; ") { "${it.path}: ${it.message}" }}")
@@ -160,6 +170,7 @@ class PrepareDraftRenderHandler(
             tenantName = tenant.name,
             templateResourceId = templateResourceId,
             dependencies = dependencies,
+            dataMarking = marking,
         )
     }
 }
@@ -181,10 +192,21 @@ class DraftDocumentRenderer(
 
     data class Rendered(val pdf: ByteArray, val templateResourceId: UUID?)
 
-    /** [context] is where the document came from, written to its XMP. */
-    fun render(catalog: CatalogId, templateKey: TemplateKey, variantKey: VariantKey, data: ObjectNode, draftId: String, context: GenerationContext): Rendered {
+    /**
+     * [context] is where the document came from, written to its XMP. Only a preview names a
+     * [dataHandling]; without one, data that does not satisfy the contract is refused.
+     */
+    fun render(
+        catalog: CatalogId,
+        templateKey: TemplateKey,
+        variantKey: VariantKey,
+        data: ObjectNode,
+        draftId: String,
+        context: GenerationContext,
+        dataHandling: PreviewDataHandling? = null,
+    ): Rendered {
         val draft = CatalogReleaseRef(catalog, DraftRef.Id(draftId))
-        val prepared = mediator.query(PrepareDraftRender(catalog, templateKey, variantKey, data, draft))
+        val prepared = mediator.query(PrepareDraftRender(catalog, templateKey, variantKey, data, draft, dataHandling))
 
         val assets = draftAssetResolver(catalog, draft, prepared.dependencies)
 
@@ -207,6 +229,8 @@ class DraftDocumentRenderer(
             fontFamilyResolver = fontFamilyResolver(catalog, catalogVersion = draft, dependencies = prepared.dependencies),
             culture = prepared.culture,
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
+            purpose = if (prepared.dataMarking == null) RenderPurpose.GENERATION else RenderPurpose.PREVIEW,
+            dataMarking = prepared.dataMarking,
         )
         return Rendered(out.toByteArray(), prepared.templateResourceId)
     }

@@ -5,8 +5,8 @@
 // The interactive generation form page (contract ADR 0011). Mounts the form the server described
 // (a FormDefinition; today generated from the data contract) with the data so far, keeps the
 // hidden `data` field of the submit form in step, says how many required fields are left, and
-// renders a preview: by itself on wide screens once the required fields are filled in and the
-// person pauses, and on request. The server validates every submission and preview; nothing here
+// renders a preview: by itself on wide screens when the page opens and whenever the person pauses,
+// and on request. It marks what is still missing; a wrong value has to be corrected first. The server validates every submission and preview; nothing here
 // is trusted.
 
 const page = document.querySelector('[data-interactive-form]');
@@ -19,7 +19,10 @@ if (page) {
     one: page.dataset.textOne,
     many: page.dataset.textMany,
     rendering: page.dataset.textRendering,
-    fillMarked: page.dataset.textFillMarked,
+    correctMarked: page.dataset.textCorrectMarked,
+    incomplete: page.dataset.textIncomplete,
+    wrong: page.dataset.textWrong,
+    unrenderable: page.dataset.textUnrenderable,
     tooMany: page.dataset.textTooMany,
     gone: page.dataset.textGone,
   };
@@ -38,18 +41,55 @@ if (page) {
   let previewUrl = null;
   let previewed = null;
   let timer = null;
+  let rendering = false;
+  let again = false;
+  /**
+   * Why the data as it is now cannot be submitted, as its preview found: `wrong` when it has values
+   * the contract refuses, `unrenderable` when no document could be made from it. Null once it changes.
+   */
+  let refused = null;
 
   const showProgress = () => {
     const left = form.missing().length;
-    progress.toggleAttribute('data-done', left === 0);
-    progress.textContent =
-      left === 0 ? text.done : left === 1 ? text.one : text.many.replace('{0}', String(left));
+    progress.toggleAttribute('data-done', left === 0 && !refused);
+    progress.textContent = refused
+      ? text[refused]
+      : left === 0
+        ? text.done
+        : left === 1
+          ? text.one
+          : text.many.replace('{0}', String(left));
   };
 
+  /** Renders the data as it is now; asked for while one renders, the next follows it. */
   const preview = async () => {
     clearTimeout(timer);
+    if (rendering) {
+      again = true;
+      return;
+    }
+    rendering = true;
+    try {
+      await renderPreview();
+    } catch {
+      message.textContent = text.gone;
+    } finally {
+      rendering = false;
+    }
+    if (again) {
+      again = false;
+      if (JSON.stringify(form.data()) !== previewed) preview();
+    }
+  };
+
+  const renderPreview = async () => {
     const body = JSON.stringify(form.data());
     previewed = body;
+    // An answer about data that has changed since says nothing about what would be submitted.
+    const refuse = (reason) => {
+      refused = JSON.stringify(form.data()) === body ? reason : null;
+      showProgress();
+    };
     message.textContent = text.rendering;
     const response = await fetch(`/forms/${requestId}/preview`, {
       method: 'POST',
@@ -58,20 +98,27 @@ if (page) {
       body,
     });
     if (response.ok) {
+      refuse(null);
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(await response.blob());
       frame.src = previewUrl;
       frame.hidden = false;
-      message.textContent = '';
+      message.textContent =
+        response.headers.get('X-Form-Incomplete') === 'true' ? text.incomplete : '';
     } else if (response.status === 422) {
       const answer = await response.json();
       form.showProblems(answer.problems);
+      refuse('wrong');
       frame.hidden = true;
-      message.textContent = text.fillMarked;
+      message.textContent = text.correctMarked;
     } else if (response.status === 429) {
       message.textContent = text.tooMany;
-    } else {
+    } else if (response.status === 404) {
       message.textContent = text.gone;
+    } else {
+      refuse('unrenderable');
+      frame.hidden = true;
+      message.textContent = text.unrenderable;
     }
   };
 
@@ -83,9 +130,10 @@ if (page) {
     submitted: page.dataset.submitted === 'true',
     onChange: (data) => {
       dataField.value = JSON.stringify(data);
+      refused = null;
       showProgress();
       clearTimeout(timer);
-      if (wide.matches && form.missing().length === 0) {
+      if (wide.matches) {
         timer = setTimeout(() => {
           if (JSON.stringify(form.data()) !== previewed) preview();
         }, AUTO_PREVIEW_MS);
@@ -94,8 +142,8 @@ if (page) {
   });
   showProgress();
 
-  // Wide screens: a first preview straight away when nothing required is missing.
-  if (wide.matches && form.missing().length === 0) preview();
+  // Wide screens: a first preview straight away.
+  if (wide.matches) preview();
 
   page.querySelector('[data-form-preview-refresh]').addEventListener('click', preview);
   page.querySelector('[data-form-preview]').addEventListener('click', () => {
@@ -104,9 +152,10 @@ if (page) {
     pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  // A submit with required fields left marks them here, rather than a round trip to say so.
+  // What the preview would not render is not submitted either, and required fields left are marked
+  // here, rather than a round trip to say so. The server refuses missing and wrong data by itself.
   page.querySelector('[data-form-submit]').addEventListener('submit', (event) => {
-    if (form.missing().length > 0) {
+    if (refused || form.missing().length > 0) {
       event.preventDefault();
       form.revealProblems();
     }

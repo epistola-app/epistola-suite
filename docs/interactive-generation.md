@@ -25,7 +25,7 @@ The form is the only Suite page reachable without signing in. How it is secured 
    application (any of its keys), or the same user without one. Anyone else who may read the job
    sees it waiting, without a link. Opening it starts a session on the form.
 3. **The form** shows the fields the template's data contract asks for, pre-filled with what the
-   caller sent, beside a preview of the document. The server validates every preview and the
+   caller sent, beside a preview of the document, which marks what is still missing. The server validates every preview and the
    submission; nothing in the browser is trusted.
 4. **Submitting** moves the job to `pending`, and it renders. **Cancelling** cancels it
    (`cancelReason: user`). A form nobody completes in time is cancelled by a sweep every minute
@@ -51,10 +51,20 @@ rendered for the person filling them in (`modules/editor/.../data-form/responden
 - groups (objects) are always open, so what the caller sent is visible; lists have add and remove;
 - inputs follow the type and format: email, date, number, a select or radio buttons for an `enum`,
   a checkbox for a boolean;
-- an empty required field is marked only once the person has left it, previewed or tried to submit;
+- an empty required field is marked only once the person has left it or tried to submit;
   a wrong value the caller sent is marked at once;
-- on a wide screen the preview stays beside the fields and renders by itself once nothing required
-  is missing; on a phone it opens below the fields on request;
+- on a wide screen the preview stays beside the fields and renders by itself, when the page opens and
+  whenever the person pauses; on a phone it opens below the fields on request;
+- while required data is missing, the preview marks each place in the document that needs it, as
+  `dataHandling` with `missing: mark` does for a preview over the API
+  ([generation](generation.md)), and the page says so. A wrong value is never rendered: the preview is
+  refused until it is corrected, and the field is marked. With complete data the preview is exactly
+  the document, apart from the watermark;
+- only the preview is lenient. Data whose preview marks something missing, was refused for a wrong
+  value, or could not be rendered cannot be submitted: the page stops it and says why. The server
+  checks the data again on submit, whatever the page did, and a worker refuses anything incomplete or
+  invalid. It does not render on submit, so a document that cannot be rendered is only stopped here
+  when its preview was tried;
 - the actions stay at the bottom of the screen, with a count of the required fields left, and the
   form's expiry is shown in the reader's own time.
 
