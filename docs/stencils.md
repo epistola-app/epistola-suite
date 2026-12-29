@@ -101,7 +101,10 @@ The host implements the editor's stencil callbacks (`StencilCallbacks` in
 `modules/editor/src/main/typescript/components/stencil/types.ts`): `searchStencils`, `getStencil`,
 `createStencil`, `saveStencil` and `markStencilReady`, plus the document's `catalogKey`. The app's
 implementation is `apps/epistola/src/main/resources/static/js/editor-boot.js`; `saveStencil` sends
-`clearParameterSchema` when the author removed every parameter.
+`clearParameterSchema` when the author removed every parameter. `getStencil` gives the copy's
+`revision` and `saveStencil` returns the new one: the editor names the revision editing started from,
+or the last one it saved, so reading the stencil again does not hide a colleague's save, and it saves
+a stencil one save at a time (#1642).
 
 ### Usage
 

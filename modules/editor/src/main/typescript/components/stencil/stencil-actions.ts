@@ -93,6 +93,7 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   ctx.editing.holdSchema(ctx.stencilNodeId, copy.parameterSchema ?? null, (schema) =>
     resolver.resolveSchema(schema),
   );
+  ctx.editing.holdRevision(ctx.stencilNodeId, copy.revision);
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
 }
@@ -113,12 +114,22 @@ export function editedElsewhere(ctx: StencilActionContext): boolean {
  * parameters defined on the instance. The template's fills are not part of
  * the stencil and are left out; stencils nested in the content are saved by
  * reference. Every other instance of the stencil in the document is refreshed.
+ * One save at a time: one asked for while another is under way follows it.
  */
-export async function saveStencil(ctx: StencilActionContext): Promise<void> {
+export function saveStencil(ctx: StencilActionContext): Promise<void> {
+  return ctx.editing.inTurn(ctx.stencilNodeId, () => writeStencil(ctx));
+}
+
+async function writeStencil(ctx: StencilActionContext): Promise<void> {
   const ref = requireRef(ctx);
   if (!ctx.callbacks.saveStencil) throw new Error('saveStencil callback is not configured');
   const payload = stencilPayload(ctx);
-  await ctx.callbacks.saveStencil(ref, payload);
+  const expectedRevision = ctx.editing.heldRevision(ctx.stencilNodeId);
+  const revision = await ctx.callbacks.saveStencil(ref, {
+    ...payload,
+    ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+  });
+  if (typeof revision === 'number') ctx.editing.holdRevision(ctx.stencilNodeId, revision);
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(payload));
   // The preview renders a stencil as stored, and the template did not change: tell what renders it.
   ctx.engine.events.emit('rendered-content:change', { reason: 'stencil-saved' });
@@ -199,10 +210,13 @@ export async function saveEditedStencils(
 ): Promise<void> {
   if (!callbacks.saveStencil) return;
   for (const id of editing.editedInstances()) {
-    const node = engine.doc.nodes[id as NodeId];
-    if (!node || !isStencil(node) || !node.props.stencilKey) continue;
     const ctx: StencilActionContext = { engine, callbacks, editing, stencilNodeId: id as NodeId };
-    if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await saveStencil(ctx);
+    // Judged when its turn comes: a save under way may be of the same change.
+    await editing.inTurn(id, async () => {
+      const node = engine.doc.nodes[id as NodeId];
+      if (!editing.isEditing(id) || !isStencil(node) || !node.props.stencilKey) return;
+      if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await writeStencil(ctx);
+    });
   }
 }
 
