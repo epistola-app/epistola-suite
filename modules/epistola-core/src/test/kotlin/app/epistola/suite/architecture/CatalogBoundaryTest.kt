@@ -9,6 +9,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter
 import com.tngtech.archunit.core.importer.ImportOption
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
 
 /**
  * The domains depend on catalog, not the other way round: templates, themes, environments and the
@@ -25,11 +26,14 @@ import org.junit.jupiter.api.Test
  * [app.epistola.suite.catalog.types.ResourceType], and anything else catalog needs from a domain is
  * an SPI catalog owns. A new dependency belongs behind one of those, not on this list.
  */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CatalogBoundaryTest {
+    // Only the classes the rules are about: a dependency's target is named without importing it. All of
+    // the module, once per test method, took most of this JVM's heap.
     private val classes: JavaClasses =
         ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("app.epistola.suite")
+            .importPackages("$ROOT.catalog", "$ROOT.mediator")
 
     @Test
     fun `catalog depends on no domain beyond what is still listed`() {
