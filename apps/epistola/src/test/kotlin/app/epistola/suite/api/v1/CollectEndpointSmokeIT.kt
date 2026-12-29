@@ -6,6 +6,8 @@ package app.epistola.suite.api.v1
 
 import app.epistola.suite.EpistolaSuiteApplication
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
@@ -113,6 +115,18 @@ class CollectEndpointSmokeIT : IntegrationTestBase() {
         // First touch with this node — owns ALL partitions until another node
         // joins (no other heartbeats exist for this fresh consumer).
         assertThat(JsonPath.read<List<*>>(body, "$.details.partitions.mine")).hasSize(64)
+    }
+
+    @Test
+    fun `ping lists a feature the caller's tenant has turned off`() {
+        val (tenantKey, key) = seedTenantAndKey()
+        withMediator { SaveFeatureToggle(tenantKey, KnownFeatures.INTERACTIVE_GENERATION, enabled = false).execute() }
+        val headers = baseHeaders().apply { add(HttpHeaders.AUTHORIZATION, "ApiKey $key") }
+
+        val response = restTemplate.exchange("/api/ping", HttpMethod.POST, HttpEntity(null, headers), String::class.java)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(JsonPath.read<List<String>>(response.body!!, "$.details.features")).containsExactly("interactive-generation", "theme-inheritance")
     }
 
     @Test
