@@ -39,10 +39,6 @@ caffeine = "3.3.1"
 # The Jackson line the Spring Boot BOM manages, for code outside the BOM (modules:generation test
 # fixtures). Keep it on the BOM's line; the apps take Jackson from the BOM itself.
 jackson = "3.1.7"
-# Security override of the Spring Boot BOM's OpenTelemetry (1.62.0, CVE-2026-118259), applied by
-# apps/epistola and apps/epistola-demo (pdfrender has no OpenTelemetry API). Drop it once the BOM
-# manages this version or later.
-opentelemetry = "1.67.0"
 
 [libraries]
 semver4j = { module = "org.semver4j:semver4j", version.ref = "semver4j" }
