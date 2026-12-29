@@ -114,4 +114,51 @@ class ContractChangeJudgmentTest : IntegrationTestBase() {
         // Before, the stored contract changed from a reference to fields, which read as a new contract.
         assertThat(assess(released).reasons).noneSatisfy { assertThat(it).startsWith("template 'letter'") }
     }
+
+    private val email = mapOf("type" to "string", "format" to "email")
+
+    /** [released], its contract's `to` being [to] and released as such: 2.0.0, or what the change needs. */
+    private fun releasedWith(name: String, to: Map<String, Any?>): Released {
+        val released = released(name)
+        withMediator {
+            CreateDataType(DataTypeId(DataTypeKey.of("email"), released.catalog), "Email", schema = email, catalogVersion = null).execute()
+            UpdateDataContract(released.template, dataModel = contract(to), dataExamples = listOf(DataExample(id = "first", name = "First", data = json(emptyMap<String, Any>()))), catalogVersion = null).execute()
+            MarkVariantReady(VariantId(VariantKey.INITIAL, released.template), catalogVersion = null).execute()
+            mediator.releaseNext(released.catalog)
+        }
+        return released
+    }
+
+    private fun templateReasons(released: Released) = assess(released).reasons.filter { it.startsWith("template 'letter'") }
+
+    @Test
+    fun `an unchecked format moved into a data type is checked from then on, which is breaking`() {
+        val released = releasedWith("contract-judged-format-moved", email)
+
+        withMediator { UpdateDataContract(released.template, dataModel = contract(mapOf("\$ref" to "epistola:dataType/email")), catalogVersion = null).execute() }
+
+        assertThat(templateReasons(released)).containsExactly("template 'letter': its data contract's formats are checked now, which rejects values that do not match them")
+        assertThat(assess(released).needs).isEqualTo(ChangeKind.BREAKING)
+    }
+
+    @Test
+    fun `a format written out of a data type is no longer checked, which accepts more`() {
+        val released = releasedWith("contract-judged-format-written-out", mapOf("\$ref" to "epistola:dataType/email"))
+
+        withMediator { UpdateDataContract(released.template, dataModel = contract(email), catalogVersion = null).execute() }
+
+        assertThat(templateReasons(released)).containsExactly("template 'letter': its data contract's formats are no longer checked, so values need not match them")
+    }
+
+    @Test
+    fun `a new optional field with a format checks nothing a caller sent before`() {
+        val released = releasedWith("contract-judged-format-new-field", mapOf("type" to "string"))
+
+        withMediator {
+            val fields = mapOf("to" to mapOf("type" to "string"), "email" to mapOf("\$ref" to "epistola:dataType/email"))
+            UpdateDataContract(released.template, dataModel = json(mapOf("type" to "object", "properties" to fields)), catalogVersion = null).execute()
+        }
+
+        assertThat(templateReasons(released)).containsExactly("template 'letter': its data contract accepts more input")
+    }
 }

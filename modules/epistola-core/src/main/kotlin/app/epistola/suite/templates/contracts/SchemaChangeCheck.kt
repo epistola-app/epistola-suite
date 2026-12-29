@@ -56,9 +56,11 @@ data class SchemaChangeCheck(
         }
 
         private fun formatChange(old: ObjectNode?, oldChecks: Boolean?, new: ObjectNode?, newChecks: Boolean?): List<BreakingChange> {
-            val change = FormatCheckChange.of(old?.let(::asMap), oldChecks, new?.let(::asMap), newChecks)
+            val change = FormatCheckChange.of(old?.let { asContract(it, oldChecks) }, new?.let { asContract(it, newChecks) })
             return if (change == FormatCheckChange.TURNED_ON) listOf(BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", change.description)) else emptyList()
         }
+
+        private fun asContract(schema: ObjectNode, checkFormats: Boolean?) = asMap(schema).let { FormatCheckChange.Contract(it, it, checkFormats) }
 
         private val mapper = tools.jackson.databind.json.JsonMapper()
 

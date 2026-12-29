@@ -52,9 +52,9 @@ Whether a contract's formats are checked is the template's `checkFormats` (contr
 dialect has it, as before the setting existed: drafts 4, 6 and 7 check formats, 2019-09 and
 2020-12 do not. A contract that includes a data type is checked either way. `UpdateDataContract`,
 `CreateDocumentTemplate` and `ImportTemplates` take it; a release judges data with the setting it
-released. Checking formats that were not checked, in a contract that has one, is a breaking change
-for a release and the contract editor's warning (`FormatCheckChange`); no longer checking them
-accepts more. The contract editor shows the setting as a "Check formats" switch: the stored value,
+released. Checking formats that were not checked, in a contract that had one, is a breaking change
+for a release and the contract editor's warning (`FormatCheckChange`), also when moving a field into
+a data type is what checks them; no longer checking them accepts more. The contract editor shows the setting as a "Check formats" switch: the stored value,
 or what the dialect does when there is none (sent only once changed), on for a contract started in
 the editor, and locked on, saying why, where the contract includes a data type. It checks the
 examples in the browser by the same setting. A data type's page offers no switch: data types are
