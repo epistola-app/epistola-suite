@@ -114,8 +114,9 @@ through JSON — the visual "Default value" control is scalar-only.
 Only a schema the field tree cannot show requires JSON-only schema mode: type unions other than
 a scalar type with `null`, multi-branch compositions, conditionals and `not`, keywords that name other fields
 (`dependentRequired`, `patternProperties`, `propertyNames`), tuple arrays, arrays directly
-containing arrays, unresolved or external references, fields without a type, and a `required` name
-that has no field. Renaming, adding or deleting a field next to these could silently change what
+containing arrays, unresolved or external references, a reference inside a keyword the editor only
+keeps (such as `additionalProperties` with a `$ref` to a definition), fields without a type, and a
+`required` name that has no field. Renaming, adding or deleting a field next to these could silently change what
 they mean.
 
 JSON-only does not mean that the contract is invalid. It means the schema is shown read-only
@@ -140,8 +141,8 @@ API, Epistola first tries to convert it losslessly to the visual subset. It can:
 
 If fields or constraints conflict, a reference is unresolved or recursive, a union has multiple
 meaningful branches, a member restricts the fields it does not name (`additionalProperties`) while
-another adds fields, or another conversion would discard meaning, Epistola preserves the original
-schema and switches to JSON-only mode.
+another adds fields, a kept keyword refers to a definition, or another conversion would discard
+meaning, Epistola preserves the original schema and switches to JSON-only mode.
 
 An opened schema is not rewritten by opening it: it stays stored as it is until the author saves a
 change, which stores the normalized form. A banner says so when normalization applied.

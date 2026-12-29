@@ -242,6 +242,22 @@ describe('normalizeSchemaForVisualEditor', () => {
     );
   });
 
+  it('rejects a reference it keeps, as the definition it names is removed', () => {
+    const result = normalizeSchemaForVisualEditor({
+      type: 'object',
+      $defs: {
+        price: { type: 'number', minimum: 0 },
+        prices: { type: 'object', additionalProperties: { $ref: '#/$defs/price' } },
+      },
+      properties: { prices: { $ref: '#/$defs/prices' } },
+    });
+
+    expect(result.schema).toBeNull();
+    expect(result.issues.map((issue) => issue.path)).toEqual([
+      '$.properties.prices.additionalProperties.$ref',
+    ]);
+  });
+
   it('rejects conflicting allOf assertions', () => {
     const result = normalizeSchemaForVisualEditor({
       type: 'object',

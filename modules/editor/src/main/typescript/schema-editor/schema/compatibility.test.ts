@@ -538,6 +538,77 @@ describe('checkSchemaCompatibility', () => {
     });
   });
 
+  describe('references inside kept keywords', () => {
+    it.each([
+      ['a definition', '#/$defs/price', '$.properties.prices.additionalProperties.$ref'],
+      ['another field', '#/properties/total', '$.properties.prices.additionalProperties.$ref'],
+      ['an anchor', '#price', '$.properties.prices.additionalProperties.$ref'],
+      ['another document', 'price.json', '$.properties.prices.additionalProperties.$ref'],
+    ])('detects a reference to %s in the values of a map', (_name, $ref, path) => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: {
+          total: { type: 'number' },
+          prices: { type: 'object', additionalProperties: { $ref } },
+        },
+      });
+      expect(result.issues.map((i) => i.path)).toEqual([path]);
+    });
+
+    it('detects one on the root, in list items and below other keywords', () => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        unevaluatedProperties: { $ref: '#/$defs/a' },
+        properties: {
+          lines: {
+            type: 'array',
+            contains: { type: 'object', properties: { default: { $ref: '#/$defs/b' } } },
+            items: { type: 'object', additionalProperties: { anyOf: [{ $ref: '#/$defs/c' }] } },
+          },
+        },
+      });
+      expect(result.issues.map((i) => i.path)).toEqual([
+        '$.unevaluatedProperties.$ref',
+        '$.properties.lines.contains.properties.default.$ref',
+        '$.properties.lines.items.additionalProperties.anyOf[0].$ref',
+      ]);
+    });
+
+    it('detects a dynamic reference', () => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: { a: { type: 'object', additionalProperties: { $dynamicRef: '#node' } } },
+      });
+      expect(result.issues.map((i) => i.path)).toEqual([
+        '$.properties.a.additionalProperties.$dynamicRef',
+      ]);
+    });
+
+    it('keeps rich text and data types, whose references name no part of the schema', () => {
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: {
+          texts: { type: 'object', additionalProperties: { $ref: RICH_TEXT_INLINE_SCHEMA_REF } },
+          homes: { type: 'object', additionalProperties: { $ref: 'epistola:dataType/address' } },
+        },
+      });
+      expect(result.issues).toEqual([]);
+    });
+
+    it('does not take data for a reference', () => {
+      const data = { $ref: '#/$defs/price' };
+      const result = checkSchemaCompatibility({
+        type: 'object',
+        properties: {
+          a: { type: 'object', default: data, examples: [data], 'x-source': data },
+          b: { type: 'object', const: data },
+          c: { type: 'object', enum: [data] },
+        },
+      });
+      expect(result.issues).toEqual([]);
+    });
+  });
+
   describe('multiple issues', () => {
     it('collects all issues from a complex schema', () => {
       const result = checkSchemaCompatibility({
