@@ -12,6 +12,23 @@
 // - Server data reaches JS via inert <script type="application/json"> islands,
 //   parsed on htmx:load for newly settled content.
 
+// ── An editor module, by the address the page names ────────────────────────
+// Usage: await window.importEditorModule(element.dataset.editorModuleUrl)
+// The server renders the address with the file's version, so an upgrade reaches the browser. A tab
+// open across the upgrade then meets the module at a second address, and running it there would
+// define its custom elements again, which the browser refuses. Such a tab keeps the one it has
+// until it is reloaded.
+const editorModules = new Map();
+window.importEditorModule = function (address) {
+  const module = address.replace(/-[0-9a-f]{32}(?=\.js$)/, '');
+  if (!editorModules.has(module)) {
+    const loading = import(address);
+    loading.catch(() => editorModules.delete(module));
+    editorModules.set(module, loading);
+  }
+  return editorModules.get(module);
+};
+
 // ── Form reset after successful HTMX submit ────────────────────────────────
 // Usage: <form hx-post="…" data-reset-on-success>
 document.addEventListener('htmx:afterRequest', function (event) {

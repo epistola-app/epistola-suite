@@ -62,6 +62,36 @@ class DataTypeSchemaEditorUiTest : BasePlaywrightTest() {
         org.assertj.core.api.Assertions.assertThat((stored.schema["properties"] as Map<*, *>).keys).containsExactly("city")
     }
 
+    /**
+     * A tab left open while the server is upgraded gets pages naming the module at its new address.
+     * Running it there would define the same elements again, which the browser refuses, so the tab
+     * goes on with the one it has.
+     */
+    @Test
+    fun `a page that names the module at another address still mounts the editor in a tab that has it`() {
+        val id = withMediator {
+            val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-upgrade-ui-${System.nanoTime()}"), "Data Type Upgrade UI").execute()
+            val id = DataTypeId(DataTypeKey.of("address"), CatalogId.default(TenantId(tenant.id)))
+            CreateDataType(id, "Address", schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))), catalogVersion = null).execute()
+            id
+        }
+        gotoAndReady("/tenants/${id.tenantKey.value}/catalogs/default/data-types/address")
+        assertThat(page.locator("#data-type-editor [data-field-id='field:city']")).isVisible()
+
+        page.evaluate(
+            """() => {
+                const mounted = document.getElementById('data-type-editor');
+                const swapped = mounted.cloneNode(false);
+                delete swapped.dataset.editorMounted;
+                swapped.dataset.editorModuleUrl = swapped.dataset.editorModuleUrl.replace(/-[0-9a-f]{32}/, '');
+                mounted.replaceWith(swapped);
+                htmx.trigger(swapped, 'htmx:load', { elt: swapped });
+            }""",
+        )
+
+        assertThat(page.locator("#data-type-editor [data-field-id='field:city']")).isVisible()
+    }
+
     @Test
     fun `a data type whose root is a string is edited as its value and saved as a string schema`() {
         val id = withMediator {

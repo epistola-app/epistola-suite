@@ -11,7 +11,7 @@
 
 const page = document.querySelector('[data-interactive-form]');
 if (page) {
-  const { mountDataForm } = await import('/editor/data-form.js');
+  const { mountDataForm } = await import(page.dataset.editorModuleUrl);
   const requestId = page.dataset.requestId;
   /** The words the page says, written by the server in the person's language. */
   const text = {

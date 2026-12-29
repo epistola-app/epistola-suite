@@ -11,7 +11,7 @@
         Move to another catalog on the resource itself.
     </p>
     <ep-catalog-organise
-            th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-preselected=${preselected},data-start-shared=${startShared},data-can-apply=${canApply}">
+            th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-preselected=${preselected},data-start-shared=${startShared},data-can-apply=${canApply},data-editor-module-url=@{/editor/catalog-organise.js}">
         <div class="ep-panel" style="padding: var(--ep-space-6);" th:text="#{ep.app.catalog-releases.loading-resources}">Loading resources…</div>
     </ep-catalog-organise>
 </th:block>

@@ -136,7 +136,9 @@
     const initialExamples = parseJsonScript('data-contract-examples', []);
     // The data types the contract's references resolve in (ADR 0061 section 5); null without them.
     const dataTypes = parseJsonScript('data-contract-data-types', null);
-    const { mountSchemaEditor } = await import('/editor/schema-editor.js');
+    const { mountSchemaEditor } = await window.importEditorModule(
+      container.dataset.editorModuleUrl,
+    );
 
     // The template's one data contract, edited in place (PATCH).
     const contractUrl = `/tenants/${tenantId}/catalogs/${catalogId}/templates/${templateId}/contract`;
