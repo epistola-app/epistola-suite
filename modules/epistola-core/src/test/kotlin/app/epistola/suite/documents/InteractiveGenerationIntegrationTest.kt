@@ -583,6 +583,20 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `refused previews count against an allowance no one reaches by typing`() = withReleasedTemplate { setup ->
+        val request = execute(setup.generate("{}", incomplete))
+        val session = sessionOn(request)
+
+        val outcomes = (1..100).map { query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}"""))) }
+
+        // The page waits 1.5 seconds after the last keystroke: 40 a minute at the very most.
+        assertThat(outcomes.take(40)).allMatch { it is FormPreviewOutcome.Invalid }
+        assertThat(outcomes.last()).isEqualTo(FormPreviewOutcome.Limited)
+        val other = execute(setup.generate("{}", incomplete))
+        assertThat(query(PreviewInteractiveForm(other.id, sessionOn(other), json("{}")))).`as`("another form").isInstanceOf(FormPreviewOutcome.Rendered::class.java)
+    }
+
+    @Test
     fun `a form gets a limited number of previews a minute`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate("{}", incomplete))
         val session = sessionOn(request)

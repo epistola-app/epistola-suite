@@ -88,7 +88,9 @@ class InteractiveFormHandler(
 
     fun submit(request: ServerRequest): ServerResponse {
         val (requestId, session) = request.guardedSession() ?: return gone()
-        val data = request.formData() ?: return ServerResponse.badRequest().headers(::privatePage).build()
+        val submitted = request.param("data").orElse("").toByteArray()
+        if (submitted.size > properties.maxDataSize.toBytes()) return tooLarge()
+        val data = readData(submitted) ?: return unreadable()
         return when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
             null -> gone()
 
@@ -118,8 +120,11 @@ class InteractiveFormHandler(
         val session = request.session(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
-        val data = runCatching { objectMapper.readValue(request.body(String::class.java), ObjectNode::class.java) }.getOrNull()
-            ?: return ServerResponse.badRequest().headers(::privatePage).build()
+        // One byte past the limit is enough to know, whether or not the body says how long it is.
+        val limit = properties.maxDataSize.toBytes().toInt()
+        val body = request.servletRequest().inputStream.readNBytes(limit + 1)
+        if (body.size > limit) return tooLarge()
+        val data = readData(body) ?: return unreadable()
         return when (val outcome = PreviewInteractiveForm(requestId, session, data).query()) {
             null, is FormPreviewOutcome.Closed -> gone()
 
@@ -230,7 +235,11 @@ class InteractiveFormHandler(
         return if (links.isFormGuard(requestId, guard)) requestId to session else null
     }
 
-    private fun ServerRequest.formData(): ObjectNode? = param("data").orElse(null)?.let { runCatching { objectMapper.readValue(it, ObjectNode::class.java) }.getOrNull() }
+    private fun readData(json: ByteArray): ObjectNode? = runCatching { objectMapper.readValue(json, ObjectNode::class.java) }.getOrNull()
+
+    private fun unreadable(): ServerResponse = ServerResponse.badRequest().headers(::privatePage).build()
+
+    private fun tooLarge(): ServerResponse = ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).headers(::privatePage).build()
 
     companion object {
         const val SESSION_COOKIE = "epistola_form"

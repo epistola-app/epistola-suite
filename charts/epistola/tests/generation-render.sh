@@ -51,7 +51,8 @@ for absent in EPISTOLA_GENERATION_RENDERLIMITS_MAXELEMENTS EPISTOLA_GENERATION_R
   EPISTOLA_GENERATION_RENDERLIMITS_PREVIEWTIMEOUT EPISTOLA_GENERATION_INTERACTIVE_PUBLICBASEURL \
   EPISTOLA_GENERATION_INTERACTIVE_DEFAULTEXPIRY EPISTOLA_GENERATION_INTERACTIVE_MAXEXPIRY \
   EPISTOLA_GENERATION_INTERACTIVE_LINKLIFETIME EPISTOLA_GENERATION_INTERACTIVE_SESSIONIDLETIMEOUT \
-  EPISTOLA_GENERATION_INTERACTIVE_PREVIEWCONCURRENCY EPISTOLA_GENERATION_INTERACTIVE_ALLOWEDORIGINS; do
+  EPISTOLA_GENERATION_INTERACTIVE_PREVIEWCONCURRENCY EPISTOLA_GENERATION_INTERACTIVE_MAXDATASIZE \
+  EPISTOLA_GENERATION_INTERACTIVE_ALLOWEDORIGINS; do
   if grep -Fq "name: ${absent}" <<<"${defaults}"; then
     echo "Default render must not set ${absent}" >&2
     exit 1
@@ -69,6 +70,7 @@ budgeted="$(helm template generation-test "${chart_dir}" \
   --set generation.interactive.linkLifetime=10m \
   --set generation.interactive.sessionIdleTimeout=30m \
   --set generation.interactive.previewConcurrency=8 \
+  --set generation.interactive.maxDataSize=2MB \
   --set 'generation.interactive.allowedOrigins={https://app.example.org,https://other.example.org}')"
 for pair in \
   'EPISTOLA_GENERATION_RENDERLIMITS_MAXELEMENTS|"50000"' \
@@ -80,6 +82,7 @@ for pair in \
   'EPISTOLA_GENERATION_INTERACTIVE_LINKLIFETIME|"10m"' \
   'EPISTOLA_GENERATION_INTERACTIVE_SESSIONIDLETIMEOUT|"30m"' \
   'EPISTOLA_GENERATION_INTERACTIVE_PREVIEWCONCURRENCY|"8"' \
+  'EPISTOLA_GENERATION_INTERACTIVE_MAXDATASIZE|"2MB"' \
   'EPISTOLA_GENERATION_INTERACTIVE_ALLOWEDORIGINS|"https://app.example.org,https://other.example.org"'; do
   name="${pair%%|*}"
   value="${pair#*|}"
@@ -91,6 +94,7 @@ done
 
 for bad in 'generation.renderLimits.maxElements=0' 'generation.renderLimits.generationTimeout=soon' \
   'generation.interactive.publicBaseUrl=suite.example.org' 'generation.interactive.previewConcurrency=0' \
+  'generation.interactive.maxDataSize=1000' \
   'generation.interactive.allowedOrigins={https://app.example.org/path}'; do
   if helm template generation-test "${chart_dir}" --set encryption.enabled=false --set "${bad}" >/dev/null 2>&1; then
     echo "Schema must refuse ${bad}" >&2

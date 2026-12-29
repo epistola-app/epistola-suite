@@ -37,7 +37,8 @@ import java.io.ByteArrayOutputStream
  *
  * It is the renderer on a page reachable without signing in, so it is limited per node by
  * [PreviewLimits]: each form one preview at a time and [PREVIEWS_PER_MINUTE] a minute, all forms
- * together `epistola.generation.interactive.preview-concurrency` at once.
+ * together `epistola.generation.interactive.preview-concurrency` at once. Previews refused for a wrong
+ * value never render and do not count as such; they count against [CHECKS_PER_MINUTE], as every one does.
  */
 @Component
 class InteractiveFormPreview(
@@ -51,7 +52,10 @@ class InteractiveFormPreview(
     private val dataMarker: PreviewDataMarker,
     properties: InteractiveGenerationProperties,
 ) {
-    private val limits = PreviewLimits(PREVIEWS_PER_MINUTE, properties.previewConcurrency)
+    private val limits = PreviewLimits(PREVIEWS_PER_MINUTE, CHECKS_PER_MINUTE, properties.previewConcurrency)
+
+    /** What [check] finds in the data on the form, or null when this form is over what it may have checked. */
+    fun <T : Any> checking(request: DocumentGenerationRequest, check: () -> T): T? = limits.withinCheckLimits(request.id, check)
 
     /**
      * The PDF, or null when this form, or the node, is over its preview limits. [dataHandling] is null for
@@ -90,5 +94,8 @@ class InteractiveFormPreview(
 
     companion object {
         const val PREVIEWS_PER_MINUTE = 20
+
+        /** Above what the page asks for by itself: it waits 1.5 seconds after the last change, so 40 a minute. */
+        const val CHECKS_PER_MINUTE = 60
     }
 }

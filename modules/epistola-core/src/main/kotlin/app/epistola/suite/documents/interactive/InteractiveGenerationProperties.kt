@@ -5,6 +5,7 @@
 package app.epistola.suite.documents.interactive
 
 import org.springframework.boot.context.properties.ConfigurationProperties
+import org.springframework.util.unit.DataSize
 import java.time.Duration
 
 /**
@@ -29,6 +30,9 @@ import java.time.Duration
  * @property previewConcurrency How many form previews this node renders at once, over all forms. A
  *   preview renders on the request thread, outside the job queue, so beyond this a preview is
  *   refused with 429 rather than competing with the queue's renders.
+ * @property maxDataSize The most data the form takes back from the page, on a preview and on submit;
+ *   more is refused with 413. The web server bounds a submit as well
+ *   (`server.tomcat.max-http-form-post-size`, 2 MB of encoded form by default).
  */
 @ConfigurationProperties(prefix = "epistola.generation.interactive")
 data class InteractiveGenerationProperties(
@@ -39,6 +43,7 @@ data class InteractiveGenerationProperties(
     val sessionIdleTimeout: Duration = Duration.ofMinutes(60),
     val allowedOrigins: List<String> = emptyList(),
     val previewConcurrency: Int = 4,
+    val maxDataSize: DataSize = DataSize.ofMegabytes(1),
 ) {
     init {
         require(!maxExpiry.isNegative && maxExpiry.toMinutes() in 1..InteractiveGeneration.CONTRACT_MAX_EXPIRY_MINUTES.toLong()) {
@@ -50,6 +55,7 @@ data class InteractiveGenerationProperties(
         require(linkLifetime.toSeconds() in 60..3600) { "epistola.generation.interactive.link-lifetime must be between 1 minute and 1 hour" }
         require(sessionIdleTimeout.toMinutes() in 5..1440) { "epistola.generation.interactive.session-idle-timeout must be between 5 minutes and 24 hours" }
         require(previewConcurrency in 1..256) { "epistola.generation.interactive.preview-concurrency must be between 1 and 256" }
+        require(maxDataSize.toBytes() in MIN_DATA_BYTES..MAX_DATA_BYTES) { "epistola.generation.interactive.max-data-size must be between 64KB and 16MB" }
         publicBaseUrl?.let {
             require(Origins.of(it) != null) { "epistola.generation.interactive.public-base-url must be an absolute http(s) URL" }
         }
@@ -68,4 +74,9 @@ data class InteractiveGenerationProperties(
 
     /** This installation's own origin, always allowed as a return address. */
     val ownOrigin: String? get() = publicBaseUrl?.let(Origins::of)
+
+    private companion object {
+        val MIN_DATA_BYTES = DataSize.ofKilobytes(64).toBytes()
+        val MAX_DATA_BYTES = DataSize.ofMegabytes(16).toBytes()
+    }
 }

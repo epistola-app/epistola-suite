@@ -15,6 +15,7 @@ import app.epistola.suite.documents.interactive.FormOutcome
 import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveFormPreview
 import app.epistola.suite.documents.interactive.InteractiveForms
+import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
@@ -71,12 +72,10 @@ class PreviewInteractiveFormHandler(
         if (!links.isSession(query.requestId, query.session)) return null
         val form = jdbi.withHandle<_, Exception> { forms.find(it, query.requestId) } ?: return null
         form.outcome?.let { return FormPreviewOutcome.Closed(it) }
-        val contract = boundContract.of(form.request)
-        val missing = if (boundContract.analyze(contract, query.data).valid) null else boundContract.missing(contract, query.data)
-        // Here, before the preview counts against the form's limits.
-        if (missing != null) {
-            boundContract.refusal(contract, query.data, MARK_MISSING)?.let { return FormPreviewOutcome.Invalid(it, missing) }
-        }
+        val checked = preview.checking(form.request) { check(form.request, query.data) } ?: return FormPreviewOutcome.Limited
+        // Here, before it counts as one of the form's renders.
+        checked.refused?.let { return it }
+        val missing = checked.missing
         val pdf = try {
             preview.render(form.request, query.data, MARK_MISSING.takeIf { missing != null })
         } catch (refused: RuntimeException) {
@@ -86,6 +85,16 @@ class PreviewInteractiveFormHandler(
         }
         return if (pdf == null) FormPreviewOutcome.Limited else FormPreviewOutcome.Rendered(pdf, missing)
     }
+
+    private fun check(request: DocumentGenerationRequest, data: ObjectNode): Checked {
+        val contract = boundContract.of(request)
+        if (boundContract.analyze(contract, data).valid) return Checked(missing = null, refused = null)
+        val missing = boundContract.missing(contract, data)
+        return Checked(missing, boundContract.refusal(contract, data, MARK_MISSING)?.let { FormPreviewOutcome.Invalid(it, missing) })
+    }
+
+    /** What the data still lacks, null when it can be submitted, and the refusal when it holds a wrong value. */
+    private class Checked(val missing: List<String>?, val refused: FormPreviewOutcome.Invalid?)
 
     /** A refusal by the renderer, which generating the document would meet too; anything else is a fault of ours. */
     private fun RuntimeException.isAboutTheDocument(): Boolean = when (this) {

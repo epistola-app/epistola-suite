@@ -559,6 +559,9 @@ generation:
     sessionIdleTimeout: ""
     # Form previews a pod renders at once, over all forms; beyond it a preview answers 429. Default 4.
     previewConcurrency: ""
+    # The most data the form takes back from the page, on a preview and on submit, 64KB to 16MB;
+    # more is refused with 413. Default 1MB.
+    maxDataSize: ""
     # Origins (scheme://host[:port]) a caller without an application may name as return address.
     # Callers with an application use that application's list. Default none.
     allowedOrigins: []

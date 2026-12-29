@@ -256,6 +256,38 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(unguarded.statusCode()).isEqualTo(404)
     }
 
+    @Test
+    fun `a preview of data over the size limit is refused, also when the body does not say how long it is`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val preview = "/forms/${request.id.value}/preview"
+
+        val refused = postJson(preview, session, guard, wrongData(OVER_LIMIT))
+        assertThat(refused.statusCode()).isEqualTo(413)
+        assertPrivateBytes(refused)
+        val chunked = HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofString(wrongData(OVER_LIMIT)))
+        assertThat(postJson(preview, session, guard, chunked).statusCode()).isEqualTo(413)
+        assertThat(postJson(preview, session, guard, wrongData(UNDER_LIMIT)).statusCode()).isEqualTo(422)
+    }
+
+    @Test
+    fun `submitting data over the size limit is refused, and the form stays open`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val submit = "/forms/${request.id.value}/submit"
+
+        val refused = post(submit, session, "guard" to guard, "data" to wrongData(OVER_LIMIT))
+        assertThat(refused.statusCode()).isEqualTo(413)
+        assertPrivate(refused)
+        assertThat(post(submit, session, "guard" to guard, "data" to wrongData(UNDER_LIMIT)).statusCode()).isEqualTo(422)
+        assertThat(status(request)).isEqualTo(RequestStatus.AWAITING_INPUT)
+    }
+
+    /** Data of about [size] bytes that the contract refuses, so its size decides only which refusal it gets. */
+    private fun wrongData(size: Int): String = """{"name":5,"motivation":"${"a".repeat(size)}"}"""
+
     // ---------------------------------------------------------------------------------------------
 
     private fun assertPrivate(response: HttpResponse<String>) {
@@ -302,12 +334,14 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         HttpResponse.BodyHandlers.ofString(),
     )
 
-    private fun postJson(path: String, cookie: String, guard: String, body: String): HttpResponse<ByteArray> = http.send(
+    private fun postJson(path: String, cookie: String, guard: String, body: String): HttpResponse<ByteArray> = postJson(path, cookie, guard, HttpRequest.BodyPublishers.ofString(body))
+
+    private fun postJson(path: String, cookie: String, guard: String, body: HttpRequest.BodyPublisher): HttpResponse<ByteArray> = http.send(
         HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Cookie", cookie)
             .header("Content-Type", "application/json")
             .header("X-Form-Guard", guard)
-            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .POST(body)
             .build(),
         HttpResponse.BodyHandlers.ofByteArray(),
     )
@@ -349,5 +383,11 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             filename = "letter.pdf",
             interactive = InteractiveGeneration(InteractiveTrigger.INCOMPLETE, returnUrl = returnUrl, title = title, instructions = instructions, locale = locale),
         ).execute()
+    }
+
+    private companion object {
+        /** Either side of the default `epistola.generation.interactive.max-data-size`, 1 MB. */
+        const val OVER_LIMIT = 1_100_000
+        const val UNDER_LIMIT = 900_000
     }
 }
