@@ -527,16 +527,17 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
 
         val rendered = query(PreviewInteractiveForm(request.id, session, json(complete)))
         assertThat(rendered).isInstanceOf(FormPreviewOutcome.Rendered::class.java)
-        assertThat((rendered as FormPreviewOutcome.Rendered).incomplete).isFalse()
+        assertThat((rendered as FormPreviewOutcome.Rendered).missing).isNull()
         assertThat(textOf(rendered.pdf)).contains("Ada").doesNotContain("missing")
 
         val gaps = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {}}"""))) as FormPreviewOutcome.Rendered
-        assertThat(gaps.incomplete).isTrue()
+        assertThat(gaps.missing).containsExactlyInAnyOrder("/customer/name", "/invoiceDate")
         assertThat(textOf(gaps.pdf)).contains("missing: customer.name", "missing data")
 
         val wrong = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}"""))) as FormPreviewOutcome.Invalid
-        assertThat(wrong.analysis.invalidFields.map { it.path }).containsExactly("/customer/name")
-        assertThat(wrong.analysis.missingFields).`as`("what is missing would be marked, so it is no reason to refuse").isEmpty()
+        assertThat(wrong.wrong.invalidFields.map { it.path }).containsExactly("/customer/name")
+        assertThat(wrong.wrong.missingFields).`as`("what is missing would be marked, so it is no reason to refuse").isEmpty()
+        assertThat(wrong.missing).`as`("but the form keeps it marked").containsExactly("/invoiceDate")
 
         assertThat(query(PreviewInteractiveForm(other.id, session, json(complete)))).isNull()
     }
@@ -552,10 +553,10 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         val session = sessionOn(request)
 
         val gaps = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {}}"""))) as FormPreviewOutcome.Rendered
-        assertThat(gaps.incomplete).isTrue()
+        assertThat(gaps.missing).containsExactlyInAnyOrder("/customer/name", "/invoiceDate")
         assertThat(textOf(gaps.pdf)).contains("missing: customer.name")
         val whole = query(PreviewInteractiveForm(request.id, session, json(complete))) as FormPreviewOutcome.Rendered
-        assertThat(whole.incomplete).isFalse()
+        assertThat(whole.missing).isNull()
         assertThat(textOf(whole.pdf)).contains("Ada").doesNotContain("missing")
         assertThat(query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}""")))).isInstanceOf(FormPreviewOutcome.Invalid::class.java)
 

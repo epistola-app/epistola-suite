@@ -40,6 +40,7 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.net.URI
 import java.time.Duration
+import java.util.Base64
 import java.util.Locale
 import java.util.UUID
 
@@ -122,17 +123,11 @@ class InteractiveFormHandler(
         return when (val outcome = PreviewInteractiveForm(requestId, session, data).query()) {
             null, is FormPreviewOutcome.Closed -> gone()
 
-            is FormPreviewOutcome.Rendered -> ServerResponse.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"preview.pdf\"")
-                .header(INCOMPLETE_HEADER, outcome.incomplete.toString())
-                .headers(::privatePage)
-                .body(outcome.pdf)
+            is FormPreviewOutcome.Rendered -> previewAnswer(HttpStatus.OK, "rendered", outcome.missing?.let(::stillMissing).orEmpty(), outcome.missing != null, outcome.pdf)
 
-            is FormPreviewOutcome.Invalid -> ServerResponse.status(HttpStatus.UNPROCESSABLE_CONTENT)
-                .contentType(MediaType.APPLICATION_JSON)
-                .headers(::privatePage)
-                .body(mapOf("problems" to problems(outcome.analysis)))
+            is FormPreviewOutcome.Invalid -> previewAnswer(HttpStatus.UNPROCESSABLE_CONTENT, "wrong", problems(outcome.wrong) + stillMissing(outcome.missing), true)
+
+            FormPreviewOutcome.Unrenderable -> previewAnswer(HttpStatus.UNPROCESSABLE_CONTENT, "unrenderable")
 
             FormPreviewOutcome.Limited -> ServerResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, "10")
@@ -140,6 +135,14 @@ class InteractiveFormHandler(
                 .build()
         }
     }
+
+    /** What the page reads of a preview: how it went, what is wrong or missing where, and the PDF. */
+    private fun previewAnswer(status: HttpStatus, outcome: String, problems: List<Map<String, String>> = emptyList(), incomplete: Boolean = false, pdf: ByteArray? = null) = ServerResponse.status(status)
+        .contentType(MediaType.APPLICATION_JSON)
+        .headers(::privatePage)
+        .body(mapOf("outcome" to outcome, "incomplete" to incomplete, "problems" to problems, "pdf" to pdf?.let(Base64.getEncoder()::encodeToString)))
+
+    private fun stillMissing(paths: List<String>): List<Map<String, String>> = paths.map { mapOf("path" to it, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") }
 
     private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
         // The page speaks the form's own language, else the tenant's default, matched by language to one the interface offers (ADR 0057); the person
@@ -202,7 +205,7 @@ class InteractiveFormHandler(
      * The page holds back a `missing` field's mark until the person has been there or tried to
      * submit; an `invalid` value the caller sent shows at once.
      */
-    private fun problems(analysis: TemplateDataAnalysis): List<Map<String, String>> = analysis.missingFields.filter { it.required }.map { mapOf("path" to it.path, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") } +
+    private fun problems(analysis: TemplateDataAnalysis): List<Map<String, String>> = analysis.missingFields.filter { it.required }.map { it.path }.let(::stillMissing) +
         analysis.invalidFields.map { mapOf("path" to it.path, "message" to it.message, "kind" to "invalid") }
 
     private fun sessionCookie(requestId: GenerationRequestKey, session: FormSession): ResponseCookie = ResponseCookie.from(SESSION_COOKIE, session.token)
@@ -233,9 +236,6 @@ class InteractiveFormHandler(
         const val SESSION_COOKIE = "epistola_form"
         const val AUTH_CODE = "authCode"
         const val GUARD_HEADER = "X-Form-Guard"
-
-        /** On a preview: whether it marks data that is still missing. */
-        const val INCOMPLETE_HEADER = "X-Form-Incomplete"
 
         /** No referrer leaves the page (links on it must not learn its URL), and nothing of it is cached. */
         private const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"

@@ -229,7 +229,7 @@ class DraftDocumentRenderer(
             fontFamilyResolver = fontFamilyResolver(catalog, catalogVersion = draft, dependencies = prepared.dependencies),
             culture = prepared.culture,
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
-            purpose = if (prepared.dataMarking == null) RenderPurpose.GENERATION else RenderPurpose.PREVIEW,
+            purpose = if (prepared.dataMarking == null) RenderPurpose.GENERATION else RenderPurpose.FORM_PREVIEW,
             dataMarking = prepared.dataMarking,
         )
         return Rendered(out.toByteArray(), prepared.templateResourceId)

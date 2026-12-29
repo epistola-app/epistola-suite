@@ -22,6 +22,8 @@ if (page) {
     correctMarked: page.dataset.textCorrectMarked,
     incomplete: page.dataset.textIncomplete,
     wrong: page.dataset.textWrong,
+    missing: page.dataset.textMissing,
+    failed: page.dataset.textFailed,
     unrenderable: page.dataset.textUnrenderable,
     tooMany: page.dataset.textTooMany,
     gone: page.dataset.textGone,
@@ -32,7 +34,7 @@ if (page) {
   const dataField = page.querySelector('[data-form-data]');
   const progress = page.querySelector('[data-form-progress]');
   const pane = page.querySelector('[data-form-preview-pane]');
-  const frame = page.querySelector('[data-form-preview-frame]');
+  let frame = page.querySelector('[data-form-preview-frame]');
   const message = page.querySelector('[data-form-preview-message]');
   const wide = window.matchMedia('(min-width: 1024px)');
 
@@ -45,21 +47,22 @@ if (page) {
   let again = false;
   /**
    * Why the data as it is now cannot be submitted, as its preview found: `wrong` when it has values
-   * the contract refuses, `unrenderable` when no document could be made from it. Null once it changes.
+   * the contract refuses, `missing` when it lacks something, also what the fields cannot tell (a rule
+   * across fields), `unrenderable` when no document can be made from it. Null once it changes, and when
+   * a preview could not be had: then the server decides on submit.
    */
   let refused = null;
 
   const showProgress = () => {
     const left = form.missing().length;
     progress.toggleAttribute('data-done', left === 0 && !refused);
-    progress.textContent = refused
-      ? text[refused]
-      : left === 0
-        ? text.done
-        : left === 1
-          ? text.one
-          : text.many.replace('{0}', String(left));
+    // What is left to fill in says more than a preview of data that is not whole yet.
+    if (refused && (left === 0 || refused === 'wrong')) progress.textContent = text[refused];
+    else if (left === 0) progress.textContent = text.done;
+    else progress.textContent = left === 1 ? text.one : text.many.replace('{0}', String(left));
   };
+
+  const current = () => JSON.stringify(form.data());
 
   /** Renders the data as it is now; asked for while one renders, the next follows it. */
   const preview = async () => {
@@ -72,24 +75,38 @@ if (page) {
     try {
       await renderPreview();
     } catch {
-      message.textContent = text.gone;
+      previewFailed();
     } finally {
       rendering = false;
     }
     if (again) {
       again = false;
-      if (JSON.stringify(form.data()) !== previewed) preview();
+      if (current() !== previewed) preview();
     }
   };
 
+  /** No answer about the data: nothing is held against it, and what was typed stays. */
+  const previewFailed = () => {
+    previewed = null;
+    message.textContent = text.failed;
+  };
+
+  /** Each preview in a frame of its own: a second address in one frame would be a step for Back. */
+  const showPdf = (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const next = frame.cloneNode();
+    next.src = url;
+    next.hidden = false;
+    frame.replaceWith(next);
+    frame = next;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = url;
+  };
+
   const renderPreview = async () => {
-    const body = JSON.stringify(form.data());
+    const body = current();
     previewed = body;
-    // An answer about data that has changed since says nothing about what would be submitted.
-    const refuse = (reason) => {
-      refused = JSON.stringify(form.data()) === body ? reason : null;
-      showProgress();
-    };
     message.textContent = text.rendering;
     const response = await fetch(`/forms/${requestId}/preview`, {
       method: 'POST',
@@ -97,29 +114,39 @@ if (page) {
       headers: { 'Content-Type': 'application/json', 'X-Form-Guard': guard },
       body,
     });
-    if (response.ok) {
-      refuse(null);
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      previewUrl = URL.createObjectURL(await response.blob());
-      frame.src = previewUrl;
-      frame.hidden = false;
-      message.textContent =
-        response.headers.get('X-Form-Incomplete') === 'true' ? text.incomplete : '';
-    } else if (response.status === 422) {
-      const answer = await response.json();
-      form.showProblems(answer.problems);
-      refuse('wrong');
-      frame.hidden = true;
-      message.textContent = text.correctMarked;
-    } else if (response.status === 429) {
-      message.textContent = text.tooMany;
-    } else if (response.status === 404) {
+    if (response.status === 404) {
       message.textContent = text.gone;
-    } else {
-      refuse('unrenderable');
-      frame.hidden = true;
-      message.textContent = text.unrenderable;
+      return;
     }
+    if (response.status === 429) {
+      previewed = null;
+      message.textContent = text.tooMany;
+      const seconds = Number(response.headers.get('Retry-After')) || 10;
+      clearTimeout(timer);
+      timer = setTimeout(preview, seconds * 1000);
+      return;
+    }
+    if (response.status !== 200 && response.status !== 422) {
+      previewFailed();
+      return;
+    }
+    const answer = await response.json();
+    if (current() !== body) {
+      // About data that has changed since. Wide screens preview again once the person pauses.
+      if (!wide.matches) again = true;
+      return;
+    }
+    form.showProblems(answer.problems);
+    if (answer.outcome === 'rendered') {
+      refused = answer.incomplete ? 'missing' : null;
+      showPdf(answer.pdf);
+      message.textContent = answer.incomplete ? text.incomplete : '';
+    } else {
+      refused = answer.outcome;
+      frame.hidden = true;
+      message.textContent = refused === 'wrong' ? text.correctMarked : text.unrenderable;
+    }
+    showProgress();
   };
 
   const form = mountDataForm({
@@ -132,10 +159,10 @@ if (page) {
       dataField.value = JSON.stringify(data);
       refused = null;
       showProgress();
-      clearTimeout(timer);
       if (wide.matches) {
+        clearTimeout(timer);
         timer = setTimeout(() => {
-          if (JSON.stringify(form.data()) !== previewed) preview();
+          if (current() !== previewed) preview();
         }, AUTO_PREVIEW_MS);
       }
     },

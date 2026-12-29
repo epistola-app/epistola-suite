@@ -4,6 +4,7 @@
 
 package app.epistola.suite.documents.interactive
 
+import app.epistola.generation.marking.DataFault
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
@@ -104,6 +105,17 @@ class BoundDataContract(
     fun analyze(contract: BoundContract, data: ObjectNode): TemplateDataAnalysis {
         val dataModel = contract.dataModel ?: return TemplateDataAnalysis.NO_CONTRACT
         return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), contract.referencedPaths)
+    }
+
+    /**
+     * JSON Pointers of what [data] still lacks, exactly what a preview of it marks as missing: also what a
+     * rule across fields asks for, which [analyze] reports at the value around it.
+     */
+    fun missing(contract: BoundContract, data: ObjectNode): List<String> {
+        val dataModel = contract.dataModel ?: return emptyList()
+        val everything = PreviewDataHandling(markMissing = true, markInvalid = true)
+        return dataMarker.marking(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), everything) { contract.referencedPaths }
+            .faults.filter { it.kind == DataFault.Kind.MISSING }.map { it.pointer }.distinct()
     }
 
     /** What keeps [data] from a preview that does [handling] with it; null when it can render. */

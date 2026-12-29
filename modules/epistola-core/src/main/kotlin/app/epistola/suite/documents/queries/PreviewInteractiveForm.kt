@@ -4,6 +4,11 @@
 
 package app.epistola.suite.documents.queries
 
+import app.epistola.generation.expression.ExpressionLimitException
+import app.epistola.generation.pdf.ImageDecodeBudgetException
+import app.epistola.generation.pdf.ImageRenderException
+import app.epistola.generation.pdf.RenderLimitExceededException
+import app.epistola.generation.pdf.UnrenderableCharacterException
 import app.epistola.suite.common.ids.GenerationRequestKey
 import app.epistola.suite.documents.interactive.BoundDataContract
 import app.epistola.suite.documents.interactive.FormOutcome
@@ -16,19 +21,23 @@ import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.SystemInternal
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import org.jdbi.v3.core.Jdbi
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import tools.jackson.databind.node.ObjectNode
 
 /** What a preview on a form came to. */
 sealed interface FormPreviewOutcome {
     /**
-     * The PDF, with the preview watermark: as a worker would render it, or, when [incomplete], with what
-     * is still missing marked in it.
+     * The PDF, with the preview watermark: as a worker would render it, or, when data is still [missing],
+     * with the places that need it marked. [missing] names it by JSON Pointer; null for data that can be submitted.
      */
-    class Rendered(val pdf: ByteArray, val incomplete: Boolean) : FormPreviewOutcome
+    class Rendered(val pdf: ByteArray, val missing: List<String>?) : FormPreviewOutcome
 
-    /** The data has values the contract refuses: which ones, not what is still missing. Nothing was rendered. */
-    data class Invalid(val analysis: TemplateDataAnalysis) : FormPreviewOutcome
+    /** The data has values the contract refuses, [wrong], and what is [missing] besides. Nothing was rendered. */
+    data class Invalid(val wrong: TemplateDataAnalysis, val missing: List<String>) : FormPreviewOutcome
+
+    /** No document can be made from this data: it costs too much to render, or holds what cannot be. */
+    data object Unrenderable : FormPreviewOutcome
 
     /** This form is over its preview limits; try again shortly. */
     data object Limited : FormPreviewOutcome
@@ -63,12 +72,28 @@ class PreviewInteractiveFormHandler(
         val form = jdbi.withHandle<_, Exception> { forms.find(it, query.requestId) } ?: return null
         form.outcome?.let { return FormPreviewOutcome.Closed(it) }
         val contract = boundContract.of(form.request)
-        val incomplete = !boundContract.analyze(contract, query.data).valid
+        val missing = if (boundContract.analyze(contract, query.data).valid) null else boundContract.missing(contract, query.data)
         // Here, before the preview counts against the form's limits.
-        if (incomplete) boundContract.refusal(contract, query.data, MARK_MISSING)?.let { return FormPreviewOutcome.Invalid(it) }
-        val pdf = preview.render(form.request, query.data, MARK_MISSING.takeIf { incomplete }) ?: return FormPreviewOutcome.Limited
-        return FormPreviewOutcome.Rendered(pdf, incomplete)
+        if (missing != null) {
+            boundContract.refusal(contract, query.data, MARK_MISSING)?.let { return FormPreviewOutcome.Invalid(it, missing) }
+        }
+        val pdf = try {
+            preview.render(form.request, query.data, MARK_MISSING.takeIf { missing != null })
+        } catch (refused: RuntimeException) {
+            if (!refused.isAboutTheDocument()) throw refused
+            log.info("Interactive form preview cannot be rendered request={} reason={}", query.requestId, refused.javaClass.simpleName)
+            return FormPreviewOutcome.Unrenderable
+        }
+        return if (pdf == null) FormPreviewOutcome.Limited else FormPreviewOutcome.Rendered(pdf, missing)
     }
+
+    /** A refusal by the renderer, which generating the document would meet too; anything else is a fault of ours. */
+    private fun RuntimeException.isAboutTheDocument(): Boolean = when (this) {
+        is ExpressionLimitException, is RenderLimitExceededException, is ImageRenderException, is ImageDecodeBudgetException, is UnrenderableCharacterException -> true
+        else -> false
+    }
+
+    private val log = LoggerFactory.getLogger(javaClass)
 
     private companion object {
         val MARK_MISSING = PreviewDataHandling(markMissing = true)

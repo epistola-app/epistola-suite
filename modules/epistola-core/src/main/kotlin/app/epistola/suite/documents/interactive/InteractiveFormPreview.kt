@@ -82,7 +82,7 @@ class InteractiveFormPreview(
             metadata = PdfMetadata(title = inputs.templateName, author = tenant.name),
             culture = localeResolver.resolveCulture(tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
-            purpose = if (marking == null) RenderPurpose.GENERATION else RenderPurpose.PREVIEW,
+            purpose = RenderPurpose.FORM_PREVIEW,
             dataMarking = marking,
         )
         return out.toByteArray()

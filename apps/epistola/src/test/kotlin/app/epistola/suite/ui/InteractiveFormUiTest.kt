@@ -35,6 +35,7 @@ import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRef
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
@@ -125,8 +126,16 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         assertThat(page.locator("[data-form-progress]")).hasText("Correct the marked fields to continue.")
         submitStaysHere(request)
 
+        // Now something is missing that no field shows by itself: a rule across two of them.
         page.locator("#field-email").fill("ada@example.org")
-        assertThat(page.locator("[data-form-preview-frame]")).isVisible()
+        assertThat(page.locator("[data-form-progress]")).hasText("Something is still missing. The preview marks where.")
+        assertThat(page.locator("#field-email-error")).hasCount(0)
+        submitStaysHere(request)
+        assertThat(page.locator("#field-vat-error")).isVisible()
+
+        page.locator("#field-vat").fill("NL1")
+        assertThat(page.locator("[data-form-progress]")).hasText("Everything required is filled in.")
+        assertThat(page.locator("[data-form-preview-message]")).hasText("")
         page.getByTestId("form-submit").click()
         assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
     }
@@ -146,6 +155,53 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         assertThat(page.locator("[data-form-preview-frame]")).isVisible()
         page.getByTestId("form-submit").click()
         assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `a preview the server fails to answer does not keep valid data from being submitted`() {
+        val request = waitingRequest()
+        page.route("**/preview") { it.fulfill(Route.FulfillOptions().setStatus(502)) }
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(page.locator("[data-form-preview-message]")).hasText("The preview could not be loaded. Use Refresh to try again.")
+        assertThat(page.locator("[data-form-progress]")).hasText("Everything required is filled in.")
+
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `a preview over the limit follows by itself, an answer about older data marks nothing, and Back leaves the form`() {
+        val request = waitingRequest()
+        var calls = 0
+        page.route("**/preview") {
+            calls++
+            when {
+                calls == 1 -> it.fulfill(Route.FulfillOptions().setStatus(429).setHeaders(mapOf("Retry-After" to "1")))
+
+                // A wrong value, corrected while its answer is on the way.
+                it.request().postData().orEmpty().contains("nobody") -> {
+                    page.locator("#field-email").fill("")
+                    it.resume()
+                }
+
+                else -> it.resume()
+            }
+        }
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        val message = page.locator("[data-form-preview-message]")
+        assertThat(message).hasText("The preview marks what is still missing.")
+        val steps = page.evaluate("history.length")
+
+        page.locator("#field-email").fill("nobody")
+        assertThat(page.locator("#field-email")).hasValue("")
+        assertThat(message).hasText("The preview marks what is still missing.")
+        assertThat(page.locator("#field-email-error")).hasCount(0)
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(message).hasText("")
+        org.assertj.core.api.Assertions.assertThat(page.evaluate("history.length")).isEqualTo(steps)
     }
 
     /** Submitting sends nothing: no request leaves the page, and the job still waits. */
@@ -190,7 +246,7 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
         UpdateDataContract(
             templateId = variant.templateId,
-            dataModel = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}, "email": {"type": "string", "pattern": "@"}}, "required": ["name", "motivation"]}"""),
+            dataModel = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}, "email": {"type": "string", "pattern": "@"}, "vat": {"type": "string"}}, "required": ["name", "motivation"], "dependentRequired": {"email": ["vat"]}}"""),
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"name": "Ada", "motivation": "An example."}"""))),
             catalogVersion = null,
         ).execute()

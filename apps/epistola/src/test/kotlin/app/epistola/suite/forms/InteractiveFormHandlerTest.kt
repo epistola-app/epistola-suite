@@ -234,18 +234,23 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
 
         val pdf = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane","motivation":"Because."}""")
         assertThat(pdf.statusCode()).isEqualTo(200)
-        assertThat(pdf.headers().firstValue("Content-Type")).hasValue("application/pdf")
-        assertThat(String(pdf.body().copyOfRange(0, 5))).isEqualTo("%PDF-")
+        val answer = ObjectMapper().readTree(pdf.body())
+        assertThat(answer.path("incomplete").asBoolean()).isFalse()
+        assertThat(answer.path("problems").size()).isZero()
+        assertThat(String(java.util.Base64.getDecoder().decode(answer.path("pdf").asString()).copyOfRange(0, 5))).isEqualTo("%PDF-")
         assertPrivateBytes(pdf)
 
         val missing = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane"}""")
         assertThat(missing.statusCode()).isEqualTo(200)
-        assertThat(missing.headers().firstValue("X-Form-Incomplete")).hasValue("true")
-        assertThat(pdf.headers().firstValue("X-Form-Incomplete")).hasValue("false")
+        val gaps = ObjectMapper().readTree(missing.body())
+        assertThat(gaps.path("incomplete").asBoolean()).isTrue()
+        assertThat(gaps.path("problems").toList().map { it.path("path").asString() + " " + it.path("kind").asString() }).containsExactly("/motivation missing")
+        assertThat(gaps.path("pdf").asString()).isNotEmpty()
 
         val wrong = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":5}""")
         assertThat(wrong.statusCode()).isEqualTo(422)
-        assertThat(String(wrong.body())).contains("/name").doesNotContain("/motivation")
+        assertThat(ObjectMapper().readTree(wrong.body()).path("problems").toList().map { it.path("path").asString() + " " + it.path("kind").asString() })
+            .containsExactly("/name invalid", "/motivation missing")
 
         val unguarded = postJson("/forms/${request.id.value}/preview", session, "forged", """{"name":"Jane","motivation":"Because."}""")
         assertThat(unguarded.statusCode()).isEqualTo(404)
