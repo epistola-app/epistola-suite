@@ -830,6 +830,19 @@ describe('constraint round-trips', () => {
       expect(result.properties?.age).toEqual({ type: 'integer', minimum: 0, maximum: 150 });
     });
 
+    it('emits only maximum when minimum is undefined', () => {
+      const visual: VisualSchema = {
+        fields: [
+          { id: '1', name: 'price', type: 'number', required: false, maximum: 50 },
+          { id: '2', name: 'age', type: 'integer', required: false, maximum: 120 },
+        ],
+      };
+      expect(visualSchemaToJsonSchema(visual).properties).toEqual({
+        price: { type: 'number', maximum: 50 },
+        age: { type: 'integer', maximum: 120 },
+      });
+    });
+
     it('emits only minimum when maximum is undefined', () => {
       const visual: VisualSchema = {
         fields: [{ id: '1', name: 'price', type: 'number', required: false, minimum: 0 }],

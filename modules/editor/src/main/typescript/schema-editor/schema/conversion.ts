@@ -139,7 +139,7 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
   }
 
   // Numeric constraints
-  if ((field.type === 'number' || field.type === 'integer') && 'minimum' in field) {
+  if (field.type === 'number' || field.type === 'integer') {
     if (field.minimum !== undefined) prop.minimum = field.minimum;
     if (field.maximum !== undefined) prop.maximum = field.maximum;
   }

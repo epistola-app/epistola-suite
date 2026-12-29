@@ -65,6 +65,14 @@ function withUnrelatedChange(schema: Json): Json {
 const KEPT: Record<string, Json> = {
   'both number bounds': contract({ age: { type: 'integer', minimum: 0, maximum: 120 } }),
   'only a minimum': contract({ amount: { type: 'number', minimum: 0 } }),
+  'only a maximum': contract({
+    discount: { type: 'number', maximum: 50 },
+    age: { type: ['integer', 'null'], maximum: 120 },
+    lines: {
+      type: 'array',
+      items: { type: 'object', properties: { count: { type: 'integer', maximum: 9 } } },
+    },
+  }),
   'exclusive bounds and a multiple': contract({
     amount: { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 100, multipleOf: 0.01 },
   }),
