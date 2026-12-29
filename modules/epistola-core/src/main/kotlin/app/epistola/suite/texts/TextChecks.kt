@@ -59,14 +59,36 @@ class TextChecks(private val scopes: DataTypeScopes) {
         )
         val catalog = ResourceValidator.validate(ResourceDetail(CatalogWireSchema.CURRENT_VERSION, resource), context, PATH).findings
             .filter { it.severity == ValidationSeverity.ERROR && it.code !in LEFT_TO_THE_GUARD }
-        return catalog.sortedBy { it.path }
+        return mostTellingSchemaFindings(catalog).sortedBy { it.path }
     }
+
+    /**
+     * [findings] with each alternative's content schema refusal cut to the one message that says what
+     * is wrong. The content schema chooses a node's kind by `oneOf`, so one wrong placeholder brings a
+     * message from every kind it was tried as, about the words beside it too ("does not have a value
+     * in the enumeration list_item"). The telling one is the deepest, and at one depth not the node's
+     * `type`, which only says which kind was tried.
+     */
+    private fun mostTellingSchemaFindings(findings: List<CatalogValidationFinding>): List<CatalogValidationFinding> {
+        val (schema, others) = findings.partition { it.code == CatalogValidationCodes.TEXT_CONTENT_INVALID }
+        val telling = schema.groupBy { it.path }.values.map { atOnePlace ->
+            atOnePlace.maxWith(compareBy<CatalogValidationFinding> { depthOf(it) }.thenBy { !pointerOf(it).endsWith("/type") })
+        }
+        return others + telling
+    }
+
+    private fun pointerOf(finding: CatalogValidationFinding): String = POINTER.find(finding.message)?.groupValues?.get(1).orEmpty()
+
+    private fun depthOf(finding: CatalogValidationFinding): Int = pointerOf(finding).count { it == '/' }
 
     /** The code a refusal for [finding] carries. */
     fun codeOf(finding: CatalogValidationFinding): ValidationCode = ValidationCode.entries.firstOrNull { it.wire == finding.code } ?: ValidationCode.GENERIC
 
     private companion object {
         const val PATH = "text"
+
+        /** The JSON pointer a schema message starts with: `/content/0/content/1/attrs: …`. */
+        val POINTER = Regex("^(/[^:]*):")
 
         val LEFT_TO_THE_GUARD = setOf(
             CatalogValidationCodes.DATA_TYPE_MISSING,

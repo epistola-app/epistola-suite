@@ -198,6 +198,13 @@ class TextCommandsTest : IntegrationTestBase() {
         val twice = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "field", "attrs" to mapOf("id" to "x", "expression" to "reference", "label" to "Reference")), mapOf("type" to "field", "attrs" to mapOf("id" to "x", "label" to "Again")))))
         assertThat(refused { create(tenant, "twice", alternatives = listOf(twice)) }.message).contains("used twice")
 
+        // A schema refusal names the placeholder that is wrong, not a branch of the content schema it was never meant to match.
+        fun worded(vararg attrs: Pair<String, Any?>) = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "text", "text" to "Kenmerk "), mapOf("type" to "field", "attrs" to mapOf(*attrs)))))
+        val written = refused { create(tenant, "written-path", alternatives = listOf(worded("id" to "x", "path" to "reference", "label" to "Reference"))) }
+        assertThat(written.message).contains("/attrs: property 'path'").doesNotContain("list_item")
+        assertThat(refused { create(tenant, "bad-id", alternatives = listOf(worded("id" to "Bad Id", "expression" to "reference", "label" to "Reference"))) }.message)
+            .contains("/attrs/id: does not match")
+
         val fine = create(tenant, "computed", alternatives = listOf(placeholder("id" to "loud", "expression" to "\$uppercase(applicant.name)", "label" to "Name, loud", "optional" to true)))
         assertThat(fine.key.value).isEqualTo("computed")
     }
