@@ -667,6 +667,55 @@ class SchemaCompatibilityCheckerTest {
         }
     }
 
+    /** What a keyword the check does not compare may hide (#1648). */
+    @Nested
+    inner class BehindUncomparedKeywords {
+        private fun changes(oldField: String, newField: String, oldDefs: String = "{}", newDefs: String = oldDefs) = checker.checkCompatibility(
+            schema("""{"type":"object","properties":{"f":$oldField},"${'$'}defs":$oldDefs}"""),
+            schema("""{"type":"object","properties":{"f":$newField},"${'$'}defs":$newDefs}"""),
+        ).breakingChanges.map { "${it.description}${if (it.certain) "" else " (not certain)"}" }
+
+        private val code = """{"code":{"type":"string"},"other":{"type":"integer"}}"""
+        private val shortCode = """{"code":{"type":"string","maxLength":3},"other":{"type":"integer"}}"""
+
+        @Test
+        fun `a definition that changed behind a keyword this check does not compare counts as breaking`() {
+            val reference = """{"${'$'}ref":"#/${'$'}defs/code"}"""
+            for ((keyword, field) in listOf(
+                "anyOf" to """{"anyOf":[$reference,{"type":"integer"}]}""",
+                "oneOf" to """{"oneOf":[$reference,{"type":"integer"}]}""",
+                "not" to """{"not":$reference}""",
+                "patternProperties" to """{"type":"object","patternProperties":{"^x":$reference}}""",
+                "prefixItems" to """{"type":"array","prefixItems":[$reference]}""",
+            )) {
+                assertThat(changes(field, field, code, shortCode)).describedAs(keyword)
+                    .containsExactly("\"f\" has a new or changed $keyword, which this check does not compare (not certain)")
+                assertThat(changes(field, field, code, """{"code":{"type":"string"},"other":{"type":"number"}}""")).describedAs("$keyword, another definition changed").isEmpty()
+            }
+        }
+
+        @Test
+        fun `a definition reached through another, or named with an escape, is seen`() {
+            val field = """{"anyOf":[{"${'$'}ref":"#/${'$'}defs/a%20b"},{"type":"integer"}]}"""
+            assertThat(changes(field, field, """{"a b":{"${'$'}ref":"#/${'$'}defs/c"},"c":{"type":"string"}}""", """{"a b":{"${'$'}ref":"#/${'$'}defs/c"},"c":{"type":"string","maxLength":3}}""")).hasSize(1)
+            val direct = """{"${'$'}ref":"#/${'$'}defs/a%20b"}"""
+            assertThat(changes(direct, direct, """{"a b":{"type":"string"}}""", """{"a b":{"type":"string","maxLength":3}}"""))
+                .containsExactly("\"f\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a keyword gone counts as breaking where it let something through`() {
+            assertThat(changes("""{"type":"object","patternProperties":{"^x":{"type":"integer"}},"additionalProperties":{"type":"string"}}""", """{"type":"object","additionalProperties":{"type":"string"}}"""))
+                .containsExactly("\"f\" no longer has patternProperties, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"type":"object","patternProperties":{"^x":{"type":"integer"}}}""", """{"type":"object"}""")).isEmpty()
+            assertThat(changes("""{"type":"array","prefixItems":[{"type":"integer"}],"items":{"type":"string"}}""", """{"type":"array","items":{"type":"string"}}"""))
+                .containsExactly("\"f\" no longer has prefixItems, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"type":"object","anyOf":[{"properties":{"a":{}}}],"unevaluatedProperties":false}""", """{"type":"object","unevaluatedProperties":false}"""))
+                .containsExactly("\"f\" no longer has anyOf, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"anyOf":[{"type":"string"},{"type":"integer"}]}""", """{}""")).isEmpty()
+        }
+    }
+
     @Nested
     inner class EmptySchemas {
         @Test

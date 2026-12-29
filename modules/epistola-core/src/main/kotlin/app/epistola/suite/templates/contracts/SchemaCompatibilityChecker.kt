@@ -11,6 +11,7 @@ import tools.jackson.databind.node.JsonNodeFactory
 import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.net.URLDecoder
 
 /**
  * Checks backwards compatibility between two JSON Schema versions: a new schema is backwards
@@ -25,13 +26,14 @@ import java.math.RoundingMode
  * instantiate directly, no Spring injection needed.
  *
  * Two schema nodes are compared as a whole, recursively, each pair once: recursion ends there, and
- * [MAX_STEPS] bounds what remains. Local `$ref`s are followed and an `allOf` whose members do not conflict is merged first. A field with few possible values
- * (`enum`, `const`, yes/no, null) has each value judged against the new rules; other fields are
- * compared rule by rule, for the kinds of value the old schema accepted, so a new `minimum` narrows
- * a field only if it took numbers. Bounds are compared as bounds (`exclusiveMinimum: 0` against
- * `minimum: 1`), on whole numbers for an integer field, and a `default` excuses a missing field only
- * where generation fills it in. A rule this check cannot decide — a new or changed `pattern` or
- * `format`, a keyword it does not compare such as `anyOf` — counts as breaking, to be safe, with
+ * [MAX_STEPS] bounds what remains. Local `$ref`s are followed and an `allOf` whose members do not
+ * conflict is merged first. A field with few possible values (`enum`, `const`, yes/no, null) has
+ * each value judged against the new rules; other fields are compared rule by rule, for the kinds of
+ * value the old schema accepted, so a new `minimum` narrows a field only if it took numbers. Bounds
+ * are compared as bounds (`exclusiveMinimum: 0` against `minimum: 1`), on whole numbers for an
+ * integer field, and a `default` excuses a missing field only where generation fills it in. A rule
+ * this check cannot decide — a new or changed `pattern` or `format`, a keyword it does not compare
+ * such as `anyOf`, or a definition one refers to — counts as breaking, to be safe, with
  * [BreakingChange.certain] false. `SchemaCompatibilityOracleTest` holds all of this to the JSON
  * Schema validator itself.
  */
@@ -187,7 +189,7 @@ class SchemaCompatibilityChecker {
             var uncomparedChanged = false
             for (keyword in UNCOMPARED) {
                 val value = n.get(keyword) ?: continue
-                if (value != o.get(keyword)) {
+                if (value != o.get(keyword) || refersToChanged(value, reference = keyword in REFERENCES)) {
                     narrowed(at, "has a new or changed $keyword, which this check does not compare", certain = false)
                     uncomparedChanged = true
                 }
@@ -198,6 +200,7 @@ class SchemaCompatibilityChecker {
                 compareValues(o, n, oTypes, if (at.data) finite.filter { it.isObject } else finite, at, opaque, uncomparedChanged)
                 return
             }
+            for (keyword in letThrough(o, n)) narrowed(at, "no longer has $keyword, so its other rules may now reject more", certain = false)
 
             val oBase = baseTypes(o, oTypes)
             val nTypes = n.schemaTypes()
@@ -232,7 +235,7 @@ class SchemaCompatibilityChecker {
         /** An old schema with few possible values: each one the new rules refuse is named. */
         private fun compareValues(o: ObjectNode, n: ObjectNode, oTypes: Set<String>, values: List<JsonNode>, at: At, opaque: Boolean, uncomparedChanged: Boolean) {
             // A rule the two share holds for every old value already, and may be one judged only by the validator.
-            val judged = withoutShared(n, o)
+            val judged = withoutShared(n, o) { keyword -> refersToChanged(n.get(keyword), reference = keyword in REFERENCES) }
             val refused = mutableListOf<JsonNode>()
             var undecided = false
             for (value in values) {
@@ -313,7 +316,7 @@ class SchemaCompatibilityChecker {
             }
             if (tuple) {
                 // Tuple validation, `items` as a list: not compared.
-                if (newItems != null && newItems != oldItems) narrowed(at, "has new or changed items, which this check does not compare", certain = false)
+                if (newItems != null && (newItems != oldItems || refersToChanged(newItems))) narrowed(at, "has new or changed items, which this check does not compare", certain = false)
                 return
             }
             compare(oldItems, newItems, at.items())
@@ -368,6 +371,8 @@ class SchemaCompatibilityChecker {
                 // Data could hold the field before, but the contract promised something about it
                 // only if it said what fields it did not name may hold.
                 if (oldOthers != null && !(oldOthers.isBoolean && oldOthers.asBoolean())) compare(oldOthers, newField, at.field(name, false, newDirect))
+                // One of the old patterns may match its name, and then promised something about it.
+                (o.get("patternProperties") as? ObjectNode)?.forEach { compare(it, newField, at.field(name, false, newDirect)) }
             }
 
             for (name in newRequired - oldRequired - oldNames - newNames) {
@@ -469,12 +474,36 @@ class SchemaCompatibilityChecker {
             return merge(a, b)
         }
 
+        /**
+         * The references that name something else in the new contract than in the old, or reach what
+         * does: a keyword this check does not compare may hold one, its own text the same.
+         */
+        private val changedReferences: Set<String> by lazy {
+            val names = references(oldRoot) + references(newRoot)
+            val reached = names.associateWith { reference ->
+                val old = definition(reference, oldRoot)
+                val new = definition(reference, newRoot)
+                spend(1 + (old?.let(::size) ?: 0) + (new?.let(::size) ?: 0))
+                if (old != new) null else old?.let(::references).orEmpty()
+            }
+            val changed = names.filterTo(mutableSetOf()) { reached[it] == null }
+            do {
+                spend(names.size)
+                val more = reached.filter { (name, into) -> name !in changed && into != null && into.any { it in changed } }.keys
+                changed += more
+            } while (more.isNotEmpty())
+            changed
+        }
+
+        /** Whether [value], what a keyword holds or a [reference] itself, stands for something else in the new contract. */
+        private fun refersToChanged(value: JsonNode, reference: Boolean = false): Boolean = if (reference) value.isString && value.asString() in changedReferences else references(value).any { it in changedReferences }
+
         /** What a local [reference] names in [root], by JSON Pointer or by anchor. Null when nothing is there, or it is not local. */
         private fun definition(reference: String, root: ObjectNode): JsonNode? {
             if (!reference.startsWith("#")) return null
             val fragment = reference.removePrefix("#")
             if (fragment.isNotEmpty() && !fragment.startsWith("/")) return (if (root === oldRoot) oldAnchors else newAnchors)[fragment]
-            return root.at(fragment).takeUnless { it.isMissingNode }
+            return root.at(decoded(fragment)).takeUnless { it.isMissingNode }
         }
 
         /**
@@ -556,6 +585,55 @@ class SchemaCompatibilityChecker {
             "prefixItems", "additionalItems", "contains", "minContains", "maxContains", "unevaluatedItems", "unevaluatedProperties",
         )
 
+        /** Keywords whose value names a schema elsewhere. */
+        val REFERENCES = setOf("\$ref", "\$dynamicRef", "\$recursiveRef")
+
+        /** Keywords that apply schemas to the value itself, whose fields and items `unevaluated…` then leaves alone. */
+        val IN_PLACE = setOf("allOf", "anyOf", "oneOf", "if", "then", "else", "dependentSchemas") + REFERENCES
+
+        /**
+         * The keywords [n] lacks that kept some values of [o] from a rule [n] does have: a field one
+         * of them matched was not an additional one, an item not one of the rest.
+         */
+        fun letThrough(o: ObjectNode, n: ObjectNode): List<String> {
+            fun judges(vararg keywords: String) = keywords.any { keyword -> n.get(keyword)?.let { !(it.isBoolean && it.asBoolean()) && !(it is ObjectNode && it.isEmpty) } ?: false }
+            return o.propertyNames().filter { keyword ->
+                !n.has(keyword) &&
+                    when (keyword) {
+                        "patternProperties" -> judges("additionalProperties", "unevaluatedProperties")
+
+                        "additionalProperties" -> judges("unevaluatedProperties")
+
+                        "prefixItems" -> judges("items", "unevaluatedItems")
+
+                        "items", "contains" -> judges("unevaluatedItems")
+
+                        // Without it, one item must match.
+                        "minContains" -> n.has("contains") && (o.count(keyword) ?: 1) < 1
+
+                        in IN_PLACE -> judges("unevaluatedProperties", "unevaluatedItems")
+
+                        else -> false
+                    }
+            }
+        }
+
+        /** Every reference in [node], at any depth. */
+        fun references(node: JsonNode): Set<String> = buildSet {
+            fun collect(node: JsonNode) {
+                for (keyword in REFERENCES) node.text(keyword)?.let(::add)
+                node.forEach(::collect)
+            }
+            collect(node)
+        }
+
+        /** A URI fragment as the text it stands for; as it is when it is not one. */
+        fun decoded(fragment: String): String = try {
+            URLDecoder.decode(fragment.replace("+", "%2B"), Charsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            fragment
+        }
+
         /** Keywords judged on a value alone, which hold for every old value when both schemas share them. */
         val SELF_CONTAINED = listOf("pattern", "format", "\$ref", "anyOf", "oneOf", "allOf", "not", "dependentRequired", "propertyNames")
 
@@ -616,9 +694,9 @@ class SchemaCompatibilityChecker {
             return result
         }
 
-        /** [n] without the self-contained keywords it shares with [o]. */
-        fun withoutShared(n: ObjectNode, o: ObjectNode): ObjectNode {
-            val shared = SELF_CONTAINED.filter { n.has(it) && n.get(it) == o.get(it) }
+        /** [n] without the self-contained keywords it shares with [o], unless one [refersToChanged]. */
+        fun withoutShared(n: ObjectNode, o: ObjectNode, refersToChanged: (String) -> Boolean): ObjectNode {
+            val shared = SELF_CONTAINED.filter { n.has(it) && n.get(it) == o.get(it) && !refersToChanged(it) }
             return if (shared.isEmpty()) n else n.deepCopy().apply { shared.forEach { remove(it) } }
         }
 
