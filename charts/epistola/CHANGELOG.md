@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The chart is signed with cosign.** To check version X.Y.Z:
+  `cosign verify ghcr.io/epistola-app/charts/epistola:X.Y.Z --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/epistola-app/epistola-suite/.github/workflows/helm.yml@refs/tags/epistola-X.Y.Z`
+
 ## [2.1.0] - 2026-12-02
 
 Chart 2.1.0 deploys Epistola 2.2.0 and adds settings for its render budget, for interactive
