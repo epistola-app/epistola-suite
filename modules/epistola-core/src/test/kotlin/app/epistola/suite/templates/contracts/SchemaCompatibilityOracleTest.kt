@@ -95,6 +95,9 @@ class SchemaCompatibilityOracleTest {
         // A recursive definition, before and after it closes
         Entry("""{"${'$'}ref":"#/${'$'}defs/node"}""", """{"node":{"type":"object","properties":{"a":{"${'$'}ref":"#/${'$'}defs/node"}}}}"""),
         Entry("""{"${'$'}ref":"#/${'$'}defs/node"}""", """{"node":{"type":"object","properties":{"a":{"${'$'}ref":"#/${'$'}defs/node"}},"additionalProperties":false}}"""),
+        // A definition named by its anchor
+        Entry("""{"${'$'}ref":"#code"}""", """{"code":{"${'$'}anchor":"code","type":"string"}}"""),
+        Entry("""{"${'$'}ref":"#code"}""", """{"code":{"${'$'}anchor":"code","type":"string","maxLength":3}}"""),
     )
 
     private val values: List<JsonNode> = listOf(
@@ -214,7 +217,7 @@ class SchemaCompatibilityOracleTest {
      * and `items`, and the local `$ref`s, as the entries use them.
      */
     private fun promised(data: JsonNode, oldNode: JsonNode?, newNode: JsonNode?, oldRoot: ObjectNode, newRoot: ObjectNode): JsonNode {
-        fun resolve(node: JsonNode?, root: ObjectNode): JsonNode? = node?.get("\$ref")?.takeIf { it.isString }?.let { root.at(it.asString().removePrefix("#")) } ?: node
+        fun resolve(node: JsonNode?, root: ObjectNode): JsonNode? = node?.get("\$ref")?.takeIf { it.isString && it.asString().startsWith("#/") }?.let { root.at(it.asString().removePrefix("#")) } ?: node
         val old = resolve(oldNode, oldRoot)
         val new = resolve(newNode, newRoot)
         if (old !is ObjectNode || new !is ObjectNode) return data

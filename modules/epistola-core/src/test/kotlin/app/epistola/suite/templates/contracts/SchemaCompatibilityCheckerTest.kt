@@ -552,6 +552,49 @@ class SchemaCompatibilityCheckerTest {
         }
     }
 
+    /** Valid contracts the visual editor does not write, but an import, the REST API or MCP can (#1647). */
+    @Nested
+    inner class ContractsFromElsewhere {
+        private fun changes(old: String, new: String) = checker.checkCompatibility(schema(old), schema(new)).breakingChanges
+
+        @Test
+        fun `a reference to an anchor is followed`() {
+            fun contract(address: String, title: String = "") = """{"type":"object"$title,"properties":{"to":{"${'$'}ref":"#address"}},"${'$'}defs":{"address":{"${'$'}anchor":"address",$address}}}"""
+
+            assertThat(changes(contract(""""type":"string""""), contract(""""type":"string"""", title = ""","title":"Letter""""))).isEmpty()
+            assertThat(changes(contract(""""type":"string""""), contract(""""type":"string","maxLength":3""")).map { it.description })
+                .containsExactly("\"to\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a size larger than an int is compared`() {
+            fun contract(size: String) = """{"type":"object","properties":{"text":{"type":"string","maxLength":$size}}}"""
+
+            assertThat(changes(contract("4294967295"), contract("4294967296"))).isEmpty()
+            assertThat(changes(contract("4294967296"), contract("4294967295")).map { it.description })
+                .containsExactly("\"text\" must now be at most 4294967295 characters")
+        }
+
+        @Test
+        fun `a definition whose allOf names itself is compared`() {
+            fun contract(more: String = "") = """{"type":"object","properties":{"code":{"${'$'}ref":"#/${'$'}defs/code"}$more},"${'$'}defs":{"code":{"allOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"minLength":1},{"minLength":2}]}}}"""
+
+            assertThat(changes(contract(), contract(""","name":{"type":"string"}"""))).isEmpty()
+        }
+
+        @Test
+        fun `a contract that cannot be compared counts as breaking, to be safe`() {
+            // No whole number is a multiple of 0, a division the comparison cannot make.
+            val change = changes(
+                """{"type":"object","properties":{"count":{"type":"integer"}}}""",
+                """{"type":"object","properties":{"count":{"type":"integer","multipleOf":0}}}""",
+            ).single()
+
+            assertThat(change.description).isEqualTo("The schema could not be compared, so it may reject data accepted before")
+            assertThat(change.certain).isFalse()
+        }
+    }
+
     @Nested
     inner class EmptySchemas {
         @Test
