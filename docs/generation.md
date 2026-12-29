@@ -108,7 +108,8 @@ It is a flat object of up to 25 strings of at most 255 characters, under keys of
 digits, `_`, `.` or `-`, and at most 3072 bytes of UTF-8 for keys and values together
 (`CallerContexts`). A context over a limit is refused with 400 `validation-error`, naming the field (in
 a batch, `items[i].context`) and the limit: `max-items`, `pattern`, `max-length`, or
-`context-too-large` for the bytes. Nothing is cut off.
+`context-too-large` for the bytes. A value with a NUL character, which cannot be stored, is refused as
+`pattern`. Nothing is cut off.
 
 Epistola does not read it: it never reaches a template or the PDF's [generation context](#generation-context),
 and it is not logged, traced or indexed. It is stored on the request and copied onto the result
