@@ -136,6 +136,34 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `what a stencil of another catalog's draft uses is of the release that draft pins`() {
+        val c = catalogs("Stencil draft")
+        withMediator {
+            importFont(c.type, right)
+            stencil(c.type, "inner", text(font = mapOf("key" to "corporate")))
+            val image = UploadAsset(c.type, "logo.png", AssetMediaType.PNG, png(), LOGO_SIZE, LOGO_SIZE, catalogVersion = null).execute()
+            mediator.releaseNext(c.type)
+            declareDependency(c.tenant, c.parts.key, on = c.type.key)
+            stencil(
+                c.parts,
+                "header",
+                stencilDocument {
+                    stencil("in", "inner", catalogKey = "type")
+                    node("logo", "image", mapOf("imageKey" to image.id.value, "catalogKey" to "type", "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+                    build("in", "logo")
+                },
+            )
+            // `parts` has no release, so this names its draft.
+            declareDependency(c.tenant, c.letters.key, on = c.parts.key)
+            importFont(c.type, wrong)
+            letter(c.letters)
+        }
+        val preview = preview(c.letters, workingCopy = true)
+        assertThat(fontsOf(preview)).containsExactly(nameOf(right))
+        assertThat(logos(preview)).isEqualTo(1)
+    }
+
+    @Test
     @SkipCatalogInvariants("takes the pins from a release, as one cut before 2.0 has none")
     fun `a stencil of a release that pins nothing reads the release the template's pins`() {
         val c = catalogs("Unpinned stencil")
@@ -177,6 +205,11 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     private fun releaseLetter(letters: CatalogId) {
+        mediator.publishAndRelease(letter(letters))
+    }
+
+    /** A template of [letters] using the `header` of `parts`. */
+    private fun letter(letters: CatalogId): VariantId {
         val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("invoice"), letters))
         CreateDocumentTemplate(variant.templateId, "Invoice", catalogVersion = null).execute()
         val model = stencilDocument {
@@ -184,7 +217,7 @@ class StencilOriginTest : IntegrationTestBase() {
             build("header")
         }
         UpdateVariantContent(variant, model, catalogVersion = null).execute()
-        mediator.publishAndRelease(variant)
+        return variant
     }
 
     private fun text(font: Map<String, String>?): TemplateDocument {
@@ -205,10 +238,10 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     /** The document as a preview of the working copy and as its release render it. */
-    private fun rendered(letters: CatalogId): Map<String, ByteArray> = mapOf("preview" to true, "release" to false).mapValues { (_, workingCopy) ->
-        withMediator {
-            PreviewDocument(catalog = letters, templateId = TemplateKey.of("invoice"), data = objectMapper.createObjectNode(), variantId = VariantKey.INITIAL, workingCopy = workingCopy, catalogVersion = null).query()
-        }
+    private fun rendered(letters: CatalogId): Map<String, ByteArray> = mapOf("preview" to true, "release" to false).mapValues { (_, workingCopy) -> preview(letters, workingCopy) }
+
+    private fun preview(letters: CatalogId, workingCopy: Boolean): ByteArray = withMediator {
+        PreviewDocument(catalog = letters, templateId = TemplateKey.of("invoice"), data = objectMapper.createObjectNode(), variantId = VariantKey.INITIAL, workingCopy = workingCopy, catalogVersion = null).query()
     }
 
     private data class Catalogs(val tenant: TenantKey, val letters: CatalogId, val parts: CatalogId, val type: CatalogId)

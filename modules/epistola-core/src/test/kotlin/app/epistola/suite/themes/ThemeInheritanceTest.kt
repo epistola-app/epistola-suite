@@ -49,7 +49,10 @@ import app.epistola.suite.validation.ValidationException
 import app.epistola.template.model.BlockStylePreset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.SoftAssertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -229,6 +232,59 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         assertThat(released.resolvedTheme.documentStyles).containsEntry("color", "#111111").containsEntry("fontSize", "10pt")
         val (alias, key) = fontOf(released.resolvedTheme.documentStyles!!)
         assertThat(released.fontFamilyResolver.resolve(alias, key, 400, false)?.bytes).isEqualTo(first)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `a theme of another catalog's draft reads the release that draft pins, as the later release does`(pinsAnother: Boolean) {
+        val corp = catalog("inherit-draft", "corp")
+        val first = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf")
+        val second = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Bold.ttf")
+        withMediator {
+            font(corp, "corporate", first)
+            theme(corp, "base", mapOf("color" to "#111111"))
+        }
+        release(corp, "1.0.0")
+        val brand = catalogIn(corp.tenantKey, "brand")
+        withMediator {
+            declareDependency(corp.tenantKey, brand.key, on = corp.key, release = "1.0.0")
+            // The base is read from corp by the theme, the font by what the theme itself sets.
+            theme(brand, "house", mapOf("fontFamily" to mapOf("key" to "corporate", "catalogKey" to "corp")), base = CatalogThemeRef("base", "corp"))
+            font(corp, "corporate", second)
+            UpdateTheme(id(corp, "base"), documentStyles = mapOf("color" to "#222222"), catalogVersion = null).execute()
+        }
+        val letters = catalogIn(corp.tenantKey, "letters")
+        if (pinsAnother) {
+            release(corp, "2.0.0")
+            withMediator { declareDependency(corp.tenantKey, letters.key, on = corp.key, release = "2.0.0") }
+        }
+        withMediator {
+            // Brand has no release, so this names its draft; releasing it turns that into a pin.
+            assertThat(declareDependency(corp.tenantKey, letters.key, on = brand.key).single { it.catalogKey == "brand" }.namesDraft).isTrue
+            theme(letters, "parks", base = CatalogThemeRef("house", "brand"))
+        }
+        template(letters, "parks", letters)
+
+        fun preview(): Pair<Any?, ByteArray?> {
+            val draft = prepared(letters)
+            val (alias, key) = fontOf(draft.theme.documentStyles!!)
+            return draft.theme.documentStyles!!["color"] to withMediator { fontFamilyResolver(letters, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(alias, key, 400, false) }?.bytes
+        }
+        val (color, font) = preview()
+        val chain = withMediator { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }!!.chain.map { it.key.value to it.version }
+
+        release(brand, "1.0.0")
+        release(letters, "1.0.0")
+        val released = released(letters, "1.0.0")
+        val (alias, key) = fontOf(released.resolvedTheme.documentStyles!!)
+        assertThat(released.resolvedTheme.documentStyles).containsEntry("color", "#111111")
+        assertThat(released.fontFamilyResolver.resolve(alias, key, 400, false)?.bytes).isEqualTo(first)
+
+        SoftAssertions.assertSoftly { softly ->
+            softly.assertThat(color).`as`("the base's color in the preview").isEqualTo(released.resolvedTheme.documentStyles!!["color"])
+            softly.assertThat(font.contentEquals(first)).`as`("the preview draws in the font of the pinned release").isTrue
+            softly.assertThat(chain).containsExactly("parks" to null, "house" to null, "base" to "1.0.0")
+        }
     }
 
     /** The overlap is made real: the first save is held open while the second starts. */

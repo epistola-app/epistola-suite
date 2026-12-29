@@ -166,8 +166,8 @@ class ThemeInheritance(
 
     /**
      * Where the references of [id]'s themes lead, as version [at] reads them through [dependencies].
-     * Themes of a [release] name others by what that release pins, as rendering a release does; two
-     * releases can pin different releases of one catalog.
+     * Themes of a [release], or of a draft [dependencies] names, name others by what that one pins, as
+     * rendering a release does; two of them can pin different releases of one catalog.
      */
     private inner class Scope(
         val id: CatalogId,
@@ -186,8 +186,7 @@ class ThemeInheritance(
 
         private fun scopeOf(alias: String?): Scope? {
             if (CatalogReferences.own(id, alias)) return this
-            release?.let { dependencies.releaseNamedBy(it, alias) }?.let { return Scope(it.catalog, at, dependencies, it) }
-            return dependencies.resolve(id, alias)?.let { Scope(it, at, dependencies, dependencies.releaseOf(it)) }
+            return dependencies.named(id, release?.version, alias)?.let { Scope(it.catalog, at, dependencies, it.release) }
         }
 
         private fun version(handle: Handle) = ContentVersion(id, if (release != null) ContentVersions.release(handle, id, release.version) else versionRead(handle, id, at, dependencies))
