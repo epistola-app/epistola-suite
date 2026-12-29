@@ -46,11 +46,14 @@ class PreviewDataMarker(
      * @throws TemplateDataInvalidException when the data has a fault [handling] does not mark, naming only
      *   the fields with such a fault
      */
-    fun marking(contract: ResolvedContract?, data: ObjectNode, template: TemplateDocument, handling: PreviewDataHandling): DataMarking {
+    fun marking(contract: ResolvedContract?, data: ObjectNode, template: TemplateDocument, handling: PreviewDataHandling): DataMarking = marking(contract, data, handling) { pathExtractor.extractReferencedPaths(template) }
+
+    /** As above, for a caller that has the paths its template reads. */
+    fun marking(contract: ResolvedContract?, data: ObjectNode, handling: PreviewDataHandling, referencedPaths: () -> Set<String>): DataMarking {
         val found = contract?.let { faults.find(it, data) }.orEmpty()
         val refused = found.filterNot { handling.marks(it.kind) }
         if (contract != null && refused.isNotEmpty()) {
-            val analysis = analyzer.analyze(contract, data, pathExtractor.extractReferencedPaths(template))
+            val analysis = analyzer.analyze(contract, data, referencedPaths())
             throw TemplateDataInvalidException(analysis.only(refused, handling), data)
         }
         return DataMarking(found, handling.markUsed)

@@ -47,7 +47,7 @@ export interface DataFormOptions {
 
 export interface DataFormInstance {
   data(): JsonObject;
-  /** The server's problems from a preview or submit attempt; they all show. */
+  /** The server's problems with a preview: wrong values show at once, empty fields once visited. */
   showProblems(problems: FormProblem[]): void;
   /** Pointers of required fields still empty. */
   missing(): string[];
@@ -108,7 +108,6 @@ export function mountDataForm(options: DataFormOptions): DataFormInstance {
     data: () => state.data,
     showProblems(problems) {
       state.problems = toProblems(problems);
-      state.showAll = true;
       draw();
     },
     missing: () => missingRequired(state.schema, state.data),

@@ -34,4 +34,28 @@ describe('mountDataForm', () => {
     expect(form.missing()).toEqual([]);
     expect(container.querySelector('#field-items-error')).toBeNull();
   });
+
+  it('marks a wrong value a preview was refused for, not the fields still empty', () => {
+    const container = document.createElement('div');
+    const form = mountDataForm({
+      container,
+      definition: {
+        kind: 'generated',
+        schema: {
+          type: 'object' as const,
+          properties: { email: { type: 'string' }, name: { type: 'string' } },
+          required: ['email', 'name'],
+        },
+      },
+      data: { email: 'nobody' },
+      problems: [],
+      submitted: false,
+      onChange: () => {},
+    });
+
+    form.showProblems([{ path: '/email', message: 'Not an email address.', kind: 'invalid' }]);
+
+    expect(container.querySelector('#field-email-error')).not.toBeNull();
+    expect(container.querySelector('#field-name-error')).toBeNull();
+  });
 });

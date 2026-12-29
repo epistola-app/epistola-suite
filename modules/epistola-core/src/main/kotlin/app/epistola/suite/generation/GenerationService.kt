@@ -192,7 +192,7 @@ class GenerationService(
     }
 
     /** A document that counts is never rendered with its data missing, wrong or highlighted. */
-    private fun requirePreview(dataMarking: DataMarking?, purpose: RenderPurpose) = require(dataMarking == null || purpose == RenderPurpose.PREVIEW) { "Only a preview can mark its data" }
+    private fun requirePreview(dataMarking: DataMarking?, purpose: RenderPurpose) = require(dataMarking == null || purpose != RenderPurpose.GENERATION) { "Only a preview can mark its data" }
 
     /**
      * Renders a PDF from a catalog release's inputs ([ReleaseRenderInputs]).

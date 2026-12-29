@@ -31,5 +31,9 @@ data class RenderLimitsProperties(
     )
 }
 
-/** Why a document is rendered: a generated document, or a preview someone is waiting for. */
-enum class RenderPurpose { GENERATION, PREVIEW }
+/**
+ * Why a document is rendered: a generated document, a preview someone is waiting for, or the preview on
+ * an interactive form. The last has the generated document's deadline, since it tells the person whether
+ * the document they are about to submit can be made; the form's own limits bound how many there are.
+ */
+enum class RenderPurpose { GENERATION, PREVIEW, FORM_PREVIEW }

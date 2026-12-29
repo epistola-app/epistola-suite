@@ -248,11 +248,11 @@ more than `max-elements` nodes and loop iterations together, or once it has run 
 checked between nodes and between laid-out top-level elements. The UI preview answers `422` with
 the reason, and refuses a request body over 8 MB with `413`; a generation job fails with the reason.
 
-| Property                                               | Default | Effect                                        |
-| ------------------------------------------------------ | ------- | --------------------------------------------- |
-| `epistola.generation.render-limits.max-elements`       | `20000` | Nodes plus loop iterations per rendering pass |
-| `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render      |
-| `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render                 |
+| Property                                               | Default | Effect                                                                                         |
+| ------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| `epistola.generation.render-limits.max-elements`       | `20000` | Nodes plus loop iterations per rendering pass                                                  |
+| `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render                                                       |
+| `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render, except on an interactive form, which has the generation timeout |
 
 The Helm chart sets them through `generation.renderLimits.*`.
 
