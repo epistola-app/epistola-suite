@@ -30,6 +30,7 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
+import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
@@ -47,7 +48,8 @@ import tools.jackson.databind.ObjectMapper
  * - **Form login**: Enabled when a [UserDetailsService] bean exists (e.g., [LocalUserDetailsService])
  * - **OAuth2/OIDC**: Enabled when a [ClientRegistrationRepository] bean exists
  * - **API keys**: Always enabled for /api paths (stateless, no CSRF)
- * - **JWT bearer tokens**: Enabled for /api paths when OAuth2 is configured
+ * - **JWT bearer tokens**: Enabled for /api paths when OAuth2 is configured and a [JwtDecoder] bean
+ *   can check them (an issuer for them is configured, or the OIDC backchannel supplies one)
  *
  * Both UI auth methods can be enabled simultaneously (e.g., `local,keycloak` profiles).
  */
@@ -61,7 +63,10 @@ class SecurityConfig(
     private val apiKeyAuthCache: app.epistola.suite.apikeys.ApiKeyAuthCache,
     private val authProperties: AuthProperties,
     private val embeddingProperties: EmbeddingProperties,
-    private val jwtAuthenticationConverter: EpistolaJwtAuthenticationConverter? = null,
+    private val jwtAuthenticationConverter: EpistolaJwtAuthenticationConverter,
+    // Absent when OIDC is configured for sign-in only (no `resourceserver.jwt.*`): building the
+    // resource server without one fails the boot.
+    private val jwtDecoder: JwtDecoder? = null,
     // Present whenever Spring's resource-server support is on the classpath; its audiences are
     // required once bearer tokens are accepted (JwtAudiencePolicy).
     private val resourceServerProperties: org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties? = null,
@@ -134,13 +139,13 @@ class SecurityConfig(
      * never authenticates from the browser session; ApiChainIgnoresSessionIT holds it to that.
      * Supports:
      * - API key authentication via Authorization: ApiKey
-     * - JWT bearer tokens when OAuth2 is configured
+     * - JWT bearer tokens when OAuth2 is configured with an issuer to check them against
      */
     @Bean
     @Order(1)
     @Profile("!test")
     fun apiSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        val jwtResourceServerEnabled = hasOAuth2() && jwtAuthenticationConverter != null
+        val jwtResourceServerEnabled = hasOAuth2() && jwtDecoder != null
         val apiKeyFilter = ApiKeyAuthenticationFilter(
             apiKeyService = apiKeyService,
             apiKeyAuthCache = apiKeyAuthCache,
@@ -180,7 +185,6 @@ class SecurityConfig(
         // once that filter has itself been registered.
         apiPreAuthenticationFilters.forEach { http.addFilterBefore(it, ApiKeyAuthenticationFilter::class.java) }
 
-        // Add JWT resource server support when OAuth2/OIDC is configured
         if (jwtResourceServerEnabled) {
             // Bearer tokens are held to an audience when one is configured (JwtAudiencePolicy); the
             // decoder applies it, Spring Boot's from the same property and the backchannel one

@@ -343,10 +343,15 @@ The presence of the registration properties enables OIDC login; the `prod` profi
 production hardening (flyway clean disabled, tuned concurrency). See
 [keycloak-setup.md](keycloak-setup.md) / [authentik-setup.md](authentik-setup.md).
 
+The REST API accepts the provider's bearer tokens when a resource-server issuer is set
+(`SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI`, which the chart sets from `oidc.issuerUri`) or
+`epistola.auth.oidc.backchannel-base-url` is. With neither, OIDC is for signing in only: the
+application starts, and a bearer token is refused with a 401.
+
 **Hold bearer tokens to Epistola's audience.** With
 `spring.security.oauth2.resourceserver.jwt.audiences` set (Helm: `oidc.audiences`), a token on the
 REST API is accepted only when its `aud` claim names one of them (`JwtAudiencePolicy`). Without it
-only the issuer is checked, as in earlier releases, and the boot logs a warning: an identity
+only the issuer is checked, and the boot logs a warning: an identity
 provider's realm usually serves several applications with one issuer, and a token issued to any of
 them is then accepted here with the roles it carries. Recommended whenever the realm is shared; the
 provider must put the audience in Epistola's tokens (Keycloak: an audience mapper,

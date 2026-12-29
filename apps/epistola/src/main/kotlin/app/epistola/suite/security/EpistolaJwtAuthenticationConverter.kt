@@ -6,11 +6,9 @@ package app.epistola.suite.security
 
 import app.epistola.suite.common.ids.UserKey
 import org.slf4j.LoggerFactory
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean
 import org.springframework.core.convert.converter.Converter
 import org.springframework.security.authentication.AbstractAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
 import org.springframework.stereotype.Component
@@ -26,11 +24,13 @@ import org.springframework.stereotype.Component
  * - configurable flat-roles claim (default `roles`): prefix-encoded role labels
  *   (parsed via [parseFlatRoles]) for IdPs that cannot emit hierarchical groups
  *
- * Memberships from both sources are merged (union). Only active when an OAuth2
- * ClientRegistrationRepository is present.
+ * Memberships from both sources are merged (union).
+ *
+ * Always a bean, and used only where [app.epistola.suite.config.SecurityConfig] accepts bearer tokens.
+ * Not `@ConditionalOnBean(ClientRegistrationRepository)`: on a component-scanned class that is decided
+ * before Spring Boot's auto-configuration registers the repository, so the bean was never there.
  */
 @Component
-@ConditionalOnBean(ClientRegistrationRepository::class)
 class EpistolaJwtAuthenticationConverter(
     private val authProperties: AuthProperties,
 ) : Converter<Jwt, AbstractAuthenticationToken> {
