@@ -189,8 +189,10 @@ not judged. Saving a breaking change asks for confirmation, as saving a contract
 
 ### 7. Releasing judges resolved contracts
 
-A `ReleaseCheck` runs the contract validator's reference checks over the draft's content (contract
-ADR 0009 part 6). `ResourceType.changes(old, new)` gets a context that resolves references on both
+A `ReleaseCheck` (`ReleaseDataTypeCheck`) runs the contract validator over the draft's contracts,
+parameter schemas, data types and their examples with the data types of the releases it pins
+(contract ADR 0009 part 6), which the validator does not have when it judges the content on its own.
+`ResourceType.changes(old, new)` gets a context that resolves references on both
 sides, so a template's change is judged on its resolved contract and a data type's on itself, in one
 place.
 
