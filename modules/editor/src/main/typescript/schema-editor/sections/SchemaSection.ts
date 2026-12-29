@@ -27,6 +27,7 @@ import {
   type FieldLocation,
   fieldTargetLabel,
   findFieldLocation,
+  isSiblingFieldName,
   supportsNestedFields,
 } from '../schema/field-location.js';
 import {
@@ -421,7 +422,7 @@ function renderDetailPanel(
 
   const commitName = (input: HTMLInputElement): void => {
     const value = input.value.trim();
-    if (!value || !isValidFieldName(value)) {
+    if (!value || !isValidFieldName(value) || isSiblingFieldName(location, value)) {
       input.value = field.name;
       return;
     }
@@ -443,7 +444,7 @@ function renderDetailPanel(
             data-schema-field-name
             .value=${field.name}
             placeholder="Field name"
-            title="Letters, digits, and underscores only. Must start with a letter or underscore."
+            title="Letters, digits, and underscores only. Must start with a letter or underscore, and differ from the other fields here."
             ?disabled=${uiState.readOnly}
             @input=${(e: Event) => {
               const input = e.target as HTMLInputElement;
