@@ -186,6 +186,13 @@ export class StencilInspector extends LitElement {
         be edited here. Detach it to customise its content in this template.
       </div>`;
     }
+    const ctx = this._ctx();
+    if (ctx && stencilActions.editedElsewhere(ctx)) {
+      return html`<div class="stencil-hint" data-testid="stencil-edited-elsewhere">
+        This stencil is being edited in another place in this template. Stop editing it there to
+        edit it here.
+      </div>`;
+    }
     return html`<button
       class="ep-btn ep-btn-primary ep-btn-sm stencil-btn"
       data-testid="stencil-start-editing"
