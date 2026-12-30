@@ -9,10 +9,18 @@ import app.epistola.suite.generation.collect.CollectProperties
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
 import app.epistola.suite.testing.DocumentSetup
 import app.epistola.suite.testing.SimulatedConsumer
+import app.epistola.suite.time.EpistolaClock
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
  * An acknowledgement while partitions change hands (#1610). Sequences are global, so a partition a
@@ -124,6 +132,43 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         assertThat(bob.poll().rows.map { it.requestId }).contains(later)
     }
 
+    /**
+     * Three nodes that come and go, polling at the same moment while results are emitted, and handlers
+     * that fail one node at a time, so it leaves results below what the others acknowledge. Which node sees which partitions is up to the race; what must hold is
+     * that every result is handled by one of them.
+     */
+    @Test
+    fun `nodes polling at the same moment while partitions move lose nothing`() {
+        scenario {
+            given { provisionScenario() }.whenever { setup ->
+                val clients = listOf("alice", "bob", "carol").map { CollectorClient(consumers.consumer(setup.tenant.id, "consumer-1", it)) }
+                val active = listOf(setOf(0, 1), setOf(0, 1, 2), setOf(1, 2), setOf(0, 2), setOf(0))
+                val all = mutableListOf<GenerationRequestKey>()
+
+                Executors.newFixedThreadPool(clients.size).use { pool ->
+                    repeat(ROUNDS) { round ->
+                        val polling = active[round % active.size].map { clients[it] }
+                        (clients - polling.toSet()).forEach { it.node.goSilent() }
+                        val requests = (1..RESULTS_PER_ROUND).map { submit(setup, routingKey = "job-$round-$it") }
+                        all += requests.map { it.id }
+
+                        requests.take(RESULTS_PER_ROUND / 2).forEach { controllable.complete(it) }
+                        val polls = atOnce(pool, polling) { it.collectOnce(failOnFirst = it === clients[round % clients.size]) }
+                        requests.drop(RESULTS_PER_ROUND / 2).forEach { controllable.complete(it) }
+                        polls.forEach { it.get(30, TimeUnit.SECONDS) }
+                    }
+                    // Everyone is back and handles what is left.
+                    repeat(4) { atOnce(pool, clients) { it.collectOnce() }.forEach { it.get(30, TimeUnit.SECONDS) } }
+                }
+
+                explained {
+                    assertThat(clients.flatMap { it.handled }.toSet()).containsExactlyInAnyOrderElementsOf(all)
+                    assertThat(clients.flatMap { it.node.poll().rows }).`as`("all acknowledged").isEmpty()
+                }
+            }
+        }
+    }
+
     // ---- and an ack must still count -----------------------------------------------------------
 
     @Test
@@ -204,6 +249,35 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
 
     // ---- helpers -------------------------------------------------------------------------------
 
+    /** Every client's polls, added to a failure: which node had which partitions is all that explains one. */
+    private val polls = ConcurrentLinkedQueue<String>()
+
+    @AfterEach
+    fun forgetPolls() = polls.clear()
+
+    private fun explained(block: () -> Unit) = try {
+        block()
+    } catch (e: AssertionError) {
+        e.addSuppressed(AssertionError(polls.joinToString("\n", prefix = "Polls:\n")))
+        throw e
+    }
+
+    /** Run [block] for each of [clients] on its own thread, released together, on this test's clock. */
+    private fun atOnce(pool: ExecutorService, clients: List<CollectorClient>, block: (CollectorClient) -> Unit): List<Future<*>> {
+        val clock = testClock
+        val together = CyclicBarrier(clients.size)
+        return clients.map { client ->
+            pool.submit {
+                EpistolaClock.withClock(clock) {
+                    withMediator {
+                        together.await(30, TimeUnit.SECONDS)
+                        block(client)
+                    }
+                }
+            }
+        }
+    }
+
     /** Alice and Bob, two nodes of one consumer, each knowing its own half of the partitions. */
     private fun withTwoNodes(block: (DocumentSetup, SimulatedConsumer, SimulatedConsumer) -> Unit) {
         scenario {
@@ -214,7 +288,8 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
                 bob.poll()
                 alice.poll()
                 keys[alice] = alice.routingKeyToMe("while-away")
-                block(setup, alice, bob)
+                polls += "alice has ${alice.assignment()!!.mine}, bob had ${bob.assignment()!!.mine}"
+                explained { block(setup, alice, bob) }
             }
         }
     }
@@ -237,17 +312,24 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
      * What each published `ResultCollector` does: it sends the last sequence of the last batch it
      * handled on every poll, and keeps sending the previous one when a handler throws.
      */
-    private class CollectorClient(private val node: SimulatedConsumer) {
+    private inner class CollectorClient(val node: SimulatedConsumer) {
         val handled = mutableListOf<GenerationRequestKey>()
         private var lastAcknowledged: Long? = null
 
-        fun collectOnce(sendAck: Boolean = true, failOn: GenerationRequestKey? = null) {
-            val rows: List<GenerationResultRow> = node.poll(acknowledgeUpTo = lastAcknowledged.takeIf { sendAck }).rows
+        fun collectOnce(sendAck: Boolean = true, failOn: GenerationRequestKey? = null, failOnFirst: Boolean = false) {
+            val ack = lastAcknowledged.takeIf { sendAck }
+            val rows: List<GenerationResultRow> = node.poll(acknowledgeUpTo = ack).rows
+            polls += "${node.nodeId} acks $ack, has ${node.assignment()!!.mine.size} partitions, gets ${rows.map { "${it.requestId} (${it.sequence}, partition ${it.partition})" }}"
             for (row in rows) {
-                if (row.requestId == failOn) return
+                if (row.requestId == failOn || failOnFirst) return
                 handled += row.requestId
             }
             rows.lastOrNull()?.let { lastAcknowledged = it.sequence }
         }
+    }
+
+    private companion object {
+        const val ROUNDS = 15
+        const val RESULTS_PER_ROUND = 8
     }
 }
