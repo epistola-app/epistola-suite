@@ -6,12 +6,41 @@
     "name": "Objection rejected",
     "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
     "tags": ["objection", "decision"],
-    "dataType": {
-      "$ref": "epistola:dataType/objection-case"
+    "roles": {
+      "case": {
+        "label": "The objection case",
+        "type": {
+          "$ref": "epistola:dataType/objection-case"
+        }
+      }
     },
+    "placeholders": [
+      {
+        "id": "received-on",
+        "label": "Received on",
+        "role": "case",
+        "expression": "receivedOn",
+        "format": {
+          "type": "date",
+          "pattern": "d MMMM yyyy"
+        }
+      },
+      {
+        "id": "reference",
+        "label": "Case reference",
+        "role": "case",
+        "expression": "reference"
+      },
+      {
+        "id": "checked",
+        "label": "What was checked again"
+      }
+    ],
     "alternatives": [
       {
-        "language": "en",
+        "attributes": {
+          "system.locale": "en"
+        },
         "content": {
           "type": "doc",
           "content": [
@@ -25,13 +54,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "received-on",
-                    "expression": "receivedOn",
-                    "label": "Received on",
-                    "format": {
-                      "type": "date",
-                      "pattern": "d MMMM yyyy"
-                    }
+                    "id": "received-on"
                   }
                 },
                 {
@@ -41,9 +64,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference",
-                    "expression": "reference",
-                    "label": "Case reference"
+                    "id": "reference"
                   }
                 },
                 {
@@ -64,8 +85,7 @@
                         {
                           "type": "field",
                           "attrs": {
-                            "id": "checked",
-                            "label": "What was checked again"
+                            "id": "checked"
                           }
                         }
                       ]
@@ -92,7 +112,9 @@
         }
       },
       {
-        "language": "nl",
+        "attributes": {
+          "system.locale": "nl"
+        },
         "content": {
           "type": "doc",
           "content": [
@@ -106,13 +128,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "received-on",
-                    "expression": "receivedOn",
-                    "label": "Ontvangen op",
-                    "format": {
-                      "type": "date",
-                      "pattern": "d MMMM yyyy"
-                    }
+                    "id": "received-on"
                   }
                 },
                 {
@@ -122,9 +138,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference",
-                    "expression": "reference",
-                    "label": "Zaaknummer"
+                    "id": "reference"
                   }
                 },
                 {
@@ -145,8 +159,7 @@
                         {
                           "type": "field",
                           "attrs": {
-                            "id": "checked",
-                            "label": "Wat opnieuw is gecontroleerd"
+                            "id": "checked"
                           }
                         }
                       ]

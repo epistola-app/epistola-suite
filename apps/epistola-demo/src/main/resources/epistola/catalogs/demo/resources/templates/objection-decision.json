@@ -4,7 +4,7 @@
     "type": "template",
     "key": "objection-decision",
     "name": "Objection Decision",
-    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision', written on that data type, in the letter's language, and one more named by key; their placeholders name the case's reference, applicant and date received, filled in when the letter renders, and a blank the person writing fills in.",
+    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision' and one more named by key, in the letter's language. Those texts read a role, the objection case, which the field binds to its case; their values (the case's reference, applicant and date received) are filled in when the letter is sent in, and a blank is left for the person writing to fill in.",
     "pdfaEnabled": false,
     "themeKey": "decisions",
     "dataModel": {
@@ -107,7 +107,7 @@
         "explanation": {
           "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
           "title": "Explanation",
-          "description": "Standard texts the letter explains the decision with, from this catalog: those tagged 'decision', and the hearing text by its key. They are offered in the letter's language, filled in from the case. A text used as it is names only its key; one edited for this case carries its words, and its values are filled in again when the letter is sent in.",
+          "description": "Standard texts the letter explains the decision with, from this catalog: those tagged 'decision', and the hearing text by its key, offered in the letter's language. The texts read the objection case, which this field binds to its case. A chosen text becomes the letter's own words; its values are filled in from the case when the letter is sent in, and its blanks are written by the person.",
           "x-epistola-texts": {
             "sources": [
               {
@@ -120,7 +120,10 @@
                   "objection-hearing"
                 ]
               }
-            ]
+            ],
+            "roles": {
+              "case": "case"
+            }
           }
         }
       },
@@ -196,72 +199,76 @@
           ],
           "explanation": {
             "type": "doc",
-            "content": [
-              {
-                "type": "standardText",
-                "attrs": {
+            "attrs": {
+              "texts": [
+                {
                   "text": "objection-rejected"
                 },
+                {
+                  "text": "objection-hearing"
+                }
+              ]
+            },
+            "content": [
+              {
+                "type": "paragraph",
                 "content": [
                   {
-                    "type": "paragraph",
+                    "type": "text",
+                    "text": "We received your objection on "
+                  },
+                  {
+                    "type": "value",
+                    "attrs": {
+                      "text": "objection-rejected",
+                      "id": "received-on",
+                      "label": "Received on"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": ". Having considered it, we keep the assessment of case "
+                  },
+                  {
+                    "type": "value",
+                    "attrs": {
+                      "text": "objection-rejected",
+                      "id": "reference",
+                      "label": "Case reference"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": " as it is."
+                  }
+                ]
+              },
+              {
+                "type": "bullet_list",
+                "content": [
+                  {
+                    "type": "list_item",
                     "content": [
                       {
-                        "type": "text",
-                        "text": "We received your objection on "
-                      },
-                      {
-                        "type": "field",
-                        "attrs": {
-                          "id": "received-on",
-                          "label": "Objection received on"
-                        }
-                      },
-                      {
-                        "type": "text",
-                        "text": ". Having considered it, we keep the assessment of case "
-                      },
-                      {
-                        "type": "field",
-                        "attrs": {
-                          "id": "reference",
-                          "label": "Case reference"
-                        }
-                      },
-                      {
-                        "type": "text",
-                        "text": " as it is."
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "The floor area was measured again and found correct."
+                          }
+                        ]
                       }
                     ]
                   },
                   {
-                    "type": "bullet_list",
+                    "type": "list_item",
                     "content": [
                       {
-                        "type": "list_item",
+                        "type": "paragraph",
                         "content": [
                           {
-                            "type": "paragraph",
-                            "content": [
-                              {
-                                "type": "text",
-                                "text": "The floor area was measured again and found correct."
-                              }
-                            ]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "list_item",
-                        "content": [
-                          {
-                            "type": "paragraph",
-                            "content": [
-                              {
-                                "type": "text",
-                                "text": "The notice was sent before the deadline."
-                              }
-                            ]
+                            "type": "text",
+                            "text": "The notice was sent before the deadline."
                           }
                         ]
                       }
@@ -270,10 +277,13 @@
                 ]
               },
               {
-                "type": "standardText",
-                "attrs": {
-                  "text": "objection-hearing"
-                }
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "You told your objection to the committee at a hearing. What you said there is part of this decision."
+                  }
+                ]
               }
             ]
           }

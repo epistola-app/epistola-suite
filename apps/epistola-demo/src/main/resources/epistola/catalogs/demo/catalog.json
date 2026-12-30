@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.20.0",
-    "releasedAt": "2026-12-28T00:00:00Z",
-    "fingerprint": "v6:71e4672c96429dc9cff6a77ecfa1e5ebd1150fd0abad169426aec4b3821bb731"
+    "version": "6.21.0",
+    "releasedAt": "2026-12-30T00:00:00Z",
+    "fingerprint": "v6:dceeacd9591e59954d19c83bfd1cbdb6169d1f3a8b61b9f549dacbd600c80efb"
   },
   "catalogDependencies": [
     {
@@ -147,8 +147,8 @@
       "type": "dataType",
       "key": "objection-case",
       "name": "Objection case",
-      "description": "An objection against an assessment: its reference, who lodged it and when it was received. Standard texts about objections are written on it, so a template with a field of this type is offered them.",
-      "updatedAt": "2026-12-11T00:00:00Z",
+      "description": "An objection against an assessment: its reference, who lodged it and when it was received. Standard texts about objections read it as a role, and a template binds that role to where the case is in its data.",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/data-types/objection-case.json"
     },
     {
@@ -164,7 +164,7 @@
       "key": "objection-upheld",
       "name": "Objection upheld",
       "description": "For a decision that agrees with the applicant.",
-      "updatedAt": "2026-12-11T00:00:00Z",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/texts/objection-upheld.json"
     },
     {
@@ -172,15 +172,15 @@
       "key": "objection-rejected",
       "name": "Objection rejected",
       "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
-      "updatedAt": "2026-12-11T00:00:00Z",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/texts/objection-rejected.json"
     },
     {
       "type": "text",
       "key": "objection-hearing",
       "name": "About the hearing",
-      "description": "A paragraph about the hearing, with no placeholders and no data type, so any field that names it offers it.",
-      "updatedAt": "2026-12-11T00:00:00Z",
+      "description": "A paragraph about the hearing, with no placeholders and no roles: it reads nothing from the data, so any field that names it offers it.",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/texts/objection-hearing.json"
     },
     {
@@ -195,8 +195,8 @@
       "type": "template",
       "key": "objection-decision",
       "name": "Objection Decision",
-      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision', written on that data type, in the letter's language, and one more named by key; their placeholders name the case's reference, applicant and date received, filled in when the letter renders, and a blank the person writing fills in.",
-      "updatedAt": "2026-12-28T00:00:00Z",
+      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision' and one more named by key, in the letter's language. Those texts read a role, the objection case, which the field binds to its case; their values (the case's reference, applicant and date received) are filled in when the letter is sent in, and a blank is left for the person writing to fill in.",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },
     {

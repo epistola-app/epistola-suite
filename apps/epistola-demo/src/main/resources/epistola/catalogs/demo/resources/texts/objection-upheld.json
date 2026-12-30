@@ -6,12 +6,39 @@
     "name": "Objection upheld",
     "description": "For a decision that agrees with the applicant.",
     "tags": ["objection", "decision"],
-    "dataType": {
-      "$ref": "epistola:dataType/objection-case"
+    "roles": {
+      "case": {
+        "label": "The objection case",
+        "type": {
+          "$ref": "epistola:dataType/objection-case"
+        }
+      }
     },
+    "placeholders": [
+      {
+        "id": "reference",
+        "label": "Case reference",
+        "role": "case",
+        "expression": "reference"
+      },
+      {
+        "id": "applicant-name",
+        "label": "Full name",
+        "role": "case",
+        "expression": "applicant.name"
+      },
+      {
+        "id": "reference-in-capitals",
+        "label": "Reference in capitals",
+        "role": "case",
+        "expression": "$uppercase(reference)"
+      }
+    ],
     "alternatives": [
       {
-        "language": "en",
+        "attributes": {
+          "system.locale": "en"
+        },
         "content": {
           "type": "doc",
           "content": [
@@ -25,9 +52,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference",
-                    "expression": "reference",
-                    "label": "Case reference"
+                    "id": "reference"
                   }
                 },
                 {
@@ -37,9 +62,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "applicant-name",
-                    "expression": "applicant.name",
-                    "label": "Full name"
+                    "id": "applicant-name"
                   }
                 },
                 {
@@ -67,9 +90,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference-in-capitals",
-                    "expression": "$uppercase(reference)",
-                    "label": "Reference in capitals"
+                    "id": "reference-in-capitals"
                   }
                 },
                 {
@@ -82,7 +103,9 @@
         }
       },
       {
-        "language": "nl",
+        "attributes": {
+          "system.locale": "nl"
+        },
         "content": {
           "type": "doc",
           "content": [
@@ -96,9 +119,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference",
-                    "expression": "reference",
-                    "label": "Zaaknummer"
+                    "id": "reference"
                   }
                 },
                 {
@@ -108,9 +129,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "applicant-name",
-                    "expression": "applicant.name",
-                    "label": "Naam"
+                    "id": "applicant-name"
                   }
                 },
                 {
@@ -138,9 +157,7 @@
                 {
                   "type": "field",
                   "attrs": {
-                    "id": "reference-in-capitals",
-                    "expression": "$uppercase(reference)",
-                    "label": "Reference in capitals"
+                    "id": "reference-in-capitals"
                   }
                 },
                 {

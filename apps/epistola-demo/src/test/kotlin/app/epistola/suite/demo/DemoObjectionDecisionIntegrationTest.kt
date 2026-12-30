@@ -19,6 +19,8 @@ import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.texts.PlaceholderStatus
+import app.epistola.suite.texts.TextSummary
 import app.epistola.suite.texts.queries.GetTextOptions
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfReader
@@ -37,8 +39,9 @@ import java.io.ByteArrayInputStream
  * renders what the person fills in. (A catalog's data examples must be valid, so the example itself is
  * complete.) It fails if the contract starts asking for more or less than those two, or if the
  * template stops rendering what the form asks for. Its explanation shows standard texts (ADR 0059):
- * the texts on the data type of its case field and one without a data type, offered by tag, one
- * edited for the case and one used as it is.
+ * texts that read the objection case, which the field binds to its case, and one that reads nothing,
+ * offered by tag and by key; the example's explanation was written from two of them, a blank written
+ * over and its values left for Epistola to fill in.
  */
 class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
     private val demoUrl = "classpath:epistola/catalogs/demo/catalog.json"
@@ -102,23 +105,25 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
             GetTextOptions(testCatalog(tenant, demoCatalog), template, "explanation", data = example(tenant).toMap()).query()
         }
 
-        assertThat(options.texts.map { it.key to it.about }).containsExactlyInAnyOrder(
-            "objection-upheld" to "case",
-            "objection-rejected" to "case",
-            "objection-hearing" to null,
-        )
+        assertThat(options.texts.map { it.key }).containsExactlyInAnyOrder("objection-upheld", "objection-rejected", "objection-hearing")
+        // The field binds the texts' role to its case: every value is found there.
         val upheld = options.texts.single { it.key == "objection-upheld" }
-        assertThat(upheld.content.toString())
-            .contains("id=reference, label=Case reference, value=BZ-2026-0142")
-            .contains("id=reference-in-capitals, label=Reference in capitals, value=BZ-2026-0142")
-        assertThat(upheld.missing).isEmpty()
+        assertThat(upheld.placeholders.map { Triple(it.id, it.status, it.value) }).containsExactly(
+            Triple("reference", PlaceholderStatus.FOUND, "BZ-2026-0142"),
+            Triple("applicant-name", PlaceholderStatus.FOUND, "Jane Jansen"),
+            Triple("reference-in-capitals", PlaceholderStatus.FOUND, "BZ-2026-0142"),
+        )
+        assertThat(upheld.summary).isEqualTo(TextSummary(found = 3, missing = 0, blanks = 0))
+        assertThat(upheld.content.toString()).contains("type=value, attrs={text=objection-upheld, id=reference, label=Case reference}")
         // Its blank is for the person writing the letter: the data cannot fill it.
-        assertThat(options.texts.single { it.key == "objection-rejected" }.missing.map { it.id to it.reason.name })
-            .containsExactly("checked" to "BLANK")
+        val rejected = options.texts.single { it.key == "objection-rejected" }
+        assertThat(rejected.placeholders.filter { it.status == PlaceholderStatus.BLANK }.map { it.id }).containsExactly("checked")
+        assertThat(rejected.summary.blanks).isEqualTo(1)
+        assertThat(options.texts.single { it.key == "objection-hearing" }.placeholders).isEmpty()
     }
 
     @Test
-    fun `its explanation, one standard text edited for the case and one as it is, renders with the case's values`() {
+    fun `its explanation, written from two standard texts, renders with the case's values`() {
         val tenant = installed()
         withMediator { SaveFeatureToggle(tenant, KnownFeatures.STANDARD_TEXTS, enabled = true).execute() }
         val withText = example(tenant, "standard-text")

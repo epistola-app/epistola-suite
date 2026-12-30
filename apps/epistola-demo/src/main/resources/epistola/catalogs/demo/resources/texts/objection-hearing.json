@@ -4,11 +4,13 @@
     "type": "text",
     "key": "objection-hearing",
     "name": "About the hearing",
-    "description": "A paragraph about the hearing, with no placeholders and no data type, so any field that names it offers it.",
+    "description": "A paragraph about the hearing, with no placeholders and no roles: it reads nothing from the data, so any field that names it offers it.",
     "tags": ["hearing"],
     "alternatives": [
       {
-        "language": "en",
+        "attributes": {
+          "system.locale": "en"
+        },
         "content": {
           "type": "doc",
           "content": [
@@ -25,7 +27,9 @@
         }
       },
       {
-        "language": "nl",
+        "attributes": {
+          "system.locale": "nl"
+        },
         "content": {
           "type": "doc",
           "content": [
