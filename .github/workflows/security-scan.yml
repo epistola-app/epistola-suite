@@ -136,20 +136,25 @@ jobs:
           echo "message=$MESSAGE" >> $GITHUB_OUTPUT
 
       - name: Commit badge
+        # A badge that cannot be written must not stop the critical-vulnerability issue below.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           FILE_PATH=".github/badges/trivy.json"
+          # On its own branch: main only takes merged pull requests, and a ruleset cannot exempt
+          # the workflow token.
+          BADGE_BRANCH="badges"
 
           # Get current file SHA if it exists (required for updates)
-          CURRENT_SHA=$(gh api repos/${{ github.repository }}/contents/${FILE_PATH} --jq '.sha' 2>/dev/null || echo "")
+          CURRENT_SHA=$(gh api "repos/${{ github.repository }}/contents/${FILE_PATH}?ref=${BADGE_BRANCH}" --jq '.sha' 2>/dev/null || echo "")
 
           # Read new content and base64 encode it
           NEW_CONTENT=$(base64 -w0 ${FILE_PATH})
 
           # Check if content has changed by comparing with existing
           if [ -n "$CURRENT_SHA" ]; then
-            EXISTING_CONTENT=$(gh api repos/${{ github.repository }}/contents/${FILE_PATH} --jq '.content' | tr -d '\n')
+            EXISTING_CONTENT=$(gh api "repos/${{ github.repository }}/contents/${FILE_PATH}?ref=${BADGE_BRANCH}" --jq '.content' | tr -d '\n')
             if [ "$NEW_CONTENT" = "$EXISTING_CONTENT" ]; then
               echo "No changes to security badge"
               exit 0
@@ -162,14 +167,14 @@ jobs:
               --method PUT \
               -f message="chore: update security badge [skip ci]" \
               -f content="${NEW_CONTENT}" \
-              -f branch="main" \
+              -f branch="${BADGE_BRANCH}" \
               -f sha="${CURRENT_SHA}"
           else
             gh api repos/${{ github.repository }}/contents/${FILE_PATH} \
               --method PUT \
               -f message="chore: update security badge [skip ci]" \
               -f content="${NEW_CONTENT}" \
-              -f branch="main"
+              -f branch="${BADGE_BRANCH}"
           fi
 
           echo "Security badge updated and committed (signed by GitHub)"
