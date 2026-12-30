@@ -150,8 +150,8 @@ class TextMcpTools(
 
     @McpTool(
         name = "update_text",
-        description = "Update a standard text (alpha). Omitted arguments are left unchanged; given `tags` or " +
-            "`alternatives` replace all of them. Requires the REFERENCE_EDIT permission.",
+        description = "Update a standard text (alpha). Omitted arguments are left unchanged; given `tags`, " +
+            "`roles`, `placeholders` or `alternatives` replace all of them. Requires the REFERENCE_EDIT permission.",
         annotations = McpTool.McpAnnotations(readOnlyHint = false, destructiveHint = false, idempotentHint = true),
     )
     @McpPermission(Permission.REFERENCE_EDIT)

@@ -50,8 +50,8 @@ class TextResourceType : ResourceType<TextResource> {
      * What changes where a letter uses the text, or a client sees it offered (ADR 0059, "Changing this
      * later"). A role removed, renamed or given another type, and a placeholder removed, reading
      * another role or another expression, or now required, break what letters print or the bindings
-     * templates made; a role or placeholder added that a letter must give is breaking too, one that
-     * may stay empty is additive. A wording (an alternative's attributes) removed stops the text being
+     * templates made. A role or placeholder added is additive: no letter names it yet, and a field
+     * that does not bind a new role shows its placeholders as blanks. A wording (an alternative's attributes) removed stops the text being
      * offered in those letters, and one added offers it in more. Other changes of wording are a fix.
      * A tag removed changes which fields offer it, so it is breaking, and one added additive.
      */

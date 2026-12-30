@@ -169,7 +169,7 @@
       },
       {
         "key": "standard-text",
-        "name": "With standard texts, one edited",
+        "name": "With standard texts",
         "data": {
           "case": {
             "reference": "BZ-2026-0142",

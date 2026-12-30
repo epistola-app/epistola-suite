@@ -1,8 +1,8 @@
 # ADR 0059: Standard texts with roles
 
-> **Status:** Proposed: the direction of 2026-12-30, to be tested on real texts before it is
-> built. The feature remains alpha behind its toggle. The code on the feature branch still follows
-> the version of 2026-12-29.
+> **Status:** Proposed: the direction of 2026-12-30, built as an alpha behind the `standard-texts`
+> toggle ([standard texts](../standard-texts.md)). It is accepted once real texts have been
+> written against it.
 
 - **Date:** 2026-12-30 (the sixth design; every earlier one, and why it was dropped, is under
   [How we got here](#how-we-got-here))
