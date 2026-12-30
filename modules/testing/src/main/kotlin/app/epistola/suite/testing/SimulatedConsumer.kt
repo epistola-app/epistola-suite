@@ -83,6 +83,11 @@ class SimulatedConsumer internal constructor(
     }
 
     /**
+     * An authenticated `/ping`: a heartbeat that returns the assignment and delivers nothing.
+     */
+    fun ping(): PartitionAssignment = mediator.send(TouchConsumerNode(tenantKey, consumerId, nodeId)).also { lastAssignment = it }
+
+    /**
      * Send an ack without polling for new results. Useful when a test needs to
      * advance the cursor explicitly between scenario steps.
      */
