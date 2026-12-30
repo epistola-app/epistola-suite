@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # Bearer tokens are held to an audience only when oidc.audiences names one: by default nothing is
-# rendered, and the application then accepts none (or checks the issuer only, with a back channel).
+# rendered and only the issuer is checked, as before.
 set -euo pipefail
 
 chart_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
