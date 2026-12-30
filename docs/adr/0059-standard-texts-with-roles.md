@@ -9,7 +9,8 @@
 - **Deciders:** Epistola team
 - **Tags:** texts, catalog, data-types, variants, rich-text, generation, expressions
 - **Related:** [ADR 0062](0062-stencil-parameters-from-a-data-type.md) (finding a field of the same
-  data type, used here to suggest bindings); [`docs/data-contracts.md`](../data-contracts.md#data-types)
+  data type, used here to suggest bindings);
+  [`docs/data-contracts.md`](../data-contracts.md#data-types)
   (data types); [`docs/locale.md`](../locale.md) (the document's language); contract ADR 0009 (data
   types, two versions of one data type are two types); #1564 (expressions in supplied rich text)
 
@@ -79,8 +80,10 @@ Six rules. What a role is (rule 1) is the open choice below.
    about: "the applicant", "the case". Each placeholder reads one role, or is a blank.
 2. **A template binds roles explicitly, once per field.** The field's offer says where in the
    template's data each role is. The editor suggests the bindings; the designer decides.
-3. **A role the template does not bind gives blanks.** The text is still offered. Lenient, not
-   refused.
+3. **What cannot be mapped is a blank before anyone picks the text.** When a field's texts are
+   retrieved, Epistola already knows per placeholder whether the template's data can give it: a
+   placeholder that can never be filled arrives as a blank, one that can as a value, marked when the
+   data sent lacks it. The text is still offered. Lenient, not refused.
 4. **The letter's data holds references, never code.** A value in a letter names the text and the
    placeholder it came from. Epistola works out what it prints when the letter is generated.
 5. **Texts change by release.** A letter reads a text at the version its template's release pins.
@@ -170,16 +173,39 @@ not have to use the type at all: a binding to anything with the fields the expre
   designer picks or writes the binding. The suggestion is written into the contract; nothing is
   found at runtime.
 
-### 3. An unbound role gives blanks
+### 3. What cannot be mapped is a blank before anyone picks the text
 
 A text is offered when a source selects it and it has an alternative for the letter's language and
-attributes. Whether its roles are bound does not matter: each placeholder of an unbound role is a
-blank, and the case worker fills it in.
+attributes. Whether its roles are bound does not decide that. It decides what each placeholder is
+when the text is retrieved (`getTextOptions`, the form):
 
-This was chosen over refusing or hiding the text: missing data is normal in a letter, and a blank
-says what is missing. The cost is that a role name that differs between a text and an offer
-(`applicant` against `requester`) gives blanks silently. The template's release warns about it
-(see [What is checked](#what-is-checked)).
+| The placeholder                                             | Known from           | Arrives in the content as                  |
+| ----------------------------------------------------------- | -------------------- | ------------------------------------------ |
+| reads a role the field does not bind                        | the template release | a `blank` node: nothing can ever fill it   |
+| reads a bound role, but a field its path names is not there | the template release | a `blank` node, for the same reason        |
+| reads a bound role, and the data sent has a value           | the data sent        | a `value` node, with the value for display |
+| reads a bound role, and the data sent has no value          | the data sent        | a `value` node marked `missing`            |
+| is a blank in the text                                      | the text             | a `blank` node                             |
+
+- **The case worker sees the difference before picking.** A blank is theirs to type. `missing`
+  means the value comes from elsewhere: another part of the form, or data that arrives later. It
+  is evaluated again when the letter is generated.
+- **The first two rows need no data.** They follow from the field's bindings, the contract and the
+  text at its pinned version, all fixed by the template's release. The release works them out once
+  per field and text, as part of its check; retrieval only adds what the data sent says.
+- **A summary per text**, for the picker: how many values were found, how many are missing and
+  how many blanks are left. A form may show it, and a client may hide texts that leave too much to
+  type.
+- **"Not there" is certain only for a plain path**, such as `lastName`, compared with the schema
+  of what the role is bound to. A longer expression, such as a salutation, is known only by
+  running it: on the data sent, or else on the release's data examples. Without either, it counts
+  as mappable. (Under option B every binding is a whole expression that is there or not, so B has
+  no such limit.)
+
+Lenient was chosen over refusing or hiding the text: missing data is normal in a letter, and a
+blank says what is missing. The cost is that a role name that differs between a text and an offer
+(`applicant` against `requester`) gives blanks. They show as blanks when the text is retrieved,
+and the template's release warns about them (see [What is checked](#what-is-checked)).
 
 ### 4. The letter's data holds references, never code
 
@@ -231,7 +257,8 @@ A field that offers texts is a `richtext-block-v2` field: `richtext-block-v1` pl
 When the letter is generated, Epistola fills each `value` node: it finds the text at the pinned
 version, the placeholder by `id`, the role's binding on the field's offer, evaluates the binding
 relative to the field's parent, then the placeholder's expression against that object, and applies
-the format. A role the offer does not bind prints as the blank it would have been.
+the format. A value node whose role is no longer bound, after the template's catalog has moved on,
+is treated as a blank left in (see [Open questions](#open-questions)).
 
 - **No expression travels in the data.** Every expression that runs was written in a text or a
   template and released with its catalog. There is no trust mode, no allow-list, and no check that
@@ -291,8 +318,9 @@ over. They never see an expression, a key or a role.
 
 - A system without a person sends rich text and data, as today.
 - A client with a screen of its own asks for a field's texts (`getTextOptions`) with the data it
-  has, shows each with values filled in for display, and puts the content, with `value` and `blank`
-  nodes, into the field's value.
+  has. Each text comes back with what can and cannot be mapped already decided (rule 3) and a
+  summary of it. The client shows the values for display, the missing values and the blanks, and
+  puts the content, with `value` and `blank` nodes, into the field's value.
 - A client that uses Epistola's form does nothing.
 
 ## What is checked
@@ -302,10 +330,11 @@ over. They never see an expression, a key or a role.
   is defined; each alternative has a BCP 47 `system.locale` and no other alternative a letter could
   get as well.
 - **Releasing a catalog with templates:** sources are valid and their aliases declared; every
-  listed text exists; a binding can be read. Warnings, never refusals: a role an offered text names
-  that the field does not bind; a placeholder whose plain path the bound field's schema lacks, or
-  whose expression gives nothing on the data examples. A data example holds no blank and no `value`
-  node whose text or placeholder is unknown.
+  listed text exists; a binding can be read. The release works out, per field and offered text,
+  which placeholders cannot be mapped (rule 3), and keeps it for retrieval. Warnings, never
+  refusals: a role an offered text names that the field does not bind; a placeholder whose plain
+  path the bound field's schema lacks, or whose expression gives nothing on the data examples. A
+  data example holds no blank and no `value` node whose text or placeholder is unknown.
 - **Generating a letter:** every `value` node names a text and placeholder that exist at the pinned
   version; no blank is left.
 
@@ -316,8 +345,8 @@ over. They never see an expression, a key or a role.
   versions refused; lenient matching argues for empty with a warning.
 - **The identity of a text in a letter.** `catalog` in a `value` node is an alias of the template's
   catalog. Renaming the alias, moving the text to another catalog, or a newer release without that
-  text or placeholder breaks a letter written before. Refuse at generation with a named error, and
-  warn in the release that upgrades the dependency?
+  text or placeholder, or no longer binding its role, breaks a letter written before. Refuse at
+  generation with a named error, and warn in the release that upgrades the dependency?
 - **Data type versions across a diamond.** A text's role may pin `person` 2 while the template's
   contract uses `person` 3 (contract ADR 0009: two types). The binding is not judged by type, so it
   works if the fields are there; the suggestion in the editor does not find it.
@@ -382,7 +411,9 @@ principle, not in detail.
 - Code leaves the data. The letter holds references, and the expressions stay in released texts.
   The modes, the exact-match check, the allow-list and the rebasing go.
 - The type search goes. Bindings are explicit, written once per field, suggested by the editor.
-- Lenient matching replaces "not offered" for data a template lacks.
+- Lenient matching replaces "not offered" for data a template lacks, and it is decided when the
+  texts are retrieved: what cannot be mapped arrives as a blank, so the case worker sees it before
+  picking, not in the printed letter.
 - Upgrades of texts follow releases (rule 5), which also answers the cost raised against tying a
   text to a data type.
 
