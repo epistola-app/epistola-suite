@@ -5,6 +5,9 @@
 package app.epistola.suite.ui
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -168,14 +171,16 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         CreateText(
             TextId(TextKey.of("granted"), catalog),
             "Granted",
-            dataType = "epistola:dataType/case",
-            alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(paragraph(words("Granted to "), field("id" to "name", "expression" to "name", "label" to "Name"), words(".")))))),
+            roles = mapOf("case" to TextRole("The case", TextDataType("epistola:dataType/case"))),
+            placeholders = listOf(TextPlaceholder(id = "name", label = "Name", expression = "name", role = "case")),
+            alternatives = listOf(TextAlternative(mapOf("system.locale" to "en"), mapOf("type" to "doc", "content" to listOf(paragraph(words("Granted to "), field("id" to "name"), words(".")))))),
             catalogVersion = null,
         ).execute()
         CreateText(
             TextId(TextKey.of("reasoned"), catalog),
             "With a reason",
-            alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(paragraph(words("We decided so because "), field("id" to "reason", "label" to "Reason"), words(".")))))),
+            placeholders = listOf(TextPlaceholder(id = "reason", label = "Reason")),
+            alternatives = listOf(TextAlternative(mapOf("system.locale" to "en"), mapOf("type" to "doc", "content" to listOf(paragraph(words("We decided so because "), field("id" to "reason"), words(".")))))),
             catalogVersion = null,
         ).execute()
         CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
@@ -183,7 +188,7 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
             templateId = variant.templateId,
             dataModel = json(
                 """{"type": "object", "properties": {"case": {"${'$'}ref": "epistola:dataType/case"},
-                   "motivation": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json", "x-epistola-texts": {"sources": [{}]}}},
+                   "motivation": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json", "x-epistola-texts": {"sources": [{}], "roles": {"case": "case"}}}},
                    "required": ["case", "motivation"]}""",
             ),
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"case": {"name": "Ada"}, "motivation": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "An example."}]}]}}"""))),

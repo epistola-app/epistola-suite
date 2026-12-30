@@ -52,7 +52,7 @@ class DataContractTextFieldsHtmxTest : BaseIntegrationTest() {
                 id = TextId(TextKey.of("granted"), CatalogId.default(TenantId(b.id))),
                 name = "Granted",
                 tags = listOf("decision"),
-                alternatives = listOf(TextAlternative("nl", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+                alternatives = listOf(TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
                 catalogVersion = null,
             ).execute()
         }

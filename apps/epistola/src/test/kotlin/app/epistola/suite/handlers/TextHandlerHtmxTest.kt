@@ -22,6 +22,7 @@ import app.epistola.suite.testing.default
 import app.epistola.suite.testing.withoutSystemCatalog
 import app.epistola.suite.texts.queries.GetText
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpEntity
@@ -97,19 +98,26 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `creating a text leads to its page, which hands the editor its wording, revision and data types`() {
+    fun `creating a text leads to its page, which hands the editor its wording, placeholders, roles, revision and data types`() {
         val tenant = tenant("Texts create")
         withCase(tenant)
 
         val created = create(tenant)
+        save(
+            tenant,
+            """{"name": "Objection granted", "roles": {"case": {"label": "The case", "type": {"${'$'}ref": "epistola:dataType/case"}}},
+               "placeholders": [{"id": "applicant", "label": "Applicant", "role": "case", "expression": "applicant"}],
+               "alternatives": [{"attributes": {"system.locale": "nl"}, "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant"}}]}]}}],
+               "expectedRevision": 1}""",
+        ).also { assertThat(it.statusCode).describedAs(it.body).isEqualTo(HttpStatus.OK) }
         assertThat(created.headers.getFirst("HX-Location")).contains("/default/texts/granted")
         assertThat(stored(tenant)!!.alternatives.map { it.language }).containsExactly("nl")
 
         val list = restTemplate.getForEntity("/tenants/${tenant.value}/catalogs/default/texts", String::class.java).body!!
         assertThat(list).contains("text-row").contains("/texts/granted")
         val page = restTemplate.getForEntity("/tenants/${tenant.value}/catalogs/default/texts/granted", String::class.java).body!!
-        assertThat(page).contains("data-text-editor").contains("data-readonly=\"false\"").contains("data-revision=\"1\"")
-            .contains("value=\"epistola:dataType/case\"").doesNotContain("text-no-data-types")
+        assertThat(page).contains("data-text-editor").contains("data-readonly=\"false\"").contains("data-revision=\"2\"")
+            .contains("data-text-roles").doesNotContain("text-no-data-types")
             // Where the editor and what can be put in the text go; a boosted form would load the page again on save.
             .contains("data-text-content").contains("data-text-panel").contains("hx-boost=\"false\"")
             .contains("id=\"text-settings\"").contains("popover=\"auto\"")
@@ -118,10 +126,21 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
         // The languages offered to add: the tenant's own document language first.
         val languages = script(page, "text-languages").let { tags -> (0 until tags.size()).map { tags[it].asString() } }
         assertThat(languages).startsWith("en").contains("nl").doesNotHaveDuplicates()
+        // Exactly the shapes the editor reads: the page serializer must keep `$ref` and leave out what is derived.
         val alternatives = script(page, "text-alternatives")
-        assertThat(alternatives[0].get("language").asString()).isEqualTo("nl")
+        assertThat(alternatives[0].propertyNames()).containsExactlyInAnyOrder("attributes", "content")
+        assertThat(alternatives[0].get("attributes").get("system.locale").asString()).isEqualTo("nl")
         assertThat(alternatives[0].get("content").get("type").asString()).isEqualTo("doc")
-        val fields = script(page, "text-placeholders").get("epistola:dataType/case")
+        val roles = script(page, "text-roles")
+        assertThat(roles.get("case").get("label").asString()).isEqualTo("The case")
+        assertThat(roles.get("case").get("type").propertyNames()).containsExactly("${'$'}ref")
+        assertThat(roles.get("case").get("type").get("${'$'}ref").asString()).isEqualTo("epistola:dataType/case")
+        val placeholders = script(page, "text-placeholders")
+        assertThat(placeholders[0].propertyNames()).containsExactlyInAnyOrder("id", "label", "role", "expression")
+        val dataTypes = script(page, "text-data-types")
+        assertThat(dataTypes[0].get("reference").asString()).isEqualTo("epistola:dataType/case")
+        assertThat(dataTypes[0].get("name").asString()).isEqualTo("Case")
+        val fields = script(page, "text-fields").get("epistola:dataType/case")
         assertThat(fields.size()).isEqualTo(1)
         assertThat(fields[0].get("path").asString()).isEqualTo("applicant")
         assertThat(fields[0].get("label").asString()).isEqualTo("Applicant")
@@ -147,11 +166,11 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `the list names each text's tags, languages and data type`() {
+    fun `the list names each text's tags, languages and roles`() {
         val tenant = tenant("Texts list")
         withCase(tenant)
         create(tenant)
-        save(tenant, """{"name": "Granted", "tags": ["decision"], "dataType": "epistola:dataType/case", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph"}]}}], "expectedRevision": 1}""")
+        save(tenant, """{"name": "Granted", "tags": ["decision"], "roles": {"case": {"label": "The case", "type": {"${'$'}ref": "epistola:dataType/case"}}}, "alternatives": [{"attributes": {"system.locale": "nl"}, "content": {"type": "doc", "content": [{"type": "paragraph"}]}}], "expectedRevision": 1}""")
 
         val list = restTemplate.getForEntity("/tenants/${tenant.value}/catalogs/default/texts", String::class.java).body!!
         val row = list.substringAfter("data-testid=\"text-row\"").substringBefore("</tr>")
@@ -159,8 +178,8 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
         // Renamed and moved like every resource, from its row.
         assertThat(row).contains("resource-row-refactor").contains("resource=text:")
         assertThat(row).contains(">Granted<").contains(">granted<").contains(">decision<").contains(">nl<")
-            // By its name, not its reference.
-            .contains(">Case<").doesNotContain(">epistola:dataType/case<")
+            // A role by its label, titled by its data type's name, not its reference.
+            .contains(">The case<").contains("title=\"Case\"").doesNotContain(">epistola:dataType/case<")
     }
 
     @Test
@@ -176,15 +195,17 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `saving stores the settings, the data type and the wording together, on the revision it read`() {
+    fun `saving stores the settings, the roles, the placeholders and the wording together, on the revision it read`() {
         val tenant = tenant("Texts save")
         withCase(tenant)
         create(tenant)
         val body = """
-            {"name": "Granted", "description": "When we agree", "tags": [" decision ", ""], "dataType": "epistola:dataType/case",
+            {"name": "Granted", "description": "When we agree", "tags": [" decision ", ""],
+             "roles": {"case": {"label": "The case", "type": {"${'$'}ref": "epistola:dataType/case"}}},
+             "placeholders": [{"id": "applicant", "label": "Applicant", "role": "case", "expression": "applicant"}, {"id": "name", "label": "Name"}],
              "alternatives": [
-               {"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"id": "applicant", "expression": "applicant", "label": "Applicant"}}]}]}},
-               {"language": "en", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Dear "}, {"type": "field", "attrs": {"id": "name", "label": "Name"}}]}]}}
+               {"attributes": {"system.locale": "nl"}, "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Beste "}, {"type": "field", "attrs": {"id": "applicant"}}]}]}},
+               {"attributes": {"system.locale": "en"}, "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Dear "}, {"type": "field", "attrs": {"id": "name"}}]}]}}
              ],
              "expectedRevision": 1}
         """.trimIndent()
@@ -193,7 +214,8 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
 
         assertThat(response.statusCode).describedAs(response.body).isEqualTo(HttpStatus.OK)
         val text = stored(tenant)!!
-        assertThat(text.dataType).isEqualTo("epistola:dataType/case")
+        assertThat(text.resource.roles.mapValues { it.value.type.ref }).containsExactly(entry("case", "epistola:dataType/case"))
+        assertThat(text.resource.placeholders.map { it.id to it.role }).containsExactly("applicant" to "case", "name" to null)
         assertThat(text.alternatives.map { it.language }).containsExactly("nl", "en")
         assertThat(text.resource.tags).containsExactly("decision")
         assertThat(save(tenant, body).statusCode).describedAs("a save over the one just made").isEqualTo(HttpStatus.PRECONDITION_FAILED)
@@ -206,11 +228,11 @@ class TextHandlerHtmxTest : BaseIntegrationTest() {
 
         val response = save(
             tenant,
-            """{"name": "Granted", "alternatives": [{"language": "nl", "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant", "expression": "applicant", "label": "Applicant"}}]}]}}]}""",
+            """{"name": "Granted", "placeholders": [{"id": "applicant", "label": "Applicant", "expression": "applicant"}], "alternatives": [{"attributes": {"system.locale": "nl"}, "content": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "field", "attrs": {"id": "applicant"}}]}]}}]}""",
         )
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(response.headers.contentType?.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue()
-        assertThat(response.body).contains("no data type")
+        assertThat(response.body).contains("names no role to read")
     }
 }

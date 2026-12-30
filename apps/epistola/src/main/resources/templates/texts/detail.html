@@ -17,13 +17,14 @@
         </div>
 
         <!--/* data-text-editor: pages/text-detail.js mounts the editor (a tab per language, each rich
-               text with a toolbar) in [data-text-content] and what can be put in the text (the data
-               type's fields, a blank) in [data-text-panel], and saves the wording, the data type and
-               the details together (PATCH, JSON), naming the revision it read. Not boosted: a
+               text with a toolbar) in [data-text-content], the selected placeholder's settings in
+               [data-text-panel] and the roles in [data-text-roles], and saves the wording, the
+               placeholders, the roles and the details together (PATCH, JSON), naming the revision
+               it read. Not boosted: a
                boosted form would also load the page again on submit, over what was just saved. */-->
         <form id="text-editor-form" class="stdtext-page" data-text-editor hx-boost="false" novalidate
               th:with="mayEdit=${editable and auth.has('REFERENCE_EDIT')}"
-              th:attr="data-save-url=@{/tenants/{tenantId}/catalogs/{c}/texts/{k}(tenantId=${tenantId},c=${catalogSegment},k=${text.id.key.value})},data-readonly=${!mayEdit},data-revision=${text.revision},data-locale=${#locale.toLanguageTag()},data-stale=#{ep.app.texts.stale},data-saved=#{ep.app.texts.saved},data-unsaved=#{ep.app.texts.unsaved},data-languages=#{ep.app.texts.languages},data-add-language=#{ep.app.texts.add-language},data-other-language=#{ep.app.texts.other-language},data-new-language=#{ep.app.texts.new-language},data-add=#{ep.app.texts.add},data-remove-language=#{ep.app.texts.remove-language},data-remove-confirm=#{ep.app.texts.remove-confirm},data-language-invalid=#{ep.app.texts.language-invalid},data-fields-hint=#{ep.app.texts.fields-hint},data-no-fields=#{ep.app.texts.no-fields},data-blank=#{ep.app.texts.blank},data-blank-hint=#{ep.app.texts.blank-hint},data-blank-label=#{ep.app.texts.blank-label},data-insert-blank=#{ep.app.texts.insert-blank},data-expression=#{ep.app.texts.expression},data-expression-hint=#{ep.app.texts.expression-hint},data-expression-label=#{ep.app.texts.expression-label},data-expression-text=#{ep.app.texts.expression-text},data-expression-optional=#{ep.app.texts.expression-optional},data-selected=#{ep.app.texts.selected},data-format-hint=#{ep.app.texts.format-hint},data-format-as-returned=#{ep.app.texts.format-as-returned},data-format-date=#{ep.app.texts.format-date},data-format-date-time=#{ep.app.texts.format-date-time},data-format-number=#{ep.app.texts.format-number},data-format-boolean=#{ep.app.texts.format-boolean},data-format-uppercase=#{ep.app.texts.format-uppercase},data-format-lowercase=#{ep.app.texts.format-lowercase},data-format-capitalized=#{ep.app.texts.format-capitalized},data-insert-placeholder=#{ep.app.texts.insert-placeholder},data-data-value=#{ep.app.texts.data-value},data-search-fields=#{ep.app.texts.search-fields},data-no-matches=#{ep.app.texts.no-matches},data-configure-data=#{ep.app.texts.configure-data},data-advanced=#{ep.app.texts.advanced},data-language-options=#{ep.app.texts.language-options},data-placeholder-label=#{ep.app.texts.placeholder-label},data-format=#{ep.app.texts.format},data-summary-data-type=#{ep.app.texts.summary-data-type},data-summary-no-data-type=#{ep.app.texts.summary-no-data-type},data-summary-tags=#{ep.app.texts.summary-tags},data-data-value-from=#{ep.app.texts.data-value-from},data-close=#{ep.common.close}">
+              th:attr="data-save-url=@{/tenants/{tenantId}/catalogs/{c}/texts/{k}(tenantId=${tenantId},c=${catalogSegment},k=${text.id.key.value})},data-readonly=${!mayEdit},data-revision=${text.revision},data-locale=${#locale.toLanguageTag()},data-stale=#{ep.app.texts.stale},data-saved=#{ep.app.texts.saved},data-unsaved=#{ep.app.texts.unsaved},data-languages=#{ep.app.texts.languages},data-add-language=#{ep.app.texts.add-language},data-other-language=#{ep.app.texts.other-language},data-new-language=#{ep.app.texts.new-language},data-add=#{ep.app.texts.add},data-remove-language=#{ep.app.texts.remove-language},data-remove-confirm=#{ep.app.texts.remove-confirm},data-language-invalid=#{ep.app.texts.language-invalid},data-fields-hint=#{ep.app.texts.fields-hint},data-no-fields=#{ep.app.texts.no-fields},data-blank=#{ep.app.texts.blank},data-blank-hint=#{ep.app.texts.blank-hint},data-blank-label=#{ep.app.texts.blank-label},data-insert-blank=#{ep.app.texts.insert-blank},data-expression=#{ep.app.texts.expression},data-expression-hint=#{ep.app.texts.expression-hint},data-expression-label=#{ep.app.texts.expression-label},data-expression-text=#{ep.app.texts.expression-text},data-expression-optional=#{ep.app.texts.expression-optional},data-selected=#{ep.app.texts.selected},data-format-hint=#{ep.app.texts.format-hint},data-format-as-returned=#{ep.app.texts.format-as-returned},data-format-date=#{ep.app.texts.format-date},data-format-date-time=#{ep.app.texts.format-date-time},data-format-number=#{ep.app.texts.format-number},data-format-boolean=#{ep.app.texts.format-boolean},data-format-uppercase=#{ep.app.texts.format-uppercase},data-format-lowercase=#{ep.app.texts.format-lowercase},data-format-capitalized=#{ep.app.texts.format-capitalized},data-insert-placeholder=#{ep.app.texts.insert-placeholder},data-data-value=#{ep.app.texts.data-value},data-search-fields=#{ep.app.texts.search-fields},data-no-matches=#{ep.app.texts.no-matches},data-configure-data=#{ep.app.texts.configure-data},data-advanced=#{ep.app.texts.advanced},data-language-options=#{ep.app.texts.language-options},data-placeholder-label=#{ep.app.texts.placeholder-label},data-format=#{ep.app.texts.format},data-summary-roles=#{ep.app.texts.summary-roles},data-summary-no-roles=#{ep.app.texts.summary-no-roles},data-label-role=#{ep.app.texts.role-label},data-label-role-name=#{ep.app.texts.role-name},data-label-role-type=#{ep.app.texts.role-type},data-role-add=#{ep.app.texts.role-add},data-role-remove=#{ep.app.texts.role-remove},data-role-in-use=#{ep.app.texts.role-in-use},data-roles-empty=#{ep.app.texts.roles-empty},data-role-read-from=#{ep.app.texts.role-read-from},data-summary-tags=#{ep.app.texts.summary-tags},data-data-value-from=#{ep.app.texts.data-value-from},data-close=#{ep.common.close}">
             <!--/* Like the data contract's bar: whether what is on the page is saved, and Save, which
                    has something to do only once something changed. */-->
             <div class="stdtext-save" th:if="${mayEdit}">
@@ -35,7 +36,7 @@
                 </button>
             </div>
             <details id="text-settings" class="ep-panel stdtext-settings">
-                <!--/* Closed, it still says what the text is written against and how templates find it;
+                <!--/* Closed, it still says what the text reads and how templates find it;
                        pages/text-detail.js fills in [data-settings-summary] and keeps it current. */-->
                 <summary>
                     <span th:text="#{ep.app.texts.details-heading}">Text settings</span>
@@ -64,16 +65,10 @@
                         <code data-testid="text-key" th:text="${text.id.key.value}">objection-granted</code>
                     </div>
                     <div class="form-group">
-                        <label th:if="${mayEdit}" class="ep-label" for="text-data-type" th:text="#{ep.app.texts.data-type}">Data type</label>
-                        <select id="text-data-type" name="dataType" class="ep-select" data-text-data-type th:disabled="${!mayEdit}"
-                                aria-label="Data type" th:aria-label="#{ep.app.texts.data-type}">
-                            <option value="" th:text="#{ep.app.texts.data-type-none}" th:selected="${text.dataType == null}">None</option>
-                            <option th:each="t : ${dataTypes}" th:value="${t.reference}" th:selected="${t.reference == text.dataType}"
-                                    th:text="${t.alias == null} ? ${t.name} : ${t.name + ' (' + t.alias + ')'}">Case</option>
-                            <option th:if="${unlistedDataType != null}" th:value="${unlistedDataType}" selected th:text="${unlistedDataType}">epistola:dataType/case</option>
-                        </select>
-                        <span class="form-hint" th:text="#{ep.app.texts.data-type-hint}">A template offers the text where its data contract has a field of this data type.</span>
-                        <span class="form-hint" th:if="${mayEdit and #lists.isEmpty(dataTypes)}" data-testid="text-no-data-types">
+                        <span class="ep-label" id="text-roles-label" th:text="#{ep.app.texts.roles}">Roles</span>
+                        <div data-text-roles role="group" aria-labelledby="text-roles-label" data-testid="text-roles"></div>
+                        <span class="form-hint" th:text="#{ep.app.texts.roles-hint}">The objects this text reads its values from.</span>
+                        <span class="form-hint" th:if="${mayEdit and #lists.isEmpty(textDataTypes)}" data-testid="text-no-data-types">
                             <th:block th:text="#{ep.app.texts.no-data-types}">This catalog has no data types, and declares no catalog that has one.</th:block>
                             <a th:href="@{/tenants/{tenantId}/catalogs/{c}/data-types(tenantId=${tenantId},c=${catalogSegment})}" th:text="#{ep.app.texts.no-data-types-link}">Add a data type</a>
                         </span>
@@ -89,7 +84,10 @@
             </div>
 
             <script id="text-alternatives" type="application/json" th:inline="javascript">/*[[${textAlternatives}]]*/ []</script>
-            <script id="text-placeholders" type="application/json" th:inline="javascript">/*[[${placeholdersByDataType}]]*/ {}</script>
+            <script id="text-placeholders" type="application/json" th:inline="javascript">/*[[${textPlaceholders}]]*/ []</script>
+            <script id="text-roles" type="application/json" th:inline="javascript">/*[[${textRoles}]]*/ {}</script>
+            <script id="text-data-types" type="application/json" th:inline="javascript">/*[[${textDataTypes}]]*/ []</script>
+            <script id="text-fields" type="application/json" th:inline="javascript">/*[[${placeholdersByDataType}]]*/ {}</script>
             <script id="text-languages" type="application/json" th:inline="javascript">/*[[${languages}]]*/ []</script>
         </form>
     </th:block>

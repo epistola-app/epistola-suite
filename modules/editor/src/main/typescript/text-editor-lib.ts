@@ -6,12 +6,15 @@
  * @module @epistola/editor/text-editor
  *
  * The wording of a standard text, with language tabs, an on-demand insertion picker and settings
- * for the selected placeholder. The picker copies initial settings from a data-type field once.
- * Every computed placeholder stores a JSONata expression; authors can edit it under Advanced.
- * A blank is filled by the letter writer. Each placeholder has an id unique in its wording.
+ * for the selected placeholder (ADR 0059). A text defines each placeholder once, for every wording:
+ * a value reads one of the text's roles with a JSONata expression, which the picker writes from a
+ * field of that role's data type and authors can edit under Advanced; a blank is filled in by the
+ * letter writer. Inside the editor each chip carries its placeholder's definition, so it can show
+ * it; on the way out the wording keeps only each placeholder's id.
  *
  * Public API:
  *   mountTextEditor(options) → TextEditorInstance
+ *   mountRoleList(options) → RoleListInstance
  */
 
 import './schema-editor/sections/EpistolaRichTextInput.js';
@@ -20,13 +23,41 @@ import type {
   PlaceholderAttrs,
   PlaceholderField,
 } from './schema-editor/sections/EpistolaRichTextInput.js';
-import type { PlaceholderFormat } from './prosemirror/textContentSchema.js';
+import { placeholderId, type PlaceholderFormat } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
 
-/** One wording of a text: its language (BCP 47) and its content, a text-content-v1 document. */
+/** The attribute that names a wording's language (`TextFields.LOCALE`). */
+export const LOCALE = 'system.locale';
+
+/**
+ * One wording of a text: the attributes that pick it (its language as `system.locale`, BCP 47) and
+ * its content, a text-content-v1 document.
+ */
 export interface TextAlternative {
-  language: string;
+  attributes: Record<string, string>;
   content: JsonValue | null;
+}
+
+/** One placeholder of a text: a value (a role and an expression over it) or a blank (neither). */
+export interface TextPlaceholder {
+  id: string;
+  label: string;
+  expression?: string | null;
+  format?: PlaceholderFormat | null;
+  optional?: boolean | null;
+  role?: string | null;
+}
+
+/** An object a text's values are read from: what a person calls it, and its data type. */
+export interface TextRole {
+  label: string;
+  type: { $ref: string };
+}
+
+/** What a text says, as the editor gives it to be saved. */
+export interface TextWording {
+  alternatives: TextAlternative[];
+  placeholders: TextPlaceholder[];
 }
 
 /** The words the editor shows, in the viewer's language. */
@@ -46,9 +77,9 @@ export interface TextEditorLabels {
   /** Asked before a wording with text is removed; `{0}` is its language. */
   removeConfirm?: string;
   languageInvalid?: string;
-  /** Above the fields of the data type. */
+  /** Above the fields of the roles' data types. */
   fieldsHint?: string;
-  /** In their place when the text has no data type, or the data type no simple field. */
+  /** In their place when the text has no role, or its roles' data types no simple field. */
   noFields?: string;
   blank?: string;
   blankHint?: string;
@@ -77,8 +108,10 @@ export interface TextEditorLabels {
   capitalized?: string;
   insertPlaceholder?: string;
   dataValue?: string;
-  /** The heading of the data values, naming the data type they come from: `{0}` is its name. */
+  /** The heading of a role's data values: `{0}` is the role's label. */
   dataValueFrom?: string;
+  /** The choice of role an expression reads. */
+  role?: string;
   searchFields?: string;
   noMatches?: string;
   configureData?: string;
@@ -92,14 +125,14 @@ export interface TextEditorOptions {
   container: HTMLElement;
   /** Where settings for the selected placeholder are shown; none disables author controls. */
   panel?: HTMLElement | null;
-  /** Its wording per language, as stored. */
+  /** Its wording, as stored. */
   alternatives: TextAlternative[];
-  /** The fields of its data type a placeholder may name. */
-  placeholders?: PlaceholderField[];
-  /** Whether there is a subject for computed expressions, even when it has no simple fields. */
-  hasDataType?: boolean;
-  /** The name of the text's data type, said above its values. */
-  dataTypeName?: string | null;
+  /** Its placeholders, as stored. */
+  placeholders?: TextPlaceholder[];
+  /** Its roles, by name. */
+  roles?: Record<string, TextRole>;
+  /** The fields of a data type (by reference) a value may name. */
+  fieldsOf?: (type: string) => PlaceholderField[];
   /** The languages offered to add, as tags (`nl`, `en`); any other is typed. */
   languages?: string[];
   /** The viewer's language, in which languages are named. */
@@ -108,20 +141,20 @@ export interface TextEditorOptions {
   labels?: TextEditorLabels;
   /** Asks before a wording with text is removed; the browser's own question by default. */
   confirm?: (message: string) => boolean;
-  onChange?: (alternatives: TextAlternative[]) => void;
+  onChange?: (wording: TextWording) => void;
   /** Opens the page settings when a text has no fields to pick. */
   onConfigureData?: () => void;
 }
 
 export interface TextEditorInstance {
-  /** Its wording per language as it is now, in tab order. */
+  /** Its wording as it is now, in tab order, each placeholder by id only. */
   getAlternatives(): TextAlternative[];
-  /** The fields a placeholder may name, when the data type changes. */
-  setPlaceholders(
-    placeholders: PlaceholderField[],
-    hasDataType?: boolean,
-    dataTypeName?: string | null,
-  ): void;
+  /** The placeholders its wording names, in the order they first appear. */
+  getPlaceholders(): TextPlaceholder[];
+  /** The roles a value may read, when they change. */
+  setRoles(roles: Record<string, TextRole>): void;
+  /** The roles a placeholder reads: these cannot be removed. */
+  rolesInUse(): Set<string>;
   /** Adds a wording in [language], empty, and shows it; false when the tag is not valid or taken. */
   addLanguage(language: string): boolean;
   /** Removes the wording shown; false when it is the last. */
@@ -144,6 +177,83 @@ export function languageName(tag: string, locale?: string): string {
   } catch {
     return tag;
   }
+}
+
+/** The language that picks [alternative]. */
+export function languageOf(alternative: Pick<TextAlternative, 'attributes'>): string {
+  return alternative.attributes[LOCALE] ?? '';
+}
+
+/** [alternative]'s attributes other than its language, as `key=value`, for its tab. */
+function otherAttributes(alternative: Pick<TextAlternative, 'attributes'>): string {
+  return Object.entries(alternative.attributes)
+    .filter(([key]) => key !== LOCALE)
+    .map(([key, value]) => `${key}=${value}`)
+    .join(', ');
+}
+
+type Json = Record<string, unknown>;
+
+/** [content] with each placeholder's definition from [defined] on its chip, for the editor. */
+export function withDefinitions(
+  content: unknown,
+  defined: ReadonlyMap<string, TextPlaceholder>,
+): unknown {
+  if (Array.isArray(content)) return content.map((node) => withDefinitions(node, defined));
+  if (!content || typeof content !== 'object') return content;
+  const node = content as Json;
+  if (node.type === 'field') {
+    const id = String((node.attrs as Json | undefined)?.id ?? '');
+    const placeholder = defined.get(id);
+    return { ...node, attrs: { ...placeholder, id, label: placeholder?.label ?? id } };
+  }
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [
+      key,
+      key === 'content' ? withDefinitions(value, defined) : value,
+    ]),
+  );
+}
+
+/** [content] as it is saved: each placeholder by its id only. */
+export function withIdsOnly(content: unknown): unknown {
+  if (Array.isArray(content)) return content.map(withIdsOnly);
+  if (!content || typeof content !== 'object') return content;
+  const node = content as Json;
+  if (node.type === 'field')
+    return { ...node, attrs: { id: (node.attrs as Json | undefined)?.id ?? null } };
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [
+      key,
+      key === 'content' ? withIdsOnly(value) : value,
+    ]),
+  );
+}
+
+/** Each placeholder chip of [content], with what it carries, in document order. */
+function chipsIn(content: unknown, out: Json[] = []): Json[] {
+  if (Array.isArray(content)) content.forEach((node) => chipsIn(node, out));
+  else if (content && typeof content === 'object') {
+    const node = content as Json;
+    if (node.type === 'field' && node.attrs) out.push(node.attrs as Json);
+    chipsIn(node.content, out);
+  }
+  return out;
+}
+
+/** What [attrs], a chip's attributes, define, with nothing empty in it. */
+function definitionOf(attrs: Json): TextPlaceholder {
+  const placeholder: TextPlaceholder = {
+    id: String(attrs.id),
+    label: String(attrs.label ?? attrs.id),
+  };
+  if (typeof attrs.expression === 'string' && attrs.expression)
+    placeholder.expression = attrs.expression;
+  if (typeof attrs.role === 'string' && attrs.role) placeholder.role = attrs.role;
+  if (attrs.format && typeof attrs.format === 'object')
+    placeholder.format = attrs.format as PlaceholderFormat;
+  if (attrs.optional === true) placeholder.optional = true;
+  return placeholder;
 }
 
 /** Whether [content] holds anything: text, or a placeholder. */
@@ -171,20 +281,16 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   const { container, panel = null, readOnly = false, labels = {}, locale } = options;
   const ask = options.confirm ?? ((message: string) => window.confirm(message));
   const nameOf = (tag: string) => languageName(tag, locale);
-  let placeholders = options.placeholders ?? [];
-  let hasDataType = options.hasDataType ?? placeholders.length > 0;
-  let dataTypeName = options.dataTypeName ?? null;
-  // Says where the values come from, so a person sees which data type they write against.
-  const valuesHeading = element('span', 'ep-label');
-  const renderValuesHeading = () => {
-    valuesHeading.textContent = dataTypeName
-      ? (labels.dataValueFrom ?? 'Data value from {0}').replace('{0}', dataTypeName)
-      : (labels.dataValue ?? 'Data value');
-  };
-  renderValuesHeading();
+  let roles: Record<string, TextRole> = options.roles ?? {};
+  const fieldsOf = options.fieldsOf ?? (() => []);
+  // Each placeholder once, for every wording: what its chips show and what is saved.
+  const defined = new Map<string, TextPlaceholder>(
+    (options.placeholders ?? []).map((p) => [p.id, p]),
+  );
   let expressionChoice: HTMLDetailsElement | null = null;
+  let renderRoleChoices = () => {};
   const wordings: Array<{
-    language: string;
+    attributes: Record<string, string>;
     content: JsonValue | null;
     input: EpistolaRichTextInput;
   }> = [];
@@ -211,11 +317,31 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
   container.replaceChildren(bar, editors);
 
   const changed = () => {
-    options.onChange?.(getAlternatives());
+    options.onChange?.({ alternatives: getAlternatives(), placeholders: getPlaceholders() });
   };
 
   function getAlternatives(): TextAlternative[] {
-    return wordings.map(({ language, content }) => ({ language, content }));
+    return wordings.map(({ attributes, content }) => ({
+      attributes,
+      content: withIdsOnly(content) as JsonValue | null,
+    }));
+  }
+
+  function getPlaceholders(): TextPlaceholder[] {
+    const ids = new Set(
+      wordings.flatMap(({ content }) => chipsIn(content).map((attrs) => String(attrs.id))),
+    );
+    return [...ids]
+      .map((id) => defined.get(id))
+      .filter((p): p is TextPlaceholder => p !== undefined);
+  }
+
+  /** Changes placeholder [id] in every wording: the text defines it once. */
+  function redefine(id: string, attrs: PlaceholderAttrs): void {
+    const before = defined.get(id);
+    if (!before) return;
+    defined.set(id, definitionOf({ ...before, ...attrs, id } as Json));
+    for (const wording of wordings) wording.input.updatePlaceholder(id, attrs);
   }
 
   // --- Languages: a tab for each, a choice to add one, a button to remove the one shown ---
@@ -235,15 +361,18 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         tab.type = 'button';
         tab.setAttribute('role', 'tab');
         tab.setAttribute('aria-selected', String(index === shown));
-        tab.dataset.language = wording.language;
+        const language = languageOf(wording);
+        tab.dataset.language = language;
         tab.tabIndex = index === shown ? 0 : -1;
         tab.id = `${prefix}-tab-${index}`;
         tab.setAttribute('aria-controls', `${prefix}-wording-${index}`);
-        const name = nameOf(wording.language);
+        const name = nameOf(language);
         tab.append(name);
-        if (name !== wording.language) {
-          tab.append(' ', element('span', 'stdtext-tag', wording.language));
+        if (name !== language) {
+          tab.append(' ', element('span', 'stdtext-tag', language));
         }
+        const others = otherAttributes(wording);
+        if (others) tab.append(' ', element('span', 'stdtext-tag', others));
         tab.addEventListener('keydown', (event) => {
           const next =
             event.key === 'ArrowRight'
@@ -279,11 +408,13 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       removeButton.hidden = wordings.length <= 1;
       removeButton.textContent = (labels.removeLanguage ?? 'Remove {0}').replace(
         '{0}',
-        current ? nameOf(current.language) : '',
+        current ? nameOf(languageOf(current)) : '',
       );
     }
     if (addChoice) {
-      const taken = new Set(wordings.map((w) => w.language.toLowerCase()));
+      const taken = new Set(
+        wordings.filter((w) => !otherAttributes(w)).map((w) => languageOf(w).toLowerCase()),
+      );
       const offered = (options.languages ?? []).filter((tag) => !taken.has(tag.toLowerCase()));
       const option = (text: string, value: string) => {
         const el = element('option', '', text);
@@ -302,16 +433,23 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     }
   }
 
-  function add(language: string, content: JsonValue | null): void {
+  function add(attributes: Record<string, string>, content: JsonValue | null): void {
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
+    const language = attributes[LOCALE] ?? '';
+    const shownContent = withDefinitions(content, defined) as JsonValue | null;
     input.mode = 'text-content';
-    input.value = content;
+    input.value = shownContent;
     input.readOnly = readOnly;
     input.dataset.language = language;
     input.lang = language;
-    const wording = { language, content, input };
+    const wording = { attributes, content: shownContent, input };
     input.addEventListener('rich-text-change', (event) => {
       wording.content = (event as CustomEvent<{ value: JsonValue }>).detail.value;
+      // A chip inserted, or pasted from another text, defines its placeholder; one already defined keeps its definition.
+      for (const attrs of chipsIn(wording.content)) {
+        const id = String(attrs.id);
+        if (!defined.has(id)) defined.set(id, definitionOf(attrs));
+      }
       changed();
     });
     wordings.push(wording);
@@ -320,9 +458,11 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
 
   function addLanguage(language: string): boolean {
     const tag = language.trim();
-    const taken = wordings.some((w) => w.language.toLowerCase() === tag.toLowerCase());
+    const taken = wordings.some(
+      (w) => !otherAttributes(w) && languageOf(w).toLowerCase() === tag.toLowerCase(),
+    );
     if (!LANGUAGE_PATTERN.test(tag) || tag.length > 35 || taken) return false;
-    add(tag, EMPTY_DOC);
+    add({ [LOCALE]: tag }, EMPTY_DOC);
     shown = wordings.length - 1;
     render();
     changed();
@@ -405,7 +545,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       if (!current) return;
       const question = (
         labels.removeConfirm ?? 'Remove the {0} wording? What is written in it is lost.'
-      ).replace('{0}', nameOf(current.language));
+      ).replace('{0}', nameOf(languageOf(current)));
       if (hasContent(current.content) && !ask(question)) return;
       removeLanguage();
     });
@@ -443,7 +583,9 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     renderFields();
   };
   function insert(attrs: PlaceholderAttrs): void {
-    if (wordings[shown]?.input.insertPlaceholder(attrs)) closeInsertion();
+    // Unique across the text: every wording shares its placeholders.
+    const id = attrs.id ?? placeholderId(attrs.label ?? '', new Set(defined.keys()));
+    if (wordings[shown]?.input.insertPlaceholder({ ...attrs, id })) closeInsertion();
   }
   const dismissInsertion = (event: PointerEvent) => {
     if (event.target instanceof Node && !insertion.contains(event.target)) closeInsertion();
@@ -465,17 +607,18 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     if (!insertion.open) return;
     document.addEventListener('pointerdown', dismissInsertion);
     document.addEventListener('keydown', insertionKeys);
-    if (placeholders.length) search.focus();
+    if (Object.keys(roles).length) search.focus();
   });
 
   function renderFields(): void {
-    if (placeholders.length === 0) {
+    const named = Object.entries(roles);
+    if (named.length === 0) {
       search.hidden = true;
       fields.replaceChildren(
         element(
           'p',
           'form-hint',
-          labels.noFields ?? 'Choose a data type to put its fields in the text.',
+          labels.noFields ?? 'Add a role in Text settings to put its data in the text.',
         ),
       );
       if (options.onConfigureData) {
@@ -494,34 +637,55 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       return;
     }
     search.hidden = false;
-    const chips = element('div', 'stdtext-chips');
     const query = search.value.trim().toLocaleLowerCase(locale);
-    for (const field of placeholders.filter((field) =>
-      `${field.label} ${field.path}`.toLocaleLowerCase(locale).includes(query),
-    )) {
-      const chip = element('button', 'ep-field-chip stdtext-chip', field.label || field.path);
-      chip.type = 'button';
-      chip.title = field.path;
-      chip.dataset.path = field.path;
-      // Keeps the cursor where it is in the text.
-      chip.addEventListener('mousedown', (event) => event.preventDefault());
-      chip.addEventListener('click', () => {
-        const type =
-          field.format === 'date' || field.format === 'date-time'
-            ? field.format
-            : field.type === 'number' || field.type === 'integer'
-              ? 'number'
-              : field.type === 'boolean'
-                ? 'boolean'
-                : null;
-        insert({
-          expression: field.path,
-          label: field.label,
-          optional: field.required !== true,
-          format: type ? { type } : null,
+    const groups: HTMLElement[] = [];
+    for (const [name, role] of named) {
+      const chips = element('div', 'stdtext-chips');
+      for (const field of fieldsOf(role.type.$ref).filter((field) =>
+        `${field.label} ${field.path}`.toLocaleLowerCase(locale).includes(query),
+      )) {
+        const chip = element('button', 'ep-field-chip stdtext-chip', field.label || field.path);
+        chip.type = 'button';
+        chip.title = field.path;
+        chip.dataset.path = field.path;
+        chip.dataset.role = name;
+        // Keeps the cursor where it is in the text.
+        chip.addEventListener('mousedown', (event) => event.preventDefault());
+        chip.addEventListener('click', () => {
+          const type =
+            field.format === 'date' || field.format === 'date-time'
+              ? field.format
+              : field.type === 'number' || field.type === 'integer'
+                ? 'number'
+                : field.type === 'boolean'
+                  ? 'boolean'
+                  : null;
+          insert({
+            id: placeholderId(
+              named.length > 1 ? `${name} ${field.path}` : field.path,
+              new Set(defined.keys()),
+            ),
+            role: name,
+            expression: field.path,
+            label: field.label,
+            optional: field.required !== true,
+            format: type ? { type } : null,
+          });
         });
-      });
-      chips.append(chip);
+        chips.append(chip);
+      }
+      if (!chips.childElementCount) continue;
+      const group = element('div', 'stdtext-role-fields');
+      group.dataset.role = name;
+      group.append(
+        element(
+          'span',
+          'ep-label',
+          (labels.dataValueFrom ?? 'From {0}').replace('{0}', role.label),
+        ),
+        chips,
+      );
+      groups.push(group);
     }
     fields.replaceChildren(
       element(
@@ -529,8 +693,8 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         'form-hint',
         labels.fieldsHint ?? 'Click one to put it where the cursor is in the text.',
       ),
-      ...(chips.childElementCount
-        ? [chips]
+      ...(groups.length
+        ? groups
         : [element('p', 'form-hint', labels.noMatches ?? 'No matching data values.')]),
     );
   }
@@ -579,10 +743,15 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     row.append(blankInput, blankButton);
     blank.append(blankLabel, blankHint, row);
     const choices = element('div', 'stdtext-insert-content');
-    choices.append(valuesHeading, search, fields, blank);
+    choices.append(
+      element('span', 'ep-label', labels.dataValue ?? 'Data value'),
+      search,
+      fields,
+      blank,
+    );
     const advanced = element('details', 'stdtext-advanced');
     expressionChoice = advanced;
-    advanced.hidden = !hasDataType;
+    advanced.hidden = Object.keys(roles).length === 0;
     advanced.append(element('summary', '', labels.advanced ?? 'Advanced'), expressionPanel());
     choices.append(advanced);
     insertion.append(choices);
@@ -615,6 +784,23 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     text.placeholder = labels.expressionText ?? 'Expression';
     text.setAttribute('aria-label', text.placeholder);
     text.dataset.expressionText = '';
+    const role = element('select', 'ep-select ep-select-sm');
+    role.setAttribute('aria-label', labels.role ?? 'Read from');
+    role.dataset.expressionRole = '';
+    const renderExpressionRoles = () => {
+      const kept = role.value;
+      role.replaceChildren(
+        ...Object.entries(roles).map(([name, r]) => {
+          const option = element('option', '', r.label);
+          option.value = name;
+          return option;
+        }),
+      );
+      if (kept && kept in roles) role.value = kept;
+      // One role needs no choice.
+      role.hidden = Object.keys(roles).length <= 1;
+    };
+    renderExpressionRoles();
     const optionalLabel = element('label', 'ep-checkbox-label');
     const optional = element('input', 'ep-checkbox');
     optional.type = 'checkbox';
@@ -630,8 +816,10 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     button.addEventListener('click', () => {
       if (!label.value.trim()) return label.focus();
       if (!text.value.trim()) return text.focus();
+      if (!role.value) return;
       insert({
         label: label.value.trim(),
+        role: role.value,
         expression: text.value.trim(),
         optional: optional.checked || null,
       });
@@ -647,7 +835,12 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         button.click();
       });
     }
-    box.append(label, text, optionalLabel, button);
+    box.append(label, role, text, optionalLabel, button);
+    const before = renderRoleChoices;
+    renderRoleChoices = () => {
+      before();
+      renderExpressionRoles();
+    };
     return box;
   }
 
@@ -703,6 +896,24 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     pattern.type = 'text';
     pattern.maxLength = 50;
     pattern.dataset.placeholderPattern = '';
+    const role = element('select', 'ep-select');
+    role.dataset.selectedRole = '';
+    const renderSelectedRoles = (current: string | null) => {
+      role.replaceChildren(
+        ...Object.entries(roles).map(([name, r]) => {
+          const option = element('option', '', r.label);
+          option.value = name;
+          return option;
+        }),
+      );
+      // A role since removed stays shown, so the choice says what it reads now.
+      if (current && !(current in roles)) {
+        const gone = element('option', '', current);
+        gone.value = current;
+        role.append(gone);
+      }
+      if (current) role.value = current;
+    };
     const patternLabel = control(labels.formatHint ?? 'Date or number pattern (optional)', pattern);
     const optional = element('input', 'ep-checkbox');
     optional.type = 'checkbox';
@@ -711,6 +922,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     optionalLabel.append(optional, ' ', labels.expressionOptional ?? 'May be empty');
     const computedSettings = element('div', 'stdtext-computed-settings');
     computedSettings.append(
+      control(labels.role ?? 'Read from', role),
       control(labels.format ?? 'Format', format),
       patternLabel,
       optionalLabel,
@@ -738,10 +950,11 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
         return;
       const type = format.value as PlaceholderFormat['type'];
       patternLabel.hidden = !['date', 'date-time', 'number'].includes(type);
-      wordings[shown]?.input.updatePlaceholder(selectedId, {
+      redefine(selectedId, {
         label: label.value.trim(),
         ...(computed
           ? {
+              role: role.value || null,
               expression: expression.value.trim(),
               optional: optional.checked,
               format: type
@@ -756,7 +969,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
           : {}),
       });
     };
-    for (const input of [format, pattern, label, expression, optional]) {
+    for (const input of [format, pattern, label, expression, optional, role]) {
       input.addEventListener('change', apply);
       input.addEventListener('keydown', (event) => {
         if (
@@ -772,13 +985,16 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     box.append(heading, control(labels.label ?? 'Label', label), blankHint, computedSettings);
     editors.addEventListener('placeholder-select', (event) => {
       if (event.target !== wordings[shown]?.input) return;
-      const attrs = (event as CustomEvent<{ attrs: PlaceholderAttrs | null }>).detail.attrs;
+      let attrs = (event as CustomEvent<{ attrs: PlaceholderAttrs | null }>).detail.attrs;
       if (!attrs) {
         clearSelection();
         return;
       }
       if (attrs.id !== selectedId) advanced.open = false;
       selectedId = attrs.id ?? null;
+      // What the text defines, not what the chip happened to carry.
+      if (selectedId && defined.has(selectedId)) attrs = { ...attrs, ...defined.get(selectedId) };
+      renderSelectedRoles(attrs.role ?? null);
       box.hidden = false;
       if (panel) panel.hidden = false;
       computed = Boolean(attrs.expression);
@@ -795,20 +1011,25 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     return box;
   }
 
-  for (const alternative of options.alternatives) add(alternative.language, alternative.content);
-  if (wordings.length === 0) add('nl', EMPTY_DOC);
+  for (const alternative of options.alternatives) add(alternative.attributes, alternative.content);
+  if (wordings.length === 0) add({ [LOCALE]: 'nl' }, EMPTY_DOC);
   render();
 
   return {
     getAlternatives,
-    setPlaceholders: (next, typed = next.length > 0, name = null) => {
-      placeholders = next;
-      hasDataType = typed;
-      dataTypeName = typed ? name : null;
-      renderValuesHeading();
-      if (expressionChoice) expressionChoice.hidden = !hasDataType;
+    getPlaceholders,
+    setRoles: (next) => {
+      roles = next;
+      if (expressionChoice) expressionChoice.hidden = Object.keys(roles).length === 0;
+      renderRoleChoices();
       renderFields();
     },
+    rolesInUse: () =>
+      new Set(
+        getPlaceholders()
+          .map((p) => p.role)
+          .filter((r): r is string => Boolean(r)),
+      ),
     addLanguage,
     removeLanguage,
     destroy: () => {
@@ -819,4 +1040,191 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       if (panel) panel.hidden = true;
     },
   };
+}
+
+/** A data type a role may name, as the page lists them. */
+export interface RoleDataType {
+  reference: string;
+  name: string;
+  /** The alias of the catalog it is in; null for the text's own. */
+  alias?: string | null;
+}
+
+export interface RoleListLabels {
+  /** The field for what a person calls the role. */
+  label?: string;
+  /** The field for its name, which a template's binding uses. */
+  name?: string;
+  /** The choice of its data type. */
+  type?: string;
+  add?: string;
+  /** The button that removes a role: `{0}` is its label. */
+  remove?: string;
+  /** Why a role cannot be removed. */
+  inUse?: string;
+  /** When there is none yet. */
+  empty?: string;
+  /** What a new role is called until it is named. */
+  newRole?: string;
+}
+
+export interface RoleListOptions {
+  container: HTMLElement;
+  roles: Record<string, TextRole>;
+  dataTypes: RoleDataType[];
+  readOnly?: boolean;
+  labels?: RoleListLabels;
+  /** The roles a placeholder reads, which cannot be removed. */
+  inUse?: () => Set<string>;
+  onChange?: (roles: Record<string, TextRole>) => void;
+}
+
+export interface RoleListInstance {
+  getRoles(): Record<string, TextRole>;
+  /** Redraws, as what is in use changed. */
+  refresh(): void;
+}
+
+/** A role's name as a template binds it: `TextFields` ids, at most 50 characters. */
+export const ROLE_NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * The roles of a text (ADR 0059): each a label, a name a template's field binds, and a data type.
+ * A role a placeholder reads cannot be removed; its name is fixed once a placeholder reads it, so
+ * templates that bind it keep working.
+ */
+export function mountRoleList(options: RoleListOptions): RoleListInstance {
+  const { container, dataTypes, readOnly = false, labels = {} } = options;
+  const rows: Array<{ name: string; label: string; type: string }> = Object.entries(
+    options.roles,
+  ).map(([name, role]) => ({
+    name,
+    label: role.label,
+    type: role.type.$ref,
+  }));
+  const inUse = options.inUse ?? (() => new Set<string>());
+  container.classList.add('stdtext-roles');
+
+  const getRoles = (): Record<string, TextRole> =>
+    Object.fromEntries(
+      rows
+        .filter((row) => row.name && row.type)
+        .map((row) => [
+          row.name,
+          { label: row.label.trim() || row.name, type: { $ref: row.type } },
+        ]),
+    );
+  const changed = () => options.onChange?.(getRoles());
+
+  function render(): void {
+    const used = inUse();
+    const list = element('div', 'stdtext-role-rows');
+    if (rows.length === 0)
+      list.append(element('p', 'form-hint', labels.empty ?? 'No roles: the text has only blanks.'));
+    rows.forEach((row, index) => {
+      const line = element('div', 'stdtext-role-row');
+      line.dataset.role = row.name;
+      const label = element('input', 'ep-input ep-input-sm');
+      label.type = 'text';
+      label.maxLength = 200;
+      label.value = row.label;
+      label.readOnly = readOnly;
+      label.setAttribute('aria-label', labels.label ?? 'Role');
+      label.dataset.roleLabel = '';
+      const name = element('input', 'ep-input ep-input-sm');
+      name.type = 'text';
+      name.maxLength = 50;
+      name.value = row.name;
+      name.pattern = ROLE_NAME_PATTERN.source;
+      // Templates bind it by this name: fixed once a placeholder reads it.
+      name.readOnly = readOnly || used.has(row.name);
+      name.setAttribute('aria-label', labels.name ?? 'Name in templates');
+      name.dataset.roleName = '';
+      const type = element('select', 'ep-select ep-select-sm');
+      type.disabled = readOnly;
+      type.setAttribute('aria-label', labels.type ?? 'Data type');
+      type.dataset.roleType = '';
+      for (const dataType of dataTypes) {
+        const option = element(
+          'option',
+          '',
+          dataType.alias ? `${dataType.name} (${dataType.alias})` : dataType.name,
+        );
+        option.value = dataType.reference;
+        type.append(option);
+      }
+      if (row.type && !dataTypes.some((d) => d.reference === row.type)) {
+        const unlisted = element('option', '', row.type);
+        unlisted.value = row.type;
+        type.append(unlisted);
+      }
+      type.value = row.type;
+      label.addEventListener('input', () => {
+        row.label = label.value;
+        changed();
+      });
+      name.addEventListener('change', () => {
+        const next = name.value.trim();
+        if (
+          !ROLE_NAME_PATTERN.test(next) ||
+          rows.some((other, i) => i !== index && other.name === next)
+        ) {
+          name.value = row.name;
+          return;
+        }
+        row.name = next;
+        line.dataset.role = next;
+        changed();
+      });
+      type.addEventListener('change', () => {
+        row.type = type.value;
+        changed();
+      });
+      line.append(label, name, type);
+      if (!readOnly) {
+        const remove = element(
+          'button',
+          'ep-btn ep-btn-sm ep-btn-outline',
+          (labels.remove ?? 'Remove {0}').replace('{0}', row.label || row.name),
+        );
+        remove.type = 'button';
+        remove.dataset.testid = 'text-remove-role';
+        if (used.has(row.name)) {
+          remove.disabled = true;
+          remove.title = labels.inUse ?? 'A placeholder reads this role: remove those first.';
+        }
+        remove.addEventListener('click', () => {
+          rows.splice(index, 1);
+          render();
+          changed();
+        });
+        line.append(remove);
+      }
+      list.append(line);
+    });
+    const parts: HTMLElement[] = [list];
+    if (!readOnly && dataTypes.length > 0) {
+      const add = element('button', 'ep-btn ep-btn-sm ep-btn-outline', labels.add ?? 'Add a role');
+      add.type = 'button';
+      add.dataset.testid = 'text-add-role';
+      add.addEventListener('click', () => {
+        const label = labels.newRole ?? 'Role';
+        const name = placeholderId(dataTypes[0]?.name ?? label, new Set(rows.map((r) => r.name)));
+        rows.push({
+          name,
+          label: dataTypes[0]?.name ?? label,
+          type: dataTypes[0]?.reference ?? '',
+        });
+        render();
+        changed();
+        container
+          .querySelector<HTMLInputElement>('.stdtext-role-row:last-child [data-role-label]')
+          ?.focus();
+      });
+      parts.push(add);
+    }
+    container.replaceChildren(...parts);
+  }
+  render();
+  return { getRoles, refresh: render };
 }

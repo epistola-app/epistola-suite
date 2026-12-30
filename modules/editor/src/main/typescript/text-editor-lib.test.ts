@@ -5,14 +5,21 @@
 
 /**
  * The editor on a standard text's page (ADR 0059): a tab per language, a language added from a
- * choice and removed after asking, and the fields of the data type and a blank put in the wording
- * shown, the fields changed when the data type changes.
+ * choice and removed after asking, the fields of each role's data type and a blank put in the
+ * wording shown, each placeholder defined once for every wording, and the roles of the text.
  */
 
 import { describe, expect, it } from 'vitest';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
-import { languageName, mountTextEditor } from './text-editor-lib.js';
+import {
+  languageName,
+  mountRoleList,
+  mountTextEditor,
+  withDefinitions,
+  withIdsOnly,
+  type TextRole,
+} from './text-editor-lib.js';
 
 const doc = (text: string) => ({
   type: 'doc',
@@ -22,6 +29,28 @@ const doc = (text: string) => ({
 async function settle(): Promise<void> {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+const CASE: Record<string, TextRole> = {
+  case: { label: 'The case', type: { $ref: 'epistola:dataType/case' } },
+};
+const FIELDS: Record<
+  string,
+  Array<{ path: string; label: string; format?: string; required?: boolean }>
+> = {
+  'epistola:dataType/case': [
+    { path: 'applicant.name', label: 'Name' },
+    { path: 'decisionDate', label: 'Decision date', format: 'date', required: true },
+  ],
+  'epistola:dataType/person': [{ path: 'name', label: 'Name' }],
+};
+const nl = (content: unknown) => ({
+  attributes: { 'system.locale': 'nl' },
+  content: content as never,
+});
+const en = (content: unknown) => ({
+  attributes: { 'system.locale': 'en' },
+  content: content as never,
+});
 
 function mount(readOnly = false, confirm: (message: string) => boolean = () => true) {
   const container = document.createElement('div');
@@ -33,16 +62,14 @@ function mount(readOnly = false, confirm: (message: string) => boolean = () => t
   const editor = mountTextEditor({
     container,
     panel,
-    alternatives: [
-      { language: 'nl', content: doc('Beste') },
-      { language: 'en', content: doc('Dear') },
-    ],
-    placeholders: [{ path: 'applicant.name', label: 'Name' }],
+    alternatives: [nl(doc('Beste')), en(doc('Dear'))],
+    roles: CASE,
+    fieldsOf: (type) => FIELDS[type] ?? [],
     languages: ['nl', 'en', 'de'],
     locale: 'en',
     readOnly,
     confirm,
-    onChange: (alternatives) => changes.push(alternatives),
+    onChange: (wording) => changes.push(wording),
   });
   const clear = () => {
     editor.destroy();
@@ -92,7 +119,11 @@ describe('the standard text editor', () => {
     choice.value = 'de';
     choice.dispatchEvent(new Event('change'));
 
-    expect(editor.getAlternatives().map((a) => a.language)).toEqual(['nl', 'en', 'de']);
+    expect(editor.getAlternatives().map((a) => a.attributes['system.locale'])).toEqual([
+      'nl',
+      'en',
+      'de',
+    ]);
     expect([...choice.options].map((o) => o.value)).toEqual(['', '__other']);
     expect(
       container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!.dataset
@@ -125,7 +156,11 @@ describe('the standard text editor', () => {
 
     typed.value = 'nl-BE';
     add.click();
-    expect(editor.getAlternatives().map((a) => a.language)).toEqual(['nl', 'en', 'nl-BE']);
+    expect(editor.getAlternatives().map((a) => a.attributes['system.locale'])).toEqual([
+      'nl',
+      'en',
+      'nl-BE',
+    ]);
     expect(container.querySelector('[role="alert"]')!.textContent).toBe('');
     expect(other.hidden).toBe(true);
     clear();
@@ -149,86 +184,163 @@ describe('the standard text editor', () => {
     remove.click();
     expect(asked).toHaveLength(2);
     expect(asked[0]).toContain('Dutch');
-    expect(editor.getAlternatives()).toEqual([{ language: 'en', content: doc('Dear') }]);
+    expect(editor.getAlternatives()).toEqual([en(doc('Dear'))]);
     expect(remove.hidden).toBe(true);
     expect(editor.removeLanguage()).toBe(false);
     clear();
   });
 
-  it('puts a value of the data type, an expression and a blank in the wording shown, each with an id', async () => {
+  it('puts a value of a role, an expression and a blank in the wording shown, each defined once on the text', async () => {
     const { panel, editor, clear } = mount();
     await settle();
 
     const chips = () => [...panel.querySelectorAll<HTMLButtonElement>('.stdtext-chip')];
-    expect(chips().map((c) => [c.dataset.path, c.textContent])).toEqual([
-      ['applicant.name', 'Name'],
+    expect(chips().map((c) => [c.dataset.role, c.dataset.path, c.textContent])).toEqual([
+      ['case', 'applicant.name', 'Name'],
+      ['case', 'decisionDate', 'Decision date'],
     ]);
     chips()[0]!.click();
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"name","expression":"applicant.name","optional":true,"label":"Name"}}',
+      '{"type":"field","attrs":{"id":"applicant-name"}}',
     );
     expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('"field"');
+    expect(editor.getPlaceholders()).toEqual([
+      {
+        id: 'applicant-name',
+        label: 'Name',
+        expression: 'applicant.name',
+        role: 'case',
+        optional: true,
+      },
+    ]);
 
     panel.querySelector<HTMLInputElement>('[data-expression-label]')!.value = 'Name in capitals';
     panel.querySelector<HTMLInputElement>('[data-expression-text]')!.value =
       '$uppercase(applicant.name)';
     panel.querySelector<HTMLInputElement>('[data-expression-optional]')!.checked = true;
     panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-expression"]')!.click();
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"name-in-capitals","expression":"$uppercase(applicant.name)","optional":true,"label":"Name in capitals"}}',
-    );
+    expect(editor.getPlaceholders()[1]).toEqual({
+      id: 'name-in-capitals',
+      label: 'Name in capitals',
+      expression: '$uppercase(applicant.name)',
+      role: 'case',
+      optional: true,
+    });
 
     panel.querySelector<HTMLInputElement>('[data-blank-label]')!.value = 'Reason';
     panel.querySelector<HTMLButtonElement>('[data-testid="text-insert-blank"]')!.click();
+    expect(editor.getPlaceholders()[2]).toEqual({ id: 'reason', label: 'Reason' });
     expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"reason","label":"Reason"}}',
+      '{"type":"field","attrs":{"id":"reason"}}',
     );
+    clear();
+  });
 
-    editor.setPlaceholders([{ path: 'reference', label: 'Reference' }]);
-    expect(chips().map((c) => c.dataset.path)).toEqual(['reference']);
-    editor.setPlaceholders([]);
-    expect(chips()).toHaveLength(0);
+  it('heads the values of each role by its label, and follows the roles', async () => {
+    const { panel, editor, clear } = mount();
+    await settle();
+    const headings = () =>
+      [...panel.querySelectorAll('.stdtext-role-fields > .ep-label')].map((e) => e.textContent);
+    expect(headings()).toEqual(['From The case']);
+
+    editor.setRoles({
+      ...CASE,
+      party: { label: 'The party', type: { $ref: 'epistola:dataType/person' } },
+    });
+    expect(headings()).toEqual(['From The case', 'From The party']);
+    panel.querySelector<HTMLButtonElement>('.stdtext-chip[data-role="party"]')!.click();
+    expect(editor.getPlaceholders().map((p) => [p.id, p.role])).toEqual([['party-name', 'party']]);
+    expect(editor.rolesInUse()).toEqual(new Set(['party']));
+
+    editor.setRoles({});
+    expect(panel.querySelectorAll('.stdtext-chip')).toHaveLength(0);
     expect(panel.querySelector('[data-testid="text-fields"]')!.textContent).not.toBe('');
     clear();
   });
 
-  it('says which data type its values come from, and follows the data type chosen', async () => {
+  it('shows each placeholder as the text defines it in every wording, and saves the wording by id', async () => {
     const container = document.createElement('div');
     const panel = document.createElement('div');
     document.body.append(container, panel);
+    const field = { type: 'field', attrs: { id: 'name' } };
+    const wording = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Beste ' }, field] }],
+    };
     const editor = mountTextEditor({
       container,
       panel,
-      alternatives: [{ language: 'en', content: doc('Dear') }],
-      placeholders: [{ path: 'applicant.name', label: 'Name' }],
-      hasDataType: true,
-      dataTypeName: 'Objection case',
-      labels: { dataValue: 'Data value', dataValueFrom: 'Data value from {0}' },
+      alternatives: [nl(wording), en(wording)],
+      placeholders: [
+        { id: 'name', label: 'Applicant', expression: 'applicant.name', role: 'case' },
+      ],
+      roles: CASE,
+      fieldsOf: (type) => FIELDS[type] ?? [],
     });
     await settle();
-    const heading = () =>
-      container.querySelector('[data-testid="text-field-search"]')!.previousElementSibling!
-        .textContent;
-    expect(heading()).toBe('Data value from Objection case');
+    expect(
+      [...container.querySelectorAll('[data-field-id="name"]')].map((c) => c.textContent),
+    ).toEqual(['Applicant', 'Applicant']);
+    expect(editor.getAlternatives()).toEqual([nl(wording), en(wording)]);
+    expect(editor.getPlaceholders()).toEqual([
+      { id: 'name', label: 'Applicant', expression: 'applicant.name', role: 'case' },
+    ]);
 
-    editor.setPlaceholders([{ path: 'name', label: 'Name' }], true, 'Person');
-    expect(heading()).toBe('Data value from Person');
-    editor.setPlaceholders([], false, null);
-    expect(heading()).toBe('Data value');
+    // Renamed in one wording, it is renamed in both: the text defines it once.
+    selectValue(container);
+    const label = panel.querySelector<HTMLInputElement>('[data-selected-label]')!;
+    label.value = 'Name';
+    label.dispatchEvent(new Event('change'));
+    await settle();
+    expect(
+      [...container.querySelectorAll('[data-field-id="name"]')].map((c) => c.textContent),
+    ).toEqual(['Name', 'Name']);
+    expect(editor.getPlaceholders()[0]!.label).toBe('Name');
     editor.destroy();
     container.remove();
     panel.remove();
   });
 
-  it('keeps explicit expression settings when the data type picker changes', async () => {
-    const { panel, editor, clear } = mount();
+  it('puts definitions on the chips and takes them off again', () => {
+    const content = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'field', attrs: { id: 'x' } }] }],
+    };
+    const shown = withDefinitions(
+      content,
+      new Map([['x', { id: 'x', label: 'X', expression: 'a', role: 'case' }]]),
+    );
+    expect(JSON.stringify(shown)).toContain(
+      '"attrs":{"id":"x","label":"X","expression":"a","role":"case"}',
+    );
+    expect(withIdsOnly(shown)).toEqual(content);
+    expect(JSON.stringify(withDefinitions(content, new Map()))).toContain(
+      '"attrs":{"id":"x","label":"x"}',
+    );
+  });
+
+  it('names a wording picked by more than its language by its attributes too', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const editor = mountTextEditor({
+      container,
+      alternatives: [
+        nl(doc('Beste')),
+        { attributes: { 'system.locale': 'nl', tone: 'formal' }, content: doc('Geachte') as never },
+      ],
+      locale: 'en',
+    });
     await settle();
-    panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
-    const before = editor.getAlternatives();
-    editor.setPlaceholders([{ path: 'reference', label: 'Reference', required: true }]);
-    await settle();
-    expect(editor.getAlternatives()).toEqual(before);
-    clear();
+    expect([...container.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual([
+      'Dutch nl',
+      'Dutch nl tone=formal',
+    ]);
+    expect(editor.getAlternatives()[1]!.attributes).toEqual({
+      'system.locale': 'nl',
+      tone: 'formal',
+    });
+    editor.destroy();
+    container.remove();
   });
 
   it("takes Enter in its inputs as applying or inserting, never as sending the page's form", async () => {
@@ -252,7 +364,7 @@ describe('the standard text editor', () => {
     const expression = panel.querySelector<HTMLInputElement>('[data-expression-text]')!;
     expression.value = '$uppercase(applicant.name)';
     expect(enter(expression)).toBe(true);
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"label":"Shouted"');
+    expect(JSON.stringify(editor.getPlaceholders())).toContain('"label":"Shouted"');
 
     panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
     await settle();
@@ -260,7 +372,7 @@ describe('the standard text editor', () => {
     const format = panel.querySelector<HTMLInputElement>('[data-placeholder-format]')!;
     format.value = 'uppercase';
     expect(enter(format)).toBe(true);
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"format":{"type":"uppercase"}');
+    expect(JSON.stringify(editor.getPlaceholders())).toContain('"format":{"type":"uppercase"}');
     expect(submitted).toHaveLength(0);
     form.remove();
     clear();
@@ -274,7 +386,7 @@ describe('the standard text editor', () => {
 
     panel.querySelector<HTMLButtonElement>('.stdtext-chip')!.click();
     // Inserting leaves the cursor after the value: select it, as a click on it does.
-    const chip = container.querySelector<HTMLElement>('[data-field-id="name"]')!;
+    const chip = container.querySelector<HTMLElement>('[data-field-id="applicant-name"]')!;
     const input = chip.closest('epistola-rich-text-input') as unknown as {
       _view: {
         state: {
@@ -295,19 +407,22 @@ describe('the standard text editor', () => {
     const format = panel.querySelector<HTMLInputElement>('[data-placeholder-format]')!;
     format.value = 'uppercase';
     format.dispatchEvent(new Event('change'));
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '{"type":"field","attrs":{"id":"name","format":{"type":"uppercase"},"expression":"applicant.name","optional":true,"label":"Name"}}',
-    );
+    expect(editor.getPlaceholders()).toEqual([
+      {
+        id: 'applicant-name',
+        label: 'Name',
+        expression: 'applicant.name',
+        role: 'case',
+        format: { type: 'uppercase' },
+        optional: true,
+      },
+    ]);
     clear();
   });
 
   it('opens insertion on demand, searches field labels and closes after insertion or Escape', async () => {
     const { container, panel, editor, clear } = mount();
     await settle();
-    editor.setPlaceholders([
-      { path: 'applicant.name', label: 'Name' },
-      { path: 'decisionDate', label: 'Decision date', format: 'date', required: true },
-    ]);
     const menu = container.querySelector<HTMLDetailsElement>('[data-testid="text-insert-menu"]')!;
     expect(menu.open).toBe(false);
     menu.open = true;
@@ -322,9 +437,15 @@ describe('the standard text editor', () => {
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
     );
     expect(menu.open).toBe(false);
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '"format":{"type":"date"},"expression":"decisionDate","label":"Decision date"',
-    );
+    expect(editor.getPlaceholders()).toEqual([
+      {
+        id: 'decision-date',
+        label: 'Decision date',
+        expression: 'decisionDate',
+        role: 'case',
+        format: { type: 'date' },
+      },
+    ]);
     menu.open = true;
     await settle();
     expect(search.value).toBe('');
@@ -348,15 +469,14 @@ describe('the standard text editor', () => {
     label.focus();
     label.value = 'Applicant';
     label.dispatchEvent(new Event('change'));
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain('"label":"Applicant"');
+    expect(editor.getPlaceholders()[0]!.label).toBe('Applicant');
     // Native selection and inspector persistence are checked by TextPageUiTest in a real browser.
-    const before = editor.getAlternatives()[0];
+    const before = editor.getPlaceholders();
     container.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1]!.click();
     expect(inspector.hidden).toBe(true);
     label.value = 'Stale';
     label.dispatchEvent(new Event('change'));
-    expect(editor.getAlternatives()[0]).toEqual(before);
-    expect(JSON.stringify(editor.getAlternatives()[1])).not.toContain('Stale');
+    expect(editor.getPlaceholders()).toEqual(before);
     clear();
   });
 
@@ -378,9 +498,7 @@ describe('the standard text editor', () => {
     const label = inspector.querySelector<HTMLInputElement>('[data-selected-label]')!;
     label.value = 'What was checked';
     label.dispatchEvent(new Event('change'));
-    expect(JSON.stringify(editor.getAlternatives()[0])).toContain(
-      '"id":"reason","label":"What was checked"',
-    );
+    expect(editor.getPlaceholders()).toEqual([{ id: 'reason', label: 'What was checked' }]);
     expect(inspector.querySelector<HTMLElement>('.stdtext-computed-settings')!.hidden).toBe(true);
     clear();
   });
@@ -395,5 +513,73 @@ describe('the standard text editor', () => {
     expect(inspector.children).toHaveLength(0);
     expect(panel.querySelector('[data-testid="text-insert-menu"]')).toBeNull();
     clear();
+  });
+});
+
+describe('the roles of a text', () => {
+  const types = [
+    { reference: 'epistola:dataType/case', name: 'Case' },
+    { reference: 'epistola:dataType/person', name: 'Person', alias: 'shared' },
+  ];
+
+  it('adds a role of the first data type, renames and retypes it, and removes one no placeholder reads', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const seen: Array<Record<string, TextRole>> = [];
+    let used = new Set<string>(['case']);
+    const list = mountRoleList({
+      container,
+      roles: CASE,
+      dataTypes: types,
+      inUse: () => used,
+      onChange: (roles) => seen.push(roles),
+    });
+
+    const remove = () => [
+      ...container.querySelectorAll<HTMLButtonElement>('[data-testid="text-remove-role"]'),
+    ];
+    expect(remove()[0]!.disabled).toBe(true);
+    expect(container.querySelector<HTMLInputElement>('[data-role-name]')!.readOnly).toBe(true);
+
+    container.querySelector<HTMLButtonElement>('[data-testid="text-add-role"]')!.click();
+    expect(Object.keys(list.getRoles())).toEqual(['case', 'case-2']);
+    const row = container.querySelectorAll('.stdtext-role-row')[1]!;
+    const name = row.querySelector<HTMLInputElement>('[data-role-name]')!;
+    name.value = 'Not A Name';
+    name.dispatchEvent(new Event('change'));
+    expect(name.value).toBe('case-2');
+    name.value = 'party';
+    name.dispatchEvent(new Event('change'));
+    const label = row.querySelector<HTMLInputElement>('[data-role-label]')!;
+    label.value = 'The party';
+    label.dispatchEvent(new Event('input'));
+    const type = row.querySelector<HTMLSelectElement>('[data-role-type]')!;
+    type.value = 'epistola:dataType/person';
+    type.dispatchEvent(new Event('change'));
+    expect(seen.at(-1)).toEqual({
+      ...CASE,
+      party: { label: 'The party', type: { $ref: 'epistola:dataType/person' } },
+    });
+
+    used = new Set();
+    list.refresh();
+    remove()[0]!.click();
+    expect(Object.keys(list.getRoles())).toEqual(['party']);
+    container.remove();
+  });
+
+  it('keeps a role whose data type is not listed, and offers nothing to change when read-only', () => {
+    const container = document.createElement('div');
+    mountRoleList({
+      container,
+      roles: { gone: { label: 'Gone', type: { $ref: 'epistola:dataType/old/x' } } },
+      dataTypes: types,
+      readOnly: true,
+    });
+    expect(container.querySelector<HTMLSelectElement>('[data-role-type]')!.value).toBe(
+      'epistola:dataType/old/x',
+    );
+    expect(container.querySelector('[data-testid="text-add-role"]')).toBeNull();
+    expect(container.querySelector('[data-testid="text-remove-role"]')).toBeNull();
   });
 });

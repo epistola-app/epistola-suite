@@ -46,7 +46,7 @@ class DataContractTextOfferUiTest : BasePlaywrightTest() {
                 id = TextId(TextKey.of("granted"), catalog),
                 name = "Granted",
                 tags = listOf("decision"),
-                alternatives = listOf(TextAlternative("nl", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+                alternatives = listOf(TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
                 catalogVersion = null,
             ).execute()
             val templateId = TemplateId(TestIdHelpers.nextTemplateId(), catalog)

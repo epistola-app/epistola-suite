@@ -5,7 +5,6 @@
 package app.epistola.suite.ui
 
 import app.epistola.catalog.protocol.TextAlternative
-import app.epistola.catalog.protocol.TextFields
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
@@ -25,6 +24,7 @@ import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.texts.queries.GetText
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import org.assertj.core.api.Assertions
+import org.assertj.core.api.Assertions.entry
 import org.junit.jupiter.api.Test
 
 /**
@@ -55,7 +55,7 @@ class TextPageUiTest : BasePlaywrightTest() {
         CreateText(
             id = TextId(TextKey.of("granted"), catalog),
             name = "Granted",
-            alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+            alternatives = listOf(TextAlternative(mapOf("system.locale" to "en"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
             catalogVersion = null,
         ).execute()
         tenant
@@ -75,11 +75,11 @@ class TextPageUiTest : BasePlaywrightTest() {
         wording.click()
         page.keyboard().type("We agree with you, ")
 
-        // Choose the data in settings; insertion controls stay closed until asked for.
+        // Add a role in settings; insertion controls stay closed until asked for.
         assertThat(page.locator("[data-text-panel]")).isHidden()
         assertThat(page.locator(".stdtext-chip")).hasCount(0)
         page.locator("#text-settings > summary").click()
-        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        addRole("epistola:dataType/case")
         page.locator("[data-testid='text-insert-menu'] > summary").click()
         page.locator(".stdtext-chip[data-path='applicant']").click()
         page.locator("[data-testid='text-insert-menu'] > summary").click()
@@ -112,16 +112,21 @@ class TextPageUiTest : BasePlaywrightTest() {
         Assertions.assertThat(page.url()).endsWith("/default/texts/granted")
         assertThat(dutch).hasText("Wij geven u gelijk.")
 
-        val stored = withMediator { GetText(TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query()!! }
+        val stored = stored(tenant)
         Assertions.assertThat(stored.alternatives.map { it.language }).containsExactly("en", "nl")
-        Assertions.assertThat(stored.dataType).isEqualTo("epistola:dataType/case")
+        Assertions.assertThat(stored.resource.roles.mapValues { it.value.type.ref }).containsExactly(entry("case", "epistola:dataType/case"))
         Assertions.assertThat(stored.resource.tags).containsExactly("decision")
+        // The wording names each placeholder by id; the text defines it once.
         Assertions.assertThat(stored.alternatives[0].content.toString()).contains("We agree with you, ")
-            .contains("{id=reason, label=Reason}")
-            .contains("{id=shouted, label=Shouted, expression=${'$'}uppercase(applicant)}")
+            .contains("{id=applicant}").contains("{id=reason}").contains("{id=shouted}").doesNotContain("label=")
+        Assertions.assertThat(stored.resource.placeholders.map { it.id }).containsExactly("applicant", "reason", "shouted")
+        Assertions.assertThat(stored.resource.placeholders[1].role).isNull()
+        Assertions.assertThat(stored.resource.placeholders[2].expression).isEqualTo("${'$'}uppercase(applicant)")
+        Assertions.assertThat(stored.resource.placeholders[2].role).isEqualTo("case")
 
-        val placeholder = TextFields.placeholdersIn(stored.alternatives[0].content).single { it.id == "applicant" }
+        val placeholder = stored.resource.placeholders.single { it.id == "applicant" }
         Assertions.assertThat(placeholder.expression).isEqualTo("applicant")
+        Assertions.assertThat(placeholder.role).isEqualTo("case")
         Assertions.assertThat(placeholder.label).isEqualTo("Applicant")
         Assertions.assertThat(placeholder.optional).isTrue()
         Assertions.assertThat(placeholder.format).containsEntry("type", "uppercase")
@@ -133,18 +138,23 @@ class TextPageUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `switching the data type preserves authored expression settings`() {
+    fun `retyping a role keeps what its placeholders read, and a role a placeholder reads cannot be removed`() {
         val tenant = tenantWithText()
         gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
         page.locator("#text-settings > summary").click()
-        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        addRole("epistola:dataType/case")
         page.locator("[data-testid='text-insert-menu'] > summary").click()
         page.locator(".stdtext-chip[data-path='applicant']").click()
-        page.locator("#text-data-type").selectOption("epistola:dataType/person")
+        assertThat(page.locator("[data-testid='text-remove-role']")).isDisabled()
+        // Its name is what templates bind: fixed once a placeholder reads it.
+        assertThat(page.locator("[data-role-name]")).not().isEditable()
+        page.locator("[data-role-type]").selectOption("epistola:dataType/person")
         page.locator("[data-testid='text-save']").click()
         assertThat(page.locator("#text-save-status")).hasText("Saved")
-        val stored = withMediator { GetText(TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query()!! }
-        Assertions.assertThat(stored.alternatives[0].content.toString()).contains("expression=applicant", "label=Applicant", "optional=true").doesNotContain("path=")
+        val stored = stored(tenant)
+        Assertions.assertThat(stored.resource.roles.mapValues { it.value.type.ref }).containsExactly(entry("case", "epistola:dataType/person"))
+        Assertions.assertThat(stored.resource.placeholders.single()).extracting("id", "role", "expression", "label", "optional")
+            .containsExactly("applicant", "case", "applicant", "Applicant", true)
     }
 
     @Test
@@ -152,9 +162,9 @@ class TextPageUiTest : BasePlaywrightTest() {
         val tenant = tenantWithText()
         gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
         page.locator("[data-testid='text-insert-menu'] > summary").click()
-        page.getByText("Choose data in Text settings", com.microsoft.playwright.Page.GetByTextOptions().setExact(true)).click()
-        assertThat(page.locator("#text-data-type")).isFocused()
-        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        page.getByText("Add a role in Text settings", com.microsoft.playwright.Page.GetByTextOptions().setExact(true)).click()
+        assertThat(page.locator("[data-testid='text-add-role']")).isFocused()
+        addRole("epistola:dataType/case")
         page.locator("#text-settings > summary").click()
         val wording = page.locator(".ProseMirror")
         wording.click()
@@ -195,7 +205,7 @@ class TextPageUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `the page says whether the text is saved, and its closed settings say its data type and tags`() {
+    fun `the page says whether the text is saved, and its closed settings say its roles and tags`() {
         val tenant = tenantWithText()
         gotoAndReady("/tenants/${tenant.id}/catalogs/default/texts/granted")
         val status = page.locator("#text-save-status")
@@ -205,25 +215,36 @@ class TextPageUiTest : BasePlaywrightTest() {
         // Nothing changed yet: nothing to save.
         assertThat(status).hasText("All changes saved")
         assertThat(save).isDisabled()
-        assertThat(summary).hasText("No data type")
+        assertThat(summary).hasText("No roles")
 
         // The settings, closed again, follow what was chosen in them.
         page.locator("#text-settings > summary").click()
-        page.locator("#text-data-type").selectOption("epistola:dataType/case")
+        addRole("epistola:dataType/case")
+        page.locator("[data-role-label]").fill("The case")
         page.locator("#text-tags").fill("decision, hearing")
         page.locator("#text-settings > summary").click()
-        assertThat(summary).containsText("Written against Case")
+        assertThat(summary).containsText("Reads The case")
         assertThat(summary).containsText("Tags: decision, hearing")
         assertThat(status).hasText("Not saved yet")
         assertThat(save).isEnabled()
 
-        // The values to insert say which data type they come from.
+        // The values to insert say which role they come from.
         page.locator("[data-testid='text-insert-menu'] > summary").click()
-        assertThat(page.getByText("Data value from Case")).isVisible()
+        assertThat(page.getByText("From The case")).isVisible()
         page.keyboard().press("Escape")
 
         save.click()
         assertThat(status).hasText("Saved")
         assertThat(save).isDisabled()
+    }
+
+    private fun stored(tenant: Tenant) = withMediator {
+        GetText(TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant.id))), catalogVersion = null).query()!!
+    }
+
+    /** Adds a role of [type] in the open settings: a role starts as the first data type listed. */
+    private fun addRole(type: String) {
+        page.locator("[data-testid='text-add-role']").click()
+        page.locator("[data-role-type]").last().selectOption(type)
     }
 }

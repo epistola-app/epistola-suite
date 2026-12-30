@@ -6,10 +6,12 @@
  * ProseMirror schema for a standard text's own content
  * (https://epistola.app/schemas/text-content-v1.json, ADR 0059, docs/standard-texts.md).
  *
- * The v1 block schema plus one inline atom, `field`: a placeholder with an `id` unique in the
- * content. An `expression` is JSONata over the matched data-type object, with an explicit label,
- * optionality and formatting. Without an expression it is a labelled blank. The author sees a
- * chip and can move or delete it, never type in it.
+ * The v1 block schema plus one inline atom, `field`: where the wording puts one of the text's
+ * placeholders, by its `id`. On the wire a field holds its id only; the text defines each
+ * placeholder once (ADR 0059). In the editor the node also carries that definition — its label,
+ * and for a value its `role`, JSONata `expression`, optionality and format — so the chip can show
+ * it; the text editor strips it again when it saves. The author sees a chip and can move or
+ * delete it, never type in it.
  */
 
 import { Schema, type NodeSpec, type Node as ProsemirrorNode } from 'prosemirror-model';
@@ -48,6 +50,7 @@ const field: NodeSpec = {
     expression: { default: null },
     optional: { default: null },
     label: { default: null },
+    role: { default: null },
   },
   toDOM(node) {
     const kind = kindOf(node.attrs);

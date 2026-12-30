@@ -8,10 +8,10 @@
 //
 // Hooks (declared by templates/texts/detail.html):
 //   [data-text-editor]     the form holding the text; its [data-text-content] gets the editor, a
-//                          tab per language, its [data-text-panel] what can be put in the text,
-//                          and submitting saves it all together.
-//   [data-text-data-type]  the data type choice: changing it changes the fields a placeholder may
-//                          name (#text-placeholders, by data type reference).
+//                          tab per language, its [data-text-panel] the selected placeholder's
+//                          settings, and submitting saves it all together.
+//   [data-text-roles]      the text's roles (ADR 0059): changing them changes what a value may
+//                          read, and the fields of each role's data type (#text-fields).
 (function () {
   'use strict';
 
@@ -34,10 +34,10 @@
     form.dataset.editorMounted = 'true';
     const readOnly = form.dataset.readonly === 'true';
     const editorEl = form.querySelector('[data-text-content]');
-    const dataType = form.querySelector('[data-text-data-type]');
+    const rolesEl = form.querySelector('[data-text-roles]');
     const status = form.querySelector('#text-save-status');
-    const placeholdersByType = parseJsonScript('text-placeholders', {});
-    const placeholdersOf = (ref) => (ref && placeholdersByType[ref]) || [];
+    const fieldsByType = parseJsonScript('text-fields', {});
+    let roles = parseJsonScript('text-roles', {});
     let revision = form.dataset.revision ? Number(form.dataset.revision) : null;
 
     const data = form.dataset;
@@ -52,16 +52,18 @@
       if (saveButton) saveButton.disabled = false;
     };
 
-    // The closed settings still say what the text is written against, and its tags.
+    // The closed settings still say what the text reads, and its tags.
     const summary = form.querySelector('[data-settings-summary]');
     const tagsInput = form.querySelector('#text-tags');
-    const dataTypeName = () =>
-      dataType && dataType.value ? dataType.options[dataType.selectedIndex].text : null;
     const renderSummary = () => {
       if (!summary) return;
       const parts = [];
-      const typeName = dataTypeName();
-      parts.push(typeName ? data.summaryDataType.replace('{0}', typeName) : data.summaryNoDataType);
+      const roleLabels = Object.values(roles).map((role) => role.label);
+      parts.push(
+        roleLabels.length
+          ? data.summaryRoles.replace('{0}', roleLabels.join(', '))
+          : data.summaryNoRoles,
+      );
       const tags = (tagsInput ? tagsInput.value : '')
         .split(',')
         .map((tag) => tag.trim())
@@ -77,21 +79,26 @@
     };
     renderSummary();
 
-    const { mountTextEditor } = await import('/editor/text-editor.js');
+    const { mountTextEditor, mountRoleList } = await import('/editor/text-editor.js');
+    let roleList = null;
     const editor = mountTextEditor({
       container: editorEl,
       panel: form.querySelector('[data-text-panel]'),
       alternatives: parseJsonScript('text-alternatives', []),
-      placeholders: placeholdersOf(dataType && dataType.value),
-      hasDataType: Boolean(dataType && dataType.value),
-      dataTypeName: dataTypeName(),
+      placeholders: parseJsonScript('text-placeholders', []),
+      roles,
+      fieldsOf: (ref) => fieldsByType[ref] || [],
       languages: parseJsonScript('text-languages', []),
       locale: data.locale,
       readOnly,
-      onChange: markUnsaved,
+      onChange: () => {
+        markUnsaved();
+        // A role a placeholder now reads, or no longer reads, can or cannot be removed.
+        roleList?.refresh();
+      },
       onConfigureData: () => {
         form.querySelector('#text-settings').open = true;
-        dataType?.focus();
+        rolesEl?.querySelector('input, button')?.focus();
       },
       labels: {
         languages: data.languages,
@@ -134,18 +141,34 @@
         label: data.placeholderLabel,
         format: data.format,
         close: data.close,
+        role: data.roleReadFrom,
       },
     });
-    if (readOnly) return;
-    if (dataType) {
-      dataType.addEventListener('change', () =>
-        editor.setPlaceholders(
-          placeholdersOf(dataType.value),
-          Boolean(dataType.value),
-          dataTypeName(),
-        ),
-      );
+    if (rolesEl) {
+      roleList = mountRoleList({
+        container: rolesEl,
+        roles,
+        dataTypes: parseJsonScript('text-data-types', []),
+        readOnly,
+        inUse: () => editor.rolesInUse(),
+        labels: {
+          label: data.labelRole,
+          name: data.labelRoleName,
+          type: data.labelRoleType,
+          add: data.roleAdd,
+          remove: data.roleRemove,
+          inUse: data.roleInUse,
+          empty: data.rolesEmpty,
+        },
+        onChange: (next) => {
+          roles = next;
+          editor.setRoles(next);
+          renderSummary();
+          markUnsaved();
+        },
+      });
     }
+    if (readOnly) return;
     form.addEventListener('input', renderSummary);
     form.addEventListener('change', renderSummary);
     form.addEventListener('input', markUnsaved);
@@ -162,7 +185,8 @@
         name: form.elements.name.value,
         description: form.elements.description.value,
         tags: form.elements.tags.value.split(','),
-        dataType: dataType ? dataType.value : null,
+        roles,
+        placeholders: editor.getPlaceholders(),
         alternatives: editor.getAlternatives(),
         expectedRevision: revision,
       };

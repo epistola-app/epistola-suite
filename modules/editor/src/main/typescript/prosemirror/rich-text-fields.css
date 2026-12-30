@@ -374,6 +374,10 @@
     }
   }
 
+  .stdtext-role-fields + .stdtext-role-fields {
+    margin-top: var(--ep-space-3);
+  }
+
   .stdtext-blank-row {
     display: flex;
     gap: var(--ep-space-2);
@@ -463,5 +467,31 @@
   .stdtext-expression .ep-input {
     width: 100%;
     margin-top: var(--ep-space-2);
+  }
+}
+
+/* A text's roles, in its settings (ADR 0059): a row each, its label, name and data type. */
+.stdtext-roles {
+  display: grid;
+  gap: var(--ep-space-2);
+  justify-items: start;
+
+  .stdtext-role-rows {
+    display: grid;
+    gap: var(--ep-space-2);
+    width: 100%;
+  }
+
+  .stdtext-role-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 2fr) minmax(6rem, 1fr) minmax(8rem, 2fr) auto;
+    gap: var(--ep-space-2);
+    align-items: center;
+  }
+
+  @media (max-width: 40rem) {
+    .stdtext-role-row {
+      grid-template-columns: 1fr 1fr;
+    }
   }
 }

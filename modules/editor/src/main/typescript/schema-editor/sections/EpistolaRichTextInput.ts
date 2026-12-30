@@ -66,6 +66,8 @@ export interface PlaceholderAttrs {
   expression?: string | null;
   optional?: boolean | null;
   label?: string | null;
+  /** The text's role a value reads (ADR 0059); none for a blank. */
+  role?: string | null;
 }
 
 /**
@@ -367,6 +369,7 @@ export class EpistolaRichTextInput extends LitElement {
       expression: attrs.expression ?? null,
       optional: attrs.optional ? true : null,
       label: attrs.label ?? null,
+      role: attrs.role ?? null,
     });
     view.dispatch(view.state.tr.replaceSelectionWith(node).scrollIntoView());
     view.focus();
