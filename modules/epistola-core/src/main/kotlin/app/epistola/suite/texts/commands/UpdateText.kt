@@ -5,6 +5,8 @@
 package app.epistola.suite.texts.commands
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.versionOf
@@ -33,9 +35,11 @@ data class UpdateText(
     val name: String,
     val description: String? = null,
     val tags: List<String> = emptyList(),
-    /** The data type its placeholders' paths are into, as a reference (`epistola:dataType/case`); null for none. */
-    val dataType: String? = null,
-    /** Its wording per language. */
+    /** What it is about, by role name. */
+    val roles: Map<String, TextRole> = emptyMap(),
+    /** Its placeholders, each id once: an expression over a role, or a blank. */
+    val placeholders: List<TextPlaceholder> = emptyList(),
+    /** Its wording per set of attributes. */
     val alternatives: List<TextAlternative>,
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
@@ -48,7 +52,7 @@ data class UpdateText(
     override val tenantKey get() = id.tenantKey
 
     init {
-        validateTextFields(name, description, tags, dataType)
+        validateTextFields(name, description, tags, roles)
     }
 }
 
@@ -65,7 +69,7 @@ class UpdateTextHandler(
             // Locked, so the change is applied to what is there, and two writers do not race.
             val revision = DraftResources.lockRevision(handle, at, TextStore.TEXT, command.id.key.value) ?: return@withHandle null
             Revisions.refuse("Text '${command.id.key.value}'", command.expectedRevision, revision)
-            val text = TextContent(command.name, command.description, command.tags, command.dataType, command.alternatives)
+            val text = TextContent(command.name, command.description, command.tags, command.roles, command.placeholders, command.alternatives)
             checks.requireValid(handle, at, command.id.key.value, text)
             texts.save(handle, at, command.id, text, currentUserIdOrNull()?.value)
         }

@@ -6,16 +6,9 @@ package app.epistola.suite.texts
 
 import app.epistola.catalog.protocol.TextAlternative
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
 import app.epistola.catalog.protocol.TextResource
-import app.epistola.catalog.schema.DataContracts
-import app.epistola.catalog.schema.DataTypeIdentity
-import app.epistola.catalog.schema.DataTypeLookup
-import app.epistola.catalog.schema.DataTypeScope
-import app.epistola.catalog.schema.SchemaReference
-import app.epistola.generation.FillOutput
-import app.epistola.generation.FilledText
-import app.epistola.generation.MissingPlaceholder
-import app.epistola.generation.MissingReason
+import app.epistola.generation.PlaceholderValue
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.StandardTextFilling
 import app.epistola.suite.catalog.dependencies.VisibleVersions
@@ -28,7 +21,6 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
-import app.epistola.suite.datatypes.DataTypeScopes
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.queries.ResolveFeatureToggles
@@ -37,7 +29,6 @@ import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.SystemUser
-import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.variants.GetVariant
 import app.epistola.suite.tenants.queries.GetTenant
@@ -46,40 +37,60 @@ import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import java.util.UUID
 
-/** One text a field offers, filled in for a screen (ADR 0059, rules 2 to 4). */
+/** What a placeholder of an offered text is, once the template and the data sent have been read (ADR 0059, rule 3). */
+enum class PlaceholderStatus(val wire: String) {
+    /** A `value` node, and the data sent gives a value. */
+    FOUND("found"),
+
+    /** A `value` node, but the data sent gives none where one must be. */
+    MISSING("missing"),
+
+    /** A `blank` node: the template cannot give it, its role being unbound or the bound object without that field. */
+    UNMAPPED("unmapped"),
+
+    /** A `blank` node: the text leaves it to the person. */
+    BLANK("blank"),
+}
+
+/** One placeholder of an offered text: its [id], [label] and [status], and with [PlaceholderStatus.FOUND] the [value] for display. */
+data class OfferedPlaceholder(val id: String, val label: String, val status: PlaceholderStatus, val value: String? = null)
+
+/** How many of a text's placeholders the data sent gives ([found]), the template can give but the data does not ([missing]), and the person writes ([blanks]). */
+data class TextSummary(val found: Int, val missing: Int, val blanks: Int)
+
+/** One text a field offers, ready for the field (ADR 0059, rules 3 and 4). */
 data class TextOption(
     val key: String,
     /** The alias of the catalog it is in; null for the template's own. */
     val catalog: String?,
-    /** The field of its data type it was filled in from; `""` for a contract based on that type, null for a text without one. */
-    val about: String?,
     val name: String,
     val description: String?,
     val tags: List<String>,
-    /** Its wording in the letter's language, filled in, each placeholder a mark ([FillOutput.MARKED]). */
+    /** Its wording for the letter, as `richtext-block-v2` blocks: values as `value` nodes, what cannot be filled as `blank` nodes. */
     val content: List<Any?>,
-    /** What the data leaves unfilled, in the order of the text. */
-    val missing: List<MissingPlaceholder>,
-    /** The `standardText` block that names it, to put in the field's value. */
-    val block: Map<String, Any?>,
+    /** Every placeholder, in the order of the wording. */
+    val placeholders: List<OfferedPlaceholder>,
+    val summary: TextSummary,
 )
 
 /** What a field offers: the [language] it was read in, and of the [total] texts it offers, at most the limit asked for. */
 data class OfferedTexts(val language: String, val total: Int, val texts: List<TextOption>)
 
-/** One standard text a letter uses (ADR 0059, rule 5): in which field and block, which text, and whether it was edited. */
-data class TextUse(val field: String, val block: Int, val catalog: String?, val text: String, val about: String?, val edited: Boolean)
+/** One standard text a letter says it used (`attrs.texts`), in which [field]: for counting only. */
+data class TextUse(val field: String, val catalog: String?, val text: String)
 
-/** Why a letter's standard text cannot be filled in: [field] and [block] say where, [missing] what, when it is a placeholder. */
-data class TextProblem(val field: String, val block: Int, val text: String?, val message: String, val code: ValidationCode, val missing: MissingPlaceholder? = null)
+/** Why a letter's rich text cannot be generated: [field] says where, [text] which text, when a value names one. */
+data class TextProblem(val field: String, val text: String?, val message: String, val code: ValidationCode)
 
 /**
- * A letter's data with each `standardText` block replaced by its text, filled in ([data]), what it
- * used ([uses]), and what could not be filled ([problems]). The data is unchanged when it names no text.
+ * A letter's data with each `value` node of its rich-text fields filled in ([data]), the texts it says
+ * it used ([uses]), and what keeps it from being generated ([problems]). The data is unchanged when
+ * it holds no value or blank.
  */
 data class FilledLetter(val data: ObjectNode, val uses: List<TextUse>, val problems: List<TextProblem>) {
     /** Refuses the letter with its first problem, naming the field, the text and the placeholder. */
@@ -91,10 +102,12 @@ data class FilledLetter(val data: ObjectNode, val uses: List<TextUse>, val probl
 
 /**
  * Standard texts for one template at a catalog version already chosen (ADR 0059): what a rich-text
- * field offers ([offered]), and a letter's data with its texts filled in ([fill]). Both read the
- * template's data contract, the variant's language and culture, and the texts of the template's
- * catalog and of the catalogs a field takes texts from, at the versions that catalog version
- * declares.
+ * field offers ([offered]), and a letter's data with its texts' values filled in ([fill]). Both read
+ * the template's data contract, the variant's language, attributes and culture, and the texts of the
+ * template's catalog and of the catalogs it declares, at the versions that catalog version pins.
+ *
+ * Every expression that runs is a released one: a role's binding on the field's offer, or a
+ * placeholder's expression in a text. A letter's data holds only `value` nodes that name them.
  *
  * Read as the tenant's system user: who asks may generate documents, which is checked by the
  * message that calls this, and need not be allowed to view templates or references.
@@ -102,7 +115,6 @@ data class FilledLetter(val data: ObjectNode, val uses: List<TextUse>, val probl
 @Component
 class StandardTexts(
     private val jdbi: Jdbi,
-    private val scopes: DataTypeScopes,
     private val texts: TextStore,
     private val localeResolver: TenantLocaleResolver,
 ) {
@@ -121,9 +133,10 @@ class StandardTexts(
     /**
      * What [field] (its place in the data, list positions given) of [templateId] offers in
      * [variantKey] at [at]: the texts of its offer that carry every one of [tags] and hold [words] in
-     * their name or description, by name, at most [limit], each filled in from [data]. Every text
-     * is read to count what the field offers, but only those answered are filled in: filling runs
-     * each placeholder's expression over [data], which a form sends in on every change.
+     * their name or description, by name, at most [limit]. Each comes with what the template and
+     * [data] make of its placeholders (rule 3). Every text is read to count what the field offers,
+     * but only those answered are worked out: that runs each placeholder's expression over [data],
+     * which a form sends in on every change.
      */
     fun offered(
         templateId: TemplateId,
@@ -137,32 +150,39 @@ class StandardTexts(
     ): OfferedTexts = asSystem(templateId.tenantKey) {
         val site = site(templateId, variantKey, at)
         val schemaPath = inSchema(field)
-        val offer = site.view?.let { TextFields.at(it, schemaPath) }?.takeIf { it.isRichText }?.offer
+        val textField = site.view?.let { TextFields.at(it, schemaPath) }?.takeIf { it.isRichText && it.offer != null }
             ?: throw ValidationException("field", "'$field' offers no standard texts in this template's data contract", ValidationCode.TEXT_FIELD_INVALID)
+        val offer = checkNotNull(textField.offer)
 
         jdbi.withHandle<OfferedTexts, Exception> { handle ->
             val reading = Reading(handle, site)
             val reached = reading.reach(offer)
             val catalogs = reached.catalogs
             val candidates = texts.offered(handle, templateId.tenantKey, catalogs.mapValues { it.value.catalog }, reached.selections, tags, words)
-            val fitting = candidates.flatMap { text ->
+            val fitting = candidates.mapNotNull { text ->
                 val alias = catalogs.entries.firstOrNull { it.value.catalog == text.id.catalogId }?.value?.alias
-                val wording = alternative(text.resource, site.language) ?: return@flatMap emptyList()
-                val fits = reading.fieldsFor(text.resource, alias, schemaPath) ?: return@flatMap emptyList()
-                fits.places.map { about -> Fitting(text, alias, wording, about, fits.places.size > 1) }
+                site.wordingOf(text.resource)?.let { Triple(text, alias, it) }
             }
-            val options = fitting.take(limit).map { (text, alias, wording, about, oneOfMany) ->
-                val filled = reading.fill(wording, about, field, data, FillOutput.MARKED, null)
+            val mapping = Mapping(site.view, schemaPath, offer.roles)
+            val options = fitting.take(limit).map { (text, alias, wording) ->
+                val placeholders = text.resource.placeholders.associateBy { it.id }
+                val statuses = TextFields.placeholdersIn(wording.content).filterNotNull().distinct().map { id ->
+                    statusOf(placeholders[id], id, mapping, field, data.orEmpty(), site.culture)
+                }
+                val byId = statuses.associateBy { it.id }
                 TextOption(
                     key = text.key.value,
                     catalog = alias,
-                    about = about,
                     name = text.name,
                     description = text.description,
                     tags = text.resource.tags,
-                    content = filled.blocks,
-                    missing = filled.missing,
-                    block = block(text.key.value, alias, about.takeIf { oneOfMany }),
+                    content = forField(wording.content, text.key.value, alias, byId),
+                    placeholders = statuses,
+                    summary = TextSummary(
+                        found = statuses.count { it.status == PlaceholderStatus.FOUND },
+                        missing = statuses.count { it.status == PlaceholderStatus.MISSING },
+                        blanks = statuses.count { it.status == PlaceholderStatus.UNMAPPED || it.status == PlaceholderStatus.BLANK },
+                    ),
                 )
             }
             OfferedTexts(site.language, fitting.size, options)
@@ -170,22 +190,25 @@ class StandardTexts(
     }
 
     /**
-     * [data], a letter's data for [templateId] in [variantKey] at [at], with each `standardText`
-     * block in its rich-text fields replaced by its text, filled in for [output]: [FillOutput.PRINTED]
-     * for a document, where what is missing becomes `[label]` and is listed as a problem. Data that
-     * names no text is returned as it is, without reading anything.
+     * [data], a letter's data for [templateId] in [variantKey] at [at], with each `value` node in its
+     * rich-text fields replaced by what it prints (rule 4). A `blank` left in, a value that must be
+     * there and is not, and a value the release cannot fill in are [FilledLetter.problems], and
+     * print as `[label]`: a document is refused with them, so only a preview shows that. Data
+     * that holds no value or blank is returned as it is, without reading anything.
      */
     fun fill(templateId: TemplateId, variantKey: VariantKey, at: CatalogReleaseRef, data: ObjectNode): FilledLetter {
-        if (!namesAText(data)) return FilledLetter(data, emptyList(), emptyList())
+        if (!holdsTextNodes(data)) return FilledLetter(data, emptyList(), emptyList())
         return asSystem(templateId.tenantKey) {
             val site = site(templateId, variantKey, at)
 
             @Suppress("UNCHECKED_CAST")
             val values = mapper.convertValue(data, Map::class.java) as Map<String, Any?>
             val fields = site.fields().flatMap { field -> TextFields.valuesAt(values, field.dataPath).map { (path, value) -> Triple(field, path, value) } }
-                .filter { (_, _, value) -> namesInRichText(mapper.valueToTree(value)) }
+                .filter { (_, _, value) -> holdsTextNodes(mapper.valueToTree(value)) }
             if (fields.isEmpty()) return@asSystem FilledLetter(data, emptyList(), emptyList())
-            if (!available(templateId.tenantKey)) return@asSystem FilledLetter(data, emptyList(), listOf(TextProblem(fields.first().second, 0, null, "This letter names a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)))
+            if (!available(templateId.tenantKey)) {
+                return@asSystem FilledLetter(data, emptyList(), listOf(TextProblem(fields.first().second, null, "This letter holds a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)))
+            }
             val uses = mutableListOf<TextUse>()
             val problems = mutableListOf<TextProblem>()
             val replaced = jdbi.withHandle<Map<String, Any?>, Exception> { handle ->
@@ -193,17 +216,14 @@ class StandardTexts(
                 var result: Any? = values
                 fields.forEach { (field, dataPath, value) ->
                     val doc = value as? Map<*, *> ?: return@forEach
-                    val filled = reading.fillField(field, dataPath, doc, values, uses, problems)
-                    if (namesInRichText(mapper.valueToTree(filled)) && problems.none { it.field == dataPath }) {
-                        problems += TextProblem(dataPath, 0, null, "A standard text or mark is not allowed at this place in '$dataPath'", ValidationCode.STANDARD_TEXT_INVALID)
-                    }
-                    result = replaceAt(result, steps(dataPath), filled)
+                    TextFields.usedTextsIn(doc).forEach { uses += TextUse(dataPath, it.catalog, it.text) }
+                    val filler = Filler(reading, field.offer?.roles.orEmpty(), dataPath, values, site.culture, problems)
+                    result = replaceAt(result, steps(dataPath), filler.doc(doc))
                 }
                 @Suppress("UNCHECKED_CAST")
                 result as Map<String, Any?>
             }
-            val filled: ObjectNode = mapper.valueToTree(replaced)
-            FilledLetter(filled, uses, problems)
+            FilledLetter(mapper.valueToTree(replaced), uses, problems)
         }
     }
 
@@ -213,13 +233,16 @@ class StandardTexts(
         val at: CatalogReleaseRef,
         /** The contract's field view (contract ADR 0009 part 3b); null without a contract. */
         val view: Map<String, Any?>?,
-        /** The contract as written, for the data types its fields are of. */
-        val stored: Map<String, Any?>?,
         val language: String,
+        /** The variant's attributes, which pick a text's wording with [language]. */
+        val attributes: Map<String, String>,
         val culture: RenderCulture,
     ) {
-        /** Its rich-text fields. */
+        /** Its rich-text fields that hold the values of texts. */
         fun fields(): List<TextFields.Field> = view?.let { TextFields.inSchema(it) }.orEmpty().filter { it.isRichText }
+
+        /** [text]'s wording for this letter (rule 6); null when it has none, and is then not offered. */
+        fun wordingOf(text: TextResource): TextAlternative? = TextFields.pick(text.alternatives, language, attributes)
     }
 
     /** One catalog a field takes texts from: [alias] null for the template's own. */
@@ -228,23 +251,15 @@ class StandardTexts(
     /** The catalog versions an offer reaches, by version id, the template's own first; and what each of its sources selects in them. */
     private class Reach(val catalogs: Map<UUID, Source>, val selections: List<TextSelection>)
 
-    /** A text that fits a field: in [wording], about the object at [about], which says which when [oneOfMany] places fit. */
-    private data class Fitting(val text: Text, val alias: String?, val wording: TextAlternative, val about: String?, val oneOfMany: Boolean)
-
-    /** Where the contract has a text's data type: [places] are the paths of its fields, or one null for a text without a data type. */
-    private class Fits(val places: List<String?>)
-
     /** Reads on one open [handle]. */
-    private inner class Reading(private val handle: Handle, private val site: Site) {
+    private inner class Reading(private val handle: Handle, site: Site) {
         private val own: ContentVersion = handle.versionIn(site.at.catalog, site.at)
-        private val ownScope: DataTypeScope = scopes.of(handle, own)
         private val declared = VisibleVersions.declaredBy(handle, own).filter { it.alias != null }.associateBy { it.alias!! }
-        private val typeFields by lazy { site.stored?.let { DataContracts.dataTypeFields(it, ownScope) }.orEmpty() }
-        private val versionsByAlias = mutableMapOf<String?, ContentVersion?>()
+        private val read = mutableMapOf<Pair<String?, String>, Text?>()
 
         /**
-         * What [offer] reaches (ADR 0059, rule 2): each source's catalog versions, the template's own
-         * for a source without a catalog, the one its alias declares, or for `*` the own and every
+         * What [offer] reaches (rule 2): each source's catalog versions, the template's own for a
+         * source without a catalog, the one its alias declares, or for `*` the own and every
          * declared one; and what the source selects there. The own catalog is reached only when a
          * source names it; an alias the catalog does not declare reaches nothing.
          */
@@ -263,87 +278,155 @@ class StandardTexts(
             return Reach(catalogs, selections.map { it.second })
         }
 
-        private fun versionOf(alias: String?): ContentVersion? = versionsByAlias.getOrPut(alias) {
-            if (alias == null) own else declared[alias]?.let { ContentVersion(it.catalog, it.versionId) }
+        /** Text [key] of the catalog [alias] names (null for the template's own), at the version the template's catalog pins. */
+        fun text(alias: String?, key: String): Text? = read.getOrPut(alias to key) {
+            val version = if (alias == null) own else declared[alias]?.let { ContentVersion(it.catalog, it.versionId) }
+            version?.let { texts.byKeys(handle, it, listOf(key))[key] }
+        }
+    }
+
+    /**
+     * Fills the `value` nodes of one rich-text value at [dataPath] (rule 4): each text read at the
+     * pinned version, each placeholder's role found by [roles], the field's bindings, and its
+     * expression read from what that finds. What keeps it from being generated goes in [problems].
+     */
+    private class Filler(
+        private val reading: Reading,
+        private val roles: Map<String, String>,
+        private val dataPath: String,
+        private val data: Map<String, Any?>,
+        private val culture: RenderCulture,
+        private val problems: MutableList<TextProblem>,
+    ) {
+        private val parent = steps(dataPath).dropLast(1)
+        private val found = mutableMapOf<String, Any?>()
+
+        fun doc(doc: Map<*, *>): Map<String, Any?> {
+            @Suppress("UNCHECKED_CAST")
+            return LinkedHashMap(doc as Map<String, Any?>).apply { put("content", nodes(doc["content"] as? List<*> ?: emptyList<Any?>())) }
+        }
+
+        private fun nodes(nodes: List<*>): List<Any?> = nodes.flatMap { node ->
+            val map = node as? Map<*, *> ?: return@flatMap listOf(node)
+            when (map["type"]) {
+                TextFields.VALUE -> listOfNotNull(value(map))
+
+                TextFields.BLANK -> {
+                    val label = (map["attrs"] as? Map<*, *>)?.get("label") as? String ?: ""
+                    problems += TextProblem(dataPath, null, "'$dataPath' still has the blank '$label': replace it with words", ValidationCode.TEXT_BLANK_UNFILLED)
+                    listOf(textNode("[$label]", map["marks"] as? List<*>))
+                }
+
+                else -> if (map["content"] is List<*>) listOf(LinkedHashMap(map).apply { put("content", nodes(map["content"] as List<*>)) }) else listOf(node)
+            }
+        }
+
+        /** What [node], a `value` node, prints: a text node, or null for nothing. */
+        private fun value(node: Map<*, *>): Map<String, Any?>? {
+            val attrs = node["attrs"] as? Map<*, *>
+            val key = attrs?.get("text") as? String
+            val alias = attrs?.get("catalog") as? String
+            val id = attrs?.get("id") as? String
+            val label = attrs?.get("label") as? String ?: id.orEmpty()
+            val named = alias?.let { "'$key' of catalog '$it'" } ?: "'$key'"
+            val marks = node["marks"] as? List<*>
+            fun unknown(why: String): Map<String, Any?> {
+                problems += TextProblem(dataPath, key, "'$dataPath': the value '$label' of the standard text $named cannot be filled in: $why", ValidationCode.TEXT_VALUE_UNKNOWN)
+                return textNode("[$label]", marks)
+            }
+            if (key == null || id == null) return unknown("it names no text or no placeholder")
+            val text = reading.text(alias, key) ?: return unknown("this release has no such text")
+            val placeholder = text.resource.placeholders.firstOrNull { it.id == id } ?: return unknown("the text has no placeholder '$id'")
+            val role = placeholder.role ?: return unknown("'$id' is a blank of the text, not a value")
+            val expression = placeholder.expression ?: return unknown("'$id' has no expression")
+            val binding = roles[role] ?: return unknown("this field does not bind the text's role '$role'")
+            val source = found.getOrPut(role) { StandardTextFilling.role(binding, data, parent, culture) }
+            return when (val result = StandardTextFilling.value(expression, placeholder.format, placeholder.optional == true, source, culture)) {
+                is PlaceholderValue.Found -> textNode(result.text, marks)
+
+                PlaceholderValue.Empty -> null
+
+                PlaceholderValue.Missing -> {
+                    problems += TextProblem(dataPath, key, "'$dataPath': the standard text $named needs a value for '$label', and the data gives none", ValidationCode.TEXT_VALUE_MISSING)
+                    textNode("[$label]", marks)
+                }
+            }
+        }
+
+        private fun textNode(text: String, marks: List<*>?): Map<String, Any?> = buildMap {
+            put("type", "text")
+            put("text", text)
+            marks?.takeIf { it.isNotEmpty() }?.let { put("marks", it) }
+        }
+    }
+
+    /**
+     * What a field's bindings can give, from the contract alone (rule 3): a role [roles] does not bind
+     * cannot be given, nor a plain path its bound object's schema lacks. A longer expression, or an
+     * object the schema does not describe, is judged by running it.
+     */
+    private class Mapping(private val view: Map<String, Any?>?, schemaPath: String, val roles: Map<String, String>) {
+        private val parent = TextFields.parse(schemaPath).dropLast(1)
+
+        /** Whether [placeholder]'s role is bound and its expression can find something there. */
+        fun mappable(placeholder: TextPlaceholder): Boolean {
+            val binding = roles[placeholder.role] ?: return false
+            val expression = placeholder.expression ?: return false
+            val bound = boundSchema(binding) ?: return true
+            val path = plainPath(expression) ?: return true
+            return !absent(bound, path)
+        }
+
+        /** The schema of what [binding] finds, when it is a plain path the contract describes. */
+        private fun boundSchema(binding: String): Map<String, Any?>? {
+            val view = view ?: return null
+            val trimmed = binding.trim()
+            val (start, rest) = when {
+                trimmed == "$$" -> emptyList<String>() to ""
+                trimmed.startsWith("$$.") -> emptyList<String>() to trimmed.removePrefix("$$.")
+                else -> parent to trimmed
+            }
+            val path = if (rest.isEmpty()) emptyList() else plainPath(rest) ?: return null
+            val at = schemaAt(view, start) ?: return null
+            return schemaAt(at, path)
+        }
+
+        /** The schema at [steps] from [schema]: a name through `properties`, `[]` through `items`. */
+        @Suppress("UNCHECKED_CAST")
+        private fun schemaAt(schema: Map<String, Any?>, steps: List<String>): Map<String, Any?>? {
+            var at: Map<String, Any?> = schema
+            for (step in steps) {
+                at = (if (step == "[]") at["items"] else (at["properties"] as? Map<String, Any?>)?.get(step)) as? Map<String, Any?> ?: return null
+            }
+            return at
         }
 
         /**
-         * Where [text], of the catalog [alias] names, fits a field at [schemaPath]: once, for a text
-         * without a data type; else at each field of the contract of the same data type the field
-         * can reach. Null when it fits nowhere, or its data type cannot be found.
+         * Whether [schema] says there is nothing at [steps]: an object on the way lists its
+         * properties, and the next name is not among them. An object that lists none says nothing.
          */
-        fun fieldsFor(text: TextResource, alias: String?, schemaPath: String): Fits? {
-            val reference = text.dataType?.reference ?: return Fits(listOf(null))
-            val version = versionOf(alias) ?: return null
-            val type = reference as? SchemaReference.DataType ?: return null
-            val scope = if (alias == null) ownScope else scopes.of(handle, version)
-            val found = scope.find(type.alias, type.key) as? DataTypeLookup.Found ?: return null
-            val places = placesOf(found.dataType.identity, schemaPath)
-            return places.takeIf { it.isNotEmpty() }?.let(::Fits)
+        @Suppress("UNCHECKED_CAST")
+        private fun absent(schema: Map<String, Any?>, steps: List<String>): Boolean {
+            var at: Map<String, Any?> = schema
+            for (step in steps) {
+                val properties = at["properties"] as? Map<String, Any?> ?: return false
+                at = properties[step] as? Map<String, Any?> ?: return true
+            }
+            return false
         }
 
-        private fun placesOf(identity: DataTypeIdentity, schemaPath: String): List<String> = typeFields
-            .filter { it.dataType == identity && it.path != schemaPath && TextFields.reaches(schemaPath, it.path) }
-            .map { it.path }
-            .distinct()
+        private fun plainPath(expression: String): List<String>? = expression.trim().takeIf { PLAIN_PATH.matches(it) }?.split('.')
+    }
 
-        /** [wording] filled from the object at [about] in [data], as it is for the field at [dataPath]; or [edited], a person's version of it. */
-        fun fill(wording: TextAlternative, about: String?, dataPath: String, data: Map<String, Any?>?, output: FillOutput, edited: List<Any?>?): FilledText {
-            @Suppress("UNCHECKED_CAST")
-            val source = about?.let { objectAt(data, it, dataPath) as? Map<String, Any?> }
-            return if (edited == null) {
-                StandardTextFilling.fill(wording.content, source, site.culture, output)
-            } else {
-                StandardTextFilling.fillEdited(edited, wording.content, source, site.culture, output)
-            }
-        }
-
-        /** [doc], the value of [field] at [dataPath], with each standard text in it filled in for a document. */
-        fun fillField(field: TextFields.Field, dataPath: String, doc: Map<*, *>, data: Map<String, Any?>, uses: MutableList<TextUse>, problems: MutableList<TextProblem>): Map<String, Any?> {
-            TextFields.dataProblems(doc).forEach { problems += TextProblem(dataPath, 0, null, "'$dataPath': $it", ValidationCode.STANDARD_TEXT_INVALID) }
-            val blocks = (doc["content"] as? List<*>).orEmpty()
-            val byIndex = TextFields.standardTextsIn(doc).associateBy { it.index }
-            val content = blocks.flatMapIndexed { index, block ->
-                val named = byIndex[index] ?: return@flatMapIndexed listOf(block)
-                val filled = fillBlock(field, dataPath, named, data, problems)
-                if (filled != null) uses += TextUse(dataPath, index, named.catalog, named.text.orEmpty(), filled.second, named.edited)
-                filled?.first?.blocks ?: emptyList()
-            }
-            @Suppress("UNCHECKED_CAST")
-            return LinkedHashMap(doc as Map<String, Any?>).apply { put("content", content) }
-        }
-
-        private fun fillBlock(field: TextFields.Field, dataPath: String, block: TextFields.StandardText, data: Map<String, Any?>, problems: MutableList<TextProblem>): Pair<FilledText, String?>? {
-            fun refuse(message: String): Pair<FilledText, String?>? {
-                problems += TextProblem(dataPath, block.index, block.text, "'$dataPath': $message", ValidationCode.STANDARD_TEXT_INVALID)
-                return null
-            }
-            val offer = field.offer ?: return refuse("this field offers no standard texts")
-            val key = block.text ?: return refuse("a standard text block names no text")
-            val named = block.catalog?.let { "'$key' of catalog '$it'" } ?: "'$key'"
-            if (!offer.includes(block.catalog)) return refuse(block.catalog?.let { "the field takes no texts from catalog '$it'" } ?: "the field takes no texts from the template's own catalog")
-            val version = versionOf(block.catalog) ?: return refuse("catalog '${block.catalog}' is not declared")
-            val text = texts.byKeys(handle, version, listOf(key))[key] ?: return refuse("there is no standard text $named")
-            if (!offer.takes(block.catalog, key, text.resource.tags)) return refuse("the field does not offer the standard text $named")
-            val wording = alternative(text.resource, site.language) ?: return refuse("the standard text $named has no wording in '${site.language}'")
-            val schemaPath = inSchema(dataPath)
-            val fits = fieldsFor(text.resource, block.catalog, schemaPath) ?: return refuse("the data contract has no field of the data type of the standard text $named")
-            val about = when {
-                block.about != null && block.about in fits.places -> block.about
-                block.about != null -> return refuse("'${block.about}' is not a field of the data type of the standard text $named")
-                fits.places.size == 1 -> fits.places.single()
-                else -> return refuse("the standard text $named fits ${fits.places.joinToString { "'$it'" }}; the block says which with 'about'")
-            }
-            val filled = fill(wording, about, dataPath, data, FillOutput.PRINTED, block.content)
-            filled.missing.forEach { missing ->
-                val message = when (missing.reason) {
-                    MissingReason.VALUE -> "the standard text $named needs a value for '${missing.label}'"
-                    MissingReason.BLANK -> "the standard text $named still has the blank '${missing.label}'"
-                    MissingReason.UNKNOWN -> "the standard text $named has no placeholder '${missing.id}'"
-                }
-                problems += TextProblem(dataPath, block.index, key, "'$dataPath': $message", ValidationCode.STANDARD_TEXT_INCOMPLETE, missing)
-            }
-            return filled to about
+    private fun statusOf(placeholder: TextPlaceholder?, id: String, mapping: Mapping, field: String, data: Map<String, Any?>, culture: RenderCulture): OfferedPlaceholder {
+        if (placeholder == null || placeholder.isBlank) return OfferedPlaceholder(id, placeholder?.label ?: id, PlaceholderStatus.BLANK)
+        if (!mapping.mappable(placeholder)) return OfferedPlaceholder(id, placeholder.label, PlaceholderStatus.UNMAPPED)
+        val binding = checkNotNull(mapping.roles[placeholder.role])
+        val source = StandardTextFilling.role(binding, data, steps(field).dropLast(1), culture)
+        return when (val result = StandardTextFilling.value(checkNotNull(placeholder.expression), placeholder.format, placeholder.optional == true, source, culture)) {
+            is PlaceholderValue.Found -> OfferedPlaceholder(id, placeholder.label, PlaceholderStatus.FOUND, result.text)
+            PlaceholderValue.Empty -> OfferedPlaceholder(id, placeholder.label, PlaceholderStatus.FOUND, "")
+            PlaceholderValue.Missing -> OfferedPlaceholder(id, placeholder.label, PlaceholderStatus.MISSING)
         }
     }
 
@@ -352,12 +435,9 @@ class StandardTexts(
 
         @Suppress("UNCHECKED_CAST")
         val view = contract?.let { mapper.convertValue(it.fields.node, Map::class.java) as Map<String, Any?> }
-
-        @Suppress("UNCHECKED_CAST")
-        val stored = GetDataContract(templateId, catalogVersion = at).query()?.dataModel?.let { mapper.convertValue(it, Map::class.java) as Map<String, Any?> }
         val attributes = GetVariant(VariantId(variantKey, templateId), catalogVersion = at).query()?.attributes.orEmpty()
         val tenant = checkNotNull(GetTenant(templateId.tenantKey).query()) { "Tenant ${templateId.tenantKey} not found" }
-        return Site(templateId, at, view, stored, localeResolver.resolve(tenant, attributes), localeResolver.resolveCulture(tenant, attributes))
+        return Site(templateId, at, view, localeResolver.resolve(tenant, attributes), attributes, localeResolver.resolveCulture(tenant, attributes))
     }
 
     private fun <T> asSystem(tenantKey: TenantKey, block: () -> T): T = SecurityContext.runWithPrincipal(SystemUser.principalForTenant(tenantKey)) { block() }
@@ -365,20 +445,11 @@ class StandardTexts(
     companion object {
         private val LIST_POSITION = Regex("""\[\d+]""")
 
+        /** A path of plain names, `applicant.name`: what the contract alone can judge. */
+        private val PLAIN_PATH = Regex("""^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$""")
+
         /** [dataPath] (`decisions[1].note`) as the contract names the field (`decisions[].note`). */
         fun inSchema(dataPath: String): String = dataPath.replace(LIST_POSITION, "[]")
-
-        /**
-         * The alternative of [text] that fits a letter in [language] (rule 3): the one in that
-         * language, or in a language it starts with (`nl` fits `nl-NL`), case aside; of two, the
-         * longer tag. Null when none fits: the text is then not offered.
-         */
-        fun alternative(text: TextResource, language: String): TextAlternative? {
-            val wanted = language.lowercase()
-            return text.alternatives
-                .filter { wanted == it.language.lowercase() || wanted.startsWith(it.language.lowercase() + "-") }
-                .maxByOrNull { it.language.length }
-        }
 
         /** What [target], a generation target of [catalog], renders: its release, or the draft it follows. */
         fun at(catalog: CatalogId, target: GenerationTarget): CatalogReleaseRef = target.draft?.let { CatalogReleaseRef(catalog, DraftRef.Id(it.draftId)) }
@@ -389,33 +460,55 @@ class StandardTexts(
             ?: request.draftId?.let { CatalogReleaseRef(request.catalogId, DraftRef.Id(it)) }
             ?: error("A request bound to neither a release nor a draft predates 2.0")
 
-        /** The `standardText` block naming text [key], with [catalog] and [about] when given. */
-        fun block(key: String, catalog: String?, about: String?): Map<String, Any?> = mapOf(
-            "type" to TextFields.STANDARD_TEXT,
-            "attrs" to buildMap {
-                put("text", key)
-                catalog?.let { put("catalog", it) }
-                about?.let { put("about", it) }
-            },
-        )
+        /**
+         * [content], a text's wording (`text-content-v1`), as blocks for a field: each placeholder a
+         * `value` node naming text [key] of catalog [alias], or a `blank` node where [statuses] says
+         * it cannot be filled; the marks of the placeholder kept.
+         */
+        fun forField(content: Map<String, Any?>, key: String, alias: String?, statuses: Map<String, OfferedPlaceholder>): List<Any?> {
+            fun convert(node: Any?): Any? {
+                val map = node as? Map<*, *> ?: return node
+                if (map["type"] == TextFields.FIELD) {
+                    val id = (map["attrs"] as? Map<*, *>)?.get("id") as? String ?: ""
+                    val status = statuses[id]
+                    val label = status?.label ?: id
+                    val blank = status == null || status.status == PlaceholderStatus.UNMAPPED || status.status == PlaceholderStatus.BLANK
+                    return buildMap {
+                        put("type", if (blank) TextFields.BLANK else TextFields.VALUE)
+                        put(
+                            "attrs",
+                            if (blank) {
+                                mapOf("label" to label)
+                            } else {
+                                buildMap {
+                                    put("text", key)
+                                    alias?.let { put("catalog", it) }
+                                    put("id", id)
+                                    put("label", label)
+                                }
+                            },
+                        )
+                        (map["marks"] as? List<*>)?.takeIf { it.isNotEmpty() }?.let { put("marks", it) }
+                    }
+                }
+                val children = map["content"] as? List<*> ?: return map
+                return LinkedHashMap(map).apply { put("content", children.map(::convert)) }
+            }
+            return (content["content"] as? List<*>).orEmpty().map(::convert)
+        }
 
-        /** A cheap prefilter only. Business data must never be interpreted from this result alone. */
-        fun namesAText(data: tools.jackson.databind.JsonNode?): Boolean {
+        /**
+         * A cheap prefilter: whether [data] holds a `value` or `blank` node anywhere, or a document that
+         * says which texts it used. Business data is never judged from this alone.
+         */
+        fun holdsTextNodes(data: JsonNode?): Boolean {
             if (data == null) return false
             if (data.isObject) {
                 val type = data.get("type")?.takeIf { it.isString }?.asString()
-                if (type == TextFields.STANDARD_TEXT || type == TextFields.FIELD) return true
+                if (type == TextFields.VALUE || type == TextFields.BLANK) return true
+                if (type == "doc" && data.get("attrs")?.get("texts") != null) return true
             }
-            return (data.isObject || data.isArray) && data.any { namesAText(it) }
-        }
-
-        /** Inspect ProseMirror nodes through content only, never arbitrary business objects or attrs. */
-        private fun namesInRichText(node: tools.jackson.databind.JsonNode?): Boolean {
-            if (node == null) return false
-            if (node.isArray) return node.any(::namesInRichText)
-            if (!node.isObject) return false
-            val type = node.get("type")?.takeIf { it.isString }?.asString()
-            return type == TextFields.FIELD || type == TextFields.STANDARD_TEXT || namesInRichText(node.get("content"))
+            return (data.isObject || data.isArray) && data.any { holdsTextNodes(it) }
         }
 
         /**
@@ -429,28 +522,6 @@ class StandardTexts(
                 if (name.isNotEmpty()) add(name)
                 Regex("""\[(\d+)]""").findAll(part).forEach { add(it.groupValues[1].toInt()) }
             }
-        }
-
-        /**
-         * The value at [about], a field of the contract (`decisions[].case`, `""` for the root), as
-         * seen from the field at [dataPath] (`decisions[1].note`): each list it passes is the list
-         * item the field is in.
-         */
-        fun objectAt(data: Map<String, Any?>?, about: String, dataPath: String): Any? {
-            if (about.isEmpty()) return data
-            val field = steps(dataPath)
-            val schemaSteps = TextFields.parse(about)
-            var current: Any? = data
-            schemaSteps.forEachIndexed { index, step ->
-                current = if (step == "[]") {
-                    val position = field.getOrNull(index) as? Int ?: return null
-                    (current as? List<*>)?.getOrNull(position)
-                } else {
-                    (current as? Map<*, *>)?.get(step)
-                }
-                if (current == null) return null
-            }
-            return current
         }
 
         /** [root] with the value at [steps] replaced by [value]; the containers on the way are copied. */

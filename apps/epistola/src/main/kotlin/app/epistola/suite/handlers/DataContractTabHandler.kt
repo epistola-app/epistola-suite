@@ -185,9 +185,9 @@ class DataContractTabHandler(
 
 /**
  * The texts the contract editor chooses a rich-text field's sources from: of the template's catalog
- * and of each it declares. A text of another catalog names its data type as that catalog does; it
- * is given as the template's catalog reaches it, through the declaration's alias, so the editor
- * can tell whether the contract has a field of it.
+ * and of each it declares, each with its roles. A text of another catalog names a role's data type
+ * as that catalog does; it is given as the template's catalog reaches it, through the declaration's
+ * alias, so the editor can suggest a binding to a field of that type (ADR 0059, rule 2).
  */
 private fun contractTexts(ctx: TemplateDetailContext): ContractTexts {
     val offerable = ListOfferableTexts(ctx.templateId.catalogId, ctx.catalogVersion).query()
@@ -196,8 +196,11 @@ private fun contractTexts(ctx: TemplateDetailContext): ContractTexts {
     return ContractTexts(
         catalogs = offerable.catalogs.map { ContractTextCatalog(it.alias, names[it.catalog] ?: it.catalog.key.value) },
         texts = offerable.texts.map { (alias, text) ->
-            val dataType = text.dataType?.let { reference -> if (alias == null) reference else throughAlias(reference, alias) }
-            ContractText(text.key.value, alias, text.name, text.resource.tags, dataType, dataType?.let { typeNames[it] }, text.alternatives.map { it.language })
+            val roles = text.roles.map { (name, role) ->
+                val type = if (alias == null) role.type.ref else throughAlias(role.type.ref, alias)
+                ContractTextRole(name, role.label, type, typeNames[type])
+            }
+            ContractText(text.key.value, alias, text.name, text.resource.tags, roles, text.alternatives.mapNotNull { it.language }.distinct())
         },
     )
 }
@@ -225,11 +228,13 @@ data class ContractText(
     val catalog: String?,
     val name: String,
     val tags: List<String>,
-    /** Its data type as a reference; null for none. */
-    val dataType: String?,
-    val dataTypeName: String?,
+    /** The objects its values are read from, which the field binds. */
+    val roles: List<ContractTextRole>,
     val languages: List<String>,
 )
+
+/** A role of a text: its [name], [label], and its data type as a [type] reference, with that type's [typeName] when the catalog has it. */
+data class ContractTextRole(val name: String, val label: String, val type: String, val typeName: String?)
 
 private data class CompatibilityRequest(
     val next: ObjectNode? = null,

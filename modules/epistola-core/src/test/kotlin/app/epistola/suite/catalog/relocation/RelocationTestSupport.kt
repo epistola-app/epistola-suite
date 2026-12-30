@@ -179,8 +179,8 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
                 app.epistola.suite.common.ids.TextId(app.epistola.suite.common.ids.TextKey.of(key), catalogId),
                 "Text $key",
                 alternatives = listOf(
-                    app.epistola.catalog.protocol.TextAlternative("nl", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
-                    app.epistola.catalog.protocol.TextAlternative("en", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
+                    app.epistola.catalog.protocol.TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
+                    app.epistola.catalog.protocol.TextAlternative(mapOf("system.locale" to "en"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
                 ),
                 catalogVersion = null,
             ).execute()

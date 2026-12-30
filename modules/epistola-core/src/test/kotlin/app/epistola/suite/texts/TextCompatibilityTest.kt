@@ -3,7 +3,11 @@
 package app.epistola.suite.texts
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
 import app.epistola.catalog.protocol.TextResource
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.catalog.releases.ChangeKind
 import app.epistola.suite.catalog.types.ChangeContext
 import app.epistola.suite.templates.contracts.SchemaCompatibilityChecker
@@ -15,7 +19,13 @@ import tools.jackson.databind.node.ObjectNode
 class TextCompatibilityTest {
     private val mapper = JsonMapper.builder().build()
     private fun schema(policy: String): ObjectNode = mapper.readTree("""{"type":"object","properties":{"note":{"${"$"}ref":"https://epistola.app/schemas/richtext-block-v2.json","x-epistola-texts":$policy}}}""") as ObjectNode
-    private fun resource(vararg attrs: Map<String, Any?>) = TextResource(key = "chosen", name = "Chosen", alternatives = listOf(TextAlternative("en", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to attrs.map { mapOf("type" to "field", "attrs" to it) }))))))
+    private fun resource(vararg placeholders: TextPlaceholder) = TextResource(
+        key = "chosen",
+        name = "Chosen",
+        roles = mapOf("case" to TextRole("Case", TextDataType("epistola:dataType/case"))),
+        placeholders = placeholders.toList(),
+        alternatives = listOf(TextAlternative(mapOf(TextFields.LOCALE to "en"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to placeholders.map { mapOf("type" to "field", "attrs" to mapOf("id" to it.id)) }))))),
+    )
     private fun breaks(old: TextResource, new: TextResource) = TextResourceType().changes(old, new, ChangeContext.AS_STORED).any { it.kind == ChangeKind.BREAKING }
 
     @Test
@@ -27,14 +37,23 @@ class TextCompatibilityTest {
     }
 
     @Test
-    fun `placeholder identity meaning and required inputs take part in release compatibility`() {
-        val blank = mapOf("id" to "reason", "label" to "Reason")
-        val computed = mapOf("id" to "name", "label" to "Name", "expression" to "applicant.name", "optional" to true)
-        assertThat(breaks(resource(), resource(blank))).isTrue()
-        assertThat(breaks(resource(blank), resource())).isTrue()
-        assertThat(breaks(resource(computed), resource(computed + ("expression" to "applicant.nickname")))).isTrue()
-        assertThat(breaks(resource(computed), resource(computed + ("optional" to false)))).isTrue()
-        assertThat(breaks(resource(), resource(computed))).isFalse()
-        assertThat(breaks(resource(computed), resource(computed + ("label" to "Applicant") + ("format" to mapOf("type" to "uppercase"))))).isFalse()
+    fun `what waiting letter data names may not go or change meaning, what is added or reworded may`() {
+        val blank = TextPlaceholder("reason", "Reason")
+        val computed = TextPlaceholder("name", "Name", expression = "applicant.name", optional = true, role = "case")
+        assertThat(breaks(resource(), resource(blank))).`as`("added").isFalse()
+        assertThat(breaks(resource(), resource(computed.copy(optional = null)))).`as`("added, and required").isFalse()
+        assertThat(breaks(resource(blank), resource())).`as`("removed").isTrue()
+        assertThat(breaks(resource(computed), resource(computed.copy(expression = "applicant.nickname")))).isTrue()
+        assertThat(breaks(resource(computed), resource(computed.copy(optional = false)))).isTrue()
+        assertThat(breaks(resource(computed), resource(computed.copy(label = "Applicant", format = mapOf("type" to "uppercase"))))).isFalse()
+    }
+
+    @Test
+    fun `a role removed or retyped breaks, one added does not`() {
+        val case = resource()
+        assertThat(breaks(case, case.copy(roles = emptyMap()))).isTrue()
+        assertThat(breaks(case, case.copy(roles = mapOf("case" to TextRole("Case", TextDataType("epistola:dataType/person")))))).isTrue()
+        assertThat(breaks(case, case.copy(roles = case.roles + ("party" to TextRole("Party", TextDataType("epistola:dataType/person")))))).isFalse()
+        assertThat(breaks(case, case.copy(roles = mapOf("case" to TextRole("The case", TextDataType("epistola:dataType/case")))))).`as`("relabelled").isFalse()
     }
 }

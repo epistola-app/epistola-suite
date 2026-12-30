@@ -5,6 +5,8 @@
 package app.epistola.suite.mcp.dto
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.texts.Text
 import java.time.OffsetDateTime
 
@@ -18,13 +20,16 @@ data class TextInfo(
     val name: String,
     val description: String?,
     val tags: List<String>,
-    /** The data type its values and expressions are read from (`epistola:dataType/case`); null for a text with blanks only. */
-    val dataType: String?,
+    /** The objects its values are read from, by name: each a label and a data type (`{"$ref": "epistola:dataType/case"}`). */
+    val roles: Map<String, TextRole>,
     /**
-     * Its wording per language (BCP 47): each `content` a text-content-v1 document, where
-     * `{"type": "field", "attrs": {"id": "name", "expression": "applicant.name", "label": "Applicant"}}`
-     * is computed by a JSONata expression over the data type, and
-     * `{"type": "field", "attrs": {"id": "reason", "label": "Reason"}}` a blank the person fills in.
+     * Its placeholders: one with a `role` and a JSONata `expression` over that role's data type is a
+     * value; one with neither is a blank the person fills in.
+     */
+    val placeholders: List<TextPlaceholder>,
+    /**
+     * Its wording, each picked by `attributes` (`system.locale` required) and its `content` a
+     * text-content-v1 document, where `{"type": "field", "attrs": {"id": "name"}}` stands for a placeholder.
      */
     val alternatives: List<TextAlternative>,
     val createdAt: OffsetDateTime,
@@ -39,7 +44,8 @@ data class TextInfo(
             name = text.name,
             description = text.description,
             tags = text.resource.tags,
-            dataType = text.dataType,
+            roles = text.roles,
+            placeholders = text.placeholders,
             alternatives = text.alternatives,
             createdAt = text.createdAt,
             updatedAt = text.updatedAt,

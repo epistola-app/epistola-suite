@@ -10,53 +10,27 @@ import app.epistola.generation.expression.JsonataEvaluator
 import app.epistola.generation.expression.NumberFormatting
 import com.dashjoin.jsonata.Jsonata.jsonata
 
-/** Why a placeholder of a text is not filled in. */
-enum class MissingReason {
-    /** The data has no value for it, where it must have one. */
-    VALUE,
+/** What a placeholder of a standard text gives, read from the data. */
+sealed interface PlaceholderValue {
+    /** A value, as the document prints it. */
+    data class Found(val text: String) : PlaceholderValue
 
-    /** It is a blank: a person replaces it with words. */
-    BLANK,
+    /** No value, and the placeholder may be empty: nothing is printed. */
+    data object Empty : PlaceholderValue
 
-    /** A letter marks it, but its text has no placeholder by that id. */
-    UNKNOWN,
-}
-
-/** One placeholder that is not filled in: its [id] in the text, what a person knows it by, and why. */
-data class MissingPlaceholder(val id: String, val label: String, val reason: MissingReason)
-
-/** The blocks of a text, filled in, and what could not be. A document is refused while [missing] is not empty. */
-data class FilledText(val blocks: List<Any?>, val missing: List<MissingPlaceholder>)
-
-/** What becomes of a placeholder when a text is filled in. */
-enum class FillOutput {
-    /**
-     * For a screen: each placeholder stays a `field` node, a mark, with its `id`, its `label`, and its
-     * `value` as the document would print it. A mark without a value is not filled in.
-     */
-    MARKED,
-
-    /** For a document: each placeholder becomes text. One that is not filled in becomes `[label]`. */
-    PRINTED,
+    /** No value, where the placeholder must have one. */
+    data object Missing : PlaceholderValue
 }
 
 /**
- * Fills in a standard text from a letter's data (ADR 0059, rules 1 and 5). It knows nothing of
- * catalogs or templates: it is given a text's content and the object of the text's data type.
+ * The values of a standard text's placeholders (ADR 0059, rule 4). It knows nothing of catalogs or
+ * templates: it is given where a role is in the letter's data, a placeholder's expression and
+ * format, and the letter's culture.
  *
- * A placeholder is a `field` node with an `id` and a label. Its JSONata `expression` is read
- * against the matched object, with explicit optionality and formatting. Without an expression it
- * is a blank.
- *
- * | The placeholder | [FillOutput.MARKED] | [FillOutput.PRINTED] |
- * | --- | --- | --- |
- * | has a value | a mark with the value | the value |
- * | has none, and may be empty | a mark with an empty value | nothing |
- * | has none, and must have one | a mark without a value, [MissingReason.VALUE] | `[label]`, the same |
- * | is a blank | a mark without a value, [MissingReason.BLANK] | `[label]`, the same |
- *
- * Optionality, labels and formatting belong to the placeholder. The data type supplies the
- * subject only; every computed placeholder is evaluated as JSONata.
+ * A role is found by its binding, a JSONata expression read from the object that holds the
+ * rich-text field ([role]); a placeholder's expression is read from what the binding found, and its
+ * result printed with the placeholder's format ([value]). Every expression that runs here was
+ * written in a released text or template: none comes from a letter's data.
  */
 object StandardTextFilling {
     /** The pattern a `date` value is written with when its placeholder names none. */
@@ -74,27 +48,31 @@ object StandardTextFilling {
     const val CAPITALIZED: String = "capitalized"
 
     /**
-     * [text], a text's content as it is, filled in from [source]: the object of the text's data type
-     * in the letter's data, null when the text has none or the data lacks it.
+     * What [binding] finds in [data], read from the object at [parent], the steps to the object that
+     * holds the field (`decisions`, `1`), empty for the document's root. `$$` in the binding is the
+     * document's data. Null when it finds nothing.
      */
-    fun fill(
-        text: Map<String, Any?>,
-        source: Map<String, Any?>?,
-        culture: RenderCulture,
-        output: FillOutput,
-    ): FilledText = Filler(null, source, culture, output).fill(text["content"] as? List<*> ?: emptyList<Any?>())
+    fun role(binding: String, data: Map<String, Any?>, parent: List<Any>, culture: RenderCulture): Any? {
+        val scoped = if (parent.isEmpty()) binding else "${pathOf(parent)}.($binding)"
+        return evaluator(culture).evaluate(scoped, data)
+    }
 
     /**
-     * [blocks], a person's version of [text], with each mark in it filled in: a mark names a
-     * placeholder of [text] by its id, and what the placeholder is comes from [text] alone.
+     * What a placeholder gives: [expression] read from [source], the role's object, printed with
+     * [format]. A result that prints as nothing is [PlaceholderValue.Empty] when [optional], else
+     * [PlaceholderValue.Missing].
      */
-    fun fillEdited(
-        blocks: List<*>,
-        text: Map<String, Any?>,
-        source: Map<String, Any?>?,
-        culture: RenderCulture,
-        output: FillOutput,
-    ): FilledText = Filler(definitions(text), source, culture, output).fill(blocks)
+    fun value(expression: String, format: Map<*, *>?, optional: Boolean, source: Any?, culture: RenderCulture): PlaceholderValue {
+        @Suppress("UNCHECKED_CAST")
+        val input = source as? Map<String, Any?> ?: emptyMap()
+        val result = if (source == null) null else evaluator(culture).evaluate(expression, input)
+        val text = result?.let { write(it, format, culture) }.orEmpty()
+        return when {
+            text.isNotBlank() -> PlaceholderValue.Found(text)
+            optional -> PlaceholderValue.Empty
+            else -> PlaceholderValue.Missing
+        }
+    }
 
     /** Why [expression] cannot be read as an expression, or null when it can. */
     fun expressionProblem(expression: String): String? = try {
@@ -106,134 +84,37 @@ object StandardTextFilling {
         "it is nested too deeply"
     }
 
-    /** The placeholders of [text] by id: the attributes of each `field` node. */
-    private fun definitions(text: Map<String, Any?>): Map<String, Map<*, *>> {
-        val found = LinkedHashMap<String, Map<*, *>>()
+    private fun evaluator(culture: RenderCulture): ExpressionEvaluator = JsonataEvaluator(culture.locale, culture.timeZone)
 
-        fun visit(node: Any?) {
-            when (node) {
-                is List<*> -> node.forEach(::visit)
+    /** [steps] as a JSONata path: each name between backticks, each list position in brackets. */
+    private fun pathOf(steps: List<Any>): String = buildString {
+        steps.forEach { step ->
+            when (step) {
+                is Int -> append('[').append(step).append(']')
 
-                is Map<*, *> -> {
-                    if (node["type"] == FIELD) {
-                        val attrs = node["attrs"] as? Map<*, *>
-                        (attrs?.get("id") as? String)?.let { found.putIfAbsent(it, attrs) }
-                    }
-                    visit(node["content"])
+                else -> {
+                    if (isNotEmpty()) append('.')
+                    append('`').append(step.toString().replace("`", "")).append('`')
                 }
             }
-        }
-        visit(text["content"])
-        return found
-    }
-
-    /** [definitions] null: each `field` node says itself what it is, as in a text's own content. */
-    private class Filler(
-        val definitions: Map<String, Map<*, *>>?,
-        val source: Map<String, Any?>?,
-        val culture: RenderCulture,
-        val output: FillOutput,
-    ) {
-        private val evaluator: ExpressionEvaluator by lazy { JsonataEvaluator(culture.locale, culture.timeZone) }
-        private val missing = mutableListOf<MissingPlaceholder>()
-
-        fun fill(blocks: List<*>): FilledText = FilledText(nodes(blocks), missing)
-
-        private fun nodes(nodes: List<*>): List<Any?> = buildList {
-            nodes.forEach { node ->
-                val map = node as? Map<*, *>
-                when {
-                    map?.get("type") == FIELD -> placeholder(map)?.let(::add)
-                    map?.get("content") is List<*> -> add(LinkedHashMap(map).apply { put("content", nodes(map["content"] as List<*>)) })
-                    else -> add(node)
-                }
-            }
-        }
-
-        /** What stands where [node], a placeholder, stood; null for nothing. */
-        private fun placeholder(node: Map<*, *>): Map<String, Any?>? {
-            val own = node["attrs"] as? Map<*, *>
-            val id = own?.get("id") as? String ?: ""
-            val attrs = if (definitions == null) own else definitions[id]
-            val result = if (attrs == null) Result.Missing((own?.get("label") as? String)?.takeIf { it.isNotBlank() } ?: id, MissingReason.UNKNOWN) else resolve(attrs)
-            if (result is Result.Missing) missing += MissingPlaceholder(id, result.label, result.reason)
-            return when (output) {
-                FillOutput.MARKED -> buildMap {
-                    put("type", FIELD)
-                    put(
-                        "attrs",
-                        buildMap {
-                            put("id", id)
-                            put("label", labelOf(attrs, own))
-                            when (result) {
-                                is Result.Value -> put("value", result.text)
-                                Result.Nothing -> put("value", "")
-                                is Result.Missing -> Unit
-                            }
-                        },
-                    )
-                    marks(node)?.let { put("marks", it) }
-                }
-
-                FillOutput.PRINTED -> when (result) {
-                    is Result.Value -> textNode(result.text, marks(node))
-                    Result.Nothing -> null
-                    is Result.Missing -> textNode("[${result.label}]", marks(node))
-                }
-            }
-        }
-
-        private fun resolve(attrs: Map<*, *>): Result {
-            val expression = attrs["expression"] as? String
-                ?: return Result.Missing(labelOf(attrs, null), MissingReason.BLANK)
-            val value = evaluator.evaluate(expression, source.orEmpty())
-            val text = value?.let { write(it, attrs["format"] as? Map<*, *>) }.orEmpty()
-            return when {
-                text.isNotBlank() -> Result.Value(text)
-                attrs["optional"] == true -> Result.Nothing
-                else -> Result.Missing(labelOf(attrs, null), MissingReason.VALUE)
-            }
-        }
-
-        private fun labelOf(attrs: Map<*, *>?, own: Map<*, *>?): String = (attrs?.get("label") as? String)?.takeIf { it.isNotBlank() }
-            ?: (own?.get("label") as? String)?.takeIf { it.isNotBlank() }
-            ?: (attrs?.get("id") as? String ?: own?.get("id") as? String).orEmpty()
-
-        /** One formatting path for every expression; settings are explicit, never inferred from its source field. */
-        private fun write(value: Any, format: Map<*, *>?): String {
-            val raw = ExpressionEvaluator.valueToString(value)
-            val pattern = format?.get("pattern") as? String
-            return when (format?.get("type")) {
-                "date" -> DateFormatting.format(raw, pattern ?: DATE_PATTERN, culture.locale, culture.timeZone)
-                "date-time" -> DateFormatting.format(raw, pattern ?: DATE_TIME_PATTERN, culture.locale, culture.timeZone)
-                "number" -> NumberFormatting.format(value, pattern ?: NUMBER_PICTURE, culture.locale)
-                "boolean" -> (value as? Boolean)?.let { yes -> YES_NO[culture.locale.language]?.let { if (yes) it.first else it.second } ?: if (yes) "yes" else "no" } ?: raw
-                UPPERCASE -> raw.uppercase(culture.locale)
-                LOWERCASE -> raw.lowercase(culture.locale)
-                CAPITALIZED -> raw.replaceFirstChar { it.titlecase(culture.locale) }
-                else -> raw
-            }
-        }
-
-        private fun marks(node: Map<*, *>): List<*>? = (node["marks"] as? List<*>)?.takeIf { it.isNotEmpty() }
-
-        private fun textNode(text: String, marks: List<*>?): Map<String, Any?> = buildMap {
-            put("type", "text")
-            put("text", text)
-            marks?.let { put("marks", it) }
         }
     }
 
-    private sealed interface Result {
-        data class Value(val text: String) : Result
-
-        /** No value, and none is needed. */
-        data object Nothing : Result
-
-        data class Missing(val label: String, val reason: MissingReason) : Result
+    /** One formatting path for every placeholder; settings are explicit, never inferred from its source field. */
+    private fun write(value: Any, format: Map<*, *>?, culture: RenderCulture): String {
+        val raw = ExpressionEvaluator.valueToString(value)
+        val pattern = format?.get("pattern") as? String
+        return when (format?.get("type")) {
+            "date" -> DateFormatting.format(raw, pattern ?: DATE_PATTERN, culture.locale, culture.timeZone)
+            "date-time" -> DateFormatting.format(raw, pattern ?: DATE_TIME_PATTERN, culture.locale, culture.timeZone)
+            "number" -> NumberFormatting.format(value, pattern ?: NUMBER_PICTURE, culture.locale)
+            "boolean" -> (value as? Boolean)?.let { yes -> YES_NO[culture.locale.language]?.let { if (yes) it.first else it.second } ?: if (yes) "yes" else "no" } ?: raw
+            UPPERCASE -> raw.uppercase(culture.locale)
+            LOWERCASE -> raw.lowercase(culture.locale)
+            CAPITALIZED -> raw.replaceFirstChar { it.titlecase(culture.locale) }
+            else -> raw
+        }
     }
-
-    private const val FIELD = "field"
 
     /** "Yes" and "no" by language, for a yes/no value; English for a language not listed. */
     private val YES_NO = mapOf(

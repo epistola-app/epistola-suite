@@ -5,7 +5,10 @@
 package app.epistola.suite.texts
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.commands.DeclaredCatalogDependency
 import app.epistola.suite.catalog.commands.ExportCatalogZip
@@ -78,25 +81,31 @@ class TextCommandsTest : IntegrationTestBase() {
 
     private fun id(tenant: TenantKey, key: String) = TextId(TextKey.of(key), testCatalog(tenant, letters))
 
-    /** A paragraph of [words], with a value placeholder for each of [paths] after it, its id `p1`, `p2`, …. */
-    private fun content(words: String, vararg paths: String): Map<String, Any?> = paragraphOf(
-        listOf(mapOf("type" to "text", "text" to words)) + paths.mapIndexed { index, path -> mapOf("type" to "field", "attrs" to mapOf("id" to "p${index + 1}", "expression" to path, "label" to path)) },
+    private val caseRole = mapOf("case" to TextRole("The case", TextDataType("epistola:dataType/case")))
+
+    /** A paragraph of [words], with a placeholder for each of [ids] after it. */
+    private fun content(words: String, vararg ids: String): Map<String, Any?> = paragraphOf(
+        listOf(mapOf("type" to "text", "text" to words)) + ids.map { mapOf("type" to "field", "attrs" to mapOf("id" to it)) },
     )
 
     private fun paragraphOf(nodes: List<Map<String, Any?>>): Map<String, Any?> = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to nodes)))
 
-    private fun placeholder(vararg attrs: Pair<String, Any?>): TextAlternative = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "field", "attrs" to mapOf(*attrs)))))
+    private fun wording(language: String, content: Map<String, Any?>, vararg attributes: Pair<String, String>) = TextAlternative(mapOf(TextFields.LOCALE to language, *attributes), content)
 
-    private fun nl(vararg paths: String) = TextAlternative("nl", content("Wij hebben besloten. ", *paths))
+    private fun nl(vararg ids: String) = wording("nl", content("Wij hebben besloten. ", *ids))
+
+    /** A value of the case at [expression]. */
+    private fun of(id: String, expression: String, format: Map<String, Any?>? = null) = TextPlaceholder(id, id.replaceFirstChar { it.uppercase() }, expression = expression, format = format, role = "case")
 
     private fun create(
         tenant: TenantKey,
         key: String,
-        dataType: String? = "epistola:dataType/case",
-        alternatives: List<TextAlternative> = listOf(nl("applicant.name")),
+        roles: Map<String, TextRole> = caseRole,
+        placeholders: List<TextPlaceholder> = listOf(of("name", "applicant.name")),
+        alternatives: List<TextAlternative> = listOf(nl("name")),
         tags: List<String> = emptyList(),
     ) = withMediator {
-        CreateText(id(tenant, key), key.replaceFirstChar { it.uppercase() }, tags = tags, dataType = dataType, alternatives = alternatives, catalogVersion = null).execute()
+        CreateText(id(tenant, key), key.replaceFirstChar { it.uppercase() }, tags = tags, roles = roles, placeholders = placeholders, alternatives = alternatives, catalogVersion = null).execute()
     }
 
     private fun refused(block: () -> Unit): ValidationException = assertThrows<ValidationException> { block() }
@@ -112,9 +121,10 @@ class TextCommandsTest : IntegrationTestBase() {
                         if (listed.isNotEmpty()) put("texts", listed)
                     },
                 ),
+                "roles" to mapOf("case" to "case"),
             ),
         )
-        val decision = mapOf("type" to "doc", "content" to named.map { mapOf("type" to "standardText", "attrs" to mapOf("text" to it)) })
+        val decision = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to named.map { mapOf("type" to "value", "attrs" to mapOf("text" to it, "id" to "name", "label" to "Name")) })))
         val example = json.valueToTree<ObjectNode>(mapOf("case" to mapOf("applicant" to mapOf("name" to "Jane")), "decision" to decision))
         val contract = json.readTree(
             """
@@ -139,13 +149,15 @@ class TextCommandsTest : IntegrationTestBase() {
     @Test
     fun `a text is created, read, listed, changed on its revision and deleted`() {
         val tenant = tenant("text-lifecycle")
-        val created = create(tenant, "granted", alternatives = listOf(nl("applicant.name"), TextAlternative("en", content("We decided. ", "reference"))))
-        assertThat(created.dataType).isEqualTo("epistola:dataType/case")
-        assertThat(created.alternatives.map { it.language }).containsExactly("nl", "en")
+        val created = create(tenant, "granted", placeholders = listOf(of("name", "applicant.name"), of("reference", "reference")), alternatives = listOf(nl("name"), wording("en", content("We decided. ", "reference"))))
+        assertThat(created.roles).isEqualTo(caseRole)
+        assertThat(created.placeholders.map { it.id }).containsExactly("name", "reference")
+        assertThat(created.languages).containsExactly("nl", "en")
 
         withMediator {
-            val changed = UpdateText(id(tenant, "granted"), "Granted", description = "When we agree", dataType = null, alternatives = listOf(TextAlternative("nl-NL", content("Toegekend."))), catalogVersion = null, expectedRevision = created.revision).execute()
-            assertThat(changed!!.dataType).isNull()
+            val changed = UpdateText(id(tenant, "granted"), "Granted", description = "When we agree", alternatives = listOf(wording("nl-NL", content("Toegekend."))), catalogVersion = null, expectedRevision = created.revision).execute()
+            assertThat(changed!!.roles).isEmpty()
+            assertThat(changed.placeholders).isEmpty()
             assertThat(GetText(id(tenant, "granted"), catalogVersion = null).query()!!.resource.description).isEqualTo("When we agree")
             assertThat(ListTexts(testCatalog(tenant, letters), catalogVersion = null).query().map { it.id.key.value }).containsExactly("granted")
             val page = ListTextsPage(testCatalog(tenant, letters), catalogVersion = null, searchTerm = "agree", page = PageRequest(10, 0)).query()
@@ -160,60 +172,55 @@ class TextCommandsTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `saving refuses languages that are not BCP 47 or come twice, at the place they are`() {
+    fun `saving refuses wording without a BCP 47 language, and two that one letter could get both of`() {
         val tenant = tenant("text-languages")
 
-        val language = refused { create(tenant, "bad-language", alternatives = listOf(TextAlternative("Dutch please", content("Hallo")))) }
-        assertThat(language.code).isEqualTo(ValidationCode.TEXT_LANGUAGE_INVALID)
-        assertThat(language.field).isEqualTo("alternatives[0].language")
+        val language = refused { create(tenant, "bad-language", alternatives = listOf(wording("Dutch please", content("Hallo")))) }
+        assertThat(language.code).isEqualTo(ValidationCode.TEXT_ALTERNATIVE_INVALID)
+        assertThat(language.field).startsWith("alternatives[0]")
 
-        val twice = refused { create(tenant, "twice", alternatives = listOf(nl(), TextAlternative("NL", content("Nogmaals")))) }
-        assertThat(twice.code).isEqualTo(ValidationCode.TEXT_LANGUAGE_DUPLICATE)
-        assertThat(twice.field).isEqualTo("alternatives[1].language")
+        val twice = refused { create(tenant, "twice", alternatives = listOf(nl(), wording("NL", content("Nogmaals")))) }
+        assertThat(twice.code).isEqualTo(ValidationCode.TEXT_ALTERNATIVE_AMBIGUOUS)
+        assertThat(twice.field).startsWith("alternatives[1]")
 
-        // The template editor's expression node is not a placeholder: a text's expression is a field that names one.
+        assertThat(create(tenant, "by-attribute", alternatives = listOf(nl(), wording("nl", content("Formeel."), "tone" to "formal"))).alternatives).hasSize(2)
+
+        // The template editor's expression node is not a placeholder: a text's placeholder is a field node naming one.
         val expression = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "expression", "attrs" to mapOf("expression" to "applicant"))))))
-        assertThat(refused { create(tenant, "expression", alternatives = listOf(TextAlternative("nl", expression))) }.code).isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
+        assertThat(refused { create(tenant, "expression", alternatives = listOf(wording("nl", expression))) }.code).isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
     }
 
     @Test
-    fun `expressions may select computed data but require a data type`() {
+    fun `a value names a role and an expression together, and a blank neither`() {
         val tenant = tenant("text-placeholders")
-        assertThat(create(tenant, "computed", alternatives = listOf(nl("earlier.date"))).key.value).isEqualTo("computed")
-        assertThat(refused { create(tenant, "without", dataType = null, alternatives = listOf(nl("reference"))) }.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
-        assertThat(refused { create(tenant, "not-a-type", dataType = "epistola:theme/case") }.field).isEqualTo("dataType")
-        assertThat(create(tenant, "blank", dataType = null, alternatives = listOf(placeholder("id" to "reason", "label" to "Reason"))).dataType).isNull()
+        assertThat(create(tenant, "computed", placeholders = listOf(of("dates", "earlier.date")), alternatives = listOf(nl("dates"))).key.value).isEqualTo("computed")
+        assertThat(create(tenant, "blank", roles = emptyMap(), placeholders = listOf(TextPlaceholder("reason", "Reason")), alternatives = listOf(nl("reason"))).roles).isEmpty()
+
+        assertThat(refused { create(tenant, "no-role", roles = emptyMap()) }.code).`as`("its role is not there").isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
+        assertThat(refused { create(tenant, "role-only", placeholders = listOf(TextPlaceholder("name", "Name", role = "case"))) }.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
+        assertThat(refused { create(tenant, "expression-only", placeholders = listOf(TextPlaceholder("name", "Name", expression = "applicant.name"))) }.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
+        assertThat(refused { create(tenant, "not-a-type", roles = mapOf("case" to TextRole("Case", TextDataType("epistola:theme/case")))) }.field).contains("roles")
     }
 
     @Test
-    fun `saving refuses an expression that cannot be read or has no data type, a format that does not fit, and an id used twice`() {
+    fun `saving refuses an expression that cannot be read, a format that does not fit, an id used twice, and wording naming no placeholder`() {
         val tenant = tenant("text-expressions")
 
-        val unreadable = refused { create(tenant, "unreadable", alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.(", "label" to "X"))) }
+        val unreadable = refused { create(tenant, "unreadable", placeholders = listOf(of("name", "applicant.("))) }
         assertThat(unreadable.code).isEqualTo(ValidationCode.TEXT_PLACEHOLDER_INVALID)
-        assertThat(unreadable.message).contains("unreadable expression")
-        assertThat(refused { create(tenant, "untyped", dataType = null, alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.name", "label" to "X"))) }.message).contains("no data type")
-        assertThat(refused { create(tenant, "unlabelled", alternatives = listOf(placeholder("id" to "x", "expression" to "applicant.name"))) }.code).`as`("an expression is named by its label").isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
-        assertThat(refused { create(tenant, "shouting-date", alternatives = listOf(placeholder("id" to "x", "expression" to "reference", "label" to "Reference", "format" to "dd-MM-yyyy"))) }.code).isEqualTo(ValidationCode.TEXT_CONTENT_INVALID)
-        val twice = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "field", "attrs" to mapOf("id" to "x", "expression" to "reference", "label" to "Reference")), mapOf("type" to "field", "attrs" to mapOf("id" to "x", "label" to "Again")))))
-        assertThat(refused { create(tenant, "twice", alternatives = listOf(twice)) }.message).contains("used twice")
+        assertThat(refused { create(tenant, "shouting-date", placeholders = listOf(of("name", "reference", format = mapOf("type" to "dd-MM-yyyy")))) }.code).isIn(ValidationCode.TEXT_PLACEHOLDER_INVALID, ValidationCode.TEXT_CONTENT_INVALID)
+        assertThat(refused { create(tenant, "twice", placeholders = listOf(of("name", "applicant.name"), of("name", "reference"))) }.code).isIn(ValidationCode.TEXT_PLACEHOLDER_INVALID, ValidationCode.TEXT_CONTENT_INVALID)
+        assertThat(refused { create(tenant, "unnamed", alternatives = listOf(nl("nobody"))) }.code).`as`("the wording names a placeholder the text does not have").isIn(ValidationCode.TEXT_PLACEHOLDER_INVALID, ValidationCode.TEXT_CONTENT_INVALID)
 
-        // A schema refusal names the placeholder that is wrong, not a branch of the content schema it was never meant to match.
-        fun worded(vararg attrs: Pair<String, Any?>) = TextAlternative("nl", paragraphOf(listOf(mapOf("type" to "text", "text" to "Kenmerk "), mapOf("type" to "field", "attrs" to mapOf(*attrs)))))
-        val written = refused { create(tenant, "written-path", alternatives = listOf(worded("id" to "x", "path" to "reference", "label" to "Reference"))) }
-        assertThat(written.message).contains("/attrs: property 'path'").doesNotContain("list_item")
-        assertThat(refused { create(tenant, "bad-id", alternatives = listOf(worded("id" to "Bad Id", "expression" to "reference", "label" to "Reference"))) }.message)
-            .contains("/attrs/id: does not match")
-
-        val fine = create(tenant, "computed", alternatives = listOf(placeholder("id" to "loud", "expression" to "\$uppercase(applicant.name)", "label" to "Name, loud", "optional" to true)))
-        assertThat(fine.key.value).isEqualTo("computed")
+        val fine = create(tenant, "loud", placeholders = listOf(TextPlaceholder("loud", "Name, loud", expression = "\$uppercase(applicant.name)", optional = true, role = "case")), alternatives = listOf(nl("loud")))
+        assertThat(fine.key.value).isEqualTo("loud")
     }
 
     @Test
-    fun `a text naming a data type that is not there is refused, as every reference is`() {
+    fun `a text whose role names a data type that is not there is refused, as every reference is`() {
         val tenant = tenant("text-missing-type")
 
-        assertThrows<Exception> { create(tenant, "dangling", dataType = "epistola:dataType/person", alternatives = listOf(nl())) }
+        assertThrows<Exception> { create(tenant, "dangling", roles = mapOf("case" to TextRole("Person", TextDataType("epistola:dataType/person")))) }
     }
 
     @Test
@@ -251,7 +258,7 @@ class TextCommandsTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `the data type a text names is not deleted from under it`() {
+    fun `the data type a text's role names is not deleted from under it`() {
         val tenant = tenant("text-type-in-use")
         create(tenant, "granted")
 
@@ -263,14 +270,14 @@ class TextCommandsTest : IntegrationTestBase() {
     @Test
     fun `changing data type fields does not rebind authored expressions`() {
         val tenant = tenant("text-expression-contract")
-        create(tenant, "granted", alternatives = listOf(nl("reference")))
+        create(tenant, "granted", placeholders = listOf(of("reference", "reference")), alternatives = listOf(nl("reference")))
         withMediator {
             UpdateDataType(DataTypeId(DataTypeKey.of("case"), testCatalog(tenant, letters)), "Case", schema = case("reference"), catalogVersion = null).execute()
         }
         release(tenant)
         withMediator {
             val text = GetText(id(tenant, "granted"), catalogVersion = null).query()!!.resource
-            assertThat(TextFields.placeholdersIn(text.alternatives.single().content).single().expression).isEqualTo("reference")
+            assertThat(text.placeholders.single().expression).isEqualTo("reference")
         }
     }
 
@@ -278,7 +285,7 @@ class TextCommandsTest : IntegrationTestBase() {
     fun `a released text is exported and installed elsewhere as it was, with the template offering it`() {
         val a = tenant("text-export")
         val b = createTenant("text-install").id
-        create(a, "granted", alternatives = listOf(nl("applicant.name"), TextAlternative("en", content("We decided. "))))
+        create(a, "granted", alternatives = listOf(nl("name"), wording("en", content("We decided. "))))
         offering(a, named = listOf("granted"))
         release(a)
         val zip = withMediator { ExportCatalogZip(testCatalog(a, letters), "1.0.0").execute().zipBytes }

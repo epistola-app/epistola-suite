@@ -43,7 +43,7 @@
                     <th th:text="#{ep.common.name}">Name</th>
                     <th th:text="#{ep.app.texts.tags}">Tags</th>
                     <th th:text="#{ep.app.texts.languages}">Languages</th>
-                    <th th:text="#{ep.app.texts.data-type}">Data type</th>
+                    <th th:text="#{ep.app.texts.roles}">Roles</th>
                     <th></th>
                 </tr>
             </thead>
@@ -55,10 +55,11 @@
                         <code class="stdtext-list-key" th:text="${t.id.key.value}" th:title="${t.id.key.value}"></code>
                     </td>
                     <td><span th:each="tag : ${t.resource.tags}" class="badge badge-outline" th:text="${tag}"></span></td>
-                    <td><span th:each="a : ${t.alternatives}" class="badge badge-default" th:text="${a.language}"></span></td>
-                    <td th:with="typeName=${t.dataType == null ? null : (dataTypeNames[t.dataType] ?: t.dataType)}">
-                        <span th:if="${typeName != null}" th:text="${typeName}" th:title="${typeName}"></span>
-                        <span th:unless="${typeName != null}" class="text-muted" th:text="#{ep.app.texts.data-type-none}">None</span>
+                    <td><span th:each="language : ${t.languages}" class="badge badge-default" th:text="${language}"></span></td>
+                    <td>
+                        <span th:each="role : ${t.roles.values()}" class="badge badge-outline"
+                              th:text="${role.label}" th:title="${dataTypeNames[role.type.ref] ?: role.type.ref}"></span>
+                        <span th:if="${t.roles.isEmpty()}" class="text-muted" th:text="#{ep.app.texts.roles-none}">None</span>
                     </td>
                     <td class="actions">
                         <th:block th:if="${refactoring != null and refactoring.offered(draftSegment.value)}">

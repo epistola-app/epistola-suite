@@ -101,16 +101,9 @@ class ProseMirrorConverter(
         val face = FaceContext.from(resolvedStyles)
         return when (type) {
             "paragraph" -> convertParagraph(node, data, loopContext, fontCache, resolvedStyles, face)
-
             "heading" -> convertHeading(node, data, loopContext, fontCache, resolvedStyles, bookmarkCollector, face)
-
             "bulletList", "bullet_list" -> listOf(convertBulletList(node, data, loopContext, fontCache, resolvedStyles, face))
-
             "orderedList", "ordered_list" -> listOf(convertOrderedList(node, data, loopContext, fontCache, resolvedStyles, face))
-
-            // A standard text is filled in before a document is drawn (ADR 0059); one that reaches here would be left out unseen.
-            STANDARD_TEXT -> throw UnfilledStandardTextException()
-
             else -> emptyList()
         }
     }
@@ -469,7 +462,9 @@ class ProseMirrorConverter(
             val type = child["type"] as? String ?: continue
 
             when (type) {
-                FIELD -> throw UnfilledStandardTextException()
+                // A standard text's values are filled in before a document is drawn (ADR 0059); one that
+                // reaches here would be left out unseen.
+                VALUE, BLANK -> throw UnfilledStandardTextException()
 
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
@@ -667,9 +662,9 @@ class ProseMirrorConverter(
     companion object {
         private val log = org.slf4j.LoggerFactory.getLogger(ProseMirrorConverter::class.java)
 
-        /** A standard text in a letter's data, and a mark for one of its placeholders (`richtext-block-v2`). */
-        private const val STANDARD_TEXT = "standardText"
-        private const val FIELD = "field"
+        /** A standard text's value, and a blank it leaves, in a letter's data (`richtext-block-v2`). */
+        private const val VALUE = "value"
+        private const val BLANK = "blank"
 
         /** Standard link color (blue) used for hyperlinks in PDF output. */
         private val LINK_COLOR = DeviceRgb(0, 0, 238)

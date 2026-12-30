@@ -5,6 +5,8 @@
 package app.epistola.suite.catalog.relocation
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.catalog.graph.CatalogResourceType
 import app.epistola.suite.catalog.graph.ResourceAddress
 import app.epistola.suite.common.ids.CatalogKey
@@ -43,8 +45,8 @@ class TextRelocationTest : RelocationTestSupport() {
             TextId(TextKey.of(key), catalogId(tenant, catalog)),
             "Text $key",
             tags = tags,
-            dataType = dataType,
-            alternatives = listOf(TextAlternative("nl", mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+            roles = dataType?.let { mapOf("case" to TextRole("Case", TextDataType(it))) }.orEmpty(),
+            alternatives = listOf(TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
             catalogVersion = null,
         ).execute()
         testAddress(tenant, CatalogResourceType.TEXT, catalog.value, key)
@@ -71,7 +73,9 @@ class TextRelocationTest : RelocationTestSupport() {
             }}}
             """.trimIndent(),
         ) as ObjectNode
-        val example = json.valueToTree<ObjectNode>(mapOf("decision" to mapOf("type" to "doc", "content" to texts.map { mapOf("type" to "standardText", "attrs" to mapOf("text" to it)) })))
+        // A value of each text names it, as the reference index reads an example.
+        val values = texts.map { mapOf("type" to "value", "attrs" to mapOf("text" to it, "id" to "reason", "label" to "Reason")) }
+        val example = json.valueToTree<ObjectNode>(mapOf("decision" to mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to values)))))
         UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("e1", "Named", example)), catalogVersion = null).execute()
         testAddress(tenant, CatalogResourceType.TEMPLATE, catalog.value, "decision-letter")
     }
@@ -79,9 +83,9 @@ class TextRelocationTest : RelocationTestSupport() {
     /** The texts the template's example names, each with the catalog alias it gives, if any. */
     private fun offeredKeys(tenant: TenantKey, catalog: CatalogKey): List<String> = withMediator {
         val examples = GetDataContract(TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog)), catalogVersion = null).query()!!.dataExamples
-        val blocks = examples.single().data.path("decision").path("content")
-        (0 until blocks.size()).map { index ->
-            val attrs = blocks[index].path("attrs")
+        val values = examples.single().data.path("decision").path("content").path(0).path("content")
+        (0 until values.size()).map { index ->
+            val attrs = values[index].path("attrs")
             listOfNotNull(attrs.path("catalog").takeIf { it.isString }?.asString(), attrs.path("text").asString()).joinToString("/")
         }
     }
@@ -131,7 +135,7 @@ class TextRelocationTest : RelocationTestSupport() {
         assertThat(offeredKeys(tenant, shared)).containsExactly("granted")
         val moved = withMediator { GetText(TextId(TextKey.of("granted"), catalogId(tenant, shared)), catalogVersion = null).query()!! }
         // The data type stayed behind, so the text names it through the catalog it is in.
-        assertThat(moved.dataType).startsWith("epistola:dataType/").endsWith("/case").isNotEqualTo("epistola:dataType/case")
+        assertThat(moved.roles.getValue("case").type.ref).startsWith("epistola:dataType/").endsWith("/case").isNotEqualTo("epistola:dataType/case")
     }
 
     @Test

@@ -5,6 +5,9 @@
 package app.epistola.suite.api.v1
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.EpistolaSuiteApplication
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.DataTypeId
@@ -80,13 +83,19 @@ class TextOptionsApiIT : IntegrationTestBase() {
         CreateText(
             TextId(TextKey.of("granted"), catalog),
             "Granted",
-            dataType = "epistola:dataType/case",
+            roles = mapOf("case" to TextRole("The case", TextDataType("epistola:dataType/case"))),
+            placeholders = listOf(TextPlaceholder("applicant", "Applicant", expression = "applicant", role = "case"), TextPlaceholder("reason", "Reason")),
             alternatives = listOf(
                 TextAlternative(
-                    "en",
+                    mapOf("system.locale" to "en"),
                     mapOf(
                         "type" to "doc",
-                        "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("id" to "applicant", "expression" to "applicant", "label" to "Applicant"))))),
+                        "content" to listOf(
+                            mapOf(
+                                "type" to "paragraph",
+                                "content" to listOf(mapOf("type" to "text", "text" to "Granted to "), mapOf("type" to "field", "attrs" to mapOf("id" to "applicant")), mapOf("type" to "text", "text" to ": "), mapOf("type" to "field", "attrs" to mapOf("id" to "reason"))),
+                            ),
+                        ),
                     ),
                 ),
             ),
@@ -99,7 +108,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
                 "case": { "${"$"}ref": "epistola:dataType/case" },
                 "decision": {
                   "${"$"}ref": "https://epistola.app/schemas/richtext-block-v2.json",
-                  "x-epistola-texts": { "sources": [{}] }
+                  "x-epistola-texts": { "sources": [{}], "roles": { "case": "case" } }
                 } } }
             """.trimIndent(),
         ) as ObjectNode
@@ -126,7 +135,7 @@ class TextOptionsApiIT : IntegrationTestBase() {
     )
 
     @Test
-    fun `a generate-only key gets the field's texts, filled in from the data, and the block that names each`() {
+    fun `a generate-only key gets the field's texts, with what the data gives for each placeholder`() {
         val (tenantKey, apiKey) = seed()
 
         val response = options(tenantKey, apiKey, "decision")
@@ -138,12 +147,16 @@ class TextOptionsApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(body, "$.language")).isEqualTo("en-US")
         assertThat(JsonPath.read<Int>(body, "$.total")).isEqualTo(1)
         assertThat(JsonPath.read<List<String>>(body, "$.texts[*].key")).containsExactly("granted")
-        assertThat(JsonPath.read<String>(body, "$.texts[0].about")).isEqualTo("case")
-        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].content[0].content[1].attrs"))
-            .isEqualTo(mapOf("id" to "applicant", "label" to "Applicant", "value" to "Ada Lovelace"))
-        assertThat(JsonPath.read<List<Any?>>(body, "$.texts[0].missing")).isEmpty()
-        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].block"))
-            .isEqualTo(mapOf("type" to "standardText", "attrs" to mapOf("text" to "granted")))
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].content[0].content[1]"))
+            .isEqualTo(mapOf("type" to "value", "attrs" to mapOf("text" to "granted", "id" to "applicant", "label" to "Applicant")))
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].content[0].content[3]"))
+            .isEqualTo(mapOf("type" to "blank", "attrs" to mapOf("label" to "Reason")))
+        assertThat(JsonPath.read<List<Map<String, Any?>>>(body, "$.texts[0].placeholders")).containsExactly(
+            mapOf("id" to "applicant", "label" to "Applicant", "status" to "found", "value" to "Ada Lovelace"),
+            mapOf("id" to "reason", "label" to "Reason", "status" to "blank"),
+        )
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].summary")).isEqualTo(mapOf("found" to 1, "missing" to 0, "blanks" to 1))
+        assertThat(JsonPath.read<Map<String, Any?>>(body, "$.texts[0].reference")).isEqualTo(mapOf("text" to "granted"))
     }
 
     @Test

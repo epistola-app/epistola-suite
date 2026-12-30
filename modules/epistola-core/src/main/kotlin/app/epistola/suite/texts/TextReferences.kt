@@ -13,15 +13,16 @@ import tools.jackson.databind.node.ObjectNode
 
 /**
  * What texts refer to and what refers to texts, for the reference index (ADR 0059): a template refers
- * to each text a `standardText` block in its data examples names, and to each text a source of a
- * field's offer lists by key; never to the texts an offer's tags reach. A text refers to its data type.
+ * to each text a `value` node in its data examples names, and to each text a source of a field's
+ * offer lists by key; never to the texts an offer's tags reach, nor to those `attrs.texts` counts. A
+ * text refers to the data types of its roles.
  */
 object TextReferences {
     /**
      * The texts [examples] (a template's data examples, `{key, name, data}`, null for none) name in a
-     * `standardText` block: by its key, in the catalog its `catalog` alias names (null for the
-     * template's own). A text an offer reaches by a tag is not one: deleting it leaves the offer
-     * meaning fewer texts, not a dangling name.
+     * `value` node: by its key, in the catalog its `catalog` alias names (null for the template's
+     * own). A text an offer reaches by a tag is not one: deleting it leaves the offer meaning fewer
+     * texts, not a dangling name.
      */
     fun inExamples(examples: JsonNode?): Set<ContentReference> = buildSet {
         blocks(examples).forEach { attrs ->
@@ -31,9 +32,8 @@ object TextReferences {
     }
 
     /**
-     * Points each `standardText` block in [examples] (changed in place) for which [to] gives another
-     * text at that one, as relocation does to what names a moved resource (ADR 0042). True when one
-     * changed.
+     * Points each `value` node in [examples] (changed in place) for which [to] gives another text at
+     * that one, as relocation does to what names a moved resource (ADR 0042). True when one changed.
      */
     fun repointExamples(examples: JsonNode?, to: (ContentReference) -> ContentReference?): Boolean {
         var changed = false
@@ -104,8 +104,13 @@ object TextReferences {
         if (index >= 0) keys.remove(index)
     }
 
-    /** The data type a text (its wire form, as stored) is written against, when it has one. */
-    fun ofText(text: JsonNode): Set<ContentReference> = DataTypeReferences.inSchema(text.get("dataType"))
+    /** The data types of a text's roles (its wire form, as stored). */
+    fun ofText(text: JsonNode): Set<ContentReference> = roleTypes(text).flatMap { DataTypeReferences.inSchema(it) }.toSet()
+
+    /** Points the data type of each role of [text] (changed in place) that [to] moves. True when one changed. */
+    fun repointRoles(text: ObjectNode, to: (ContentReference) -> ContentReference?): Boolean = roleTypes(text).map { DataTypeReferences.repointSchema(it, to) }.any { it }
+
+    private fun roleTypes(text: JsonNode): List<JsonNode> = text.get("roles")?.takeIf { it.isObject }?.properties()?.mapNotNull { (_, role) -> role.get("type") }.orEmpty()
 
     /** Every offer (`x-epistola-texts`) in [schema], at any depth. */
     private fun offers(schema: JsonNode?): List<ObjectNode> = buildList {
@@ -126,7 +131,7 @@ object TextReferences {
     /** Every source of every offer in [schema]. */
     private fun sources(schema: JsonNode?): List<ObjectNode> = offers(schema).flatMap { (it.get("sources") as? ArrayNode)?.filterIsInstance<ObjectNode>().orEmpty() }
 
-    /** The `attrs` of every `standardText` block in [node], at any depth. */
+    /** The `attrs` of every `value` node in [node], at any depth. */
     private fun blocks(node: JsonNode?): List<ObjectNode> = buildList {
         fun walk(current: JsonNode?) {
             when {
@@ -135,7 +140,7 @@ object TextReferences {
                 current.isArray -> current.forEach(::walk)
 
                 current.isObject -> {
-                    if (current.text("type") == TextFields.STANDARD_TEXT) (current.get("attrs") as? ObjectNode)?.let(::add)
+                    if (current.text("type") == TextFields.VALUE) (current.get("attrs") as? ObjectNode)?.let(::add)
                     current.properties().forEach { (_, child) -> walk(child) }
                 }
             }

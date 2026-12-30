@@ -38,9 +38,13 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
 
     @Autowired private lateinit var templateTools: TemplateMcpTools
 
-    private fun doc(words: String, path: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"id":"${path.replace(Regex("[^a-z0-9]+"), "-").trim('-')}","expression":"$path","label":"$path"}}]}]}"""
+    private fun doc(words: String) = """{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"$words"},{"type":"field","attrs":{"id":"applicant"}}]}]}"""
 
-    private val alternatives = """[{"language":"nl","content":${doc("Beste ", "applicant")}},{"language":"en","content":${doc("Dear ", "applicant")}}]"""
+    private val alternatives = """[{"attributes":{"system.locale":"nl"},"content":${doc("Beste ")}},{"attributes":{"system.locale":"en"},"content":${doc("Dear ")}}]"""
+
+    private val roles = """{"case":{"label":"The case","type":{"${'$'}ref":"epistola:dataType/case"}}}"""
+
+    private fun placeholders(expression: String) = """[{"id":"applicant","label":"Applicant","role":"case","expression":"$expression"}]"""
 
     /** Like the API-key filter: a tenant-scoped service principal whose `users` row exists, as a write records who made it. */
     private fun <T> runAsApiKey(tenantId: TenantId, block: () -> T): T = UUID.randomUUID().let { keyId ->
@@ -66,13 +70,13 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
             assertThatThrownBy { textTools.listTexts(catalogId = "default", search = null, tag = null, page = null) }
                 .isInstanceOf(ValidationException::class.java).hasMessageContaining("Standard texts are off")
             assertThatThrownBy {
-                textTools.createText(catalogId = "default", textId = "granted", name = "Granted", alternatives = alternatives, dataType = null, description = null, tags = null)
+                textTools.createText(catalogId = "default", textId = "granted", name = "Granted", alternatives = alternatives, roles = null, placeholders = null, description = null, tags = null)
             }.isInstanceOf(ValidationException::class.java)
         }
     }
 
     @Test
-    fun `a text on a data type is created, changed keeping what is left out, and offered by a contract field`() {
+    fun `a text with a role is created, changed keeping what is left out, and offered by a contract field binding it`() {
         val tenantId = TenantId(createTenant("MCP Texts").id)
         withMediator { SaveFeatureToggle(tenantId.key, KnownFeatures.STANDARD_TEXTS, true).execute() }
         runAsApiKey(tenantId) {
@@ -90,11 +94,13 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
                 textId = "granted",
                 name = "Granted",
                 alternatives = alternatives,
-                dataType = "epistola:dataType/case",
+                roles = roles,
+                placeholders = placeholders("applicant"),
                 description = "When we agree",
                 tags = listOf("decision"),
             )
-            assertThat(created.dataType).isEqualTo("epistola:dataType/case")
+            assertThat(created.roles.getValue("case").type.ref).isEqualTo("epistola:dataType/case")
+            assertThat(created.placeholders.single().expression).isEqualTo("applicant")
             assertThat(created.alternatives.map { it.language }).containsExactly("nl", "en")
 
             // Only the name is given: the rest is kept.
@@ -104,14 +110,16 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
                 name = "Objection granted",
                 description = null,
                 tags = null,
-                dataType = null,
+                roles = null,
+                placeholders = null,
                 alternatives = null,
                 expectedRevision = created.revision,
             )
             assertThat(renamed.name).isEqualTo("Objection granted")
             assertThat(renamed.description).isEqualTo("When we agree")
             assertThat(renamed.tags).containsExactly("decision")
-            assertThat(renamed.dataType).isEqualTo("epistola:dataType/case")
+            assertThat(renamed.roles).isEqualTo(created.roles)
+            assertThat(renamed.placeholders).isEqualTo(created.placeholders)
             assertThat(renamed.alternatives).isEqualTo(created.alternatives)
             assertThat(textTools.listTexts(catalogId = "default", search = null, tag = "decision", page = null).map { it.id }).containsExactly("granted")
             assertThat(textTools.getText(catalogId = "default", textId = "granted")?.name).isEqualTo("Objection granted")
@@ -124,16 +132,17 @@ class TextMcpToolsIntegrationTest : IntegrationTestBase() {
                     name = null,
                     description = null,
                     tags = null,
-                    dataType = null,
-                    alternatives = """[{"language":"nl","content":${doc("Beste ", "\$uppercase(salary")}}]""",
+                    roles = null,
+                    placeholders = placeholders("\$uppercase(salary"),
+                    alternatives = null,
                 )
-            }.isInstanceOf(ValidationException::class.java).hasMessageContaining("salary")
+            }.isInstanceOf(ValidationException::class.java).hasMessageContaining("placeholder 'applicant' has an unreadable expression")
 
             templateTools.createTemplate(catalogId = "default", templateId = "letter", name = "Letter", themeId = null, themeCatalogId = null, variantAttributes = null)
             val contract = contractTools.updateDataContract(
                 catalogId = "default",
                 templateId = "letter",
-                dataModel = """{"type":"object","properties":{"case":{"${'$'}ref":"epistola:dataType/case"},"decision":{"${'$'}ref":"https://epistola.app/schemas/richtext-block-v2.json","x-epistola-texts":{"sources":[{"tags":["decision"]}]}}}}""",
+                dataModel = """{"type":"object","properties":{"case":{"${'$'}ref":"epistola:dataType/case"},"decision":{"${'$'}ref":"https://epistola.app/schemas/richtext-block-v2.json","x-epistola-texts":{"sources":[{"tags":["decision"]}],"roles":{"case":"case"}}}}}""",
                 dataExamples = """[{"key":"first","name":"First","data":{"case":{"applicant":"Ann"}}}]""",
             )
             assertThat(contract.dataModel.toString()).contains("x-epistola-texts")

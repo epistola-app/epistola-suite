@@ -5,6 +5,8 @@
 package app.epistola.suite.texts.commands
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextPlaceholder
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.versionOf
@@ -30,9 +32,11 @@ data class CreateText(
     val name: String,
     val description: String? = null,
     val tags: List<String> = emptyList(),
-    /** The data type its placeholders' paths are into, as a reference (`epistola:dataType/case`); null for none. */
-    val dataType: String? = null,
-    /** Its wording per language. */
+    /** What it is about, by role name. */
+    val roles: Map<String, TextRole> = emptyMap(),
+    /** Its placeholders, each id once: an expression over a role, or a blank. */
+    val placeholders: List<TextPlaceholder> = emptyList(),
+    /** Its wording per set of attributes. */
     val alternatives: List<TextAlternative>,
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
@@ -44,7 +48,7 @@ data class CreateText(
 
     init {
         validateResourceKey("Text", id.key)
-        validateTextFields(name, description, tags, dataType)
+        validateTextFields(name, description, tags, roles)
     }
 }
 
@@ -56,7 +60,7 @@ class CreateTextHandler(
 ) : CommandHandler<CreateText, Text> {
     override fun handle(command: CreateText): Text {
         requireCatalogEditable(command.id.catalogId)
-        val text = TextContent(command.name, command.description, command.tags, command.dataType, command.alternatives)
+        val text = TextContent(command.name, command.description, command.tags, command.roles, command.placeholders, command.alternatives)
         return executeOrThrowDuplicate("text", command.id.key.value) {
             jdbi.withHandle<Text, Exception> { handle ->
                 val at = handle.versionOf(command.id.catalogId, command)

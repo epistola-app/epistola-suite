@@ -5,6 +5,7 @@
 package app.epistola.suite.forms
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextPlaceholder
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
@@ -321,13 +322,14 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             CreateText(
                 TextId(TextKey.of("granted"), CatalogId.default(TenantId(tenant))),
                 name = "Granted",
-                // Without a data type: a blank the person fills in.
+                // Without roles: a blank the person fills in.
+                placeholders = listOf(TextPlaceholder("reason", "Reason")),
                 alternatives = listOf(
                     TextAlternative(
-                        "en",
+                        mapOf("system.locale" to "en"),
                         mapOf(
                             "type" to "doc",
-                            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted because "), mapOf("type" to "field", "attrs" to mapOf("id" to "reason", "label" to "Reason"))))),
+                            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted because "), mapOf("type" to "field", "attrs" to mapOf("id" to "reason"))))),
                         ),
                     ),
                 ),
@@ -346,10 +348,9 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(answer.get("total").asInt()).isEqualTo(1)
         val granted = answer.get("texts")[0]
         assertThat(granted.get("key").asString()).isEqualTo("granted")
-        assertThat(granted.get("about").isNull).`as`("a text without a data type is filled in from no field").isTrue()
-        assertThat(granted.get("content").toString()).contains(""""attrs":{"id":"reason","label":"Reason"}""")
-        assertThat(granted.get("missing").toString()).isEqualTo("""[{"id":"reason","label":"Reason","reason":"blank"}]""")
-        assertThat(granted.get("block").toString()).isEqualTo("""{"type":"standardText","attrs":{"text":"granted"}}""")
+        assertThat(granted.get("content").toString()).contains("""{"type":"blank","attrs":{"label":"Reason"}}""")
+        assertThat(granted.get("placeholders").toString()).isEqualTo("""[{"id":"reason","label":"Reason","status":"blank","value":null}]""")
+        assertThat(granted.get("summary").toString()).isEqualTo("""{"found":0,"missing":0,"blanks":1}""")
 
         assertThat(ask("""{"field": "name", "data": {}}""").statusCode()).`as`("not rich text").isEqualTo(404)
         assertThat(ask("""{"field": "decision", "data": {}}""", withGuard = "forged").statusCode()).isEqualTo(404)

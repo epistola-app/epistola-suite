@@ -6,7 +6,10 @@ package app.epistola.suite.handlers
 
 import app.epistola.catalog.protocol.CatalogKeys
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextFields
+import app.epistola.catalog.protocol.TextPlaceholder
 import app.epistola.catalog.protocol.TextResource
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.api.v1.toUiValidationProblemBody
 import app.epistola.suite.attributes.codelists.queries.ListCodeListEntries
 import app.epistola.suite.catalog.queries.ListCatalogs
@@ -90,7 +93,7 @@ class TextHandler(
         "draftSegment" to segment
         "draftBar" to CatalogDraftBar.of(tenantId.key, segment) { "/tenants/${tenantId.key}/catalogs/${it.value}/texts" }
         "texts" to ListTexts(segment.catalogIn(tenantId), segment.ref(tenantId.key)).query()
-        // Each data type by its reference, so a row names it as a person does.
+        // Each data type by its reference, so a row names its roles' types as a person does.
         "dataTypeNames" to ListTextDataTypes(segment.catalogIn(tenantId), segment.ref(tenantId.key)).query().associate { Pair(it.reference, it.name) }
     }
 
@@ -159,7 +162,7 @@ class TextHandler(
                 id = TextId(key, segment.catalogIn(tenantId)),
                 name = form["name"],
                 // Its first wording: one empty paragraph, what the editor starts with.
-                alternatives = listOf(TextAlternative(form["language"].trim(), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
+                alternatives = listOf(TextAlternative(mapOf(TextFields.LOCALE to form["language"].trim()), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
                 catalogVersion = segment.ref(tenantId.key),
             ).execute()
         }
@@ -214,11 +217,13 @@ class TextHandler(
             "editable" to draftBar.editable
             // The tags as the settings field shows them, comma-separated.
             "tagList" to text.resource.tags.joinToString(", ")
-            // The data types it may name; one it names that is not among them (an alias since undeclared) stays a choice.
-            "dataTypes" to dataTypes
-            "unlistedDataType" to text.dataType?.takeIf { ref -> dataTypes.none { it.reference == ref } }
-            // For the editor: its wording per language, and what each data type lets a placeholder name.
+            // For the editor: its roles, its placeholders, its wording, the data types a role may name, and
+            // what each data type lets a placeholder name. A role naming a type not listed (an alias since
+            // undeclared) keeps it: the editor shows the reference.
+            "textRoles" to text.roles
+            "textPlaceholders" to text.placeholders
             "textAlternatives" to text.alternatives
+            "textDataTypes" to dataTypes.map { mapOf(Pair("reference", it.reference), Pair("name", it.name), Pair("alias", it.alias)) }
             "placeholdersByDataType" to dataTypes.associate { type -> Pair(type.reference, type.placeholders) }
             // The languages offered to add, by tag; the page names them in the viewer's language.
             "languages" to languages(tenantId.key).map { it.tag }
@@ -247,8 +252,9 @@ class TextHandler(
                 name = body.name,
                 description = body.description?.ifBlank { null },
                 tags = body.tags.map { it.trim() }.filter { it.isNotEmpty() },
-                dataType = body.dataType?.ifBlank { null },
-                alternatives = body.alternatives.map { TextAlternative(it.language.trim(), it.content) },
+                roles = body.roles,
+                placeholders = body.placeholders,
+                alternatives = body.alternatives.map { TextAlternative(it.attributes.mapValues { (_, value) -> value.trim() }, it.content) },
                 catalogVersion = request.catalogVersion(),
                 expectedRevision = body.expectedRevision,
             ).execute() ?: return ServerResponse.notFound().build()
@@ -293,12 +299,13 @@ private data class SaveTextRequest(
     val name: String,
     val description: String? = null,
     val tags: List<String> = emptyList(),
-    /** The data type, as a reference; null or empty for none. */
-    val dataType: String? = null,
+    /** The objects its values are read from, by name. */
+    val roles: Map<String, TextRole> = emptyMap(),
+    val placeholders: List<TextPlaceholder> = emptyList(),
     val alternatives: List<SaveTextAlternative> = emptyList(),
     /** The text's revision as the page last read or saved it; a save over someone else's is refused (412). */
     val expectedRevision: Long? = null,
 )
 
-/** One wording of a text as its page saves it. */
-private data class SaveTextAlternative(val language: String, val content: Map<String, Any?>)
+/** One wording of a text as its page saves it: the attributes that pick it, `system.locale` among them. */
+private data class SaveTextAlternative(val attributes: Map<String, String>, val content: Map<String, Any?>)

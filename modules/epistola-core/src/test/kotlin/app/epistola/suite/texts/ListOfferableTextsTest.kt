@@ -26,6 +26,6 @@ class ListOfferableTextsTest : StandardTextsTestBase() {
         assertThat(offerable.catalogs.map { it.alias }).contains("shared")
         assertThat(offerable.texts.filter { it.alias == "shared" }.map { it.text.key.value }).containsExactly("shared-note")
         assertThat(offerable.texts.filter { it.alias == null }.map { it.text.key.value })
-            .containsExactlyInAnyOrder("upheld", "reasoned", "computed", "english-only", "other", "plain")
+            .containsExactlyInAnyOrder("upheld", "reasoned", "computed", "titled", "unbound", "english-only", "other", "plain")
     }
 }

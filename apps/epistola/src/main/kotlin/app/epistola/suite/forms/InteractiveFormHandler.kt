@@ -178,13 +178,14 @@ class InteractiveFormHandler(
                             mapOf(
                                 "key" to it.key,
                                 "catalog" to it.catalog,
-                                "about" to it.about,
                                 "name" to it.name,
                                 "description" to it.description,
                                 "tags" to it.tags,
                                 "content" to it.content,
-                                "missing" to it.missing.map { missing -> mapOf("id" to missing.id, "label" to missing.label, "reason" to missing.reason.name.lowercase()) },
-                                "block" to it.block,
+                                "placeholders" to it.placeholders.map { placeholder ->
+                                    mapOf("id" to placeholder.id, "label" to placeholder.label, "status" to placeholder.status.wire, "value" to placeholder.value)
+                                },
+                                "summary" to mapOf("found" to it.summary.found, "missing" to it.summary.missing, "blanks" to it.summary.blanks),
                             )
                         },
                     ),

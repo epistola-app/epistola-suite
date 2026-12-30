@@ -215,21 +215,17 @@ internal fun app.epistola.suite.texts.queries.TextOptions.toDto(objectMapper: Ob
             name = it.name,
             tags = it.tags,
             content = it.content.map { node -> objectMapper.valueToTree<tools.jackson.databind.node.ObjectNode>(node) },
-            missing = it.missing.map { missing ->
-                app.epistola.api.model.TextOptionMissing(
-                    id = missing.id,
-                    label = missing.label,
-                    // An unknown id only comes from a person's version, which an option never is.
-                    reason = if (missing.reason == app.epistola.generation.MissingReason.BLANK) {
-                        app.epistola.api.model.TextOptionMissing.Reason.BLANK
-                    } else {
-                        app.epistola.api.model.TextOptionMissing.Reason.MISSING
-                    },
+            placeholders = it.placeholders.map { placeholder ->
+                app.epistola.api.model.TextOptionPlaceholder(
+                    id = placeholder.id,
+                    label = placeholder.label,
+                    status = app.epistola.api.model.TextOptionPlaceholder.Status.forValue(placeholder.status.wire),
+                    value = placeholder.value,
                 )
             },
-            block = objectMapper.valueToTree(it.block),
+            summary = app.epistola.api.model.TextOptionSummary(found = it.summary.found, missing = it.summary.missing, blanks = it.summary.blanks),
+            reference = app.epistola.api.model.TextReference(text = it.key, catalog = it.catalog),
             catalog = it.catalog,
-            about = it.about,
             description = it.description,
         )
     },

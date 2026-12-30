@@ -1335,14 +1335,15 @@ class ProseMirrorConverterTest {
     }
 
     @Test
-    fun `a standard text or a mark that reaches drawing unfilled fails it, never left out unseen`() {
-        val block = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "standardText", "attrs" to mapOf("text" to "upheld"))))
-        assertFailsWith<UnfilledStandardTextException> { converter.convert(block, emptyMap(), fontCache = fontCache) }
-
-        val mark = mapOf(
+    fun `a standard text's value or blank that reaches drawing unfilled fails it, never left out unseen`() {
+        fun paragraph(node: Map<String, Any?>) = mapOf(
             "type" to "doc",
-            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Dear "), mapOf("type" to "field", "attrs" to mapOf("id" to "name", "label" to "Name"))))),
+            "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Dear "), node))),
         )
-        assertFailsWith<UnfilledStandardTextException> { converter.convert(mark, emptyMap(), fontCache = fontCache) }
+        val value = paragraph(mapOf("type" to "value", "attrs" to mapOf("text" to "upheld", "id" to "name", "label" to "Name")))
+        assertFailsWith<UnfilledStandardTextException> { converter.convert(value, emptyMap(), fontCache = fontCache) }
+
+        val blank = paragraph(mapOf("type" to "blank", "attrs" to mapOf("label" to "Reason")))
+        assertFailsWith<UnfilledStandardTextException> { converter.convert(blank, emptyMap(), fontCache = fontCache) }
     }
 }

@@ -236,9 +236,9 @@ enum class ValidationCode(val wire: String) {
 
     // Standard texts (docs/standard-texts.md, alpha): a text, and a template field offering texts.
     TEXT_CONTENT_INVALID("CATALOG_TEXT_CONTENT_INVALID"),
-    TEXT_LANGUAGE_INVALID("CATALOG_TEXT_LANGUAGE_INVALID"),
-    TEXT_LANGUAGE_DUPLICATE("CATALOG_TEXT_LANGUAGE_DUPLICATE"),
-    TEXT_DATA_TYPE_INVALID("CATALOG_TEXT_DATA_TYPE_INVALID"),
+    TEXT_ALTERNATIVE_INVALID("CATALOG_TEXT_ALTERNATIVE_INVALID"),
+    TEXT_ALTERNATIVE_AMBIGUOUS("CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS"),
+    TEXT_ROLE_TYPE_INVALID("CATALOG_TEXT_ROLE_TYPE_INVALID"),
     TEXT_PLACEHOLDER_INVALID("CATALOG_TEXT_PLACEHOLDER_INVALID"),
     TEMPLATE_TEXT_FIELD_INVALID("CATALOG_TEMPLATE_TEXT_FIELD_INVALID"),
     TEMPLATE_TEXT_VALUE_INVALID("CATALOG_TEMPLATE_TEXT_VALUE_INVALID"),
@@ -257,17 +257,20 @@ enum class ValidationCode(val wire: String) {
      */
     TEXT_FIELD_INVALID("TEXT_FIELD_INVALID"),
 
-    /**
-     * A letter names a standard text its field does not offer, or marks a placeholder outside one.
-     * Suite's own code, not one the contract registers.
-     */
-    STANDARD_TEXT_INVALID("STANDARD_TEXT_INVALID"),
+    /** A rich-text value holds a `blank` node no one filled in (contract 2.2, `text-blank-unfilled`). */
+    TEXT_BLANK_UNFILLED("TEXT_BLANK_UNFILLED"),
 
     /**
-     * A standard text in a letter misses a value it must have, or still has a blank. Suite's own
-     * code, not one the contract registers.
+     * A rich-text value holds a `value` node of a placeholder that must have a value, and the data
+     * gives none (contract 2.2, `text-value-missing`).
      */
-    STANDARD_TEXT_INCOMPLETE("STANDARD_TEXT_INCOMPLETE"),
+    TEXT_VALUE_MISSING("TEXT_VALUE_MISSING"),
+
+    /**
+     * A rich-text value holds a `value` node the release cannot fill in: its text or placeholder is
+     * not there, or the field's offer does not bind its role (contract 2.2, `text-value-unknown`).
+     */
+    TEXT_VALUE_UNKNOWN("TEXT_VALUE_UNKNOWN"),
     RESOURCE_METADATA_INVALID("CATALOG_RESOURCE_METADATA_INVALID"),
 
     // Cluster operations.

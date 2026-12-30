@@ -21,24 +21,19 @@ import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.ObjectNode
 
 /**
- * A letter's standard texts are filled in when it is sent in (ADR 0059, rule 5): each block is
- * replaced by its text, a person's version has its marks filled again from the text's definitions,
- * the letter is refused when something it must have is missing or a block names what the field does
- * not offer, and which texts it used is kept with the request.
+ * A letter's standard-text values are filled in when it is sent in (ADR 0059, rule 4): each `value`
+ * node is replaced by what its placeholder reads from the letter's data, through the field's binding
+ * of the text's role, at the text the release pins. A letter is refused for a blank left, a value it
+ * must have that the data does not give, and a value the release cannot fill in; the texts it says it
+ * used are kept with the request.
  */
 class StandardTextsGenerationTest : StandardTextsTestBase() {
     @Autowired
     private lateinit var jdbi: Jdbi
 
-    private val case = mapOf("applicant" to mapOf("name" to "Jane"), "decisionDate" to "2026-10-02")
+    private val appeal = mapOf("applicant" to mapOf("name" to "Jane"), "decisionDate" to "2026-10-02")
 
-    private fun standardText(attrs: Map<String, Any?>, content: List<Any?>? = null): Map<String, Any?> = buildMap {
-        put("type", "standardText")
-        put("attrs", attrs)
-        content?.let { put("content", it) }
-    }
-
-    private fun letter(note: Map<String, Any?>, case: Map<String, Any?> = this.case): ObjectNode = json.valueToTree(mapOf("case" to case, "decisions" to listOf(mapOf("note" to note))))
+    private fun letter(note: Map<String, Any?>, appeal: Map<String, Any?> = this.appeal): ObjectNode = json.valueToTree(mapOf("case" to mapOf("applicant" to mapOf("name" to "Root")), "decisions" to listOf(mapOf("appeal" to appeal, "note" to note))))
 
     private fun generate(tenant: TenantKey, data: ObjectNode): DocumentGenerationRequest = withMediator {
         GenerateDocument(catalog = testCatalog(tenant, letters), templateId = template, variantId = dutch, data = data, filename = null).execute()
@@ -51,12 +46,22 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
         it.createQuery("SELECT standard_texts::text FROM document_generation_requests WHERE id = :id").bind("id", request.id).mapTo(String::class.java).one()
     }
 
+    private fun used(vararg texts: Pair<String?, String>) = mapOf(
+        "texts" to texts.map { (catalog, text) ->
+            buildMap {
+                catalog?.let { put("catalog", it) }
+                put("text", text)
+            }
+        },
+    )
+
     @Test
-    fun `business objects named field are preserved with the feature on and off`() {
+    fun `business objects typed value or blank are preserved with the feature on and off`() {
         for (toggle in listOf(true, false)) {
             val tenant = released("texts-business-$toggle", toggle = toggle)
             val data = letter(doc(paragraph(words("Own words"))))
-            data.set("location", json.readTree("""{"type":"field","name":"North meadow"}"""))
+            data.set("location", json.readTree("""{"type":"value","name":"North meadow"}"""))
+            data.set("form", json.readTree("""{"type":"blank","label":"Left empty"}"""))
             val request = generate(tenant, data)
             assertThat(request.data).isEqualTo(data)
             assertThat(usesOf(request)).isNull()
@@ -64,30 +69,39 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
     }
 
     @Test
-    fun `a text used as it is, and a person's version, are filled in from the letter's data and recorded`() {
+    fun `values are filled in from the letter's data through the field's binding, marks kept, and the texts used recorded`() {
         val tenant = released("texts-generate")
-        val edited = listOf(paragraph(words("Wij hoorden "), mapOf("type" to "field", "attrs" to mapOf("id" to "name", "label" to "stale", "value" to "stale")), words(" gisteren.")))
-        val data = letter(doc(standardText(mapOf("text" to "upheld", "about" to "case")), paragraph(words("Eigen woorden.")), standardText(mapOf("text" to "upheld", "about" to "case"), edited), standardText(mapOf("text" to "shared-note", "catalog" to "shared"))))
+        val bold = listOf(mapOf("type" to "bold"))
+        val note = doc(
+            paragraph(words("Bezwaar van "), value("upheld", "name", "Naam") + ("marks" to bold), words(", "), value("upheld", "when", "Besluitdatum"), words(".")),
+            paragraph(words("Wij hoorden "), value("upheld", "name", "Naam"), words(" gisteren.")),
+        ) + ("attrs" to used(null to "upheld", "shared" to "shared-note"))
 
-        val request = generate(tenant, data)
+        val request = generate(tenant, letter(note))
 
         assertThat(note(request)).isEqualTo(
             doc(
-                paragraph(words("Bezwaar van "), words("Jane"), words(", "), words("2 oktober 2026"), words(".")),
-                paragraph(words("Eigen woorden.")),
+                paragraph(words("Bezwaar van "), words("Jane") + ("marks" to bold), words(", "), words("2 oktober 2026"), words(".")),
                 paragraph(words("Wij hoorden "), words("Jane"), words(" gisteren.")),
-                paragraph(words("Gedeeld")),
-            ),
+            ) + ("attrs" to used(null to "upheld", "shared" to "shared-note")),
         )
         assertThat(json.readTree(usesOf(request))).isEqualTo(
             json.valueToTree(
                 listOf(
-                    mapOf("field" to "decisions[0].note", "block" to 0, "catalog" to null, "text" to "upheld", "about" to "case", "edited" to false),
-                    mapOf("field" to "decisions[0].note", "block" to 2, "catalog" to null, "text" to "upheld", "about" to "case", "edited" to true),
-                    mapOf("field" to "decisions[0].note", "block" to 3, "catalog" to "shared", "text" to "shared-note", "about" to null, "edited" to false),
+                    mapOf("field" to "decisions[0].note", "catalog" to null, "text" to "upheld"),
+                    mapOf("field" to "decisions[0].note", "catalog" to "shared", "text" to "shared-note"),
                 ),
             ),
         )
+    }
+
+    @Test
+    fun `an optional value the data does not give prints nothing`() {
+        val tenant = released("texts-generate-optional")
+
+        val request = generate(tenant, letter(doc(paragraph(value("upheld", "name", "Naam"), words(","), value("upheld", "when", "Besluitdatum"))), appeal = mapOf("applicant" to mapOf("name" to "Joe"))))
+
+        assertThat(note(request)).isEqualTo(doc(paragraph(words("Joe"), words(","))))
     }
 
     @Test
@@ -102,49 +116,42 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
     }
 
     @Test
-    fun `a letter is refused for a value it must have, a blank left, and a mark its text lacks`() {
+    fun `a letter is refused for a value it must have, and for a blank left`() {
         val tenant = released("texts-generate-incomplete")
 
-        val noName = assertThrows<ValidationException> { generate(tenant, letter(doc(standardText(mapOf("text" to "upheld", "about" to "case"))), case = mapOf("decisionDate" to "2026-10-02"))) }
-        assertThat(noName.code).isEqualTo(ValidationCode.STANDARD_TEXT_INCOMPLETE)
+        val noName = assertThrows<ValidationException> { generate(tenant, letter(doc(paragraph(value("upheld", "name", "Naam"))), appeal = mapOf("decisionDate" to "2026-10-02"))) }
+        assertThat(noName.code).isEqualTo(ValidationCode.TEXT_VALUE_MISSING)
+        assertThat(noName.field).isEqualTo("decisions[0].note")
         assertThat(noName.message).contains("'upheld'").contains("'Naam'")
 
-        val blankLeft = assertThrows<ValidationException> { generate(tenant, letter(doc(standardText(mapOf("text" to "reasoned", "about" to "case"))))) }
-        assertThat(blankLeft.code).isEqualTo(ValidationCode.STANDARD_TEXT_INCOMPLETE)
+        val blankLeft = assertThrows<ValidationException> { generate(tenant, letter(doc(paragraph(words("Reden: "), blank("Reden"))))) }
+        assertThat(blankLeft.code).isEqualTo(ValidationCode.TEXT_BLANK_UNFILLED)
         assertThat(blankLeft.message).contains("blank 'Reden'")
-
-        val unknown = listOf(paragraph(mapOf("type" to "field", "attrs" to mapOf("id" to "nope"))))
-        val unknownMark = assertThrows<ValidationException> { generate(tenant, letter(doc(standardText(mapOf("text" to "upheld", "about" to "case"), unknown)))) }
-        assertThat(unknownMark.message).contains("no placeholder 'nope'")
     }
 
     @Test
-    fun `a letter is refused for a text the field does not offer, an unsaid field, and a mark outside a text`() {
-        val tenant = released("texts-generate-invalid")
+    fun `a letter is refused for a value the release cannot fill in`() {
+        val tenant = released("texts-generate-unknown")
 
-        fun refused(note: Map<String, Any?>): ValidationException = assertThrows<ValidationException> { generate(tenant, letter(note)) }.also { assertThat(it.code).isEqualTo(ValidationCode.STANDARD_TEXT_INVALID) }
+        fun refused(node: Map<String, Any?>): ValidationException = assertThrows<ValidationException> { generate(tenant, letter(doc(paragraph(node)))) }.also { assertThat(it.code).isEqualTo(ValidationCode.TEXT_VALUE_UNKNOWN) }
 
-        assertThat(refused(doc(standardText(mapOf("text" to "other")))).message).contains("does not offer")
-        assertThat(refused(doc(standardText(mapOf("text" to "missing")))).message).contains("no standard text 'missing'")
-        assertThat(refused(doc(standardText(mapOf("text" to "upheld")))).message).`as`("two fields are of its data type").contains("'about'")
-        assertThat(refused(doc(paragraph(mapOf("type" to "field", "attrs" to mapOf("id" to "name"))))).message).contains("only allowed inside a standard text")
+        assertThat(refused(value("missing", "name", "Naam")).message).contains("no such text")
+        assertThat(refused(value("upheld", "nope", "Nope")).message).contains("no placeholder 'nope'")
+        assertThat(refused(value("reasoned", "reason", "Reden")).message).contains("a blank of the text")
+        assertThat(refused(value("unbound", "party", "Partij")).message).contains("does not bind the text's role 'party'")
+        assertThat(refused(value("shared-note", "x", "X", catalog = "undeclared")).message).contains("no such text")
 
-        val inRemark: ObjectNode = json.valueToTree(mapOf("case" to case, "remark" to doc(standardText(mapOf("text" to "plain")))))
-        assertThat(assertThrows<ValidationException> { generate(tenant, inRemark) }.message).contains("offers no standard texts")
+        val inRemark: ObjectNode = json.valueToTree(mapOf("remark" to doc(paragraph(value("upheld", "name", "Naam"))), "decisions" to emptyList<Any>()))
+        assertThat(assertThrows<ValidationException> { generate(tenant, inRemark) }.code).`as`("a field without an offer binds nothing").isEqualTo(ValidationCode.TEXT_VALUE_UNKNOWN)
     }
 
     @Test
-    fun `a letter naming a catalog no source names, or a text no source selects, is refused`() {
-        val tenant = released("texts-generate-sources", offer = """{ "sources": [{ "texts": ["plain"] }, { "catalog": "shared", "tags": ["decision"] }] }""")
+    fun `a letter with a value is refused while the feature is off`() {
+        val tenant = released("texts-generate-off", toggle = false)
 
-        assertThat(generate(tenant, letter(doc(standardText(mapOf("text" to "plain")), standardText(mapOf("text" to "shared-note", "catalog" to "shared")))))).isNotNull
-        val notListed = assertThrows<ValidationException> { generate(tenant, letter(doc(standardText(mapOf("text" to "upheld", "about" to "case"))))) }
-        assertThat(notListed.message).contains("does not offer the standard text 'upheld'")
+        val refused = assertThrows<ValidationException> { generate(tenant, letter(doc(paragraph(value("upheld", "name", "Naam"))))) }
 
-        val sharedOnly = released("texts-generate-shared-only", offer = """{ "sources": [{ "catalog": "shared" }] }""")
-        val own = assertThrows<ValidationException> { generate(sharedOnly, letter(doc(standardText(mapOf("text" to "plain"))))) }
-        assertThat(own.code).isEqualTo(ValidationCode.STANDARD_TEXT_INVALID)
-        assertThat(own.message).contains("takes no texts from the template's own catalog")
+        assertThat(refused.code).isEqualTo(ValidationCode.STANDARD_TEXTS_UNAVAILABLE)
     }
 
     @Test
@@ -153,14 +160,14 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
         fun item(note: Map<String, Any?>, file: String) = BatchGenerationItem(catalog = testCatalog(tenant, letters), templateId = template, variantId = dutch, data = letter(note), filename = file)
 
         val refused = assertThrows<ValidationException> {
-            withMediator { GenerateDocumentBatch(tenant, listOf(item(doc(standardText(mapOf("text" to "plain"))), "a.pdf"), item(doc(standardText(mapOf("text" to "reasoned", "about" to "case"))), "b.pdf"))).execute() }
+            withMediator { GenerateDocumentBatch(tenant, listOf(item(doc(paragraph(value("upheld", "name", "Naam"))), "a.pdf"), item(doc(paragraph(blank("Reden"))), "b.pdf"))).execute() }
         }
         assertThat(refused.field).startsWith("items[1].data")
 
-        withMediator { GenerateDocumentBatch(tenant, listOf(item(doc(standardText(mapOf("text" to "plain"))), "a.pdf"))).execute() }
+        withMediator { GenerateDocumentBatch(tenant, listOf(item(doc(paragraph(value("upheld", "name", "Naam"))), "a.pdf"))).execute() }
         val stored = jdbi.withHandle<String, Exception> {
             it.createQuery("SELECT data -> 'decisions' -> 0 -> 'note' ->> 'content' FROM document_generation_requests WHERE tenant_key = :t AND batch_id IS NOT NULL").bind("t", tenant).mapTo(String::class.java).one()
         }
-        assertThat(json.readTree(stored)).isEqualTo(json.valueToTree(listOf(paragraph(words("Zonder gegevens, Nederland")))))
+        assertThat(json.readTree(stored)).isEqualTo(json.valueToTree(listOf(paragraph(words("Jane")))))
     }
 }
