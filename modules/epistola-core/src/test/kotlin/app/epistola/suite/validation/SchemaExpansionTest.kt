@@ -100,11 +100,11 @@ class SchemaExpansionTest {
     }
 
     @Test
-    fun `a contract of ordinary size is far below the limit`() {
+    fun `a contract of ordinary size is well below the limit`() {
         // 40 uses of an address of 20 fields, each with a type, a title, a description and a pattern.
         val address = fields(*(1..20).map { "field$it" to mapOf("type" to "string", "title" to "Field", "description" to "A field", "pattern" to ".*") }.toTypedArray())
         val contract = fields(*(1..40).map { "address$it" to ref("#/\$defs/address") }.toTypedArray()) + ("\$defs" to mapOf("address" to address))
 
-        assertThat(SchemaExpansion.fits(contract, scope(), SchemaExpansion.MAX_VALUES / 20)).isTrue()
+        assertThat(SchemaExpansion.fits(contract, scope(), SchemaExpansion.MAX_VALUES / 4)).isTrue()
     }
 }

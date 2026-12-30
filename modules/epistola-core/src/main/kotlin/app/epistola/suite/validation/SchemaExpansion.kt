@@ -25,15 +25,16 @@ import app.epistola.catalog.schema.SchemaReferences
  * something that fits.
  *
  * **The limit** is [MAX_VALUES] JSON values (an object, a list or a scalar each count as one). A
- * property takes about four, so a contract may list some 25,000 properties once everything it refers
- * to is written out, and is then tens of megabytes in memory. A contract someone maintains has
- * tens to hundreds of properties; the largest bundled one expands to well under 1,000 values.
+ * property takes three to five, so a contract may list some 4,000 properties or more once everything
+ * it refers to is written out. A contract someone maintains has tens to hundreds of properties; the
+ * largest bundled one expands to well under 1,000 values. Deliberately on the low side: raising the
+ * limit later breaks nothing, while lowering it would refuse contracts accepted until then.
  * [MAX_DEPTH] is how deep JSON may nest to be read at all (Jackson's own limit), so a deeper expansion
  * could not be stored or sent either. Content without references is not limited here: expanding does
  * not make it larger.
  */
 object SchemaExpansion {
-    const val MAX_VALUES = 100_000
+    const val MAX_VALUES = 20_000
     const val MAX_DEPTH = 500
 
     /** Why a schema that does not fit is refused. */
