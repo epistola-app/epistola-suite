@@ -1,7 +1,9 @@
 # Standard texts
 
 > **Status:** Alpha, behind the `standard-texts` feature toggle (off by default). The shapes below
-> may change in a minor release; the CHANGELOG says so when they do. The design is ADR 0059.
+> may change in a minor release; the CHANGELOG says so when they do. This page describes the code
+> on the branch; [ADR 0059](adr/0059-standard-texts-with-roles.md) has since moved on to roles and
+> references, which are not built.
 
 A standard text is a piece of rich text a catalog keeps for reuse, such as the paragraph that
 explains why an objection was rejected. A template offers texts for one of its rich-text fields. The
