@@ -31,13 +31,9 @@ import java.util.concurrent.TimeUnit
  * ordered by ascending sequence — callers use the largest sequence as
  * `acknowledgeUpTo` on the next poll.
  *
- * The collect endpoint orchestrates the call sequence:
- *   1. [TouchConsumerNode][app.epistola.suite.generation.collect.commands.TouchConsumerNode]
- *      → returns the consumer's current partition assignment.
- *   2. [AcknowledgeGenerationResults][app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults]
- *      (if `acknowledgeUpTo` was sent) → advances cursors.
- *   3. [FetchGenerationResults] → returns the next page using the
- *      now-advanced cursors.
+ * One step of a poll, which
+ * [CollectGenerationResults][app.epistola.suite.generation.collect.commands.CollectGenerationResults]
+ * runs in full.
  */
 data class FetchGenerationResults(
     val tenantId: TenantKey,

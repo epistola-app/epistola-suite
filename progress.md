@@ -3988,3 +3988,20 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
 - Noticed, not touched: the monitor prunes from the head of an insertion-ordered queue, so a sample
   with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
   uses system time and samples arrive in order; only tests, with their own clocks, break that.
+
+## Collect acknowledgement across a rebalance (30 December, #1610, fix/collect-ack-takeover)
+
+- An acknowledgement moved the cursors of all partitions a node had at that moment, so it could skip
+  results in a partition it had just taken over, which no node had handled. Every published client was
+  exposed: they repeat their last acknowledgement on every poll. A single collector that came back
+  under a new node id lost results too.
+- Now the server remembers the last batch it gave each node (`RecordNodeDelivery`, two columns on
+  `consumer_node_assignments`), and an acknowledgement covers only that batch
+  ([`docs/collect.md`](docs/collect.md#what-an-acknowledgement-covers)). A poll is one command,
+  `CollectGenerationResults`, which the endpoint and `SimulatedConsumer` share.
+- ✅ `AcknowledgeDuringRebalanceIT` (10 scenarios, 6 failed before), `CollectRebalanceApiIT` (over
+  HTTP with a real idle timeout, failed before), `AcknowledgeGenerationResultsHandlerIT`.
+- Noticed, not touched: the contract tells clients to track "the highest `sequence` you successfully
+  handled". After a takeover the last batch can end lower than an earlier one; a client that follows
+  that literally is given that batch again until a newer result arrives. The published clients send
+  the last sequence of the last batch, which is right. The contract should say so.

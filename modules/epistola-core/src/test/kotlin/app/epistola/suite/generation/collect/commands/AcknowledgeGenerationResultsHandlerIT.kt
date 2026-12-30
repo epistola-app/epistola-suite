@@ -4,15 +4,29 @@
 
 package app.epistola.suite.generation.collect.commands
 
+import app.epistola.suite.common.ids.BatchKey
+import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.DocumentKey
+import app.epistola.suite.common.ids.EnvironmentKey
+import app.epistola.suite.common.ids.GenerationRequestKey
+import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.model.RequestStatus
+import app.epistola.suite.generation.collect.domain.Partition
+import app.epistola.suite.generation.collect.domain.ResultStatus
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.IntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.node.JsonNodeFactory
+import java.time.OffsetDateTime
 import java.util.UUID
 
+/** Which cursors an acknowledgement moves: those of the batch it is about, and no others (#1610). */
 class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
 
     @Autowired
@@ -21,13 +35,143 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
     private fun tenant() = TenantKey.of("t-${UUID.randomUUID().toString().take(8)}")
     private fun consumerId() = "cons-${UUID.randomUUID()}"
 
-    /**
-     * Read cursors directly out of `consumer_partition_cursors`. Partitions
-     * with no row default to 0 (the same fallback the production fetch path
-     * applies via UNNEST).
-     */
+    @Test
+    fun `advances the cursor of every partition in the node's last batch`() {
+        val t = tenant()
+        val c = consumerId()
+        val last = emit(t, partition = 7)
+
+        delivered(t, c, NODE, setOf(0, 7, 33), upTo = last)
+        acknowledge(t, c, NODE, last)
+
+        assertThat(cursorsFor(t, c, setOf(0, 7, 33, 1))).isEqualTo(mapOf(0 to last, 7 to last, 33 to last, 1 to 0L))
+    }
+
+    @Test
+    fun `part of a batch can be acknowledged, and then the rest`() {
+        val t = tenant()
+        val c = consumerId()
+        val first = emit(t, partition = 0)
+        val second = emit(t, partition = 0)
+
+        delivered(t, c, NODE, setOf(0), upTo = second)
+        acknowledge(t, c, NODE, first)
+        assertThat(cursor(t, c, 0)).isEqualTo(first)
+
+        acknowledge(t, c, NODE, second)
+        assertThat(cursor(t, c, 0)).isEqualTo(second)
+    }
+
+    @Test
+    fun `an ack repeated after a newer batch does not cover that batch`() {
+        val t = tenant()
+        val c = consumerId()
+        emit(t, partition = 1)
+        val own = emit(t, partition = 0)
+        val newer = emit(t, partition = 1)
+        delivered(t, c, NODE, setOf(0), upTo = own)
+        acknowledge(t, c, NODE, own)
+
+        // Partition 1 was taken over: the batch holds a result below the repeated ack and one above.
+        delivered(t, c, NODE, setOf(0, 1), upTo = newer)
+        acknowledge(t, c, NODE, own)
+
+        assertThat(cursor(t, c, 1)).isEqualTo(0L)
+        acknowledge(t, c, NODE, newer)
+        assertThat(cursor(t, c, 1)).isEqualTo(newer)
+    }
+
+    @Test
+    fun `an ack above the node's last batch is ignored`() {
+        val t = tenant()
+        val c = consumerId()
+        val given = emit(t, partition = 0)
+        val later = emit(t, partition = 0)
+        delivered(t, c, NODE, setOf(0), upTo = given)
+
+        acknowledge(t, c, NODE, later)
+        acknowledge(t, c, NODE, Long.MAX_VALUE)
+
+        assertThat(cursor(t, c, 0)).isEqualTo(0L)
+    }
+
+    @Test
+    fun `an ack that names no result of the batch is ignored`() {
+        val t = tenant()
+        val c = consumerId()
+        val elsewhere = emit(t, partition = 5)
+        val otherTenants = emit(tenant(), partition = 0)
+        val last = emit(t, partition = 0)
+        delivered(t, c, NODE, setOf(0), upTo = last)
+
+        acknowledge(t, c, NODE, elsewhere)
+        acknowledge(t, c, NODE, otherTenants)
+        acknowledge(t, c, NODE, 0L)
+        acknowledge(t, c, NODE, -1L)
+
+        assertThat(cursor(t, c, 0)).isEqualTo(0L)
+    }
+
+    @Test
+    fun `an ack of a node that was given nothing is ignored`() {
+        val t = tenant()
+        val c = consumerId()
+        val result = emit(t, partition = 0)
+        delivered(t, c, NODE, setOf(0), upTo = result)
+        withMediator { TouchConsumerNode(t, c, "just-joined").execute() }
+
+        acknowledge(t, c, "just-joined", result)
+        acknowledge(t, c, "never-seen", result)
+
+        assertThat(cursor(t, c, 0)).isEqualTo(0L)
+    }
+
+    @Test
+    fun `a late ack cannot move a cursor backwards`() {
+        val t = tenant()
+        val c = consumerId()
+        val inOther = emit(t, partition = 1)
+        val last = emit(t, partition = 0)
+        delivered(t, c, NODE, setOf(0), upTo = last)
+        acknowledge(t, c, NODE, last)
+
+        // Another node, given an earlier batch that covered partition 0 as well.
+        delivered(t, c, "slow", setOf(0, 1), upTo = inOther)
+        acknowledge(t, c, "slow", inOther)
+
+        assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to last, 1 to inOther))
+    }
+
+    @Test
+    fun `cursors are isolated per (tenant, consumer)`() {
+        val tA = tenant()
+        val tB = tenant()
+        val cA = consumerId()
+        val cB = consumerId()
+        val inA = emit(tA, partition = 0)
+        delivered(tA, cA, NODE, setOf(0), upTo = inA)
+
+        acknowledge(tA, cA, NODE, inA)
+
+        assertThat(cursor(tA, cA, 0)).isEqualTo(inA)
+        assertThat(cursor(tB, cA, 0)).`as`("same consumer, other tenant").isEqualTo(0L)
+        assertThat(cursor(tA, cB, 0)).`as`("same tenant, other consumer").isEqualTo(0L)
+    }
+
+    /** What a poll does when it gives [node] a batch from [partitions] that ends at [upTo]. */
+    private fun delivered(t: TenantKey, c: String, node: String, partitions: Set<Int>, upTo: Long) = withMediator {
+        TouchConsumerNode(t, c, node).execute()
+        RecordNodeDelivery(t, c, node, partitions, upTo).execute()
+    }
+
+    private fun acknowledge(t: TenantKey, c: String, node: String, upTo: Long) = withMediator {
+        AcknowledgeGenerationResults(t, c, node, upTo).execute()
+    }
+
+    private fun cursor(t: TenantKey, c: String, partition: Int): Long = cursorsFor(t, c, setOf(partition)).getValue(partition)
+
+    /** Cursors as stored; a partition without a row is at 0, as the fetch reads it. */
     private fun cursorsFor(t: TenantKey, c: String, partitions: Set<Int>): Map<Int, Long> {
-        if (partitions.isEmpty()) return emptyMap()
         val rows = jdbi.withHandle<Map<Int, Long>, Exception> { h ->
             h.createQuery(
                 """
@@ -45,72 +189,43 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
         return partitions.associateWith { rows[it] ?: 0L }
     }
 
-    @Test
-    fun `advances cursors for every assigned partition to acknowledgeUpTo`() {
-        val t = tenant()
-        val c = consumerId()
+    /** Emit a result into [partition], and return its sequence. */
+    private fun emit(tenant: TenantKey, partition: Int): Long = withMediator {
+        EmitGenerationResult(
+            request = DocumentGenerationRequest(
+                id = GenerationRequestKey.of(UUID.randomUUID()),
+                batchId = BatchKey.of(UUID.randomUUID()),
+                tenantKey = tenant,
+                catalogKey = CatalogKey.DEFAULT,
+                templateKey = TemplateKey.of("invoice"),
+                variantKey = VariantKey.of("default"),
+                versionKey = null,
+                environmentKey = EnvironmentKey.of("production"),
+                releaseVersion = null,
+                data = JsonNodeFactory.instance.objectNode(),
+                filename = "doc.pdf",
+                correlationId = null,
+                routingKey = generateSequence(0) { it + 1 }.map { "key-$it" }.first { Partition.partitionFor(it) == partition },
+                documentKey = null,
+                status = RequestStatus.IN_PROGRESS,
+                claimedBy = "test-instance",
+                claimedAt = OffsetDateTime.now(),
+                errorMessage = null,
+                createdAt = OffsetDateTime.now(),
+                startedAt = OffsetDateTime.now(),
+                completedAt = null,
+                expiresAt = null,
+            ),
+            status = ResultStatus.COMPLETED,
+            documentId = DocumentKey.of(UUID.randomUUID()),
+            sizeBytes = 1L,
+            contentType = "application/pdf",
+            error = null,
+            completedAt = OffsetDateTime.now(),
+        ).execute()
+    }.sequence
 
-        withMediator {
-            AcknowledgeGenerationResults(
-                tenantId = t,
-                consumerId = c,
-                partitions = setOf(0, 7, 33),
-                acknowledgeUpTo = 500L,
-            ).execute()
-        }
-
-        val read = cursorsFor(t, c, setOf(0, 7, 33, 1))
-        assertThat(read).containsEntry(0, 500L).containsEntry(7, 500L).containsEntry(33, 500L)
-        // Partition 1 was not in the ack — cursor stays at default 0.
-        assertThat(read[1]).isEqualTo(0L)
-    }
-
-    @Test
-    fun `late ack cannot move a cursor backwards`() {
-        val t = tenant()
-        val c = consumerId()
-
-        withMediator { AcknowledgeGenerationResults(t, c, setOf(0), 1000L).execute() }
-        withMediator { AcknowledgeGenerationResults(t, c, setOf(0), 500L).execute() }
-
-        assertThat(cursorsFor(t, c, setOf(0))[0]).isEqualTo(1000L)
-    }
-
-    @Test
-    fun `empty partition set is a no-op`() {
-        val t = tenant()
-        val c = consumerId()
-
-        withMediator { AcknowledgeGenerationResults(t, c, emptySet(), 500L).execute() }
-
-        // No row exists; default cursor returned.
-        assertThat(cursorsFor(t, c, setOf(0))[0]).isEqualTo(0L)
-    }
-
-    @Test
-    fun `acknowledgeUpTo of zero is a no-op`() {
-        val t = tenant()
-        val c = consumerId()
-
-        withMediator { AcknowledgeGenerationResults(t, c, setOf(0, 1, 2), 0L).execute() }
-
-        val read = cursorsFor(t, c, setOf(0, 1, 2))
-        assertThat(read.values).allMatch { it == 0L }
-    }
-
-    @Test
-    fun `cursors are isolated per (tenant, consumer)`() {
-        val tA = tenant()
-        val tB = tenant()
-        val cA = consumerId()
-        val cB = consumerId()
-
-        withMediator { AcknowledgeGenerationResults(tA, cA, setOf(0), 100L).execute() }
-        withMediator { AcknowledgeGenerationResults(tB, cA, setOf(0), 200L).execute() } // same consumer, diff tenant
-        withMediator { AcknowledgeGenerationResults(tA, cB, setOf(0), 300L).execute() } // same tenant, diff consumer
-
-        assertThat(cursorsFor(tA, cA, setOf(0))[0]).isEqualTo(100L)
-        assertThat(cursorsFor(tB, cA, setOf(0))[0]).isEqualTo(200L)
-        assertThat(cursorsFor(tA, cB, setOf(0))[0]).isEqualTo(300L)
+    private companion object {
+        const val NODE = "node-1"
     }
 }

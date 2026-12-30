@@ -44,6 +44,8 @@ import app.epistola.suite.documents.queries.GetDocumentMetadata
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.ListDocuments
 import app.epistola.suite.documents.queries.ListGenerationJobs
+import app.epistola.suite.generation.collect.commands.CollectGenerationResults
+import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantAccessDeniedException
@@ -228,13 +230,9 @@ class EpistolaDocumentGenerationApi(
      *
      *   1. Resolve `consumerId` from the authenticated principal (its application)
      *      and `nodeId` from the `X-EP-Node-Id` request header.
-     *   2. [TouchConsumerNode] — bumps `last_seen_at` and computes the
-     *      caller's current partition assignment (consistent hash ring).
-     *   3. [AcknowledgeGenerationResults] — when the request body carries
-     *      `acknowledgeUpTo`, advances the per-(consumer, partition) cursor.
-     *   4. [FetchGenerationResults] — reads the next page using the
-     *      now-advanced cursors.
-     *   5. [NdjsonResultStream] — writes the rows + `_meta` line directly
+     *   2. [CollectGenerationResults] — heartbeat, acknowledgement and the
+     *      next batch, as one poll.
+     *   3. [NdjsonResultStream] — writes the rows + `_meta` line directly
      *      to the response output stream, gzip-encoded by default.
      *
      * Returns `ResponseEntity.ok()` with no body — the body has already been
@@ -256,40 +254,14 @@ class EpistolaDocumentGenerationApi(
         val nodeId = currentRequest()?.getHeader(HEADER_NODE_ID)?.takeIf { it.isNotBlank() }
             ?: throw ValidationException(field = HEADER_NODE_ID, message = "Header $HEADER_NODE_ID is required")
 
-        // Touch returns this node's PartitionAssignment from the consistent hash ring.
-        val assignment = app.epistola.suite.generation.collect.commands.TouchConsumerNode(
-            tenantId = tenant,
+        val (assignment, page) = CollectGenerationResults(
+            tenantKey = tenant,
             consumerId = consumerId,
             nodeId = nodeId,
+            acknowledgeUpTo = collectRequest?.acknowledgeUpTo,
+            // Clamped to FetchGenerationResults.MAX_LIMIT.
+            limit = (collectRequest?.limit ?: DEFAULT_COLLECT_LIMIT).coerceIn(1, FetchGenerationResults.MAX_LIMIT),
         ).execute()
-        val partitions: Set<Int> = assignment.mine.toSet()
-
-        // Apply ack cursor advance, if present.
-        val ackUpTo = collectRequest?.acknowledgeUpTo
-        if (ackUpTo != null && ackUpTo > 0L && partitions.isNotEmpty()) {
-            app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults(
-                tenantId = tenant,
-                consumerId = consumerId,
-                partitions = partitions,
-                acknowledgeUpTo = ackUpTo,
-            ).execute()
-        }
-
-        // Fetch the next page (limit clamped to FetchGenerationResults.MAX_LIMIT).
-        val limit = (collectRequest?.limit ?: DEFAULT_COLLECT_LIMIT)
-            .coerceIn(1, app.epistola.suite.generation.collect.queries.FetchGenerationResults.MAX_LIMIT)
-        val page = if (partitions.isEmpty()) {
-            // No partitions assigned — nothing to fetch, but still emit a meta
-            // line so the client knows its (empty) assignment.
-            app.epistola.suite.generation.collect.queries.FetchResultsPage(emptyList(), hasMore = false, lastSequence = null)
-        } else {
-            app.epistola.suite.generation.collect.queries.FetchGenerationResults(
-                tenantId = tenant,
-                consumerId = consumerId,
-                partitions = partitions,
-                limit = limit,
-            ).query()
-        }
 
         val encoding = ndjsonResultStream.negotiateEncoding(acceptEncoding)
         val response = currentResponse()

@@ -10,8 +10,12 @@ Every rendered document emits one row into `generation_results`
 (`EmitGenerationResult`). Each row gets a `sequence` from one global Postgres sequence and lands in
 one of 64 partitions. A consumer polls (`FetchGenerationResults`): it receives the rows after its
 cursor in each partition it owns, ordered by `sequence`, and acknowledges the highest one it
-received on its next poll (`AcknowledgeGenerationResults`). The acknowledgement moves its cursors
-up to that sequence.
+received on its next poll (`AcknowledgeGenerationResults`). The acknowledgement moves the cursors of
+the partitions that batch came from up to that sequence. One poll is one command,
+`CollectGenerationResults`.
+
+Delivery is **at least once**: a result can arrive twice, for example when nodes come and go, but
+never not at all.
 
 ## The problem: numbers are handed out at insert, rows become visible at commit
 
@@ -80,6 +84,46 @@ slower but still correct.
   the database, so one long report or migration would hold delivery back.
 - **Acknowledging per result**: removes ordering from the problem, but writes once per result and
   changes the collect protocol.
+
+## What an acknowledgement covers
+
+A consumer's partitions are divided over the nodes that poll for it, and move when a node joins or
+stops. Sequences are global, so a partition a node has just taken over can hold results _below_ a
+sequence that node already acknowledged for its other partitions:
+
+```
+alice:  is given 1000 (partition 3), stops before acknowledging it
+bob:    is given 1001 (partition 8), handles it
+bob:    polls with acknowledgeUpTo 1001, and now has partition 3 as well
+```
+
+Applying 1001 to all of bob's partitions would mark 1000 delivered, though no node handled it
+(#1610).
+
+The server therefore remembers the last batch it gave each node: its partitions and its highest
+sequence (`RecordNodeDelivery`, on `consumer_node_assignments`). An acknowledgement
+
+- moves the cursors of **that batch's partitions**, whether or not the node still has them, and no
+  others;
+- counts only when it is the sequence of a result in that batch that is not acknowledged yet.
+  Anything else is ignored.
+
+The second rule is there because the published clients repeat their last acknowledgement on every
+poll, and keep sending the old one when a handler fails. After bob is given 1000 and fails to handle
+it, he sends 1001 again; that is about his earlier batch, and must not count for 1000. When he does
+handle it he sends 1000, which is lower than what he sent before, and is applied to partition 3.
+
+**A client must acknowledge the last result of the last batch it handled, not the highest sequence
+it has ever seen.** A client that does the latter would send 1001 again after handling 1000, and be
+given 1000 again until a newer result arrives.
+
+### Alternatives considered
+
+- **Only partitions the node already had before this poll**: a `/ping` changes a node's partitions
+  too, without delivering anything, and a repeated acknowledgement after a failed handler would
+  still skip results.
+- **An opaque position in the response that the client sends back**: exact, but needs a change to the
+  contract and to every client.
 
 ## What to watch
 

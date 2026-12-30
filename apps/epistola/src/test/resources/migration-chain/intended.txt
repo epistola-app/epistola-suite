@@ -2928,3 +2928,24 @@ new generation_results.context
 + row catalog_resource_types: {"resource_type":"dataType"}
 + row release_resource_types: {"resource_type":"dataType","wire_type":"dataType"}
 + row resource_content_kinds: {"kind":"dataType"}
+
+# Added after the chain: what a consumer node was last given by collect, which its acknowledgement is
+# about (V20261230160208, #1610). Nullable; a migrated node has none.
+new consumer_node_assignments.delivered_partitions
+new consumer_node_assignments.delivered_up_to
+- CREATE TABLE public.consumer_node_assignments (
+    consumer_id text NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    node_id text NOT NULL,
+    partitions jsonb NOT NULL,
+    tenant_key public.tenant_key NOT NULL
+)
++ CREATE TABLE public.consumer_node_assignments (
+    consumer_id text NOT NULL,
+    delivered_partitions integer[],
+    delivered_up_to bigint,
+    last_seen_at timestamp with time zone NOT NULL,
+    node_id text NOT NULL,
+    partitions jsonb NOT NULL,
+    tenant_key public.tenant_key NOT NULL
+)

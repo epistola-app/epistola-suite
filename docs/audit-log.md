@@ -104,9 +104,10 @@ Commands and queries have **opposite default polarity**:
   `RecordUserLogin` (housekeeping) and `GenerateDocument` /
   `GenerateDocumentBatch` (high-volume, and already tracked in full by the
   generation subsystem — they would bury the trail without adding much). It also
-  covers the consumer protocol's `TouchConsumerNode` heartbeat/assignment update
-  and `AcknowledgeGenerationResults` cursor advance: both are high-frequency
-  transport housekeeping, not operator actions.
+  covers the consumer protocol: `CollectGenerationResults` and its steps
+  `TouchConsumerNode` (heartbeat/assignment), `AcknowledgeGenerationResults`
+  (cursor advance) and `RecordNodeDelivery`, all high-frequency transport
+  housekeeping, not operator actions.
 - **Queries → opt-in** (`operation = READ`). Queries are recorded _only_ when
   marked `AuditedRead`, because they are overwhelmingly high-volume internal
   reads (nav, feature toggles, list pages — several per page render). Only the
