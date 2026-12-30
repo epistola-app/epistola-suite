@@ -730,6 +730,8 @@ function withTextFieldKeywords(
         ...(source.texts && source.texts.length > 0 ? { texts: source.texts } : {}),
         ...(source.tags && source.tags.length > 0 ? { tags: source.tags } : {}),
       })),
+      // A role left unbound is left out: its values become blanks.
+      ...(offer.roles && Object.keys(offer.roles).length > 0 ? { roles: offer.roles } : {}),
     };
   } else {
     delete next[TEXT_OFFERS_KEYWORD];

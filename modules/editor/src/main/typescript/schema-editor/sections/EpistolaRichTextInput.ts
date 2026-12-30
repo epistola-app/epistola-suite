@@ -21,7 +21,7 @@
 import { LitElement, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { EditorState, NodeSelection, type Plugin } from 'prosemirror-state';
-import { EditorView, type NodeView } from 'prosemirror-view';
+import { EditorView } from 'prosemirror-view';
 import { Node as ProsemirrorNode, type Schema } from 'prosemirror-model';
 import { history, undo, redo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -42,8 +42,10 @@ import {
 import {
   fromData,
   richTextBlockV2Schema,
-  standardTextNode,
+  textBlocks,
   toData,
+  toFillIn,
+  withUsed,
   type OfferedText,
 } from '../../prosemirror/richTextBlockV2Schema.js';
 import { idsIn, placeholderId, textContentSchema } from '../../prosemirror/textContentSchema.js';
@@ -53,7 +55,7 @@ import type { PlaceholderField } from '../schema/placeholder-fields.js';
 export type { PlaceholderField, OfferedText };
 
 /**
- * `block-v2`: a letter's rich text that may name standard texts (richtext-block-v2, ADR 0059,
+ * `block-v2`: a letter's rich text that may hold standard texts (richtext-block-v2, ADR 0059,
  * docs/standard-texts.md). `text-content`: a standard text's own content, with its placeholders
  * (text-content-v1).
  */
@@ -89,103 +91,6 @@ export function withoutEmptyFieldAttrs(json: unknown): unknown {
     }
   }
   return out;
-}
-
-/**
- * A standard text in a letter's rich text: its name, a button that makes it the person's own, one
- * that removes it, and its content, which only an edited text lets the person change.
- */
-class StandardTextView implements NodeView {
-  dom: HTMLElement;
-  contentDOM: HTMLElement;
-  private node: ProsemirrorNode;
-
-  constructor(
-    node: ProsemirrorNode,
-    view: EditorView,
-    getPos: () => number | undefined,
-    labels: PlaceholderLabels,
-    readOnly: () => boolean,
-  ) {
-    this.node = node;
-    this.dom = document.createElement('div');
-    this.dom.className = node.attrs.edited
-      ? 'ep-standard-text ep-standard-text-edited'
-      : 'ep-standard-text';
-    this.dom.dataset.standardText = String(node.attrs.text ?? '');
-    this.dom.dataset.testid = 'standard-text';
-    const header = document.createElement('div');
-    header.className = 'ep-standard-text-header';
-    header.contentEditable = 'false';
-    const name = document.createElement('span');
-    name.className = 'ep-standard-text-name';
-    name.textContent = String(node.attrs.name ?? node.attrs.text ?? '');
-    header.append(name);
-    if (node.attrs.edited) {
-      const badge = document.createElement('span');
-      badge.className = 'ep-standard-text-badge';
-      badge.textContent = labels.edited ?? 'edited';
-      header.append(badge);
-    }
-    if (!readOnly()) {
-      const button = (text: string, testid: string, act: () => void) => {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'ep-btn ep-btn-sm ep-btn-outline';
-        el.textContent = text;
-        el.dataset.testid = testid;
-        el.addEventListener('mousedown', (e) => e.preventDefault());
-        el.addEventListener('click', act);
-        return el;
-      };
-      const actions = document.createElement('span');
-      actions.className = 'ep-standard-text-actions';
-      if (!node.attrs.edited) {
-        actions.append(
-          button(labels.edit ?? 'Edit', 'standard-text-edit', () => {
-            const pos = getPos();
-            if (pos === undefined) return;
-            view.dispatch(
-              view.state.tr.setNodeMarkup(pos, undefined, { ...this.node.attrs, edited: true }),
-            );
-            view.focus();
-          }),
-        );
-      }
-      actions.append(
-        button(labels.remove ?? 'Remove', 'standard-text-remove', () => {
-          const pos = getPos();
-          if (pos === undefined) return;
-          view.dispatch(view.state.tr.delete(pos, pos + this.node.nodeSize));
-          view.focus();
-        }),
-      );
-      header.append(actions);
-    }
-    this.contentDOM = document.createElement('div');
-    this.contentDOM.className = 'ep-standard-text-content';
-    // The text as it is follows the data: the person makes it their own before changing it.
-    if (!node.attrs.edited) this.contentDOM.contentEditable = 'false';
-    this.dom.append(header, this.contentDOM);
-  }
-
-  update(node: ProsemirrorNode): boolean {
-    if (node.type !== this.node.type) return false;
-    if (node.attrs.edited !== this.node.attrs.edited || node.attrs.name !== this.node.attrs.name)
-      return false;
-    this.node = node;
-    return true;
-  }
-
-  stopEvent(event: Event): boolean {
-    return (
-      event.target instanceof HTMLElement && !!event.target.closest('.ep-standard-text-header')
-    );
-  }
-
-  ignoreMutation(mutation: { target: Node }): boolean {
-    return !this.contentDOM.contains(mutation.target);
-  }
 }
 
 /**
@@ -275,12 +180,12 @@ export class EpistolaRichTextInput extends LitElement {
   @property({ type: String }) placeholder = '';
   @property({ type: String }) mode: RichTextInputMode = 'block';
   /**
-   * The standard texts the field offers, filled in from the letter's data (block-v2 only): offered in
-   * the toolbar to insert after the paragraph the cursor is in, and what each standard text in the
-   * value shows. A new answer refreshes what the texts show. None offers no text.
+   * The standard texts the field offers, with what the letter's data gives their values (block-v2
+   * only): offered in the toolbar to insert after the paragraph the cursor is in, and what each
+   * value in the text shows. A new answer refreshes what the values show. None offers no text.
    */
   @property({ attribute: false }) texts: ReadonlyArray<OfferedText> = [];
-  /** Whether the toolbar offers [texts] to insert; false shows the texts in the value only. */
+  /** Whether the toolbar offers [texts] to insert; false only shows what their values give. */
   @property({ type: Boolean }) offersTexts = true;
   /** The words of the toolbar, in the reader's language; English by default. */
   @property({ attribute: false }) placeholderLabels: PlaceholderLabels = {};
@@ -343,8 +248,8 @@ export class EpistolaRichTextInput extends LitElement {
   }
 
   /**
-   * [doc] as the value it emits: in block-v2, each standard text naming its text, with its content
-   * when edited; in text-content, placeholders without their empty attributes.
+   * [doc] as the value it emits: in block-v2, each value without what it shows; in text-content,
+   * placeholders without their empty attributes.
    */
   private _json(doc: ProsemirrorNode): unknown {
     if (this.mode === 'block-v2') return toData(doc.toJSON());
@@ -397,32 +302,37 @@ export class EpistolaRichTextInput extends LitElement {
   }
 
   /**
-   * Inserts [text], a standard text the field offers, as it is (block-v2 only): after the paragraph
-   * or text the cursor is in, or in place of an empty value.
+   * Inserts [text], a standard text the field offers (block-v2 only): its wording, as rich text the
+   * person may change like their own, after the block the cursor is in, or in place of an empty
+   * value. The value says it used the text (`attrs.texts`).
    */
   insertText(text: OfferedText): void {
     const view = this._view;
     if (!view || this.mode !== 'block-v2') return;
-    let node: ProsemirrorNode;
+    let blocks: ProsemirrorNode[];
     try {
-      node = view.state.schema.nodeFromJSON(standardTextNode(structuredClone(text)));
+      blocks = textBlocks(text).map((block) =>
+        view.state.schema.nodeFromJSON(block as Record<string, unknown>),
+      );
     } catch {
       return;
     }
+    if (blocks.length === 0) return;
     const { doc, selection } = view.state;
     const empty =
       doc.childCount === 1 && doc.firstChild?.isTextblock && doc.firstChild.content.size === 0;
     const tr = empty
-      ? view.state.tr.replaceWith(0, doc.content.size, node)
+      ? view.state.tr.replaceWith(0, doc.content.size, blocks)
       : view.state.tr.insert(
           selection.$from.depth === 0 ? selection.from : selection.$from.after(1),
-          node,
+          blocks,
         );
+    tr.setDocAttribute('texts', withUsed(doc.attrs.texts, text));
     view.dispatch(tr.scrollIntoView());
     view.focus();
   }
 
-  /** What each standard text shows, from [texts] as they are now: the text as it is, or the values of an edited one. */
+  /** What each value shows, from [texts] as they are now. */
   private _refreshTexts(): void {
     const view = this._view;
     if (!view) return;
@@ -430,7 +340,7 @@ export class EpistolaRichTextInput extends LitElement {
     try {
       doc = ProsemirrorNode.fromJSON(
         this._schema,
-        fromData(toData(view.state.doc.toJSON()), this.texts) as Record<string, unknown>,
+        fromData(view.state.doc.toJSON(), this.texts) as Record<string, unknown>,
       );
     } catch {
       return;
@@ -463,19 +373,6 @@ export class EpistolaRichTextInput extends LitElement {
     this._syncPlaceholderState(doc);
     this._view = new EditorView(this._container, {
       state,
-      nodeViews:
-        this.mode === 'block-v2'
-          ? {
-              standardText: (node, view, getPos) =>
-                new StandardTextView(
-                  node,
-                  view,
-                  getPos,
-                  this.placeholderLabels,
-                  () => this.readOnly,
-                ),
-            }
-          : {},
       editable: () => !this.readOnly,
       dispatchTransaction: (tr) => {
         if (!this._view) return;
@@ -616,9 +513,10 @@ export class EpistolaRichTextInput extends LitElement {
     `;
   }
 
-  /** The standard texts to insert (block-v2): each by name, saying what it still misses. */
+  /** The standard texts to insert (block-v2): each by name, saying how much is left to fill in. */
   private _renderInserts(labels: PlaceholderLabels): unknown {
     if (this.mode !== 'block-v2' || !this.offersTexts || this.texts.length === 0) return nothing;
+    // A key two catalogs share is told apart by its catalog's alias.
     const count = new Map<string, number>();
     for (const t of this.texts) count.set(t.key, (count.get(t.key) ?? 0) + 1);
     return html`
@@ -636,12 +534,13 @@ export class EpistolaRichTextInput extends LitElement {
         >
           <option value="">${labels.insertText ?? 'Add a standard text'}…</option>
           ${this.texts.map((t, index) => {
-            const about = (count.get(t.key) ?? 0) > 1 && t.about ? ` (${t.about})` : '';
-            const missing = t.missing?.length
-              ? ` · ${(labels.missing ?? '{0} missing').replace('{0}', String(t.missing.length))}`
+            const catalog = (count.get(t.key) ?? 0) > 1 && t.catalog ? ` (${t.catalog})` : '';
+            const left = toFillIn(t);
+            const missing = left
+              ? ` · ${(labels.missing ?? '{0} to fill in').replace('{0}', String(left))}`
               : '';
             return html`<option value=${String(index)} title=${t.description ?? nothing}>
-              ${t.name}${about}${missing}
+              ${t.name}${catalog}${missing}
             </option>`;
           })}
         </select>
@@ -654,14 +553,8 @@ export class EpistolaRichTextInput extends LitElement {
 export interface PlaceholderLabels {
   /** What the choice of a standard text to insert says before one is chosen. */
   insertText?: string;
-  /** After a text's name in that choice: how many of its values the data lacks; `{0}` is the count. */
+  /** After a text's name in that choice: how many places are left to fill in; `{0}` is the count. */
   missing?: string;
-  /** The button that makes a standard text the person's own. */
-  edit?: string;
-  /** The button that removes a standard text. */
-  remove?: string;
-  /** Beside the name of a standard text the person made their own. */
-  edited?: string;
 }
 
 declare global {

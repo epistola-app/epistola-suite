@@ -14,9 +14,8 @@ const answer = (value: string) => ({
     {
       key: 'greeting',
       name: 'Greeting',
-      about: 'case',
       content: [paragraph(value)],
-      block: { type: 'standardText', attrs: { text: 'greeting' } },
+      placeholders: [{ id: 'name', label: 'Name', status: 'found' as const, value }],
     },
   ],
 });
@@ -71,15 +70,30 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 describe('standard text option refresh', () => {
-  it('resolves a valid explicit subject even when the response block omits its unambiguous about', () => {
-    const shown = fromData(
-      {
-        type: 'doc',
-        content: [{ type: 'standardText', attrs: { text: 'greeting', about: 'case' } }],
-      },
-      answer('Hello Ann').texts,
-    ) as any;
-    expect(shown.content[0].content).toEqual([paragraph('Hello Ann')]);
+  it('shows a value of the text the answer names, and only of that catalog', () => {
+    const value = (catalog?: string) => ({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'value',
+              attrs: {
+                text: 'greeting',
+                id: 'name',
+                label: 'Name',
+                ...(catalog ? { catalog } : {}),
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const own = fromData(value(), answer('Ann').texts) as any;
+    expect(own.content[0].content[0].attrs.shown).toBe('Ann');
+    const other = fromData(value('shared'), answer('Ann').texts) as any;
+    expect(other.content[0].content[0].attrs.shown).toBeNull();
   });
   it('refreshes for data changed while the initial options request was pending', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

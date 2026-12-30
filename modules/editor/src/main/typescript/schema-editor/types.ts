@@ -93,9 +93,30 @@ export interface TextSource {
   tags?: string[];
 }
 
-/** What a rich-text field offers: the union of its sources; the own catalog only when one names it. */
+/**
+ * What a rich-text field offers: the union of its sources (the own catalog only when one names it),
+ * and where each role its texts read is in the data (ADR 0059): a JSONata expression by role name,
+ * read from the object that holds the field, `$$` being the whole of the data.
+ */
 export interface TextOffer {
   sources: TextSource[];
+  roles?: Record<string, string>;
+}
+
+/** A role a text reads: its name, what a person calls it, and its data type with that type's name. */
+export interface OfferableTextRole {
+  name: string;
+  label: string;
+  /** The reference of its data type, as the template's catalog reaches it. */
+  type: string;
+  /** That data type's name; null when it is not found. */
+  typeName: string | null;
+}
+
+/** Where a field's role may be bound: a binding that reads an object of the data type [ref]. */
+export interface BindingCandidate {
+  ref: string;
+  binding: string;
 }
 
 /** A catalog a source can name: by [alias], null for the template's own, with its [name]. */
@@ -106,8 +127,8 @@ export interface TextCatalog {
 
 /**
  * A standard text a rich-text field can offer, of the template's catalog or one it declares, as the
- * contract editor shows it: what it is called, its tags, the data type it is written against as the
- * template's catalog reaches it (null for none) and the languages it has wording in.
+ * contract editor shows it: what it is called, its tags, the roles it reads and the languages it has
+ * wording in.
  */
 export interface OfferableText {
   key: string;
@@ -115,10 +136,7 @@ export interface OfferableText {
   catalog: string | null;
   name: string;
   tags: string[];
-  /** The reference of its data type, `epistola:dataType/[{alias}/]{key}`; null for none. */
-  dataType: string | null;
-  /** That data type's name; null for none, or when it is not found. */
-  dataTypeName: string | null;
+  roles: OfferableTextRole[];
   languages: string[];
 }
 

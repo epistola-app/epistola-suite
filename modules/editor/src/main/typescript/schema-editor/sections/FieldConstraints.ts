@@ -13,7 +13,9 @@ import type {
   JsonObject,
   JsonValue,
   ObjectField,
+  BindingCandidate,
   OfferableText,
+  OfferableTextRole,
   PrimitiveField,
   SchemaField,
   SchemaFieldUpdate,
@@ -84,8 +86,17 @@ function textOfferOf(field: SchemaField): TextOffer | null {
   const raw = field.extraKeywords?.[TEXT_OFFERS_KEYWORD];
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const sources = (raw as JsonObject).sources;
-  if (!Array.isArray(sources)) return { sources: [] };
+  const rolesRaw = (raw as JsonObject).roles;
+  const roles =
+    rolesRaw && typeof rolesRaw === 'object' && !Array.isArray(rolesRaw)
+      ? Object.fromEntries(
+          Object.entries(rolesRaw).filter((e): e is [string, string] => typeof e[1] === 'string'),
+        )
+      : {};
+  const bound = Object.keys(roles).length > 0 ? { roles } : {};
+  if (!Array.isArray(sources)) return { sources: [], ...bound };
   return {
+    ...bound,
     sources: sources
       .filter((s): s is JsonObject => !!s && typeof s === 'object' && !Array.isArray(s))
       .map((s) => ({
@@ -141,8 +152,9 @@ function textsIn(catalog: string | undefined, texts: OfferableText[]): Offerable
  * What a rich-text field offers (ADR 0059, rule 2): a union of sources. Each names a catalog (this
  * one, one it declares, or this one and every one it declares) and takes the texts it lists and those
  * carrying one of its tags, or every text of it when it names neither. This catalog is offered only
- * when a source names it. A text is offered where the contract has a field of the text's data type,
- * with wording in the letter's language.
+ * when a source names it, and a text with wording in the letter's language. Each role the offered
+ * texts read is bound to where its object is in the data; a role left unbound makes its values
+ * blanks for the person to fill in.
  *
  * With the texts at hand, keys and tags are chosen from them and what the field then offers is
  * listed; without, they are typed.
@@ -183,7 +195,7 @@ function renderTextFieldConstraints(
                     type="button"
                     class="ep-btn ep-btn-outline ep-btn-sm dc-offer-add-source"
                     data-testid="dc-offer-add-source"
-                    @click=${() => update({ sources: [...offer.sources, {}] })}
+                    @click=${() => update({ ...offer, sources: [...offer.sources, {}] })}
                   >
                     + Add a source
                   </button>`
@@ -193,6 +205,7 @@ function renderTextFieldConstraints(
               tags, or every text when it names neither. This catalog's texts are offered only when
               a source names it.
             </p>
+            ${renderRoleBindings(field, offer, uiState, update)}
             ${uiState.texts ? renderOffered(offer, uiState.texts, uiState) : nothing}
           `
     }
@@ -209,8 +222,8 @@ function renderSource(
   const source = offer.sources[index] as TextSource;
   const readOnly = uiState.readOnly;
   const change = (next: TextSource) =>
-    update({ sources: offer.sources.map((s, i) => (i === index ? next : s)) });
-  const remove = () => update({ sources: offer.sources.filter((_, i) => i !== index) });
+    update({ ...offer, sources: offer.sources.map((s, i) => (i === index ? next : s)) });
+  const remove = () => update({ ...offer, sources: offer.sources.filter((_, i) => i !== index) });
   const keys = source.texts ?? [];
   const tags = source.tags ?? [];
   return html`
@@ -471,6 +484,90 @@ function renderSourceTyped(
   `;
 }
 
+/**
+ * The roles the offered texts read, or that the offer binds, by name: the first text naming a role
+ * says what it is called and its data type.
+ */
+function rolesOf(offer: TextOffer, texts: OfferableText[] | undefined): OfferableTextRole[] {
+  const byName = new Map<string, OfferableTextRole>();
+  for (const text of texts ?? []) {
+    if (!offerTakes(offer, text.catalog, text.key, text.tags)) continue;
+    for (const role of text.roles) if (!byName.has(role.name)) byName.set(role.name, role);
+  }
+  for (const name of Object.keys(offer.roles ?? {})) {
+    if (!byName.has(name)) byName.set(name, { name, label: name, type: '', typeName: null });
+  }
+  return [...byName.values()];
+}
+
+/**
+ * Where each role is in the data, for this field: a JSONata expression read from the object that
+ * holds the field (`$$` is the whole of the data), suggested from the objects of the role's data
+ * type the field reaches.
+ */
+function renderRoleBindings(
+  field: PrimitiveField,
+  offer: TextOffer,
+  uiState: SchemaUiState,
+  update: (next: TextOffer) => void,
+): unknown {
+  const roles = rolesOf(offer, uiState.texts);
+  if (roles.length === 0) return nothing;
+  const candidates: BindingCandidate[] = uiState.bindingCandidates?.(field.id) ?? [];
+  // A data type is the same one whatever alias names it: its page tells them apart.
+  const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
+  const bind = (name: string, binding: string) => {
+    const { [name]: _old, ...rest } = offer.roles ?? {};
+    update({ ...offer, roles: binding ? { ...rest, [name]: binding } : rest });
+  };
+  return html`
+    <div class="dc-detail-section-label">Where the texts read their values</div>
+    ${roles.map((role) => {
+      const fitting = role.type
+        ? candidates.filter((c) => typeOf(c.ref) === typeOf(role.type))
+        : [];
+      const listId = `dc-role-${pathToErrorId(field.id)}-${role.name}`;
+      const binding = offer.roles?.[role.name] ?? '';
+      return html`<div class="dc-detail-row" data-testid="dc-offer-role-row" data-role=${role.name}>
+        <label class="dc-detail-label" for=${`${listId}-input`}>
+          ${role.label}${role.typeName ? html` <span class="dc-offer-why">${role.typeName}</span>` : nothing}
+        </label>
+        <input
+          id=${`${listId}-input`}
+          class="ep-input dc-detail-input"
+          data-testid="dc-offer-role"
+          data-role=${role.name}
+          maxlength="2000"
+          list=${listId}
+          placeholder=${fitting[0]?.binding ?? 'not bound'}
+          .value=${binding}
+          ?disabled=${uiState.readOnly}
+          @change=${(e: Event) => bind(role.name, (e.target as HTMLInputElement).value.trim())}
+        />
+        <datalist id=${listId}>
+          ${fitting.map((c) => html`<option value=${c.binding}></option>`)}
+        </datalist>
+        ${
+          !uiState.readOnly && !binding && fitting.length > 0
+            ? html`<button
+                type="button"
+                class="ep-btn ep-btn-outline ep-btn-sm"
+                data-testid="dc-offer-role-suggestion"
+                @click=${() => bind(role.name, fitting[0]!.binding)}
+              >
+                Use ${fitting[0]!.binding}
+              </button>`
+            : nothing
+        }
+      </div>`;
+    })}
+    <p class="dc-detail-hint">
+      Read from the object that holds this field; <code>$$</code> is the whole of the data. A role
+      left unbound leaves its values for the person to fill in.
+    </p>
+  `;
+}
+
 /** What the field offers of the texts at hand, each saying whether this contract can take it. */
 function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: SchemaUiState): unknown {
   const offered = texts
@@ -478,9 +575,7 @@ function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: Schema
     .sort((a, b) => a.name.localeCompare(b.name));
   const catalogName = (alias: string) =>
     uiState.textCatalogs?.find((c) => c.alias === alias)?.name ?? alias;
-  // A data type is the same one whatever alias names it: its page tells them apart.
-  const typeOf = (ref: string) => uiState.dataTypes?.describe(ref)?.href ?? ref;
-  const has = new Set((uiState.dataTypeRefs ?? []).map(typeOf));
+  const bound = offer.roles ?? {};
   return html`
     <div class="dc-detail-row">
       <span class="dc-detail-label">
@@ -492,9 +587,9 @@ function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: Schema
       </span>
       <ul class="dc-offer-list" data-testid="dc-offer-result">
         ${offered.map((text) => {
-          const fits = text.dataType === null || has.has(typeOf(text.dataType));
+          const unbound = text.roles.filter((role) => !bound[role.name]);
           return html`<li
-            class=${fits ? '' : 'dc-offer-unfit'}
+            class=${unbound.length === 0 ? '' : 'dc-offer-unfit'}
             data-text=${text.catalog ? `${text.catalog}/${text.key}` : text.key}
           >
             <span class="dc-offer-name">${text.name}</span>
@@ -505,11 +600,11 @@ function renderOffered(offer: TextOffer, texts: OfferableText[], uiState: Schema
             }
             <span class="dc-offer-why">${text.languages.join(', ')}</span>
             ${
-              fits
+              unbound.length === 0
                 ? nothing
                 : html`<span class="dc-offer-warning" data-testid="dc-offer-unfit">
-                    Not offered yet: this data contract has no field of data type
-                    ${text.dataTypeName ?? text.dataType}.
+                    Reads ${unbound.map((role) => role.label).join(', ')}, which this field does not
+                    bind: those values are left for the person to fill in.
                   </span>`
             }
           </li>`;

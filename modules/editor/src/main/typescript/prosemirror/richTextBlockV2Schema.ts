@@ -3,18 +3,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * ProseMirror schema for a letter's rich text that may name standard texts
+ * ProseMirror schema for a letter's rich text that may hold standard texts
  * (https://epistola.app/schemas/richtext-block-v2.json, ADR 0059, docs/standard-texts.md).
  *
- * The v1 block schema plus two nodes:
+ * The v1 block schema plus two inline atoms, and a document attribute:
  *
- * - `standardText`, a block that names a text by `text` (with `catalog` and `about` where needed).
- *   In the data it has no content while the text is used as it is; in the editor it always shows
- *   the text filled in, and `edited` says whether the person made it their own. Only an edited one
- *   keeps its content in the data ([toData]).
- * - `field`, an inline atom inside a standard text: a mark for one of its placeholders by `id`,
- *   showing its `value`, or its `label` as a placeholder when it has none. Only the id counts on the
- *   way back; Epistola fills the value again when the letter is sent in.
+ * - `value`: one placeholder of a standard text, by the text's key (`text`, with `catalog` when it
+ *   is another catalog's) and the placeholder's `id`. Epistola fills it in when the letter is sent
+ *   in; the editor shows what the data gives now (`shown`, for the screen only), or the `label` in
+ *   brackets when the data gives nothing. A person who wants other words replaces the chip.
+ * - `blank`: a place the person still has to write, shown by its `label`. A letter holding one is
+ *   refused.
+ * - `doc.attrs.texts`: the texts the value was made from, for counting only.
+ *
+ * Choosing a text puts its wording in as ordinary rich text: the person edits it like their own.
  */
 
 import { Schema, type NodeSpec } from 'prosemirror-model';
@@ -22,219 +24,207 @@ import { richTextBlockSchema } from './richTextBlockSchema.js';
 
 type Json = Record<string, unknown>;
 
-/** What a mark shows: its value, or its label in brackets when it has none. */
-export function markText(attrs: Record<string, unknown>): string {
-  const value = attrs.value as string | null;
-  if (value !== null && value !== undefined) return value;
+/** What a value chip shows: what the data gives, or its label in brackets when it gives nothing. */
+export function valueText(attrs: Record<string, unknown>): string {
+  const shown = attrs.shown as string | null | undefined;
+  if (typeof shown === 'string' && shown !== '') return shown;
   return `[${(attrs.label as string | null) ?? (attrs.id as string | null) ?? '…'}]`;
 }
 
-const field: NodeSpec = {
+const value: NodeSpec = {
   inline: true,
   group: 'inline',
   atom: true,
   selectable: true,
   draggable: true,
   attrs: {
+    text: { default: null },
+    catalog: { default: null },
     id: { default: null },
     label: { default: null },
-    value: { default: null },
+    /** What the data gives now, for the screen: null when it gives nothing, '' when it is empty. */
+    shown: { default: null },
   },
   toDOM(node) {
-    const missing = node.attrs.value === null || node.attrs.value === undefined;
+    const shown = node.attrs.shown as string | null;
+    const state = shown === null ? 'missing' : shown === '' ? 'empty' : 'found';
     return [
       'span',
       {
-        class: missing ? 'ep-field-chip ep-field-blank' : 'ep-field-chip',
-        'data-field-id': (node.attrs.id as string | null) ?? '',
+        class:
+          state === 'found'
+            ? 'ep-field-chip ep-value'
+            : `ep-field-chip ep-value ep-value-${state} ep-field-blank`,
+        'data-value-id': (node.attrs.id as string | null) ?? '',
+        'data-value-text': (node.attrs.text as string | null) ?? '',
+        'data-value-state': state,
         title: (node.attrs.label as string | null) ?? '',
         contenteditable: 'false',
       },
-      markText(node.attrs),
+      valueText(node.attrs),
     ];
   },
   parseDOM: [
     {
-      tag: 'span.ep-field-chip',
-      getAttrs: (dom) => ({ id: dom.getAttribute('data-field-id') || null }),
+      tag: 'span.ep-value',
+      getAttrs: (dom) => ({
+        id: dom.getAttribute('data-value-id') || null,
+        text: dom.getAttribute('data-value-text') || null,
+        label: dom.getAttribute('title') || null,
+      }),
     },
   ],
-  leafText: (node) => markText(node.attrs),
+  leafText: (node) => valueText(node.attrs),
 };
 
-const standardText: NodeSpec = {
-  group: 'standardText',
-  content: 'block+',
-  defining: true,
-  isolating: true,
-  attrs: {
-    text: { default: null },
-    catalog: { default: null },
-    about: { default: null },
-    /** Whether the person made the text their own: only then is its content kept in the data. */
-    edited: { default: false },
-    /** What the text is called, for the screen. */
-    name: { default: null },
-  },
+const blank: NodeSpec = {
+  inline: true,
+  group: 'inline',
+  atom: true,
+  selectable: true,
+  draggable: true,
+  attrs: { label: { default: null } },
   toDOM(node) {
     return [
-      'div',
+      'span',
       {
-        class: node.attrs.edited ? 'ep-standard-text ep-standard-text-edited' : 'ep-standard-text',
-        'data-standard-text': (node.attrs.text as string | null) ?? '',
+        class: 'ep-field-chip ep-blank ep-field-blank',
+        'data-blank': '',
+        title: (node.attrs.label as string | null) ?? '',
+        contenteditable: 'false',
       },
-      0,
+      `[${(node.attrs.label as string | null) ?? '…'}]`,
     ];
   },
   parseDOM: [
-    {
-      tag: 'div.ep-standard-text',
-      getAttrs: (dom) => ({ text: dom.getAttribute('data-standard-text') || null }),
-    },
+    { tag: 'span.ep-blank', getAttrs: (dom) => ({ label: dom.getAttribute('title') || null }) },
   ],
+  leafText: (node) => `[${(node.attrs.label as string | null) ?? '…'}]`,
 };
 
 const nodes = richTextBlockSchema.spec.nodes
-  .update('doc', { content: '(block | standardText)+' })
-  .addToEnd('field', field)
-  .addToEnd('standardText', standardText);
+  .update('doc', {
+    ...richTextBlockSchema.spec.nodes.get('doc'),
+    attrs: { texts: { default: null } },
+  })
+  .addToEnd('value', value)
+  .addToEnd('blank', blank);
 
 export const richTextBlockV2Schema = new Schema({ nodes, marks: richTextBlockSchema.spec.marks });
+
+/** One placeholder of an offered text, and what the data gives it. */
+export interface OfferedPlaceholder {
+  id: string;
+  label: string;
+  /** found, missing, unmapped (no role binding, or the data type has no such field) or blank. */
+  status: 'found' | 'missing' | 'unmapped' | 'blank';
+  value?: string | null;
+}
 
 /** One text a field offers, as the form's route and the API answer (the parts the editor uses). */
 export interface OfferedText {
   key: string;
+  /** The alias of its catalog; absent for the template's own. */
   catalog?: string | null;
-  about?: string | null;
   name: string;
   description?: string | null;
-  /** Its wording, filled in: the blocks of a document, each placeholder a `field` mark. */
+  tags?: string[];
+  /** Its wording, as blocks of a document holding `value` and `blank` nodes. */
   content: unknown[];
-  /** What the data leaves unfilled. */
-  missing?: Array<{ id: string; label: string; reason: string }>;
-  /** The `standardText` block that names it. */
-  block: Json;
+  placeholders: OfferedPlaceholder[];
+  summary?: { found: number; missing: number; blanks: number };
 }
 
-/** Whether [block], a `standardText` node, names [text]. */
-function names(block: Json, text: OfferedText): boolean {
-  const attrs = (block.attrs ?? {}) as Json;
-  const blockAttrs = (text.block.attrs ?? {}) as Json;
-  return (
-    attrs.text === blockAttrs.text &&
-    (attrs.catalog ?? null) === (blockAttrs.catalog ?? null) &&
-    ((attrs.about ?? null) === (text.about ?? blockAttrs.about ?? null) || attrs.about == null)
-  );
+/** A text a value was made from, as `doc.attrs.texts` names it. */
+export interface UsedText {
+  text: string;
+  catalog?: string;
 }
 
-/** The values of [text]'s marks, by id. */
-function valuesOf(text: OfferedText | undefined): Map<string, Json> {
-  const out = new Map<string, Json>();
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (!node || typeof node !== 'object') return;
-    const n = node as Json;
-    if (n.type === 'field') {
-      const attrs = (n.attrs ?? {}) as Json;
-      if (typeof attrs.id === 'string') out.set(attrs.id, attrs);
+/** How many places of [text] the person still has to see to: values the data lacks, and blanks. */
+export function toFillIn(text: OfferedText): number {
+  return (text.summary?.missing ?? 0) + (text.summary?.blanks ?? 0);
+}
+
+/** What the data gives each value of [texts] now, by text, catalog and id. */
+function shownValues(texts: ReadonlyArray<OfferedText>): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const text of texts) {
+    for (const p of text.placeholders ?? []) {
+      out.set(
+        `${text.catalog ?? ''}/${text.key}/${p.id}`,
+        p.status === 'found' ? (p.value ?? '') : null,
+      );
     }
-    walk(n.content);
-  };
-  walk(text?.content);
+  }
   return out;
 }
 
-/** [tree] with each mark showing what [values] has for its id now. */
-function refreshed(tree: unknown, values: Map<string, Json>): unknown {
-  if (Array.isArray(tree)) return tree.map((n) => refreshed(n, values));
+/** [tree] with each value node showing what [shown] has for it. */
+function withShown(tree: unknown, shown: Map<string, string | null>): unknown {
+  if (Array.isArray(tree)) return tree.map((n) => withShown(n, shown));
   if (!tree || typeof tree !== 'object') return tree;
   const n = tree as Json;
-  if (n.type === 'field') {
+  if (n.type === 'value') {
     const attrs = (n.attrs ?? {}) as Json;
-    const now = typeof attrs.id === 'string' ? values.get(attrs.id) : undefined;
-    if (!now) return n;
-    const next: Json = { id: attrs.id, label: now.label ?? attrs.label ?? null };
-    next.value = now.value ?? null;
-    return { ...n, attrs: next };
+    const key = `${attrs.catalog ?? ''}/${attrs.text ?? ''}/${attrs.id ?? ''}`;
+    return { ...n, attrs: { ...attrs, shown: shown.get(key) ?? null } };
   }
-  return n.content === undefined ? n : { ...n, content: refreshed(n.content, values) };
+  return n.content === undefined ? n : { ...n, content: withShown(n.content, shown) };
 }
 
 /**
- * [value], a field's value from the data, as the editor holds it: each `standardText` block filled
- * in from [texts] — the text as it is when it has no content, a person's version with its marks
- * showing their values now. A block whose text is not (yet) known shows its key.
+ * [value], a field's value from the data, as the editor holds it: each value node showing what the
+ * data gives it now, from [texts]. A value of a text not (yet) offered shows its label.
  */
 export function fromData(value: unknown, texts: ReadonlyArray<OfferedText>): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  const doc = value as Json;
-  if (!Array.isArray(doc.content)) return value;
-  return {
-    ...doc,
-    content: doc.content.map((block) => {
-      const b = block as Json;
-      if (b?.type !== 'standardText') return block;
-      const attrs = (b.attrs ?? {}) as Json;
-      const text = texts.find((t) => names(b, t));
-      const edited = Array.isArray(b.content);
-      const content = edited
-        ? refreshed(b.content, valuesOf(text))
-        : (text?.content ?? [
-            { type: 'paragraph', content: [{ type: 'text', text: String(attrs.text ?? '…') }] },
-          ]);
-      return {
-        type: 'standardText',
-        attrs: { ...attrs, edited, name: text?.name ?? attrs.text ?? null },
-        content,
-      };
-    }),
-  };
+  return withShown(value, shownValues(texts));
 }
 
 /**
- * [json], the editor's document, as a field's value: a `standardText` block names its text, with
- * its content only when the person made it their own; a mark keeps its id and label, not the value
- * it shows. Attributes that are empty are left out, as the wire schema wants them.
+ * [json], the editor's document, as a field's value: a value node keeps the text, catalog, id and
+ * label, not what it shows; `attrs.texts` only when it names a text. Empty attributes are left
+ * out, as the wire schema wants them.
  */
 export function toData(json: unknown): unknown {
   if (Array.isArray(json)) return json.map(toData);
   if (!json || typeof json !== 'object') return json;
   const node = json as Json;
-  if (node.type === 'standardText') {
+  if (node.type === 'value' || node.type === 'blank') {
     const attrs = (node.attrs ?? {}) as Json;
-    const out: Json = {
-      type: 'standardText',
-      attrs: Object.fromEntries(
-        ['text', 'catalog', 'about']
-          .filter((k) => attrs[k] !== null && attrs[k] !== undefined)
-          .map((k) => [k, attrs[k]]),
-      ),
-    };
-    if (attrs.edited) out.content = toData(node.content);
-    return out;
-  }
-  if (node.type === 'field') {
-    // Its value is for the screen: Epistola fills it again from the data.
-    const attrs = (node.attrs ?? {}) as Json;
+    const keep = node.type === 'value' ? ['text', 'catalog', 'id', 'label'] : ['label'];
     return {
       ...node,
       attrs: Object.fromEntries(
-        ['id', 'label']
-          .filter((k) => attrs[k] !== null && attrs[k] !== undefined)
-          .map((k) => [k, attrs[k]]),
+        keep.filter((k) => attrs[k] !== null && attrs[k] !== undefined).map((k) => [k, attrs[k]]),
       ),
     };
   }
   const out: Json = {};
-  for (const [key, child] of Object.entries(node)) out[key] = toData(child);
+  for (const [key, child] of Object.entries(node)) {
+    if (key === 'attrs' && node.type === 'doc') {
+      const texts = (child as Json | null)?.texts;
+      if (Array.isArray(texts) && texts.length > 0) out.attrs = { texts };
+      continue;
+    }
+    out[key] = toData(child);
+  }
   return out;
 }
 
-/** The `standardText` node for [text], filled in, as it is: what choosing a text inserts. */
-export function standardTextNode(text: OfferedText): Json {
-  return {
-    type: 'standardText',
-    attrs: { ...((text.block.attrs ?? {}) as Json), edited: false, name: text.name },
-    content: text.content,
-  };
+/** The blocks choosing [text] puts in, each value showing what the data gives it. */
+export function textBlocks(text: OfferedText): unknown[] {
+  return withShown(structuredClone(text.content), shownValues([text])) as unknown[];
+}
+
+/** [used] with [text] added, once. */
+export function withUsed(used: unknown, text: OfferedText): UsedText[] {
+  const list = Array.isArray(used) ? (used as UsedText[]) : [];
+  const entry: UsedText = text.catalog
+    ? { text: text.key, catalog: text.catalog }
+    : { text: text.key };
+  const same = (u: UsedText) =>
+    u.text === entry.text && (u.catalog ?? null) === (entry.catalog ?? null);
+  return list.some(same) ? list : [...list, entry];
 }

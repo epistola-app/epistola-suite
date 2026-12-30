@@ -5,12 +5,17 @@
 package app.epistola.suite.templates
 
 import app.epistola.catalog.protocol.TextAlternative
+import app.epistola.catalog.protocol.TextDataType
+import app.epistola.catalog.protocol.TextRole
 import app.epistola.suite.BaseIntegrationTest
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TextId
 import app.epistola.suite.common.ids.TextKey
+import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
@@ -48,10 +53,17 @@ class DataContractTextFieldsHtmxTest : BaseIntegrationTest() {
             offTemplate = template(a, "Letter")
             onTemplate = template(b, "Letter")
             SaveFeatureToggle(b.id, KnownFeatures.STANDARD_TEXTS, enabled = true).execute()
+            CreateDataType(
+                DataTypeId(DataTypeKey.of("case"), CatalogId.default(TenantId(b.id))),
+                "Case",
+                schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string"))),
+                catalogVersion = null,
+            ).execute()
             CreateText(
                 id = TextId(TextKey.of("granted"), CatalogId.default(TenantId(b.id))),
                 name = "Granted",
                 tags = listOf("decision"),
+                roles = mapOf("case" to TextRole("The case", TextDataType("epistola:dataType/case"))),
                 alternatives = listOf(TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph"))))),
                 catalogVersion = null,
             ).execute()
@@ -71,7 +83,7 @@ class DataContractTextFieldsHtmxTest : BaseIntegrationTest() {
             // none while the feature is off. Which catalogs and texts those are is ListOfferableTextsTest's.
             fun texts(page: String) = page.substringAfter("id=\"data-contract-texts\" type=\"application/json\">").substringBefore("</script>").trim()
             assertThat(texts(withoutTexts)).isEqualTo("null")
-            assertThat(texts(withTexts)).contains(""""texts":[{"key":"granted","catalog":null,"name":"Granted","tags":["decision"],"dataType":null,"dataTypeName":null,"languages":["nl"]}]""")
+            assertThat(texts(withTexts)).contains(""""texts":[{"key":"granted","catalog":null,"name":"Granted","tags":["decision"],"roles":[{"name":"case","label":"The case","type":"epistola:dataType/case","typeName":"Case"}],"languages":["nl"]}]""")
             assertThat(texts(withTexts)).startsWith("""{"catalogs":[{"alias":null,"name":"""")
         }
     }

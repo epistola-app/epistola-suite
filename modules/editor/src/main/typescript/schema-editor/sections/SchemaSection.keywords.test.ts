@@ -374,8 +374,9 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
       catalog: null,
       name: 'Granted',
       tags: ['decision'],
-      dataType: 'epistola:dataType/case',
-      dataTypeName: 'Case',
+      roles: [
+        { name: 'case', label: 'The case', type: 'epistola:dataType/case', typeName: 'Case' },
+      ],
       languages: ['en', 'nl'],
     },
     {
@@ -383,8 +384,15 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
       catalog: null,
       name: 'Refused',
       tags: ['decision', 'appeal'],
-      dataType: 'epistola:dataType/permit',
-      dataTypeName: 'Permit',
+      roles: [
+        { name: 'case', label: 'The case', type: 'epistola:dataType/case', typeName: 'Case' },
+        {
+          name: 'permit',
+          label: 'The permit',
+          type: 'epistola:dataType/permit',
+          typeName: 'Permit',
+        },
+      ],
       languages: ['nl'],
     },
     {
@@ -392,8 +400,7 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
       catalog: null,
       name: 'About the hearing',
       tags: [],
-      dataType: null,
-      dataTypeName: null,
+      roles: [],
       languages: ['en'],
     },
     {
@@ -401,8 +408,7 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
       catalog: 'shared',
       name: 'Shared note',
       tags: ['decision', 'shared-only'],
-      dataType: null,
-      dataTypeName: null,
+      roles: [],
       languages: ['nl'],
     },
   ];
@@ -410,14 +416,25 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
     { alias: null, name: 'Letters' },
     { alias: 'shared', name: 'Shared' },
   ];
-  const field = (sources: TextSource[]): SchemaField => ({
+  const field = (sources: TextSource[], roles?: Record<string, string>): SchemaField => ({
     id: 'decision',
     name: 'decision',
     type: 'richTextFields',
     required: false,
-    extraKeywords: { 'x-epistola-texts': { sources } },
+    extraKeywords: { 'x-epistola-texts': { sources, ...(roles ? { roles } : {}) } },
   });
-  const state = { texts, textCatalogs, dataTypeRefs: ['epistola:dataType/case'] };
+  const state = {
+    texts,
+    textCatalogs,
+    bindingCandidates: (fieldId: string) =>
+      fieldId === 'decision'
+        ? [
+            { ref: 'epistola:dataType/case', binding: 'case' },
+            { ref: 'epistola:dataType/case', binding: '$$.appeal.case' },
+            { ref: 'epistola:dataType/person', binding: 'applicant' },
+          ]
+        : [],
+  };
   const choose = (container: HTMLElement, testId: string, value: string) => {
     const select = control<HTMLSelectElement>(container, testId);
     select.value = value;
@@ -487,17 +504,69 @@ describe("a rich-text field's offer, chosen from the texts of this catalog and t
     ).toEqual(['hearing', 'shared/shared-note']);
   });
 
-  it('says which offered text the contract has no field for', () => {
-    const container = renderField(field([{ tags: ['decision'] }]), false, state);
+  it('says which offered text reads a role the field does not bind', () => {
+    const container = renderField(field([{ tags: ['decision'] }], { case: 'case' }), false, state);
 
     expect(listed(container)).toEqual(['granted', 'refused']);
     const unfit = (key: string) =>
       control<HTMLElement>(container, 'dc-offer-result')
         .querySelector(`li[data-text="${key}"]`)!
         .querySelector('[data-testid="dc-offer-unfit"]');
-    // Written against Case, which the contract has a field of.
+    // It reads the case, which the field binds.
     expect(unfit('granted')).toBeNull();
-    expect(unfit('refused')!.textContent).toContain('Permit');
+    expect(unfit('refused')!.textContent).toContain('The permit');
+  });
+
+  it('binds each role the offered texts read, suggesting the objects of its data type the field reaches', () => {
+    const container = renderField(field([{ tags: ['decision'] }]), false, state);
+    const rows = [...container.querySelectorAll<HTMLElement>('[data-testid="dc-offer-role-row"]')];
+    expect(rows.map((r) => r.dataset.role)).toEqual(['case', 'permit']);
+    expect(rows[0]!.textContent).toContain('The case');
+    expect(
+      [...rows[0]!.querySelectorAll('datalist option')].map((o) => o.getAttribute('value')),
+    ).toEqual(['case', '$$.appeal.case']);
+    // No object of the permit's data type: nothing to suggest.
+    expect(rows[1]!.querySelector('[data-testid="dc-offer-role-suggestion"]')).toBeNull();
+
+    rows[0]!.querySelector<HTMLButtonElement>('[data-testid="dc-offer-role-suggestion"]')!.click();
+    expect(lastUpdate()).toEqual({
+      textOffer: { sources: [{ tags: ['decision'] }], roles: { case: 'case' } },
+    });
+    enter(
+      rows[1]!.querySelector<HTMLInputElement>('[data-testid="dc-offer-role"]')!,
+      ' $$.permit ',
+    );
+    expect(lastUpdate()).toEqual({
+      textOffer: { sources: [{ tags: ['decision'] }], roles: { permit: '$$.permit' } },
+    });
+  });
+
+  it('keeps a binding when the sources change, and drops one emptied', () => {
+    const container = renderField(
+      field([{ tags: ['decision'] }], { case: 'case', gone: 'x' }),
+      false,
+      state,
+    );
+    // A binding no offered text reads stays listed, so it can be removed.
+    const roles = [
+      ...container.querySelectorAll<HTMLElement>('[data-testid="dc-offer-role-row"]'),
+    ].map((r) => r.dataset.role);
+    expect(roles).toEqual(['case', 'permit', 'gone']);
+
+    choose(container, 'dc-offer-add-tag', 'appeal');
+    expect(lastUpdate()).toEqual({
+      textOffer: {
+        sources: [{ tags: ['decision', 'appeal'] }],
+        roles: { case: 'case', gone: 'x' },
+      },
+    });
+    enter(
+      container.querySelector<HTMLInputElement>('[data-testid="dc-offer-role"][data-role="gone"]')!,
+      '',
+    );
+    expect(lastUpdate()).toEqual({
+      textOffer: { sources: [{ tags: ['decision'] }], roles: { case: 'case' } },
+    });
   });
 
   it('offers nothing to change when read-only', () => {

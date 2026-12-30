@@ -4,10 +4,10 @@
 // @vitest-environment happy-dom
 
 /**
- * A rich-text field on the interactive form (ADR 0059, docs/standard-texts.md): edited as rich text
- * with placeholders, what it offers asked once through the page, by the field's place in the data,
- * the fields the answer names offered to insert, and a chosen text put in the field's value; no
- * choice when the page offers none or the answer has no texts.
+ * A rich-text field on the interactive form (ADR 0059, docs/standard-texts.md): edited as rich text,
+ * what it offers asked once through the page, by the field's place in the data, and a chosen text
+ * put in the field's value as its wording, each value showing what the data gives; no choice when
+ * the page offers none or the answer has no texts.
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -23,12 +23,12 @@ const granted = {
       type: 'paragraph',
       content: [
         { type: 'text', text: 'Dear ' },
-        { type: 'field', attrs: { id: 'applicant', label: 'Applicant', value: 'Ann' } },
+        { type: 'value', attrs: { text: 'granted', id: 'applicant', label: 'Applicant' } },
       ],
     },
   ],
-  missing: [],
-  block: { type: 'standardText', attrs: { text: 'granted' } },
+  placeholders: [{ id: 'applicant', label: 'Applicant', status: 'found' as const, value: 'Ann' }],
+  summary: { found: 1, missing: 0, blanks: 0 },
 };
 
 const answer: TextOptionsAnswer = { total: 1, texts: [granted] };
@@ -99,12 +99,27 @@ describe('a rich-text field on the form', () => {
 
     expect(latest()).toEqual({
       decisions: [
-        { note: { type: 'doc', content: [{ type: 'standardText', attrs: { text: 'granted' } }] } },
+        {
+          note: {
+            type: 'doc',
+            attrs: { texts: [{ text: 'granted' }] },
+            content: [
+              {
+                type: 'paragraph',
+                content: [
+                  { type: 'text', text: 'Dear ' },
+                  {
+                    type: 'value',
+                    attrs: { text: 'granted', id: 'applicant', label: 'Applicant' },
+                  },
+                ],
+              },
+            ],
+          },
+        },
       ],
     });
-    expect(container.querySelector('[data-testid="standard-text"]')?.textContent).toContain(
-      'Dear Ann',
-    );
+    expect(container.querySelector('.ProseMirror')?.textContent).toBe('Dear Ann');
   });
 
   it('asks again when another field changes, and shows the values the data has then', async () => {
@@ -114,13 +129,8 @@ describe('a rich-text field on the form', () => {
       texts: [
         {
           ...granted,
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                { type: 'field', attrs: { id: 'applicant', label: 'Applicant', value: name } },
-              ],
-            },
+          placeholders: [
+            { id: 'applicant', label: 'Applicant', status: 'found' as const, value: name },
           ],
         },
       ],
@@ -145,7 +155,7 @@ describe('a rich-text field on the form', () => {
     await settle();
 
     expect(textOptions).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[data-testid="standard-text"]')?.textContent).toContain('Bob');
+    expect(container.querySelector('.ProseMirror')?.textContent).toBe('Dear Bob');
   });
 
   it('offers no choice when the page offers none, the answer has no texts, or the answer is none', async () => {

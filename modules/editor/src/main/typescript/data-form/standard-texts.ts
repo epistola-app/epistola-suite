@@ -4,10 +4,10 @@
 
 /**
  * A rich-text field on the interactive form (ADR 0059, docs/standard-texts.md): the text the person
- * writes and, when the field offers standard texts, a choice of them to add. A text is added as a
- * `standardText` block that names it; it shows filled in from the data, its marks showing each value
- * or, where the data has none, its label. The person may make it their own (its content is then sent
- * with it) or remove it; Epistola fills it in again when the letter is sent in.
+ * writes and, when the field offers standard texts, a choice of them to add. A text is added as its
+ * wording, which the person may change like their own. Each value in it shows what the data gives,
+ * or its label in brackets where the data gives nothing; Epistola fills the values in when the
+ * letter is sent in. A blank shows its label until the person writes over it.
  */
 
 import { html, nothing, type TemplateResult } from 'lit';
@@ -32,23 +32,14 @@ export interface StandardTextLabels {
   /** The toolbar's choice of a standard text to add. */
   chooseText: string;
   loadingTexts: string;
-  /** After a text's name in that choice: how many values it still lacks; `{0}` is the count. */
+  /** After a text's name in that choice: how many places are left to fill in; `{0}` is the count. */
   missing: string;
-  /** The button that makes a standard text the person's own. */
-  edit: string;
-  /** The button that removes a standard text. */
-  remove: string;
-  /** Beside a standard text the person made their own. */
-  edited: string;
 }
 
 export const DEFAULT_STANDARD_TEXT_LABELS: StandardTextLabels = {
   chooseText: 'Add a standard text',
   loadingTexts: 'Loading the standard texts…',
   missing: '{0} to fill in',
-  edit: 'Edit',
-  remove: 'Remove',
-  edited: 'edited',
 };
 
 /** What a field has offered so far: not asked yet (absent), being asked, or the answer (null: none). */
@@ -104,9 +95,6 @@ export function renderStandardTextControl(c: StandardTextControl): TemplateResul
       .placeholderLabels=${{
         insertText: c.labels.chooseText,
         missing: c.labels.missing,
-        edit: c.labels.edit,
-        remove: c.labels.remove,
-        edited: c.labels.edited,
       }}
       @rich-text-change=${(e: CustomEvent<{ value: JsonValue }>) => c.set(e.detail.value)}
       @focusout=${() => c.touch()}

@@ -96,9 +96,6 @@ if (page) {
       chooseText: page.dataset.textChooseText,
       loadingTexts: page.dataset.textLoadingTexts,
       missing: page.dataset.textMissing,
-      edit: page.dataset.textEdit,
-      remove: page.dataset.textRemove,
-      edited: page.dataset.textEdited,
     },
     onChange: (data) => {
       dataField.value = JSON.stringify(data);

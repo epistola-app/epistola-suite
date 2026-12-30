@@ -412,56 +412,11 @@
     outline: 2px solid var(--ep-terracotta-400, #b6684e);
   }
 
-  /* A standard text in a letter: named, filled in, and only changed once made the person's own. */
-  .ep-standard-text {
-    margin: var(--ep-space-2) 0;
-    padding: var(--ep-space-2) var(--ep-space-3);
-    border-left: 3px solid var(--ep-terracotta-200, #e8a98f);
-    border-radius: var(--ep-radius-sm, 4px);
-    background: var(--ep-terracotta-50, #fdf4ef);
-  }
-
-  .ep-standard-text-edited {
-    border-left-style: dashed;
-    background: transparent;
-  }
-
-  .ep-standard-text-header {
-    display: flex;
-    align-items: center;
-    gap: var(--ep-space-2);
-    margin-bottom: var(--ep-space-1);
-    font-size: 0.85em;
-    user-select: none;
-  }
-
-  .ep-standard-text-name {
-    font-weight: 600;
-    color: var(--ep-terracotta-700, #9d5741);
-  }
-
-  .ep-standard-text-badge {
-    color: var(--ep-gray-600, #666);
+  /* In a letter: a value the data gives nothing, and a blank, wait for the person (dashed); a blank
+     is theirs to write over. */
+  .ep-blank,
+  .ep-value-missing {
     font-style: italic;
-  }
-
-  .ep-standard-text-actions {
-    display: flex;
-    gap: var(--ep-space-1);
-    margin-left: auto;
-  }
-
-  .ep-standard-text-content > :first-child {
-    margin-top: 0;
-  }
-
-  .ep-standard-text-content > :last-child {
-    margin-bottom: 0;
-  }
-
-  /* The text as it is follows the data: its words cannot be typed in. */
-  .ep-standard-text:not(.ep-standard-text-edited) .ep-standard-text-content {
-    cursor: default;
   }
 
   .stdtext-expression .ep-input {

@@ -124,38 +124,38 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `a person adds standard texts filled in from the data, fills in a blank by editing one, and submits`() {
+    fun `a person adds standard texts filled in from the data, writes over a blank, and submits`() {
         val request = waitingTextRequest()
 
         gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
 
-        // The field offers the catalog's texts, filled in from the data the caller sent.
+        // The field offers the catalog's texts, saying how much each leaves to fill in.
         val choice = page.getByTestId("rich-text-insert-text")
         assertThat(choice.locator("option")).hasText(arrayOf("Add a standard text…", "Granted", "With a reason · 1 to fill in"))
         choice.selectOption("0")
-        val texts = page.getByTestId("standard-text")
-        assertThat(texts).hasCount(1)
-        assertThat(texts.first()).containsText("Granted to Jane.")
+        // The text goes in as its wording, its value showing what the data gives.
+        val wording = page.locator("#field-motivation .ProseMirror")
+        assertThat(wording).containsText("Granted to Jane.")
+        assertThat(wording.locator(".ep-value")).hasText("Jane")
 
-        // A text with a blank is made the person's own, and the blank replaced by their words.
+        // A blank shows its label until the person writes over it.
         choice.selectOption("1")
-        assertThat(texts.nth(1).locator(".ep-field-chip")).hasText("[Reason]")
-        texts.nth(1).getByTestId("standard-text-edit").click()
-        assertThat(texts.nth(1)).containsText("edited")
-        texts.nth(1).locator(".ep-field-chip").click()
+        assertThat(wording.locator(".ep-blank")).hasText("[Reason]")
+        wording.locator(".ep-blank").click()
         page.keyboard().type("the floor area was measured again")
-        assertThat(texts.nth(1).locator(".ep-field-chip")).hasCount(0)
+        assertThat(wording.locator(".ep-blank")).hasCount(0)
 
         page.getByTestId("form-submit").click()
         assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
 
-        // What is stored is the letter filled in: the texts' words, not their names.
+        // What is stored is the letter filled in: the value's words, no value or blank left.
         val stored = withMediator { GetGenerationJob(request.tenantKey, request.id).query()!!.request.data }.get("motivation").toString()
         Assertions.assertThat(stored)
             .contains("Granted to ")
             .contains("Jane")
             .contains("the floor area was measured again")
-            .doesNotContain("standardText")
+            .doesNotContain("\"type\":\"value\"")
+            .doesNotContain("\"type\":\"blank\"")
     }
 
     /** A request waiting for input on a released template whose rich-text `motivation` offers the catalog's standard texts. */

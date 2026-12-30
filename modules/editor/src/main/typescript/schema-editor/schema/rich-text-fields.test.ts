@@ -68,6 +68,23 @@ describe('rich text with standard texts', () => {
     expect(written(none)).not.toHaveProperty('x-epistola-texts');
   });
 
+  it('writes where each role is in the data, and leaves out roles when none is bound', () => {
+    const bound = applyFieldUpdate(read(decision), {
+      textOffer: { sources: [{}], roles: { case: 'case', party: '$$.parties[0]' } },
+    });
+    expect(written(bound)['x-epistola-texts']).toEqual({
+      sources: [{}],
+      roles: { case: 'case', party: '$$.parties[0]' },
+    });
+    // Read back as it was written.
+    expect(written(read(written(bound) as never))['x-epistola-texts']).toEqual(
+      written(bound)['x-epistola-texts'],
+    );
+
+    const unbound = applyFieldUpdate(bound, { textOffer: { sources: [{}], roles: {} } });
+    expect(written(unbound)['x-epistola-texts']).toEqual({ sources: [{}] });
+  });
+
   it('drops what it offers on a type change, keeping other extensions', () => {
     const block = applyFieldUpdate(read(decision), { type: 'richTextBlock' });
 

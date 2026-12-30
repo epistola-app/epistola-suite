@@ -5,7 +5,7 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it } from 'vitest';
-import { EditorState } from 'prosemirror-state';
+import { EditorState, NodeSelection } from 'prosemirror-state';
 import { buildRichTextInputPlugins, EpistolaRichTextInput } from './EpistolaRichTextInput.js';
 import { richTextBlockSchema } from '../../prosemirror/richTextBlockSchema.js';
 import { richTextInlineSchema } from '../../prosemirror/richTextInlineSchema.js';
@@ -92,22 +92,33 @@ describe('EpistolaRichTextInput toolbar (block-v2)', () => {
     name: 'Granted',
     content: [
       paragraph(words('We agree, '), {
-        type: 'field',
-        attrs: { id: 'name', label: 'Name', value: 'Jan' },
+        type: 'value',
+        attrs: { text: 'granted', id: 'name', label: 'Name' },
       }),
     ],
-    missing: [],
-    block: { type: 'standardText', attrs: { text: 'granted' } },
+    placeholders: [{ id: 'name', label: 'Name', status: 'found' as const, value: 'Jan' }],
+    summary: { found: 1, missing: 0, blanks: 0 },
   };
   const reasoned = {
     key: 'reasoned',
     catalog: 'shared',
     name: 'Reasoned',
     content: [
-      paragraph(words('Because '), { type: 'field', attrs: { id: 'why', label: 'Reason' } }),
+      paragraph(
+        words('On '),
+        {
+          type: 'value',
+          attrs: { text: 'reasoned', catalog: 'shared', id: 'when', label: 'Date' },
+        },
+        words(' because '),
+        { type: 'blank', attrs: { label: 'Reason' } },
+      ),
     ],
-    missing: [{ id: 'why', label: 'Reason', reason: 'blank' }],
-    block: { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
+    placeholders: [
+      { id: 'when', label: 'Date', status: 'missing' as const },
+      { id: 'why', label: 'Reason', status: 'blank' as const },
+    ],
+    summary: { found: 0, missing: 1, blanks: 1 },
   };
 
   async function mounted(setUp: (input: EpistolaRichTextInput) => void) {
@@ -123,7 +134,7 @@ describe('EpistolaRichTextInput toolbar (block-v2)', () => {
     return { input, emitted };
   }
 
-  it('adds a chosen standard text after what is written, naming it, and goes back to no choice', async () => {
+  it('adds a chosen standard text as its wording after what is written, names it as used, and goes back to no choice', async () => {
     const { input, emitted } = await mounted((i) => {
       i.value = { type: 'doc', content: [paragraph(words('Already written.'))] };
       i.texts = [granted, reasoned];
@@ -132,91 +143,65 @@ describe('EpistolaRichTextInput toolbar (block-v2)', () => {
     expect([...choice.options].map((o) => o.textContent?.trim())).toEqual([
       'Add a standard text…',
       'Granted',
-      'Reasoned · 1 missing',
+      'Reasoned · 2 to fill in',
     ]);
     change(choice, '1');
 
     expect(emitted.at(-1)).toEqual({
       type: 'doc',
-      content: [
-        paragraph(words('Already written.')),
-        { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
-      ],
+      attrs: { texts: [{ text: 'reasoned', catalog: 'shared' }] },
+      content: [paragraph(words('Already written.')), ...reasoned.content],
     });
     expect(choice.value).toBe('');
-    // It shows filled in, its blank as a placeholder.
-    expect(input.querySelector('[data-testid="standard-text"]')?.textContent).toContain(
-      'Because [Reason]',
+    // A value the data gives nothing and a blank show their labels, waiting for the person.
+    expect(input.querySelector('.ProseMirror')?.textContent).toBe(
+      'Already written.On [Date] because [Reason]',
+    );
+    expect(input.querySelector('[data-value-id="when"]')?.getAttribute('data-value-state')).toBe(
+      'missing',
     );
     input.remove();
   });
 
-  it('takes a chosen standard text as the whole of an empty text', async () => {
+  it('takes a chosen standard text as the whole of an empty text, its value showing what the data gives', async () => {
     const { input, emitted } = await mounted((i) => (i.texts = [granted]));
     change(input.querySelector<HTMLSelectElement>('[data-testid="rich-text-insert-text"]')!, '0');
     expect(emitted.at(-1)).toEqual({
       type: 'doc',
-      content: [{ type: 'standardText', attrs: { text: 'granted' } }],
+      attrs: { texts: [{ text: 'granted' }] },
+      content: granted.content,
     });
+    expect(input.querySelector('.ProseMirror')?.textContent).toBe('We agree, Jan');
     input.remove();
   });
 
-  it("makes a text the person's own when edited, sending its content, and removes one", async () => {
+  it('lets the person write over a blank: the letter then holds their words', async () => {
     const { input, emitted } = await mounted((i) => {
-      i.value = {
-        type: 'doc',
-        content: [
-          { type: 'standardText', attrs: { text: 'granted' } },
-          { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
-        ],
-      };
-      i.texts = [granted, reasoned];
+      i.value = { type: 'doc', content: reasoned.content };
+      i.texts = [reasoned];
     });
-    const blocks = () => [...input.querySelectorAll<HTMLElement>('[data-testid="standard-text"]')];
-    expect(blocks().map((b) => b.querySelector('.ep-standard-text-name')?.textContent)).toEqual([
-      'Granted',
-      'Reasoned',
-    ]);
-    blocks()[0]!.querySelector<HTMLButtonElement>('[data-testid="standard-text-edit"]')!.click();
-    expect(emitted.at(-1)).toEqual({
-      type: 'doc',
-      content: [
-        {
-          type: 'standardText',
-          attrs: { text: 'granted' },
-          content: [
-            paragraph(words('We agree, '), { type: 'field', attrs: { id: 'name', label: 'Name' } }),
-          ],
-        },
-        { type: 'standardText', attrs: { text: 'reasoned', catalog: 'shared' } },
-      ],
+    const view = (input as unknown as { _view: import('prosemirror-view').EditorView })._view;
+    let at = -1;
+    view.state.doc.descendants((node, pos) => {
+      if (node.type.name === 'blank') at = pos;
     });
-    // An edited text no longer offers to be edited.
-    expect(blocks()[0]!.querySelector('[data-testid="standard-text-edit"]')).toBeNull();
-
-    blocks()[1]!.querySelector<HTMLButtonElement>('[data-testid="standard-text-remove"]')!.click();
-    expect((emitted.at(-1) as { content: unknown[] }).content).toHaveLength(1);
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+    view.dispatch(view.state.tr.insertText('it was late'));
+    expect(JSON.stringify(emitted.at(-1))).not.toContain('"blank"');
+    expect(input.querySelector('.ProseMirror')?.textContent).toBe('On [Date] because it was late');
     input.remove();
   });
 
   it('shows the values of a new answer without changing the value', async () => {
     const { input, emitted } = await mounted((i) => {
-      i.value = {
-        type: 'doc',
-        content: [{ type: 'standardText', attrs: { text: 'granted' }, content: granted.content }],
-      };
+      i.value = { type: 'doc', content: granted.content };
       i.texts = [granted];
     });
     expect(input.textContent).toContain('We agree, Jan');
     input.texts = [
       {
         ...granted,
-        content: [
-          paragraph(words('We agree, '), {
-            type: 'field',
-            attrs: { id: 'name', label: 'Name', value: 'Piet' },
-          }),
-        ],
+        placeholders: [{ id: 'name', label: 'Name', status: 'found' as const, value: 'Piet' }],
       },
     ];
     await input.updateComplete;

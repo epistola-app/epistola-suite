@@ -15,6 +15,7 @@ import { html, nothing } from 'lit';
 import type {
   JsonObject,
   JsonValue,
+  BindingCandidate,
   OfferableText,
   TextCatalog,
   PrimitiveField,
@@ -66,11 +67,8 @@ export interface SchemaUiState {
   texts?: OfferableText[];
   /** The catalogs a source can name, the template's own first; given with {@link texts}. */
   textCatalogs?: TextCatalog[];
-  /**
-   * The data types the schema has a field of outside any list (and the one it is based on), by
-   * reference: a text written against one of them is offered, another is not.
-   */
-  dataTypeRefs?: string[];
+  /** Where a field's roles may be bound: the objects of a data type it can reach, by field id. */
+  bindingCandidates?: (fieldId: string) => BindingCandidate[];
 }
 
 /** A type select's value for a data type: the prefix, then its reference. */

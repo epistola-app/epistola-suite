@@ -60,6 +60,7 @@ import type {
   JsonSchema,
   JsonValue,
   SaveCallbacks,
+  BindingCandidate,
   SchemaField,
   SchemaFieldType,
   SchemaFieldUpdate,
@@ -126,21 +127,75 @@ function renderUncertain(change: BreakingChange) {
     : nothing;
 }
 
-/**
- * The data types [schema] has a field of outside any list, and the one it is based on, by reference:
- * what a standard text must be written against for a rich-text field of the schema to offer it.
- */
-export function dataTypeRefsOf(schema: VisualSchema): string[] {
-  const refs = new Set<string>();
-  if (schema.basedOn) refs.add(schema.basedOn);
-  const walk = (fields: SchemaField[]) => {
-    for (const field of fields) {
-      if (field.type === 'dataType') refs.add(field.ref);
-      else if (field.type === 'object') walk(field.nestedFields ?? []);
+/** The fields of data types among [fields], outside any list, each by its path from them. */
+function dataTypeFieldsIn(
+  fields: SchemaField[],
+  prefix: string[] = [],
+): Array<{ ref: string; path: string[] }> {
+  return fields.flatMap((field) =>
+    field.type === 'dataType'
+      ? [{ ref: field.ref, path: [...prefix, field.name] }]
+      : field.type === 'object'
+        ? dataTypeFieldsIn(field.nestedFields ?? [], [...prefix, field.name])
+        : [],
+  );
+}
+
+/** Where the field [fieldId] sits: the fields of the object holding it, their path, and whether a list holds them. */
+function holderOf(
+  fields: SchemaField[],
+  fieldId: string,
+  path: string[] = [],
+  inList = false,
+): { fields: SchemaField[]; path: string[]; inList: boolean } | null {
+  for (const field of fields) {
+    if (field.id === fieldId) return { fields, path, inList };
+    if ((field.type === 'object' || field.type === 'array') && field.nestedFields) {
+      const found =
+        field.type === 'object'
+          ? holderOf(field.nestedFields, fieldId, [...path, field.name], inList)
+          : // An item of a list starts again: its fields are read from the item.
+            holderOf(field.nestedFields, fieldId, [], true);
+      if (found) return found;
     }
+  }
+  return null;
+}
+
+const jsonataName = (name: string) =>
+  /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : `\`${name}\``;
+
+/**
+ * Where a role of the rich-text field [fieldId] can be bound (ADR 0059): each object of a data type
+ * the field reaches outside a list, as the binding that reads it from the object holding the field —
+ * by name within that object, through `$$` from the whole of the data — and the data type the
+ * schema is based on, which is the data itself.
+ */
+export function bindingCandidatesOf(schema: VisualSchema, fieldId: string): BindingCandidate[] {
+  const holder = holderOf(schema.fields, fieldId);
+  if (!holder) return [];
+  const atRoot = holder.path.length === 0 && !holder.inList;
+  const out: BindingCandidate[] = [];
+  const seen = new Set<string>();
+  const add = (ref: string, binding: string) => {
+    if (seen.has(binding)) return;
+    seen.add(binding);
+    out.push({ ref, binding });
   };
-  walk(schema.fields);
-  return [...refs];
+  for (const { ref, path } of dataTypeFieldsIn(holder.fields))
+    add(ref, path.map(jsonataName).join('.'));
+  if (!atRoot) {
+    for (const { ref, path } of dataTypeFieldsIn(schema.fields)) {
+      // Reached already from the holder, by a shorter name.
+      const within =
+        !holder.inList &&
+        holder.path.every((name, i) => path[i] === name) &&
+        path.length > holder.path.length;
+      if (!within) add(ref, `$$.${path.map(jsonataName).join('.')}`);
+    }
+  }
+  if (schema.basedOn) add(schema.basedOn, atRoot ? '$' : '$$');
+  return out;
 }
 
 @customElement('epistola-schema-editor')
@@ -868,7 +923,7 @@ export class EpistolaSchemaEditor extends LitElement {
       textFields: state.textFields,
       texts: state.texts,
       textCatalogs: state.textCatalogs,
-      dataTypeRefs: dataTypeRefsOf(this._visualSchema),
+      bindingCandidates: (fieldId: string) => bindingCandidatesOf(this._visualSchema, fieldId),
       valueRoot: this._valueRoot,
       subject: this._subject,
       dataTypes: state.dataTypes,
