@@ -20,8 +20,10 @@ import org.springframework.security.oauth2.jwt.JwtValidators
  * issuer only, a token issued to any other client of the realm is accepted here with the roles it
  * carries.
  *
- * Optional, so an upgrade changes nothing for an installation that sets none: without audiences only
- * the issuer is checked, as before, and the boot logs [MISSING_WARNING].
+ * Without audiences no bearer token is accepted, and the boot logs [REFUSED_NOTICE]. The exception is
+ * an installation with a back-channel URL (`epistola.auth.oidc.backchannel-base-url`): its tokens
+ * were accepted before an audience was asked for, so there only the issuer is checked and the boot
+ * logs [MISSING_WARNING].
  */
 object JwtAudiencePolicy {
 
@@ -32,6 +34,15 @@ object JwtAudiencePolicy {
         "Bearer tokens on /api are checked for their issuer only: a token the identity provider issued to any other application " +
             "of the realm is accepted, with the roles it carries. Set $PROPERTY (Helm: oidc.audiences) to the client id Epistola's " +
             "tokens are issued for, and have the provider put it in their aud claim (docs/keycloak-setup.md)."
+
+    /** Logged at boot when bearer tokens could be checked but are refused for want of an audience. */
+    const val REFUSED_NOTICE: String =
+        "Bearer tokens on /api are refused, because nothing says which application they must be issued for. To accept them, set " +
+            "$PROPERTY (Helm: oidc.audiences) to the client id Epistola's tokens are issued for (docs/auth.md). API keys and " +
+            "signing in are not affected."
+
+    /** Whether bearer tokens are accepted at all: with an audience to hold them to, or over a back channel. */
+    fun acceptsTokens(configured: List<String>?, backchannelBaseUrl: String?): Boolean = audiences(configured).isNotEmpty() || !backchannelBaseUrl.isNullOrBlank()
 
     /** The audiences configured, trimmed; empty when none are. */
     fun audiences(configured: List<String>?): List<String> = configured.orEmpty().map(String::trim).filter(String::isNotEmpty)

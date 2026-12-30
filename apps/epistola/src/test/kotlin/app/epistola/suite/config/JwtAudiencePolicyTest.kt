@@ -12,8 +12,8 @@ import java.time.Instant
 
 /**
  * A realm's issuer is shared by every application in it: with an audience configured, a bearer
- * token is accepted only when its `aud` names Epistola. Without one, only the issuer is checked, as
- * before, and the boot warns.
+ * token is accepted only when its `aud` names Epistola. Without one none is accepted, except over a
+ * back channel, where only the issuer is checked, as before, and the boot warns.
  */
 class JwtAudiencePolicyTest {
 
@@ -52,7 +52,17 @@ class JwtAudiencePolicyTest {
     }
 
     @Test
-    fun `without an audience configured only the issuer is checked, as before`() {
+    fun `tokens are accepted with an audience, or over a back channel`() {
+        val backchannel = "http://keycloak:8080"
+        assertThat(JwtAudiencePolicy.acceptsTokens(listOf("epistola-suite"), null)).isTrue()
+        assertThat(JwtAudiencePolicy.acceptsTokens(null, backchannel)).isTrue()
+        assertThat(JwtAudiencePolicy.acceptsTokens(null, null)).isFalse()
+        assertThat(JwtAudiencePolicy.acceptsTokens(listOf(" "), " ")).isFalse()
+        assertThat(JwtAudiencePolicy.REFUSED_NOTICE).contains(JwtAudiencePolicy.PROPERTY, "oidc.audiences")
+    }
+
+    @Test
+    fun `without an audience configured the check itself is on the issuer only`() {
         assertThat(accepted(token("intranet-portal"), audiences = null)).isTrue()
         assertThat(accepted(token(), audiences = listOf(" "))).isTrue()
         assertThat(JwtAudiencePolicy.validator("https://other.example.com", null).validate(token("epistola-suite")).hasErrors())

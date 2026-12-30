@@ -48,8 +48,9 @@ import tools.jackson.databind.ObjectMapper
  * - **Form login**: Enabled when a [UserDetailsService] bean exists (e.g., [LocalUserDetailsService])
  * - **OAuth2/OIDC**: Enabled when a [ClientRegistrationRepository] bean exists
  * - **API keys**: Always enabled for /api paths (stateless, no CSRF)
- * - **JWT bearer tokens**: Enabled for /api paths when OAuth2 is configured and a [JwtDecoder] bean
- *   can check them (an issuer for them is configured, or the OIDC backchannel supplies one)
+ * - **JWT bearer tokens**: Enabled for /api paths when OAuth2 is configured, a [JwtDecoder] bean
+ *   can check them (an issuer for them is configured, or the OIDC backchannel supplies one) and
+ *   [JwtAudiencePolicy] accepts them
  *
  * Both UI auth methods can be enabled simultaneously (e.g., `local,keycloak` profiles).
  */
@@ -67,8 +68,8 @@ class SecurityConfig(
     // Absent when OIDC is configured for sign-in only (no `resourceserver.jwt.*`): building the
     // resource server without one fails the boot.
     private val jwtDecoder: JwtDecoder? = null,
-    // Present whenever Spring's resource-server support is on the classpath; its audiences are
-    // required once bearer tokens are accepted (JwtAudiencePolicy).
+    // Present whenever Spring's resource-server support is on the classpath; its audiences decide
+    // whether bearer tokens are accepted (JwtAudiencePolicy).
     private val resourceServerProperties: org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties? = null,
     private val meterRegistry: MeterRegistry,
     private val objectMapper: ObjectMapper,
@@ -139,13 +140,21 @@ class SecurityConfig(
      * never authenticates from the browser session; ApiChainIgnoresSessionIT holds it to that.
      * Supports:
      * - API key authentication via Authorization: ApiKey
-     * - JWT bearer tokens when OAuth2 is configured with an issuer to check them against
+     * - JWT bearer tokens when OAuth2 is configured with an issuer to check them against and an
+     *   audience to hold them to
      */
     @Bean
     @Order(1)
     @Profile("!test")
     fun apiSecurityFilterChain(http: HttpSecurity): SecurityFilterChain {
-        val jwtResourceServerEnabled = hasOAuth2() && jwtDecoder != null
+        val bearerTokensCheckable = hasOAuth2() && jwtDecoder != null
+        // Without an audience a token of any application of the realm would do, so none is accepted
+        // (JwtAudiencePolicy).
+        val jwtResourceServerEnabled = bearerTokensCheckable &&
+            JwtAudiencePolicy.acceptsTokens(resourceServerProperties?.jwt?.audiences, authProperties.oidc.backchannelBaseUrl)
+        if (bearerTokensCheckable && !jwtResourceServerEnabled) {
+            log.info("Bearer tokens refused reason=\"{}\"", JwtAudiencePolicy.REFUSED_NOTICE)
+        }
         val apiKeyFilter = ApiKeyAuthenticationFilter(
             apiKeyService = apiKeyService,
             apiKeyAuthCache = apiKeyAuthCache,
@@ -186,9 +195,9 @@ class SecurityConfig(
         apiPreAuthenticationFilters.forEach { http.addFilterBefore(it, ApiKeyAuthenticationFilter::class.java) }
 
         if (jwtResourceServerEnabled) {
-            // Bearer tokens are held to an audience when one is configured (JwtAudiencePolicy); the
-            // decoder applies it, Spring Boot's from the same property and the backchannel one
-            // itself. Without one only the issuer is checked, as before, and the boot says so.
+            // The decoder applies the audience, Spring Boot's from the same property and the
+            // backchannel one itself. Over a back channel without one only the issuer is checked,
+            // and the boot says so.
             JwtAudiencePolicy.warnIfMissing(resourceServerProperties?.jwt?.audiences, log)
             http.oauth2ResourceServer { oauth2 ->
                 oauth2.jwt { jwt ->

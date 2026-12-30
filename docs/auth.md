@@ -330,7 +330,7 @@ export SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_<REG>_CLIENTSECRET=<your-secre
 export SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_<REG>_SCOPE=openid,profile,email
 export SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_<REG>_ISSUERURI=https://sso.example.com/realms/epistola
 export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI=https://sso.example.com/realms/epistola
-export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=epistola-suite # recommended, see below
+export SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=epistola-suite # needed for bearer tokens, see below
 ```
 
 Activate profiles (no `keycloak`):
@@ -343,20 +343,27 @@ The presence of the registration properties enables OIDC login; the `prod` profi
 production hardening (flyway clean disabled, tuned concurrency). See
 [keycloak-setup.md](keycloak-setup.md) / [authentik-setup.md](authentik-setup.md).
 
-The REST API accepts the provider's bearer tokens when a resource-server issuer is set
-(`SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI`, which the chart sets from `oidc.issuerUri`) or
-`epistola.auth.oidc.backchannel-base-url` is. With neither, OIDC is for signing in only: the
-application starts, and a bearer token is refused with a 401.
+**Which bearer tokens the REST API accepts.** Epistola issues none itself: a system gets an access
+token from your identity provider, for a user or for itself (client credentials), and sends it as
+`Authorization: Bearer …`. It is accepted when
 
-**Hold bearer tokens to Epistola's audience.** With
-`spring.security.oauth2.resourceserver.jwt.audiences` set (Helm: `oidc.audiences`), a token on the
-REST API is accepted only when its `aud` claim names one of them (`JwtAudiencePolicy`). Without it
-only the issuer is checked, and the boot logs a warning: an identity
-provider's realm usually serves several applications with one issuer, and a token issued to any of
-them is then accepted here with the roles it carries. Recommended whenever the realm is shared; the
-provider must put the audience in Epistola's tokens (Keycloak: an audience mapper,
-[keycloak-setup.md](keycloak-setup.md#api-tokens-and-the-audience-recommended-for-a-shared-realm);
-authentik puts the provider's client id in `aud`).
+- its signature and expiry are valid, and it comes from the configured issuer
+  (`SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI`, which the chart sets from `oidc.issuerUri`);
+- its `aud` claim names one of `spring.security.oauth2.resourceserver.jwt.audiences` (Helm:
+  `oidc.audiences`).
+
+What it may do comes from its groups or roles claim, as for a user who signs in.
+
+**Without an audience no bearer token is accepted** (`JwtAudiencePolicy`): the application starts,
+signing in and API keys work, and a token gets a 401. A provider's realm usually serves several
+applications with one issuer, so without an audience a token issued to any of them would do. The
+provider must put the audience in the tokens (Keycloak: an audience mapper,
+[keycloak-setup.md](keycloak-setup.md#api-tokens-and-the-audience); authentik puts the provider's
+client id in `aud`).
+
+The exception is an installation with `epistola.auth.oidc.backchannel-base-url`. Tokens were accepted
+there before an audience was asked for, so without one only the issuer is checked and the boot logs a
+warning. Set the audience there too.
 
 ### Silent Sign-In
 

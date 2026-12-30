@@ -400,7 +400,7 @@
         "audiences": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
-          "description": "Audiences a bearer token on /api must name in its aud claim; empty checks the issuer only."
+          "description": "Audiences a bearer token on /api must name in its aud claim; empty accepts none, or with backchannelBaseUrl set checks the issuer only."
         }
       },
       "allOf": [
