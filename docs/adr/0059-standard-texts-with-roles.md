@@ -1,8 +1,8 @@
 # ADR 0059: Standard texts with roles
 
-> **Status:** Proposed, and not settled: the direction of 2026-12-30, with one choice still open
-> (a role is an object of a data type, or a text only has single values). The feature remains alpha
-> behind its toggle. The code on the feature branch still follows the version of 2026-12-29.
+> **Status:** Proposed: the direction of 2026-12-30, to be tested on real texts before it is
+> built. The feature remains alpha behind its toggle. The code on the feature branch still follows
+> the version of 2026-12-29.
 
 - **Date:** 2026-12-30 (the sixth design; every earlier one, and why it was dropped, is under
   [How we got here](#how-we-got-here))
@@ -74,7 +74,7 @@ Two more forces apply to every design:
 
 ## Decision so far
 
-Six rules. What a role is (rule 1) is the open choice below.
+Six rules.
 
 1. **A text names the roles it needs, and keeps its own expressions.** A role is what the text is
    about: "the applicant", "the case". Each placeholder reads one role, or is a blank.
@@ -265,6 +265,9 @@ is treated as a blank left in (see [Open questions](#open-questions)).
   an expression in the data matches one of a text.
 - **The letter prints the data it is generated with.** A value that changes between picking the
   text and generating the letter is the new value.
+- **A required value with no data refuses the letter**, naming the placeholder, as a blank left
+  in does. The case worker saw it marked `missing` when picking the text, and may replace the
+  value by their own words; then nothing is required any more.
 - **The case worker edits freely** around values, and may delete one. A value node cannot be
   edited into something else; it can only be replaced by words.
 - Text in a v2 value is printed as written: `{{…}}` in a text node is never evaluated.
@@ -280,9 +283,10 @@ other shared resource works, and the organisation reviews the change as part of 
   generated with.
 - A text writer cannot change what released letters print, by design.
 
-## The open choice: what a role is
+## What a role is: an object of a data type
 
-Both answers keep rules 2 to 6. They differ in where the logic of a placeholder lives.
+Decided on 2026-12-30: **A**. The two answers that were weighed kept rules 2 to 6, and differed in
+where the logic of a placeholder lives.
 
 |                                 | A. A role is an object of a data type                                | B. A text only has single values                                               |
 | ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -294,7 +298,7 @@ Both answers keep rules 2 to 6. They differ in where the logic of a placeholder 
 | Ties between catalogs           | the text's catalog depends on the data type's catalog                | none                                                                           |
 | Closest earlier version         | the version of 2026-12-11, with explicit bindings                    | the version of 2026-12-09 (names on the field), but lenient and once per field |
 
-The lean is **A**. B moves the logic back into every template, which is what the first version
+**Why A.** B moves the logic back into every template, which is what the first version
 did, and a new value name means editing every template. The objection to A was the cost of a new
 release when a data type changes; rule 5 makes that the normal way of working rather than a cost.
 
@@ -340,9 +344,6 @@ over. They never see an expression, a key or a role.
 
 ## Open questions
 
-- **A or B** (above).
-- **A required value that is missing at generation:** refused, or printed empty? The earlier
-  versions refused; lenient matching argues for empty with a warning.
 - **The identity of a text in a letter.** `catalog` in a `value` node is an alias of the template's
   catalog. Renaming the alias, moving the text to another catalog, or a newer release without that
   text or placeholder, or no longer binding its role, breaks a letter written before. Refuse at
