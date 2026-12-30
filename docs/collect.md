@@ -114,8 +114,15 @@ it, he sends 1001 again; that is about his earlier batch, and must not count for
 handle it he sends 1000, which is lower than what he sent before, and is applied to partition 3.
 
 **A client must acknowledge the last result of the last batch it handled, not the highest sequence
-it has ever seen.** A client that does the latter would send 1001 again after handling 1000, and be
-given 1000 again until a newer result arrives.
+it has ever seen.** The published clients do. The contract can be read either way: its schema says
+"the last successfully processed result", the endpoint's text "the highest `sequence` you
+successfully handled". A client that does the latter sends 1001 again after handling 1000, which is
+exactly what a client that failed to handle 1000 sends, so the server has to assume the failure. The
+client loses nothing, but
+
+- is given 1000 again on every poll, until a newer result is in its batch;
+- never reaches a newer result when the older ones fill its whole page (`limit`). It is stuck until
+  it forgets its highest sequence, for example by restarting.
 
 ### Alternatives considered
 

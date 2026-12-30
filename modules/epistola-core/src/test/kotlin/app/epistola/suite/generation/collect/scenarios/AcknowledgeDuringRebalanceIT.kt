@@ -169,6 +169,32 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         }
     }
 
+    /**
+     * The contract can be read as "send the highest sequence you ever handled". After a takeover that
+     * is above everything in the batch, and the server cannot tell it from a client that failed to
+     * handle the batch and repeats its previous ack. Such a client loses nothing, but moves on only
+     * with a newer result in its page, or once it forgets its highest sequence.
+     */
+    @Test
+    fun `a client that acks the highest sequence it ever handled gets older results again, and loses none`() = withTwoNodes { setup, alice, bob ->
+        val older = List(3) { completed(setup, alice) }
+        val forBob = completed(setup, bob)
+        assertThat(bob.poll().rows.map { it.requestId }).containsExactly(forBob)
+        val highest = bob.poll().let { it.rows.single().sequence }
+        bob.poll(acknowledgeUpTo = highest)
+        alice.goSilent()
+
+        // A page with room: the older results come again until there is a newer one to acknowledge.
+        repeat(3) { assertThat(bob.poll(acknowledgeUpTo = highest).rows.map { it.requestId }).containsExactlyElementsOf(older) }
+        val newer = completed(setup, bob)
+        // A page they fill: the newer one is not reached.
+        repeat(3) { assertThat(bob.poll(acknowledgeUpTo = highest, limit = 3).rows.map { it.requestId }).containsExactlyElementsOf(older) }
+
+        val page = bob.poll(acknowledgeUpTo = highest)
+        assertThat(page.rows.map { it.requestId }).containsExactlyElementsOf(older + newer)
+        assertThat(bob.poll(acknowledgeUpTo = page.lastSequence).rows).isEmpty()
+    }
+
     // ---- and an ack must still count -----------------------------------------------------------
 
     @Test

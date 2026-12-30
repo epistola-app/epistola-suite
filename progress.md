@@ -3999,12 +3999,12 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   `consumer_node_assignments`), and an acknowledgement covers only that batch
   ([`docs/collect.md`](docs/collect.md#what-an-acknowledgement-covers)). A poll is one command,
   `CollectGenerationResults`, which the endpoint and `SimulatedConsumer` share.
-- ✅ `AcknowledgeDuringRebalanceIT` (11 scenarios, 7 failed before), `CollectRebalanceApiIT` (over
+- ✅ `AcknowledgeDuringRebalanceIT` (12 scenarios, 7 failed before), `CollectRebalanceApiIT` (over
   HTTP with a real idle timeout, failed before), `AcknowledgeGenerationResultsHandlerIT`.
-- Noticed, not touched: the contract tells clients to track "the highest `sequence` you successfully
-  handled". After a takeover the last batch can end lower than an earlier one; a client that follows
-  that literally is given that batch again until a newer result arrives. The published clients send
-  the last sequence of the last batch, which is right. The contract should say so.
+- Open (Codex on #1717): the contract's endpoint text says to send the highest `sequence` handled, its
+  schema the last one. A client that sends the highest gets older results again after a takeover, and
+  is stuck when they fill its page. The server cannot tell it from a failed handler. Published
+  clients and the Nextcloud app send the last one.
 - Not explained: `a taken over result is acknowledged by its own, lower, sequence` failed once in a full
   local run. Both results arrived once, in the wrong order, as if bob did not see alice's node for one
   poll. Then 990 of 990 repeats passed, 600 of them inside the full core suite. A failure now prints
