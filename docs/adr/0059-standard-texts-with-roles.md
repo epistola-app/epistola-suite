@@ -342,12 +342,41 @@ over. They never see an expression, a key or a role.
 - **Generating a letter:** every `value` node names a text and placeholder that exist at the pinned
   version; no blank is left.
 
+## Changing this later
+
+This design will be fine-tuned once real texts and letters use it. These rules keep that from
+breaking what exists.
+
+1. **The letter's data stays minimal.** It is the one part that cannot be upgraded: it lives in
+   drafts, waiting requests and clients' own systems. It holds only `value` nodes
+   (`{ text, catalog, id, label }`), `blank` nodes and `attrs.texts`. What is likely to be tuned
+   lives elsewhere: expressions, formats and bindings are released catalog content, and the mapping
+   of rule 3, the picker's summary, warnings and suggestions are behaviour of the server. Those
+   change without touching a stored letter.
+2. **Additive by default.** A new feature is a new optional field or a new node type, so data
+   that exists never holds it and nothing that exists changes its meaning. A change that must break
+   gets a new schema id beside the old one, and both stay readable (contract ADR 0009: built-in
+   schema ids are versioned).
+3. **Texts are upgraded in the catalog, not in every reader.** If the text resource's format must
+   break, importing or upgrading the catalog converts old texts once, as other resources are
+   converted between wire versions. Readers know only the current shape.
+4. **A golden set guards it.** Real (anonymised) texts, each with letter data and the output it
+   must give, are kept as test fixtures in the contract's conformance tests and in the suite. A
+   change that alters the output of a stored letter, or refuses a text that exists, fails the
+   build.
+5. **Alpha until the golden set has survived changes.** The feature stays alpha, where a minor
+   release may still break it, until the golden set has been through a few changes; then beta,
+   from where rules 1 to 4 carry it.
+
 ## Open questions
 
 - **The identity of a text in a letter.** `catalog` in a `value` node is an alias of the template's
   catalog. Renaming the alias, moving the text to another catalog, or a newer release without that
   text or placeholder, or no longer binding its role, breaks a letter written before. Refuse at
-  generation with a named error, and warn in the release that upgrades the dependency?
+  generation with a named error, and warn in the release that upgrades the dependency? Or the
+  answer to retrieving texts names the release it came from, and the letter is generated with
+  that release. This concerns letter data that waits between picking and generating (a draft, an
+  interactive request, a client that sends later), never a generated document.
 - **Data type versions across a diamond.** A text's role may pin `person` 2 while the template's
   contract uses `person` 3 (contract ADR 0009: two types). The binding is not judged by type, so it
   works if the fields are there; the suggestion in the editor does not find it.
