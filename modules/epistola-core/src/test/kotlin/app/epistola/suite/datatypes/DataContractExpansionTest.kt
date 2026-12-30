@@ -7,10 +7,12 @@ package app.epistola.suite.datatypes
 import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.catalog.commands.CatalogImportValidationException
 import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclareCatalogDependency
 import app.epistola.suite.catalog.commands.ExportCatalogZip
 import app.epistola.suite.catalog.commands.ImportCatalogZip
 import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
+import app.epistola.suite.catalog.queries.GetCatalog
 import app.epistola.suite.catalog.releases.ReleaseChannel
 import app.epistola.suite.catalog.releases.ReleaseProvenance
 import app.epistola.suite.common.ids.CatalogId
@@ -19,6 +21,7 @@ import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.datatypes.commands.UpdateDataType
 import app.epistola.suite.mediator.execute
@@ -227,14 +230,55 @@ class DataContractExpansionTest : IntegrationTestBase() {
         assertThat(refused.findings.single().message).contains("when its references are followed")
     }
 
-    /** [zip] with [contract] as the letter's data contract, under its own fingerprint. */
-    private fun withContract(zip: ByteArray, contract: Map<String, Any?>): ByteArray {
+    @Test
+    fun `a contract that grows out of proportion through another catalog's data types is not imported`() {
+        val source = catalog("expansion-shared-export")
+        val common = CatalogKey.of("common")
+        val shared = testCatalog(source.tenantKey, common)
+        // Every data type on its own fits, and so does a contract with one of the last; one with ten does not.
+        val fields = (1..100).associate { "field$it" to mapOf("type" to "string") }
+        withMediator { CreateCatalog(source.tenantKey, common, "Common").execute() }
+        dataType(shared, "level-0", mapOf("type" to "object", "properties" to fields))
+        (1..5).forEach { dataType(shared, "level-$it", twice("epistola:dataType/level-${it - 1}")) }
+        fun contract(uses: Int) = mapOf("type" to "object", "properties" to (1..uses).associate { "use$it" to mapOf("\$ref" to "epistola:dataType/common/level-5") })
+        val (commonZip, lettersZip) = withMediator {
+            MarkCatalogReady(shared, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = shared, version = "1.0.0", catalogVersion = null).execute()
+            DeclareCatalogDependency(source, shared, catalogVersion = null).execute()
+            template(source, contract(uses = 1))
+            MarkCatalogReady(source, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = source, version = "1.0.0", catalogVersion = null).execute()
+            ExportCatalogZip(shared, "1.0.0").execute().zipBytes to ExportCatalogZip(source, "1.0.0").execute().zipBytes
+        }
+        fun import(receiver: TenantKey, zip: ByteArray) = withMediator { ImportCatalogZip(tenantKey = receiver, zipBytes = zip, provenance = ReleaseProvenance(ReleaseChannel.UPLOAD)).execute() }
+
+        val fitting = createTenant("expansion-shared-fits").id
+        import(fitting, commonZip)
+        import(fitting, lettersZip)
+
+        val receiver = createTenant("expansion-shared-import").id
+        import(receiver, commonZip)
+        val refused = assertThrows<ValidationException> { import(receiver, withContract(lettersZip, contract(uses = 10))) }
+        // One below the release a tenant has is recorded beside it, by another way.
+        val older = assertThrows<ValidationException> { import(fitting, withContract(lettersZip, contract(uses = 10), version = "0.9.0")) }
+
+        listOf(refused, older).forEach { assertThat(it.message).contains("template/letter").contains("when its references are followed") }
+        assertThat(withMediator { GetCatalog(testCatalog(receiver, letters)).query() }).`as`("nothing of it is left").isNull()
+    }
+
+    /** [zip] with [contract] as the letter's data contract, as release [version] when given, under its own fingerprint. */
+    private fun withContract(zip: ByteArray, contract: Map<String, Any?>, version: String? = null): ByteArray {
         val entries = linkedMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(zip)).use { source -> generateSequence { source.nextEntry }.forEach { entries[it.name] = source.readAllBytes() } }
         val path = entries.keys.single { it.endsWith("template/letter.json") }
         val detail = mapper.readTree(entries.getValue(path)) as ObjectNode
         (detail.get("resource") as ObjectNode).set("dataModel", json(contract))
         entries[path] = mapper.writeValueAsBytes(detail)
+        if (version != null) {
+            val manifest = mapper.readTree(entries.getValue("catalog.json")) as ObjectNode
+            (manifest.get("release") as ObjectNode).put("version", version).remove("releaseId")
+            entries["catalog.json"] = mapper.writeValueAsBytes(manifest)
+        }
         return withReleaseFingerprint(zipOf(entries))
     }
 }
