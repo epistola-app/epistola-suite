@@ -25,40 +25,46 @@ import type {
 } from './schema-editor/sections/EpistolaRichTextInput.js';
 import { placeholderId, type PlaceholderFormat } from './prosemirror/textContentSchema.js';
 import type { JsonValue } from './schema-editor/types.js';
+import { element } from './text-element.js';
+import {
+  chipsIn,
+  definitionOf,
+  hasContent,
+  LANGUAGE_PATTERN,
+  languageName,
+  languageOf,
+  LOCALE,
+  otherAttributes,
+  withDefinitions,
+  withIdsOnly,
+  type Json,
+  type TextAlternative,
+  type TextPlaceholder,
+  type TextRole,
+  type TextWording,
+} from './text-model.js';
 
-/** The attribute that names a wording's language (`TextFields.LOCALE`). */
-export const LOCALE = 'system.locale';
+export {
+  LANGUAGE_PATTERN,
+  languageName,
+  languageOf,
+  LOCALE,
+  withDefinitions,
+  withIdsOnly,
+  type TextAlternative,
+  type TextPlaceholder,
+  type TextRole,
+  type TextWording,
+} from './text-model.js';
 
-/**
- * One wording of a text: the attributes that pick it (its language as `system.locale`, BCP 47) and
- * its content, a text-content-v1 document.
- */
-export interface TextAlternative {
-  attributes: Record<string, string>;
-  content: JsonValue | null;
-}
-
-/** One placeholder of a text: a value (a role and an expression over it) or a blank (neither). */
-export interface TextPlaceholder {
-  id: string;
-  label: string;
-  expression?: string | null;
-  format?: PlaceholderFormat | null;
-  optional?: boolean | null;
-  role?: string | null;
-}
-
-/** An object a text's values are read from: what a person calls it, and its data type. */
-export interface TextRole {
-  label: string;
-  type: { $ref: string };
-}
-
-/** What a text says, as the editor gives it to be saved. */
-export interface TextWording {
-  alternatives: TextAlternative[];
-  placeholders: TextPlaceholder[];
-}
+export {
+  mountRoleList,
+  ROLE_NAME_PATTERN,
+  type RoleDataType,
+  type RoleListInstance,
+  type RoleListLabels,
+  type RoleListOptions,
+} from './text-role-list.js';
 
 /** The words the editor shows, in the viewer's language. */
 export interface TextEditorLabels {
@@ -162,120 +168,8 @@ export interface TextEditorInstance {
   destroy(): void;
 }
 
-/** A BCP 47 tag as the contract takes one (`nl`, `nl-NL`, `zh-Hant-TW`): `TextResource.LANGUAGE_PATTERN`. */
-export const LANGUAGE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
-
 const EMPTY_DOC = { type: 'doc', content: [{ type: 'paragraph' }] } as unknown as JsonValue;
 const OTHER = '__other';
-
-/** [tag] as a person names the language in [locale] (`nl` is "Dutch"); the tag itself when it has no name. */
-export function languageName(tag: string, locale?: string): string {
-  try {
-    const name = new Intl.DisplayNames(locale ? [locale] : undefined, { type: 'language' }).of(tag);
-    if (!name || name.toLowerCase() === tag.toLowerCase()) return tag;
-    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
-  } catch {
-    return tag;
-  }
-}
-
-/** The language that picks [alternative]. */
-export function languageOf(alternative: Pick<TextAlternative, 'attributes'>): string {
-  return alternative.attributes[LOCALE] ?? '';
-}
-
-/** [alternative]'s attributes other than its language, as `key=value`, for its tab. */
-function otherAttributes(alternative: Pick<TextAlternative, 'attributes'>): string {
-  return Object.entries(alternative.attributes)
-    .filter(([key]) => key !== LOCALE)
-    .map(([key, value]) => `${key}=${value}`)
-    .join(', ');
-}
-
-type Json = Record<string, unknown>;
-
-/** [content] with each placeholder's definition from [defined] on its chip, for the editor. */
-export function withDefinitions(
-  content: unknown,
-  defined: ReadonlyMap<string, TextPlaceholder>,
-): unknown {
-  if (Array.isArray(content)) return content.map((node) => withDefinitions(node, defined));
-  if (!content || typeof content !== 'object') return content;
-  const node = content as Json;
-  if (node.type === 'field') {
-    const id = String((node.attrs as Json | undefined)?.id ?? '');
-    const placeholder = defined.get(id);
-    return { ...node, attrs: { ...placeholder, id, label: placeholder?.label ?? id } };
-  }
-  return Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [
-      key,
-      key === 'content' ? withDefinitions(value, defined) : value,
-    ]),
-  );
-}
-
-/** [content] as it is saved: each placeholder by its id only. */
-export function withIdsOnly(content: unknown): unknown {
-  if (Array.isArray(content)) return content.map(withIdsOnly);
-  if (!content || typeof content !== 'object') return content;
-  const node = content as Json;
-  if (node.type === 'field')
-    return { ...node, attrs: { id: (node.attrs as Json | undefined)?.id ?? null } };
-  return Object.fromEntries(
-    Object.entries(node).map(([key, value]) => [
-      key,
-      key === 'content' ? withIdsOnly(value) : value,
-    ]),
-  );
-}
-
-/** Each placeholder chip of [content], with what it carries, in document order. */
-function chipsIn(content: unknown, out: Json[] = []): Json[] {
-  if (Array.isArray(content)) content.forEach((node) => chipsIn(node, out));
-  else if (content && typeof content === 'object') {
-    const node = content as Json;
-    if (node.type === 'field' && node.attrs) out.push(node.attrs as Json);
-    chipsIn(node.content, out);
-  }
-  return out;
-}
-
-/** What [attrs], a chip's attributes, define, with nothing empty in it. */
-function definitionOf(attrs: Json): TextPlaceholder {
-  const placeholder: TextPlaceholder = {
-    id: String(attrs.id),
-    label: String(attrs.label ?? attrs.id),
-  };
-  if (typeof attrs.expression === 'string' && attrs.expression)
-    placeholder.expression = attrs.expression;
-  if (typeof attrs.role === 'string' && attrs.role) placeholder.role = attrs.role;
-  if (attrs.format && typeof attrs.format === 'object')
-    placeholder.format = attrs.format as PlaceholderFormat;
-  if (attrs.optional === true) placeholder.optional = true;
-  return placeholder;
-}
-
-/** Whether [content] holds anything: text, or a placeholder. */
-function hasContent(content: JsonValue | null): boolean {
-  if (!content || typeof content !== 'object') return false;
-  if (Array.isArray(content)) return content.some(hasContent);
-  const node = content as Record<string, JsonValue>;
-  if (node.type === 'field') return true;
-  if (typeof node.text === 'string' && node.text.trim().length > 0) return true;
-  return hasContent(node.content ?? null);
-}
-
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  text?: string,
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  if (text !== undefined) el.textContent = text;
-  return el;
-}
 
 export function mountTextEditor(options: TextEditorOptions): TextEditorInstance {
   const { container, panel = null, readOnly = false, labels = {}, locale } = options;
@@ -1040,191 +934,4 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
       if (panel) panel.hidden = true;
     },
   };
-}
-
-/** A data type a role may name, as the page lists them. */
-export interface RoleDataType {
-  reference: string;
-  name: string;
-  /** The alias of the catalog it is in; null for the text's own. */
-  alias?: string | null;
-}
-
-export interface RoleListLabels {
-  /** The field for what a person calls the role. */
-  label?: string;
-  /** The field for its name, which a template's binding uses. */
-  name?: string;
-  /** The choice of its data type. */
-  type?: string;
-  add?: string;
-  /** The button that removes a role: `{0}` is its label. */
-  remove?: string;
-  /** Why a role cannot be removed. */
-  inUse?: string;
-  /** When there is none yet. */
-  empty?: string;
-  /** What a new role is called until it is named. */
-  newRole?: string;
-}
-
-export interface RoleListOptions {
-  container: HTMLElement;
-  roles: Record<string, TextRole>;
-  dataTypes: RoleDataType[];
-  readOnly?: boolean;
-  labels?: RoleListLabels;
-  /** The roles a placeholder reads, which cannot be removed. */
-  inUse?: () => Set<string>;
-  onChange?: (roles: Record<string, TextRole>) => void;
-}
-
-export interface RoleListInstance {
-  getRoles(): Record<string, TextRole>;
-  /** Redraws, as what is in use changed. */
-  refresh(): void;
-}
-
-/** A role's name as a template binds it: `TextFields` ids, at most 50 characters. */
-export const ROLE_NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-/**
- * The roles of a text (ADR 0059): each a label, a name a template's field binds, and a data type.
- * A role a placeholder reads cannot be removed; its name is fixed once a placeholder reads it, so
- * templates that bind it keep working.
- */
-export function mountRoleList(options: RoleListOptions): RoleListInstance {
-  const { container, dataTypes, readOnly = false, labels = {} } = options;
-  const rows: Array<{ name: string; label: string; type: string }> = Object.entries(
-    options.roles,
-  ).map(([name, role]) => ({
-    name,
-    label: role.label,
-    type: role.type.$ref,
-  }));
-  const inUse = options.inUse ?? (() => new Set<string>());
-  container.classList.add('stdtext-roles');
-
-  const getRoles = (): Record<string, TextRole> =>
-    Object.fromEntries(
-      rows
-        .filter((row) => row.name && row.type)
-        .map((row) => [
-          row.name,
-          { label: row.label.trim() || row.name, type: { $ref: row.type } },
-        ]),
-    );
-  const changed = () => options.onChange?.(getRoles());
-
-  function render(): void {
-    const used = inUse();
-    const list = element('div', 'stdtext-role-rows');
-    if (rows.length === 0)
-      list.append(element('p', 'form-hint', labels.empty ?? 'No roles: the text has only blanks.'));
-    rows.forEach((row, index) => {
-      const line = element('div', 'stdtext-role-row');
-      line.dataset.role = row.name;
-      const label = element('input', 'ep-input ep-input-sm');
-      label.type = 'text';
-      label.maxLength = 200;
-      label.value = row.label;
-      label.readOnly = readOnly;
-      label.setAttribute('aria-label', labels.label ?? 'Role');
-      label.dataset.roleLabel = '';
-      const name = element('input', 'ep-input ep-input-sm');
-      name.type = 'text';
-      name.maxLength = 50;
-      name.value = row.name;
-      name.pattern = ROLE_NAME_PATTERN.source;
-      // Templates bind it by this name: fixed once a placeholder reads it.
-      name.readOnly = readOnly || used.has(row.name);
-      name.setAttribute('aria-label', labels.name ?? 'Name in templates');
-      name.dataset.roleName = '';
-      const type = element('select', 'ep-select ep-select-sm');
-      type.disabled = readOnly;
-      type.setAttribute('aria-label', labels.type ?? 'Data type');
-      type.dataset.roleType = '';
-      for (const dataType of dataTypes) {
-        const option = element(
-          'option',
-          '',
-          dataType.alias ? `${dataType.name} (${dataType.alias})` : dataType.name,
-        );
-        option.value = dataType.reference;
-        type.append(option);
-      }
-      if (row.type && !dataTypes.some((d) => d.reference === row.type)) {
-        const unlisted = element('option', '', row.type);
-        unlisted.value = row.type;
-        type.append(unlisted);
-      }
-      type.value = row.type;
-      label.addEventListener('input', () => {
-        row.label = label.value;
-        changed();
-      });
-      name.addEventListener('change', () => {
-        const next = name.value.trim();
-        if (
-          !ROLE_NAME_PATTERN.test(next) ||
-          rows.some((other, i) => i !== index && other.name === next)
-        ) {
-          name.value = row.name;
-          return;
-        }
-        row.name = next;
-        line.dataset.role = next;
-        changed();
-      });
-      type.addEventListener('change', () => {
-        row.type = type.value;
-        changed();
-      });
-      line.append(label, name, type);
-      if (!readOnly) {
-        const remove = element(
-          'button',
-          'ep-btn ep-btn-sm ep-btn-outline',
-          (labels.remove ?? 'Remove {0}').replace('{0}', row.label || row.name),
-        );
-        remove.type = 'button';
-        remove.dataset.testid = 'text-remove-role';
-        if (used.has(row.name)) {
-          remove.disabled = true;
-          remove.title = labels.inUse ?? 'A placeholder reads this role: remove those first.';
-        }
-        remove.addEventListener('click', () => {
-          rows.splice(index, 1);
-          render();
-          changed();
-        });
-        line.append(remove);
-      }
-      list.append(line);
-    });
-    const parts: HTMLElement[] = [list];
-    if (!readOnly && dataTypes.length > 0) {
-      const add = element('button', 'ep-btn ep-btn-sm ep-btn-outline', labels.add ?? 'Add a role');
-      add.type = 'button';
-      add.dataset.testid = 'text-add-role';
-      add.addEventListener('click', () => {
-        const label = labels.newRole ?? 'Role';
-        const name = placeholderId(dataTypes[0]?.name ?? label, new Set(rows.map((r) => r.name)));
-        rows.push({
-          name,
-          label: dataTypes[0]?.name ?? label,
-          type: dataTypes[0]?.reference ?? '',
-        });
-        render();
-        changed();
-        container
-          .querySelector<HTMLInputElement>('.stdtext-role-row:last-child [data-role-label]')
-          ?.focus();
-      });
-      parts.push(add);
-    }
-    container.replaceChildren(...parts);
-  }
-  render();
-  return { getRoles, refresh: render };
 }
