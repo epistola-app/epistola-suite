@@ -16,6 +16,7 @@ import {
   createMockCallbacks,
   insertText,
   placeholder,
+  richText,
   setupEngine,
   storedInstance,
   text,
@@ -773,5 +774,113 @@ describe('the revision a save of a stencil is based on (#1642)', () => {
     await t.beforeSave();
 
     expect(t.saved.map((s) => s.key)).toEqual(['shell']);
+  });
+});
+
+describe('what the review of #1707 found', () => {
+  const contentOf = (t: ReturnType<typeof template>, id: string) =>
+    childrenOf(t.engine, id, 'children').map((c) => textOf(t.engine, c));
+
+  it('gives the text in a placeholder back when renaming that placeholder is undone', async () => {
+    const t = template([
+      storedInstance('S1', 'shell'),
+      storedInstance('S2', 'shell', { body: [text('mine', 'Written in the template')] }),
+    ]);
+    await actions.startEditing(t.ctx('S1'));
+    const renamed = t.engine.dispatch({
+      type: 'UpdateNodeProps',
+      nodeId: 'S1:sp' as NodeId,
+      props: { ...t.engine.doc.nodes['S1:sp' as NodeId].props, name: 'content' },
+    });
+    expect(renamed.ok).toBe(true);
+    await t.beforeSave();
+
+    expect(t.engine.undo()).toBe(true);
+    await t.beforeSave();
+
+    expect(t.engine.doc.nodes['S1:sp' as NodeId].props?.name).toBe('body');
+    expect(childrenOf(t.engine, 'S2:sp', 'fill')).toEqual(['mine']);
+    expect(textOf(t.engine, 'mine')).toBe('Written in the template');
+  });
+
+  it('gives the text in a placeholder back when removing that placeholder is undone', async () => {
+    const t = template([
+      storedInstance('S1', 'shell'),
+      storedInstance('S2', 'shell', { body: [text('mine', 'Written in the template')] }),
+    ]);
+    await actions.startEditing(t.ctx('S1'));
+    expect(t.engine.dispatch({ type: 'RemoveNode', nodeId: 'S1:sp' as NodeId }).ok).toBe(true);
+    await t.beforeSave();
+
+    expect(t.engine.undo()).toBe(true);
+    await t.beforeSave();
+
+    expect(t.engine.doc.nodes['S1:sp' as NodeId]).toBeDefined();
+    expect(childrenOf(t.engine, 'S2:sp', 'fill')).toEqual(['mine']);
+  });
+
+  it('still saves an edited stencil whose removal is undone after another one was opened', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('S', 'shell')]);
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    t.engine.dispatch({ type: 'RemoveNode', nodeId: 'A' as NodeId });
+    await actions.startEditing(t.ctx('S'));
+
+    expect(t.engine.undo()).toBe(true);
+    expect(contentOf(t, 'A:box')).toEqual(['typed']);
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('shows what is stored when undoing after editing stopped', async () => {
+    const t = template([storedInstance('A', 'signature')]);
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    await actions.saveStencil(t.ctx('A'));
+    await actions.stopEditing(t.ctx('A'));
+    expect(contentOf(t, 'A:box')).toEqual(['typed']);
+
+    t.engine.undo();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+    expect(contentOf(t, 'A:box')).toEqual(['typed']);
+  });
+
+  it('shows what is stored when undoing a change to its own text after editing stopped', async () => {
+    const t = template([storedInstance('A', 'signature')]);
+    await actions.startEditing(t.ctx('A'));
+    t.engine.dispatch({
+      type: 'UpdateNodeProps',
+      nodeId: 'A:st' as NodeId,
+      props: { content: richText('Best wishes') },
+    });
+    await actions.saveStencil(t.ctx('A'));
+    await actions.stopEditing(t.ctx('A'));
+    expect(textOf(t.engine, 'A:st')).toBe('Best wishes');
+
+    t.engine.undo();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Best wishes']);
+    expect(textOf(t.engine, 'A:st')).toBe('Best wishes');
+  });
+
+  it('shows a skipped instance the saved stencil once nothing in it is edited anymore', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    await actions.startEditing(t.ctx('P2:sig'));
+    t.engine.dispatch({
+      type: 'UpdateNodeProps',
+      nodeId: 'P1:pt' as NodeId,
+      props: { content: richText('Newer page') },
+    });
+    await actions.saveStencil(t.ctx('P1'));
+    expect(textOf(t.engine, 'P2:pt')).toBe('Page');
+
+    await actions.stopEditing(t.ctx('P2:sig'));
+
+    expect(textOf(t.engine, 'P2:pt')).toBe('Newer page');
   });
 });

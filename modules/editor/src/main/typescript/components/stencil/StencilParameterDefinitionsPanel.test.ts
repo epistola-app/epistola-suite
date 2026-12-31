@@ -325,4 +325,17 @@ describe('a parameter whose type the dialog cannot edit (#1639)', () => {
 
     expect(last()).toEqual({ ...stored, required: ['city'] });
   });
+
+  it('names a parameter once in required when the data type at the root requires it too', async () => {
+    const { panel, last } = await mount({
+      $ref: 'epistola:dataType/postal-address',
+      type: 'object',
+      properties: {},
+      required: ['city'],
+    });
+    await addParameter(panel, 'city');
+    await check(panel, 'Required');
+
+    expect(last()?.required).toEqual(['city']);
+  });
 });

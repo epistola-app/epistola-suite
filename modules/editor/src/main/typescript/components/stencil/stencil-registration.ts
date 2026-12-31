@@ -393,7 +393,11 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
         delete props[INSERT_SCOPE];
         delete props[INSERT_EDITING];
       }
-      if (startEditing) editing.start(nodeId);
+      if (startEditing) {
+        const { stencilKey, catalogKey } = props ?? {};
+        const ref = { stencilKey: String(stencilKey), catalogKey: String(catalogKey) };
+        editing.start(nodeId, undefined, stencilIdentity(ref));
+      }
 
       const childrenSlotId = `${nodeId}:${STENCIL_SLOT_CHILDREN}` as SlotId;
       if (fetched && typeof props?.stencilKey === 'string' && props.stencilKey) {

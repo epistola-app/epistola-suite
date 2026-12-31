@@ -21,6 +21,7 @@
 
 import type { NodeId } from '../../types/index.js';
 import type { JsonSchema } from '../../schema-editor/types.js';
+import type { DetachedFill } from './instances.js';
 
 /** Component-state key announcing that the set of edited instances changed. */
 export const STENCIL_EDITING_STATE_KEY = 'stencil:editing';
@@ -41,6 +42,9 @@ export class StencilEditingState {
   private readonly _schemas = new Map<string, HeldSchema>();
   private readonly _revisions = new Map<string, number>();
   private readonly _turns = new Map<string, Promise<unknown>>();
+  private readonly _stencils = new Map<string, string>();
+  private readonly _behind = new Set<string>();
+  private readonly _parked = new Map<string, Map<string, DetachedFill>>();
 
   /**
    * Hold [schema], the stencil's parameter schema as stored, while the stencil of [nodeId] is edited
@@ -109,9 +113,46 @@ export class StencilEditingState {
     return this._saved.get(nodeId) !== snapshot;
   }
 
-  /** Start editing the stencil of [nodeId]; with [engine], announce it. */
-  start(nodeId: NodeId | string, engine?: ComponentStateSink): void {
+  /** The stencil (its identity) [nodeId] was opened to edit, also once it is no longer in the document. */
+  editedStencil(nodeId: NodeId | string): string | undefined {
+    return this._stencils.get(nodeId);
+  }
+
+  /** Whether instance [nodeId] still shows an earlier version of its stencil, because refreshing it was refused. */
+  markBehind(nodeId: NodeId | string, behind: boolean): void {
+    if (behind) this._behind.add(nodeId);
+    else this._behind.delete(nodeId);
+  }
+
+  /** The instances that still show an earlier version of their stencil. */
+  instancesBehind(): string[] {
+    return [...this._behind];
+  }
+
+  /**
+   * Keep what the document wrote into placeholder [name] of instance [nodeId], which its stencil no
+   * longer has: when the placeholder is there again (its rename or removal is undone), so is the text.
+   */
+  parkFill(nodeId: NodeId | string, name: string, fill: DetachedFill): void {
+    const fills = this._parked.get(nodeId) ?? new Map<string, DetachedFill>();
+    fills.set(name, fill);
+    this._parked.set(nodeId, fills);
+  }
+
+  /** The fill kept for placeholder [name] of instance [nodeId] is in the document again. */
+  unparkFill(nodeId: NodeId | string, name: string): void {
+    this._parked.get(nodeId)?.delete(name);
+  }
+
+  /** The fills kept for instance [nodeId], by the name of their placeholder. */
+  parkedFills(nodeId: NodeId | string): ReadonlyMap<string, DetachedFill> {
+    return this._parked.get(nodeId) ?? new Map();
+  }
+
+  /** Start editing [stencil] (its identity) in [nodeId]; with [engine], announce it. */
+  start(nodeId: NodeId | string, engine?: ComponentStateSink, stencil?: string): void {
     this._editing.add(nodeId);
+    if (stencil !== undefined) this._stencils.set(nodeId, stencil);
     engine?.setComponentState(STENCIL_EDITING_STATE_KEY, [...this._editing]);
   }
 
@@ -121,6 +162,7 @@ export class StencilEditingState {
     this._saved.delete(nodeId);
     this._schemas.delete(nodeId);
     this._revisions.delete(nodeId);
+    this._stencils.delete(nodeId);
     engine?.setComponentState(STENCIL_EDITING_STATE_KEY, [...this._editing]);
   }
 }

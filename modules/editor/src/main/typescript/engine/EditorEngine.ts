@@ -23,7 +23,12 @@ import type { JsonObject, JsonSchema } from '../schema-editor/types.js';
 import { SYSTEM_PARAMETER_PATHS, SYSTEM_PARAM_MOCK_DATA } from './system-params.js';
 import type { StyleRegistry } from '@epistola.app/epistola-catalog';
 import { type DocumentIndexes, buildIndexes } from './indexes.js';
-import { type AnyCommand, type CommandResult, applyCommand } from './commands.js';
+import {
+  type AnyCommand,
+  type CommandResult,
+  applyCommand,
+  changesLockedContent,
+} from './commands.js';
 import { UndoStack } from './undo.js';
 import { type MarginTree, collapseMargins } from './margin-collapse.js';
 import type { Change, ChangeContext } from './change.js';
@@ -609,7 +614,8 @@ export class EditorEngine {
    *
    * Lock checks are bypassed: the original command that produced this
    * inverse was already validated (or was itself a deliberate bypass),
-   * so replaying it must also be allowed.
+   * so replaying it must also be allowed. A change to content that was
+   * locked since is not replayed at all: {@link undo} passes over it.
    */
   private _dispatchSilent(command: AnyCommand): CommandResult {
     const result = applyCommand(this._doc, this._indexes, command, this.registry, {
@@ -632,24 +638,55 @@ export class EditorEngine {
   // Undo / redo
   // -----------------------------------------------------------------------
 
+  /**
+   * Take back the last change. One made to content that is locked now is no longer this document's
+   * to take back (a stencil edited in place, stored since): it is dropped, and the one before it is
+   * taken back instead.
+   */
   undo(): boolean {
-    const change = this._undoStack.peekUndo();
+    let change = this._undoStack.peekUndo();
+    while (change && this._changesLocked(change)) {
+      this._undoStack.popUndo();
+      change = this._undoStack.peekUndo();
+    }
     if (!change) return false;
     return change.undoStep(this._changeCtx);
   }
 
+  /** Make the last change taken back again, passing over locked content as {@link undo} does. */
   redo(): boolean {
-    const change = this._undoStack.peekRedo();
+    let change = this._undoStack.peekRedo();
+    while (change && this._changesLocked(change)) {
+      this._undoStack.popRedo();
+      change = this._undoStack.peekRedo();
+    }
     if (!change) return false;
     return change.redoStep(this._changeCtx);
   }
 
   get canUndo(): boolean {
-    return this._undoStack.canUndo;
+    return this._undoStack.canUndo && this._anyUnlocked(this._undoStack.undoEntries());
   }
 
   get canRedo(): boolean {
-    return this._undoStack.canRedo;
+    return this._undoStack.canRedo && this._anyUnlocked(this._undoStack.redoEntries());
+  }
+
+  private _anyUnlocked(changes: Iterable<Change>): boolean {
+    for (const change of changes) if (!this._changesLocked(change)) return true;
+    return false;
+  }
+
+  private _changesLocked(change: Change): boolean {
+    const command: AnyCommand | null =
+      change instanceof CommandChange
+        ? change.command
+        : change instanceof TextChange
+          ? { type: 'UpdateNodeProps', nodeId: change.nodeId, props: {} }
+          : null;
+    return (
+      command !== null && changesLockedContent(this._doc, this._indexes, command, this.registry)
+    );
   }
 
   // -----------------------------------------------------------------------
