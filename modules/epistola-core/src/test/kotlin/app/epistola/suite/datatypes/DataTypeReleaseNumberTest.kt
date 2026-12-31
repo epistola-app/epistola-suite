@@ -6,6 +6,8 @@ package app.epistola.suite.datatypes
 
 import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.dependencies.BorrowedResource
+import app.epistola.suite.catalog.dependencies.UseCompatibility
 import app.epistola.suite.catalog.releases.AssessDraftNumber
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -21,6 +23,7 @@ import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withoutSystemCatalog
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 
 /**
  * The number a draft is released as when a data type changed (contract ADR 0002, ADR 0061): judged on
@@ -29,6 +32,8 @@ import org.junit.jupiter.api.Test
  * added example a minor; an example's data is illustration, so changing it is a fix.
  */
 class DataTypeReleaseNumberTest : IntegrationTestBase() {
+    @Autowired private lateinit var compatibility: UseCompatibility
+
     private val shared = CatalogKey.of("shared")
 
     private val address = mapOf(
@@ -99,5 +104,25 @@ class DataTypeReleaseNumberTest : IntegrationTestBase() {
         withMediator { UpdateDataType(id(tenant), "Postal address", schema = address, dataExamples = listOf(utrecht), catalogVersion = null).execute() }
 
         assertThat(assess(tenant).suggested).isEqualTo("1.0.1")
+    }
+
+    private fun include(ref: String) = mapOf("type" to "object", "properties" to mapOf("address" to mapOf("\$ref" to "epistola:dataType/$ref")))
+
+    @Test
+    fun `a data type whose included data type is narrowed is breaking too, for whoever uses only that one`() {
+        val tenant = released("data-type-nested")
+        withMediator {
+            CreateDataType(DataTypeId(DataTypeKey.of("person"), testCatalog(tenant, shared)), "Person", schema = include("address"), catalogVersion = null).execute()
+            assertThat(mediator.releaseNext(testCatalog(tenant, shared))).isEqualTo("1.1.0")
+        }
+        change(tenant, schema = address + ("required" to listOf("city")))
+
+        val reasons = assess(tenant).reasons
+        assertThat(reasons.map { it.substringBefore(':') }).containsExactlyInAnyOrder("dataType 'address'", "dataType 'person'")
+        assertThat(reasons.single { "'person'" in it }).contains("is now required").contains("(through data type 'address')")
+
+        withMediator { mediator.releaseNext(testCatalog(tenant, shared)) }
+        val broken = withMediator { compatibility.breaks(testCatalog(tenant, shared), "1.1.0", "2.0.0", listOf(BorrowedResource("dataType", "person", null))) }
+        assertThat(broken.map { it.key }).containsExactly("person")
     }
 }

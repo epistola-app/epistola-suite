@@ -233,9 +233,16 @@ other data types and stencil parameter schemas include by reference (contract AD
 
 - **Resolving.** Validation, defaults, field discovery and the example checks use the contract with
   every data type it includes resolved at the catalog version being read: the own draft, or the
-  release each declaration pins. A reference that does not resolve refuses the save. The
-  breaking-change check still compares contracts as stored: a change it cannot judge through a
-  data type is counted as breaking, to be safe (ADR 0061 section 7, not built yet).
+  release each declaration pins. A reference that does not resolve refuses the save. The number a
+  release needs judges contracts, parameter schemas and data types as they resolve, and a release
+  is refused when an example no longer fits the data types it is released with (ADR 0061 section 7).
+  An example something in the draft takes its value from is not removed, by a save or by a merge.
+- **Size.** References are copied out where fields are listed and examples are checked, so
+  definitions that each refer twice to the next double at every level. A schema or an example that
+  would hold more than 20,000 values that way is refused when it is saved, released, exported or
+  imported (`SchemaExpansion`). An import counts the data types of the catalogs the release uses as
+  well (`ReceivedDataTypeCheck`). One an earlier version stored is still read and rendered, unless
+  it includes data types: its data cannot be judged without copying them in, so it is refused.
 - **Pages.** A catalog's data types have a list, which also shows its declared catalogs' data types,
   and a page each, edited in the same schema editor as contracts. A data type whose root is not an
   object is edited as one field, `value`.

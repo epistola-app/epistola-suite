@@ -146,8 +146,9 @@ Saving a contract, a parameter schema or a data type refuses an external URL and
 draft. A reference is in the reference index (`ResourceType.references`), so `DraftReferenceGuard`
 refuses a reference to a data type that is not there when it is new, and keeps one that already
 dangled; deleting a data type still in use is refused, as deleting anything in use is (ADR 0038).
-An example's `$epistolaExample` reference is indexed too, with the example it names, so removing or
-renaming an example of a data type that another example still uses is refused in the same way. No
+An example's `$epistolaExample` reference is indexed too, by its data type; removing or renaming an
+example of a data type that another resource of the draft takes a value from is refused by reading
+the examples of those resources (`DataTypeExampleUse`). No
 schema may use `$epistolaExample`, as a property name or in a `const`, `enum`, `default` or
 `examples` value (contract ADR 0009 part 1a).
 
@@ -189,10 +190,12 @@ not judged. Saving a breaking change asks for confirmation, as saving a contract
 
 ### 7. Releasing judges resolved contracts
 
-A `ReleaseCheck` runs the contract validator's reference checks over the draft's content (contract
-ADR 0009 part 6). `ResourceType.changes(old, new)` gets a context that resolves references on both
-sides, so a template's change is judged on its resolved contract and a data type's on itself, in one
-place.
+A `ReleaseCheck` (`ReleaseDataTypeCheck`) runs the contract validator over the draft's contracts,
+parameter schemas, data types and their examples with the data types of the releases it pins
+(contract ADR 0009 part 6), which the validator does not have when it judges the content on its own.
+`ResourceType.changes(old, new)` gets a context that resolves references on both sides, so a
+template's, a stencil's and a data type's change is judged on its resolved form, in one place: a
+catalog that uses only a data type including the one that changed is told too.
 
 ### 8. Older versions do not know data types
 

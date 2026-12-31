@@ -40,7 +40,7 @@ class CatalogUpgradeAnalyzer(
         val STALE_PRUNED_RESOURCE_TYPES = RESOURCE_INSTALL_ORDER.keys
 
         /** How a conflict names a resource's type. */
-        val TYPE_WORDS = mapOf("codeList" to "Code list")
+        val TYPE_WORDS = mapOf("codeList" to "Code list", "dataType" to "Data type")
     }
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -51,15 +51,7 @@ class CatalogUpgradeAnalyzer(
     /** Every resource version [at] holds, including resource types not subject to stale pruning. */
     fun installedResources(at: ContentVersion): Set<InstalledResource> = jdbi.withHandle<Set<InstalledResource>, Exception> { handle ->
         handle.createQuery(
-            """
-            SELECT 'template' AS type, id::text AS slug FROM version_templates WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'theme', id::text FROM version_themes WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'stencil', id::text FROM version_stencils WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'attribute', id FROM version_attributes WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'image', id::text FROM version_images WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'codeList', id FROM version_code_lists WHERE tenant_key = :t AND version_id = :v
-            UNION ALL SELECT 'font', slug::text FROM version_fonts WHERE tenant_key = :t AND version_id = :v
-            """,
+            "SELECT resource_type AS type, resource_key AS slug FROM release_wire_resources WHERE tenant_key = :t AND version_id = :v",
         )
             .bind("t", at.tenantKey)
             .bindVersion("v", at.versionId)

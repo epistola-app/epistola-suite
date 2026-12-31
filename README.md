@@ -3,8 +3,8 @@
 [![Version](https://img.shields.io/github/v/release/epistola-app/epistola-suite?label=version&sort=semver)](https://github.com/epistola-app/epistola-suite/releases/latest)
 [![Helm chart](https://img.shields.io/github/v/tag/epistola-app/epistola-suite?filter=epistola-*&label=helm%20chart&logo=helm&sort=semver)](#helm-chart)
 [![Build and Publish](https://github.com/epistola-app/epistola-suite/actions/workflows/build.yml/badge.svg)](https://github.com/epistola-app/epistola-suite/actions/workflows/build.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/epistola-app/epistola-suite/main/.github/badges/coverage.json)](https://github.com/epistola-app/epistola-suite/actions/workflows/build.yml)
-[![Security Scan](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/epistola-app/epistola-suite/main/.github/badges/trivy.json)](https://github.com/epistola-app/epistola-suite/actions/workflows/security-scan.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/epistola-app/epistola-suite/badges/.github/badges/coverage.json)](https://github.com/epistola-app/epistola-suite/actions/workflows/build.yml)
+[![Security Scan](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/epistola-app/epistola-suite/badges/.github/badges/trivy.json)](https://github.com/epistola-app/epistola-suite/actions/workflows/security-scan.yml)
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL_3.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 
 > [!NOTE]

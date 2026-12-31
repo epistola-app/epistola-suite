@@ -17,6 +17,7 @@ import app.epistola.catalog.validation.ResourceValidator
 import app.epistola.catalog.validation.TemplateValidationCodes
 import app.epistola.catalog.validation.ValidationSeverity
 import app.epistola.suite.catalog.CatalogFingerprintService
+import app.epistola.suite.catalog.ResourceExpansion
 import app.epistola.suite.catalog.dependencies.CatalogDependencyDeclaration
 import app.epistola.suite.catalog.dependencies.CatalogDependencyStore
 import app.epistola.suite.catalog.releases.CatalogPreset
@@ -138,6 +139,10 @@ class MergedContentReader(
         val resources: Map<String, CatalogResource> = (plan.inputs.theirs.values + plan.inputs.ours.values)
             .mapNotNull { (k, v) -> (v as? MergeValue.Resource)?.let { k to it.resource } }
             .toMap()
+        // Before the validator, which follows a contract's references without a limit.
+        ResourceExpansion.findings(detail.resource, ResourceExpansion.scopeOf(catalogKey.value, resources + (entry to detail.resource)), "$field.resource").firstOrNull()?.let {
+            throw ValidationException(fieldOf(field, it.path), "The merged content of $entry is not a valid ${MergeReferences.word(type)}: ${it.message}")
+        }
         val report = ResourceValidator.validate(
             detail,
             ResourceValidationContext(
