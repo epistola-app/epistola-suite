@@ -196,6 +196,20 @@ describe('fields that are not in the contract', () => {
     ).toEqual([{ path: '$.age', message: 'is not a field of the contract' }]);
   });
 
+  it.each([false, { type: 'integer' }])(
+    'leaves them to the server when a pattern may describe them (additionalProperties %s)',
+    (additionalProperties) => {
+      const patternProperties = { '^[a-z]{2}$': { type: 'string' } };
+      expect(
+        errorsFor(
+          { id: { type: 'string' } },
+          { id: 'a', nl: 'Beste' },
+          { patternProperties, additionalProperties },
+        ),
+      ).toEqual([]);
+    },
+  );
+
   it('checks them against the schema a typed map gives them', () => {
     const labels = { type: 'object', additionalProperties: { type: 'string' } };
     expect(errorsFor({ labels }, { labels: { nl: 'Hallo', en: 3 } })).toEqual([

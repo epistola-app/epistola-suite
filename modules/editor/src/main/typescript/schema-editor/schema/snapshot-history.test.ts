@@ -125,4 +125,18 @@ describe('SnapshotHistory', () => {
     const restored = history.undo(makeState(2))!;
     expect(restored.label).toBe('original');
   });
+
+  it('tells of each copy it makes, on a change, an undo and a redo', () => {
+    const copied: [unknown, unknown][] = [];
+    const history = new SnapshotHistory<{ v: number }>((state, copy) => copied.push([state, copy]));
+    const states = [{ v: 1 }, { v: 2 }];
+
+    history.push(states[0]);
+    const undone = history.undo(states[1])!;
+    const redone = history.redo(undone)!;
+
+    expect(copied.map(([state]) => state)).toEqual([states[0], states[1], undone]);
+    expect(undone).toBe(copied[0][1]);
+    expect(redone).toBe(copied[1][1]);
+  });
 });

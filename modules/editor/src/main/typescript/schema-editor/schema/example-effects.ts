@@ -11,6 +11,10 @@
  * the examples may have been edited between the command and its undo, and those edits stay. The
  * snapshots each example keeps for its own undo follow the same changes, so taking back an edit does
  * not take back the schema's.
+ *
+ * An example's data and each of its snapshots had a value of their own under a removed field, so a
+ * removal remembers per object what it was made from, and {@link ExampleEffectHistory.follow} hands
+ * that on to whatever replaces the object.
  */
 
 import type { JsonObject } from '../types.js';
@@ -22,47 +26,29 @@ export type ExampleDataEffect =
       type: 'remove';
       path: string[];
       name: string;
-      /** Each example's data just before the removal, by example id: where undo finds the values. */
+      /** Each example's data just before the removal, by example id: where undo finds the values of data not in [sources]. */
       before: Record<string, JsonObject>;
-      /** The snapshots of the examples' own undo the removal changed, by what it made of them. */
-      snapshots?: WeakMap<JsonObject, JsonObject>;
+      /** What the removal made its data and snapshots from, by what is there now. */
+      sources?: WeakMap<JsonObject, JsonObject>;
     };
 
-/** Apply [effect] to one example's data (the command, or its redo). */
+/** Apply [effect] to an example's data, or to a snapshot of its own undo (the command, or its redo). */
 export function applyExampleEffect(data: JsonObject, effect: ExampleDataEffect): JsonObject {
-  return effect.type === 'rename'
-    ? renameExampleKey(data, effect.path, effect.from, effect.to)
-    : removeExampleKey(data, effect.path, effect.name);
+  if (effect.type === 'rename') return renameExampleKey(data, effect.path, effect.from, effect.to);
+  const changed = removeExampleKey(data, effect.path, effect.name);
+  (effect.sources ??= new WeakMap()).set(changed, data);
+  return changed;
 }
 
-/** Take [effect] back from the data of example [exampleId] (the undo). */
+/** Take [effect] back from the data of example [exampleId], or from a snapshot of its undo. */
 export function revertExampleEffect(
   data: JsonObject,
   exampleId: string,
   effect: ExampleDataEffect,
 ): JsonObject {
   if (effect.type === 'rename') return renameExampleKey(data, effect.path, effect.to, effect.from);
-  const before = effect.before[exampleId];
+  const before = effect.sources?.get(data) ?? effect.before[exampleId];
   return before ? restoreExampleKey(data, before, effect.path, effect.name) : data;
-}
-
-/** Apply [effect] to a snapshot of an example's own undo. */
-export function applyToSnapshot(snapshot: JsonObject, effect: ExampleDataEffect): JsonObject {
-  const changed = applyExampleEffect(snapshot, effect);
-  if (effect.type === 'remove') (effect.snapshots ??= new WeakMap()).set(changed, snapshot);
-  return changed;
-}
-
-/** Take [effect] back from a snapshot of the undo of example [exampleId]. */
-export function revertInSnapshot(
-  snapshot: JsonObject,
-  exampleId: string,
-  effect: ExampleDataEffect,
-): JsonObject {
-  const before = effect.type === 'remove' ? effect.snapshots?.get(snapshot) : undefined;
-  return before && effect.type === 'remove'
-    ? restoreExampleKey(snapshot, before, effect.path, effect.name)
-    : revertExampleEffect(snapshot, exampleId, effect);
 }
 
 /**
@@ -135,6 +121,14 @@ export class ExampleEffectHistory {
     const effect = this.redoStack.pop() ?? null;
     this.undoStack.push(effect);
     return effect;
+  }
+
+  /** [to] took the place of [from], an example's data or a snapshot of it: undo finds its values by [to]. */
+  follow(from: JsonObject, to: JsonObject): void {
+    for (const effect of this.undoStack) {
+      const source = effect?.type === 'remove' ? effect.sources?.get(from) : undefined;
+      if (source && effect?.type === 'remove') effect.sources!.set(to, source);
+    }
   }
 
   /** Follows examples whose id a save replaced ([ids], new by old), so undo still finds them. */

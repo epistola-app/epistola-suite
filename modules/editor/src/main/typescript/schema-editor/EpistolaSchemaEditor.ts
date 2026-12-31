@@ -86,8 +86,6 @@ import {
   ExampleEffectHistory,
   revertExampleEffect,
   type ExampleDataEffect,
-  applyToSnapshot,
-  revertInSnapshot,
 } from './schema/example-effects.js';
 import {
   detectMigrations,
@@ -1092,27 +1090,35 @@ export class EpistolaSchemaEditor extends LitElement {
   }
 
   private _applyExampleEffect(effect: ExampleDataEffect): void {
-    this._updateAllExampleData((example) => applyExampleEffect(example.data, effect));
-    for (const history of this._exampleHistories.values()) {
-      history.map((snapshot) => applyToSnapshot(snapshot, effect));
-    }
+    this._changeAllExampleData((data) => applyExampleEffect(data, effect));
   }
 
   private _revertExampleEffect(effect: ExampleDataEffect): void {
-    this._updateAllExampleData((example) => revertExampleEffect(example.data, example.id, effect));
+    this._changeAllExampleData((data, id) => revertExampleEffect(data, id, effect));
+  }
+
+  /** Changes every example's data and the snapshots of its own undo by [change]. */
+  private _changeAllExampleData(change: (data: JsonObject, id: string) => JsonObject): void {
+    const changeAndFollow = (data: JsonObject, id: string) => {
+      const changed = change(data, id);
+      this._exampleEffects.follow(data, changed);
+      return changed;
+    };
+    for (const example of this.contractState!.dataExamples) {
+      const updated = changeAndFollow(example.data, example.id);
+      if (JSON.stringify(updated) !== JSON.stringify(example.data)) {
+        this.contractState!.updateDraftExample(example.id, { data: updated });
+      }
+    }
     for (const [id, history] of this._exampleHistories) {
-      history.map((snapshot) => revertInSnapshot(snapshot, id, effect));
+      history.map((snapshot) => changeAndFollow(snapshot, id));
     }
   }
 
-  private _updateAllExampleData(change: (example: DataExample) => JsonObject): void {
-    const state = this.contractState!;
-    for (const example of state.dataExamples) {
-      const updated = change(example);
-      if (JSON.stringify(updated) !== JSON.stringify(example.data)) {
-        state.updateDraftExample(example.id, { data: updated });
-      }
-    }
+  /** Replaces the data of [example] by [data], a change of the author's. */
+  private _replaceExampleData(example: DataExample, data: JsonObject): void {
+    this._exampleEffects.follow(example.data, data);
+    this.contractState!.updateDraftExample(example.id, { data });
   }
 
   private _selectField(fieldId: string): void {
@@ -1501,7 +1507,7 @@ export class EpistolaSchemaEditor extends LitElement {
       const example = state.dataExamples.find((e) => e.id === exampleId);
       if (example) {
         const updatedData = applyAllMigrations(example.data, migrations);
-        state.updateDraftExample(exampleId, { data: updatedData });
+        this._replaceExampleData(example, updatedData);
       }
     }
 
@@ -1604,7 +1610,7 @@ export class EpistolaSchemaEditor extends LitElement {
           ? value
           : example.data
         : setNestedValue(example.data, path, value);
-    state.updateDraftExample(id, { data: updatedData });
+    this._replaceExampleData(example, updatedData);
     this._clearSaveStatus();
     this._revalidate();
     this._syncExampleUndoRedoState();
@@ -1637,7 +1643,7 @@ export class EpistolaSchemaEditor extends LitElement {
       if (JSON.stringify(completedData) === JSON.stringify(example.data)) return;
 
       this._getExampleHistory(id).push(example.data);
-      state.updateDraftExample(id, { data: completedData });
+      this._replaceExampleData(example, completedData);
       this._clearSaveStatus();
       this._revalidate();
       this._syncExampleUndoRedoState();
@@ -1683,7 +1689,9 @@ export class EpistolaSchemaEditor extends LitElement {
   private _getExampleHistory(exampleId: string): SnapshotHistory<JsonObject> {
     let history = this._exampleHistories.get(exampleId);
     if (!history) {
-      history = new SnapshotHistory<JsonObject>();
+      history = new SnapshotHistory<JsonObject>((data, copy) =>
+        this._exampleEffects.follow(data, copy),
+      );
       this._exampleHistories.set(exampleId, history);
     }
     return history;

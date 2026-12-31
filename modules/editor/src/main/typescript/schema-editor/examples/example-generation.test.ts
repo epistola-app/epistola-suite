@@ -624,6 +624,27 @@ describe('applySchemaDefaults', () => {
       expect(validateDataAgainstSchema(example, schema).valid).toBe(true);
     });
 
+    it.each([
+      ['its type allows null', { type: ['object', 'null'] }],
+      ['an alternative inside it is null', { anyOf: [{ type: 'object' }, { type: 'null' }] }],
+    ])('ends a field it requires of itself with null when %s', (_, { type, anyOf }: any) => {
+      const members = {
+        required: ['partner'],
+        properties: { partner: { $ref: '#/$defs/person' } },
+      };
+      const schema = {
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        required: ['person'],
+        $defs: {
+          person: anyOf ? { anyOf: [{ ...anyOf[0], ...members }, anyOf[1]] } : { type, ...members },
+        },
+      } as unknown as JsonSchema;
+      const example = completeExampleFromSchema(schema, {});
+      expect(example).toEqual({ person: { partner: null } });
+      expect(validateDataAgainstSchema(example, schema).valid).toBe(true);
+    });
+
     it('generates a small example, however many fields refer to it', () => {
       let generated = 0;
       const counting = {
@@ -640,5 +661,25 @@ describe('applySchemaDefaults', () => {
         completeExampleFromSchema(person(['mother', 'father', 'child']), {}, counting),
       ).not.toThrow();
     });
+  });
+});
+
+describe('a null the author filled in', () => {
+  const schemaIn = ($schema: string) =>
+    ({
+      $schema,
+      type: 'object',
+      definitions: { code: { type: ['string', 'null'] } },
+      properties: { code: { $ref: '#/definitions/code', type: 'string' } },
+    }) as unknown as JsonSchema;
+
+  it('stays when only a rule that Draft 7 ignores beside $ref forbids it', () => {
+    const schema = schemaIn('http://json-schema.org/draft-07/schema#');
+    expect(completeExampleFromSchema(schema, { code: null })).toEqual({ code: null });
+  });
+
+  it('is replaced when 2020-12 applies that rule', () => {
+    const schema = schemaIn('https://json-schema.org/draft/2020-12/schema');
+    expect(completeExampleFromSchema(schema, { code: null }).code).toEqual(expect.any(String));
   });
 });

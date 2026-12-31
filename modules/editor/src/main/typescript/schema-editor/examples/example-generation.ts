@@ -9,6 +9,7 @@ import {
   resolveSchemaVariants,
   resolveVariantForValue,
 } from '../../json-schema/schema-resolution.js';
+import { schemaAllowsNull } from '../schema/validation.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import type { ExampleField, ExampleValueProvider } from './example-value-provider.js';
 
@@ -155,14 +156,20 @@ function completeValue(
     return hasUsableRefValue ? structuredClone(existing as JsonValue) : refType.defaultValue();
   }
 
+  const allowsNull = () => schemaAllowsNull(originalSchema, rootSchema as unknown as JsonSchema);
   const repeats = (variant: { resolvingRefs: ReadonlySet<string> }) =>
     [...variant.resolvingRefs].some((reference) => openRefs.has(reference));
   let variant = resolveVariantForValue(originalSchema, rootSchema, present ? existing : null);
   if (!present && repeats(variant)) {
-    const other = needed
-      ? resolveSchemaVariants(originalSchema, rootSchema).find((candidate) => !repeats(candidate))
-      : undefined;
-    if (!other) return undefined;
+    if (!needed) return undefined;
+    const alternatives = resolveSchemaVariants(originalSchema, rootSchema);
+    const other =
+      alternatives.find((candidate) => !repeats(candidate)) ??
+      // Or one inside the repeating schema that holds no fields or items of its own.
+      alternatives.find(
+        ({ schema }) => !['object', 'array'].includes(resolveType(schema as SchemaNode)),
+      );
+    if (!other) return allowsNull() ? null : undefined;
     variant = other;
   }
   const schema = variant.schema as SchemaNode;
@@ -171,9 +178,7 @@ function completeValue(
   const hasUsableExistingValue =
     present &&
     existing !== '' &&
-    (existing === null
-      ? schemaAllowsNull(originalSchema, rootSchema, new Set())
-      : valueMatchesSchemaType(existing as JsonValue, type));
+    (existing === null ? allowsNull() : valueMatchesSchemaType(existing as JsonValue, type));
 
   if (hasUsableExistingValue) {
     if (type === 'object' && isJsonObject(existing)) {
@@ -507,60 +512,4 @@ function valueMatchesSchemaType(value: JsonValue, type: string): boolean {
     default:
       return typeof value === type;
   }
-}
-
-function schemaAllowsNull(
-  schema: SchemaNode,
-  rootSchema: JsonObject,
-  resolvingRefs: ReadonlySet<string>,
-): boolean {
-  if (Object.prototype.hasOwnProperty.call(schema, 'const')) return schema.const === null;
-  if (schema.enum) return schema.enum.includes(null);
-
-  const types: readonly string[] = Array.isArray(schema.type)
-    ? schema.type
-    : schema.type
-      ? [schema.type]
-      : [];
-  const baseAllowsNull = types.length === 0 || types.includes('null');
-  if (!baseAllowsNull) return false;
-
-  if (schema.$ref) {
-    if (!schema.$ref.startsWith('#/') || resolvingRefs.has(schema.$ref)) return false;
-    const target = resolveNullableLocalReference(rootSchema, schema.$ref);
-    if (!target) return false;
-    const nextRefs = new Set(resolvingRefs);
-    nextRefs.add(schema.$ref);
-    if (!schemaAllowsNull(target, rootSchema, nextRefs)) return false;
-  }
-
-  if (
-    schema.allOf?.some(
-      (member) => !schemaAllowsNull(member as SchemaNode, rootSchema, resolvingRefs),
-    )
-  ) {
-    return false;
-  }
-
-  const alternatives = schema.oneOf ?? schema.anyOf;
-  if (alternatives) {
-    return alternatives.some((member) =>
-      schemaAllowsNull(member as SchemaNode, rootSchema, resolvingRefs),
-    );
-  }
-
-  return true;
-}
-
-function resolveNullableLocalReference(
-  rootSchema: JsonObject,
-  reference: string,
-): SchemaNode | null {
-  let current: unknown = rootSchema;
-  for (const encodedSegment of reference.slice(2).split('/')) {
-    if (!isJsonObject(current)) return null;
-    const segment = encodedSegment.replace(/~1/g, '/').replace(/~0/g, '~');
-    current = current[segment];
-  }
-  return isJsonObject(current) ? (current as SchemaNode) : null;
 }

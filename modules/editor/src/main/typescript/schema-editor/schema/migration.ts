@@ -9,7 +9,9 @@ import type {
   JsonSchemaProperty,
   JsonValue,
 } from '../types.js';
+import { ignoresRefSiblings } from '../../json-schema/ref-siblings.js';
 import { findRefType } from '../ref-types.js';
+import { acceptsOtherFields } from './validation.js';
 
 /**
  * Type of validation issue that can be auto-migrated.
@@ -58,6 +60,7 @@ export function detectMigrations(
       example.name,
       example.data,
       schema,
+      ignoresRefSiblings(schema),
     );
     migrations.push(...exampleMigrations);
   }
@@ -76,6 +79,8 @@ function detectExampleMigrations(
   exampleName: string,
   data: JsonObject,
   schema: JsonSchema,
+  /** Whether the contract's dialect ignores the rules beside a `$ref`. */
+  onlyRefs: boolean,
   basePath = '$',
 ): MigrationSuggestion[] {
   const migrations: MigrationSuggestion[] = [];
@@ -85,7 +90,8 @@ function detectExampleMigrations(
   }
 
   // Check each property in the schema
-  for (const [propName, propSchema] of Object.entries(schema.properties)) {
+  for (const [propName, written] of Object.entries(schema.properties)) {
+    const propSchema = applied(written, onlyRefs);
     const path = `${basePath}.${propName}`;
     const value = data[propName];
 
@@ -142,6 +148,7 @@ function detectExampleMigrations(
         exampleName,
         value as JsonObject,
         propSchema as JsonSchema,
+        onlyRefs,
         path,
       );
       migrations.push(...nested);
@@ -149,17 +156,18 @@ function detectExampleMigrations(
 
     // Check array items
     if (propSchema.type === 'array' && propSchema.items && Array.isArray(value)) {
+      const itemSchema = applied(propSchema.items, onlyRefs);
       for (let i = 0; i < value.length; i++) {
         const item = value[i];
         const itemPath = `${path}[${i}]`;
 
-        const itemRefType = findRefType(propSchema.items.$ref);
+        const itemRefType = findRefType(itemSchema.$ref);
 
         // For object items, recurse to check required fields and nested types
         if (
           !itemRefType &&
-          propSchema.items.type === 'object' &&
-          propSchema.items.properties &&
+          itemSchema.type === 'object' &&
+          itemSchema.properties &&
           typeof item === 'object' &&
           item !== null &&
           !Array.isArray(item)
@@ -168,7 +176,8 @@ function detectExampleMigrations(
             exampleId,
             exampleName,
             item,
-            propSchema.items as JsonSchema,
+            itemSchema as JsonSchema,
+            onlyRefs,
             itemPath,
           );
           migrations.push(...nested);
@@ -192,7 +201,7 @@ function detectExampleMigrations(
             exampleName,
             itemPath,
             item,
-            propSchema.items,
+            itemSchema,
           );
           if (itemMigration) {
             migrations.push(itemMigration);
@@ -203,7 +212,7 @@ function detectExampleMigrations(
   }
 
   // Check for unknown fields (keys in data that aren't in schema)
-  for (const key of describesOtherFields(schema) ? [] : Object.keys(data)) {
+  for (const key of acceptsOtherFields(schema) ? [] : Object.keys(data)) {
     if (!schema.properties[key]) {
       const path = `${basePath}.${key}`;
       migrations.push({
@@ -222,19 +231,9 @@ function detectExampleMigrations(
   return migrations;
 }
 
-/**
- * Whether [schema] says what fields it does not name hold, so having one is no mistake. Which names
- * `patternProperties` covers is left to the server, which matches patterns with a work budget.
- */
-function describesOtherFields(schema: JsonSchema): boolean {
-  const { additionalProperties, patternProperties } = schema as {
-    additionalProperties?: unknown;
-    patternProperties?: unknown;
-  };
-  return (
-    (typeof additionalProperties === 'object' && additionalProperties !== null) ||
-    (typeof patternProperties === 'object' && patternProperties !== null)
-  );
+/** [schema] as far as its rules apply: beside a `$ref`, Draft 7 and older ignore them ([onlyRefs]). */
+function applied(schema: JsonSchemaProperty, onlyRefs: boolean): JsonSchemaProperty {
+  return onlyRefs && schema.$ref ? { $ref: schema.$ref } : schema;
 }
 
 /**

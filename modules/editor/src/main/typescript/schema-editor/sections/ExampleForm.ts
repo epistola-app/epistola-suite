@@ -35,7 +35,7 @@ import {
 } from '../../json-schema/schema-resolution.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
-import { schemaAllowsNull } from '../schema/validation.js';
+import { acceptsOtherFields, schemaAllowsNull } from '../schema/validation.js';
 import { selectValue } from './select-value.js';
 import { fieldIdFromPath, hasChildErrors, pathToErrorId } from '../validation-display.js';
 import './EpistolaRichTextInput.js';
@@ -486,45 +486,47 @@ function renderExampleFormFields(
   `;
 }
 
-/** A value in an example that no field of the contract describes, at its form path. */
+type FieldsSchema = { properties?: Record<string, JsonSchemaProperty> };
+
+/** A value in an example that no field of the contract names, at its form path. */
 export interface UnknownValue {
   path: string;
   value: JsonValue;
+  /** Whether the contract accepts it all the same: it says so of the fields it does not name. */
+  accepted: boolean;
 }
 
 /**
- * The values in [data] that no property of [schema] describes: in nested objects and in the items of
+ * The values in [data] that no property of [schema] names: in nested objects and in the items of
  * arrays of objects too, as far as the schema describes them. Paths are form paths (`lines.0.sku`).
  */
-export function findUnknownValues(
-  data: JsonObject,
-  schema: { properties?: Record<string, JsonSchemaProperty> },
-): UnknownValue[] {
+export function findUnknownValues(data: JsonObject, schema: FieldsSchema): UnknownValue[] {
   const found: UnknownValue[] = [];
-  collectUnknownValues(data, schema.properties ?? {}, '', found);
+  collectUnknownValues(data, schema, '', found);
   return found;
 }
 
 function collectUnknownValues(
   data: JsonObject,
-  properties: Record<string, JsonSchemaProperty>,
+  schema: FieldsSchema,
   prefix: string,
   found: UnknownValue[],
 ): void {
+  const properties = schema.properties ?? {};
   for (const [key, value] of Object.entries(data)) {
     const path = prefix ? `${prefix}.${key}` : key;
     const prop = Object.hasOwn(properties, key) ? properties[key] : undefined;
     if (!prop) {
-      found.push({ path, value });
+      found.push({ path, value, accepted: acceptsOtherFields(schema) });
     } else if (exampleReferenceOf(value) !== null) {
       // A value taken from a data type's example: what it stands for is that example's data.
       continue;
     } else if (prop.type === 'object' && prop.properties && isPlainObject(value)) {
-      collectUnknownValues(value, prop.properties, path, found);
+      collectUnknownValues(value, prop, path, found);
     } else if (prop.items?.type === 'object' && prop.items.properties && Array.isArray(value)) {
-      const itemProperties = prop.items.properties;
+      const itemSchema = prop.items;
       value.forEach((item, i) => {
-        if (isPlainObject(item)) collectUnknownValues(item, itemProperties, `${path}.${i}`, found);
+        if (isPlainObject(item)) collectUnknownValues(item, itemSchema, `${path}.${i}`, found);
       });
     }
   }
@@ -548,23 +550,47 @@ function previewValue(value: JsonValue): string {
 }
 
 /**
- * The example's values that no field describes, each with a Remove button. The form shows only the
+ * The example's values that no field names, each with a Remove button. The form shows only the
  * contract's fields, so a value left by a removed field, an import or the API could not be seen or
- * removed anywhere (#1519).
+ * removed anywhere (#1519). Those the contract accepts all the same are listed apart: nothing is
+ * wrong with them.
  */
 function renderUnknownValues(
   unknown: UnknownValue[],
   onChange: (path: string, value: JsonValue | undefined) => void,
   readOnly: boolean,
 ): unknown {
-  if (unknown.length === 0) return nothing;
   return html`
-    <section class="dc-unknown-values" aria-label="Not in the contract">
-      <div class="dc-unknown-values-title">Not in the contract</div>
-      <p class="dc-tree-hint">
-        No field of the data contract describes these values, so templates cannot use them.
-      </p>
-      ${unknown.map(
+    ${renderValuesWithoutField(
+      'Not in the contract',
+      'No field of the data contract describes these values, so templates cannot use them.',
+      unknown.filter(({ accepted }) => !accepted),
+      onChange,
+      readOnly,
+    )}
+    ${renderValuesWithoutField(
+      'Without a field of their own',
+      'The data contract accepts these values without naming them, so this form has no field for them.',
+      unknown.filter(({ accepted }) => accepted),
+      onChange,
+      readOnly,
+    )}
+  `;
+}
+
+function renderValuesWithoutField(
+  title: string,
+  hint: string,
+  values: UnknownValue[],
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  readOnly: boolean,
+): unknown {
+  if (values.length === 0) return nothing;
+  return html`
+    <section class="dc-unknown-values" aria-label=${title}>
+      <div class="dc-unknown-values-title">${title}</div>
+      <p class="dc-tree-hint">${hint}</p>
+      ${values.map(
         ({ path, value }) => html`
           <div class="dc-tree-row dc-unknown-value-row" data-unknown-path=${path}>
             <span class="dc-tree-label" title=${readablePath(path)}>${readablePath(path)}</span>

@@ -87,6 +87,24 @@ describe('ExampleEffectHistory', () => {
     expect(history.redo()).toBeNull();
   });
 
+  it("finds a removal's values by what took the place of the data it changed", () => {
+    const history = new ExampleEffectHistory();
+    const effect: ExampleDataEffect = {
+      type: 'remove',
+      path: [],
+      name: 'note',
+      before: { e1: { note: 'as it was at the removal' } },
+    };
+    const snapshot = applyExampleEffect({ note: 'earlier', name: 'Jan' }, effect);
+    history.push(effect);
+
+    const replaced: JsonObject = { name: 'Piet' };
+    history.follow(snapshot, replaced);
+    expect(revertExampleEffect(replaced, 'e1', effect)).toEqual({ note: 'earlier', name: 'Piet' });
+    // Data the removal knows nothing of has the values of its example at the time.
+    expect(revertExampleEffect({}, 'e1', effect)).toEqual({ note: 'as it was at the removal' });
+  });
+
   it('finds the values of an example a save gave another id', () => {
     const history = new ExampleEffectHistory();
     const data: JsonObject = { note: 'x' };

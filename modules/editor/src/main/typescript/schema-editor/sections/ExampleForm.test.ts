@@ -884,6 +884,29 @@ describe('example values the contract does not know (#1519)', () => {
     expect(form.querySelector('[data-unknown-path] button')).toBeNull();
   });
 
+  it.each([
+    ['additionalProperties gives them a type', { additionalProperties: { type: 'string' } }],
+    ['additionalProperties is true', { additionalProperties: true }],
+    ['patternProperties may describe them', { patternProperties: { '^[a-z]{2}$': {} } }],
+  ])('does not say a value is not in the contract when %s', (_, keywords) => {
+    const translations = { type: 'object', properties: { id: { type: 'string' } }, ...keywords };
+    const container = document.createElement('div');
+    render(
+      renderExampleForm(
+        { type: 'object', properties: { translations } } as unknown as JsonSchema,
+        { translations: { id: 'a', nl: 'Beste' }, note: 'Call first' },
+        () => {},
+      ),
+      container,
+    );
+    const paths = (section: string) =>
+      [...container.querySelectorAll<HTMLElement>(`${section} [data-unknown-path]`)].map(
+        (row) => row.dataset.unknownPath,
+      );
+    expect(paths('[aria-label="Not in the contract"]')).toEqual(['note']);
+    expect(paths('[aria-label="Without a field of their own"]')).toEqual(['translations.nl']);
+  });
+
   it('lists nothing when every value has a field', () => {
     const container = document.createElement('div');
     render(

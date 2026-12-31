@@ -15,6 +15,18 @@
 export class SnapshotHistory<T> {
   private undoStack: T[] = [];
   private redoStack: T[] = [];
+  private readonly onCopy: (state: T, copy: T) => void;
+
+  /** [onCopy] is told of each copy made of a state, for who keeps something by the object itself. */
+  constructor(onCopy: (state: T, copy: T) => void = () => {}) {
+    this.onCopy = onCopy;
+  }
+
+  private copyOf(state: T): T {
+    const copy = structuredClone(state);
+    this.onCopy(state, copy);
+    return copy;
+  }
 
   get canUndo(): boolean {
     return this.undoStack.length > 0;
@@ -29,7 +41,7 @@ export class SnapshotHistory<T> {
    * Clears the redo stack (new edit branch).
    */
   push(current: T): void {
-    this.undoStack.push(structuredClone(current));
+    this.undoStack.push(this.copyOf(current));
     this.redoStack = [];
   }
 
@@ -39,7 +51,7 @@ export class SnapshotHistory<T> {
    */
   undo(current: T): T | null {
     if (!this.canUndo) return null;
-    this.redoStack.push(structuredClone(current));
+    this.redoStack.push(this.copyOf(current));
     return this.undoStack.pop()!;
   }
 
@@ -49,7 +61,7 @@ export class SnapshotHistory<T> {
    */
   redo(current: T): T | null {
     if (!this.canRedo) return null;
-    this.undoStack.push(structuredClone(current));
+    this.undoStack.push(this.copyOf(current));
     return this.redoStack.pop()!;
   }
 

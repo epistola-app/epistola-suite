@@ -6,7 +6,8 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { EpistolaSchemaEditor } from './EpistolaSchemaEditor.js';
-import type { JsonSchema } from './types.js';
+import type { SchemaCommand } from './schema/commands.js';
+import type { DataExample, JsonSchema, SchemaField } from './types.js';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -100,6 +101,71 @@ describe("undoing an example's change after the schema changed", () => {
 
     await undoExample(editor);
     expect(exampleOf(editor)).toEqual({ b: 2, address: { city: 'Utrecht' } });
+  });
+
+  describe('with the field removed after its value changed', () => {
+    type Internals = {
+      _executeCommand: (command: SchemaCommand) => string | null;
+      _undo: () => void;
+      _undoExampleData: () => void;
+      _redoExampleData: () => void;
+      _updateExampleData: (id: string, path: string, value: unknown) => void;
+      _visualSchema: { fields: SchemaField[] };
+      contractState: { dataExamples: DataExample[] };
+    };
+    const fieldId = (editor: Internals, name: string) =>
+      editor._visualSchema.fields.find((field) => field.name === name)!.id;
+    const values = (editor: Internals) => editor.contractState.dataExamples[0].data;
+
+    /** With `a` changed from old to new, and then its field removed. */
+    const changedThenRemoved = async () => {
+      const element = new EpistolaSchemaEditor();
+      const properties = { a: { type: 'string' }, b: { type: 'integer' } };
+      element.init(
+        { type: 'object', properties } as JsonSchema,
+        [{ id: 'example-1', name: 'Example 1', data: { a: 'old', b: 1 } }],
+        {},
+      );
+      document.body.append(element);
+      await element.updateComplete;
+      const editor = element as unknown as Internals;
+      editor._updateExampleData('example-1', 'a', 'new');
+      editor._executeCommand({ type: 'deleteField', fieldId: fieldId(editor, 'a') });
+      return editor;
+    };
+
+    it('undoes the change after a rename made since is undone too', async () => {
+      const editor = await changedThenRemoved();
+      editor._executeCommand({
+        type: 'updateField',
+        fieldId: fieldId(editor, 'b'),
+        updates: { name: 'c' },
+      });
+      editor._undo();
+      editor._undo();
+      expect(values(editor)).toEqual({ a: 'new', b: 1 });
+
+      editor._undoExampleData();
+      expect(values(editor)).toEqual({ a: 'old', b: 1 });
+    });
+
+    it('brings back the value as it was when the change was undone first', async () => {
+      const editor = await changedThenRemoved();
+      editor._undoExampleData();
+      editor._undo();
+      expect(values(editor)).toEqual({ a: 'old', b: 1 });
+
+      editor._redoExampleData();
+      expect(values(editor)).toEqual({ a: 'new', b: 1 });
+    });
+
+    it('brings that value back also after another change', async () => {
+      const editor = await changedThenRemoved();
+      editor._undoExampleData();
+      editor._updateExampleData('example-1', 'b', 2);
+      editor._undo();
+      expect(values(editor)).toEqual({ a: 'old', b: 2 });
+    });
   });
 
   it('undoes the change once the removal is undone', async () => {
