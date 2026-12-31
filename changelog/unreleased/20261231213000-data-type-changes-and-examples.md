@@ -1,6 +1,7 @@
 ---
 type: fix
 scopes: [data-contracts, catalog]
+issues: [1733, 1734, 1735, 1736, 1737, 1738, 1739, 1740, 1741, 1742]
 title: A data type's changes and examples are judged in more cases.
 ---
 
