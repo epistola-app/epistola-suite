@@ -183,7 +183,7 @@ class ImportTemplatesHandler(
         // name the reference.
         val resolved = input.dataModel?.let { contracts.resolve(handle, at, it, input.checkFormats) as? app.epistola.suite.datatypes.ContractResolution.Resolved }?.contract
         if (resolved != null) {
-            jsonSchemaValidator.requireValidDataContractSchema(resolved.schema.node)
+            jsonSchemaValidator.requireValidDataContractSchema(resolved.schema)
             val invalidNames = jsonSchemaValidator.validatePropertyNames(resolved.fields.node)
             if (invalidNames.isNotEmpty()) {
                 error("Template '${input.slug}': invalid property names in schema: ${invalidNames.joinToString()}")

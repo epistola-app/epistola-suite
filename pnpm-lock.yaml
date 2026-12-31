@@ -256,8 +256,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0
       '@epistola.app/epistola-catalog':
-        specifier: 2.2.0-rc.3
-        version: 2.2.0-rc.3
+        specifier: 2.2.0-rc.4
+        version: 2.2.0-rc.4
       '@epistola/design-system':
         specifier: workspace:*
         version: link:../design-system
@@ -587,8 +587,8 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  '@epistola.app/epistola-catalog@2.2.0-rc.3':
-    resolution: {integrity: sha512-bcByU87U/wHiNMXtdLUEJ0N0lbsGdWjOA2J0BV/CbqNZlrCrxRMD1DDVclLyER3n0tCWovMF9Xy66hOFgBeSog==}
+  '@epistola.app/epistola-catalog@2.2.0-rc.4':
+    resolution: {integrity: sha512-H/0uLyLCfkPj+Q0O4v5KT6lysTbYtaj3hZLVG14nJ/e1RATRJUzHb34TzW03/+KpLFnK7UZoejLfgUdzUFyKoQ==}
 
   '@faker-js/faker@10.6.0':
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
@@ -4115,7 +4115,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@epistola.app/epistola-catalog@2.2.0-rc.3': {}
+  '@epistola.app/epistola-catalog@2.2.0-rc.4': {}
 
   '@faker-js/faker@10.6.0': {}
 

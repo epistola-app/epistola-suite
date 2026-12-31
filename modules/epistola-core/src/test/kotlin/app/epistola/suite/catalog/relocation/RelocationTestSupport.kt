@@ -174,6 +174,16 @@ abstract class RelocationTestSupport : IntegrationTestBase() {
                 dataExamples = listOf(app.epistola.catalog.protocol.DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
                 catalogVersion = null,
             ).execute()
+
+            MovableResource.TEXT -> app.epistola.suite.texts.commands.CreateText(
+                app.epistola.suite.common.ids.TextId(app.epistola.suite.common.ids.TextKey.of(key), catalogId),
+                "Text $key",
+                alternatives = listOf(
+                    app.epistola.catalog.protocol.TextAlternative(mapOf("system.locale" to "nl"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
+                    app.epistola.catalog.protocol.TextAlternative(mapOf("system.locale" to "en"), mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph")))),
+                ),
+                catalogVersion = null,
+            ).execute()
         }
         testAddress(tenant, movable.type, catalog.value, key)
     }

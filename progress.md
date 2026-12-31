@@ -3988,3 +3988,74 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
 - Noticed, not touched: the monitor prunes from the head of an insertion-ordered queue, so a sample
   with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
   uses system time and samples arrive in order; only tests, with their own clocks, break that.
+
+## Standard texts, the marked design (15 December, feat/standard-texts)
+
+ADR 0059 as decided on 13 December: a letter's data names a text in a `standardText` block (with
+the person's version as content, placeholders marked by id); Epistola fills it in when the letter is
+sent in and stores the filled letter. Unreleased, so the branch's migration and contract were
+updated in place (contract `2.2.0-local.texts4`, published locally only).
+
+- Core `StandardTexts` (offer + fill), `TextStore.offered`, `GenerateDocument(Batch)`,
+  `SubmitInteractiveForm`, the previews. ✅ `StandardTextsGenerationTest`, `GetTextOptionsTest`,
+  `TextCommandsTest`, `TextRelocationTest`, `InteractiveGenerationIntegrationTest`,
+  `StandardTextsPathsTest`.
+- Converter refuses an unfilled block or mark. ✅ `ProseMirrorConverterTest` (fails when the throw
+  becomes `emptyList()`).
+- Editor: letter schema with `standardText`, author schema `text-content-v1`, form control, text
+  editor, contract editor offer `{tags, from}`. ✅ vitest 2624 green; the form's refresh test fails
+  without the refresh.
+- Browser: ✅ `InteractiveFormUiTest` (add a text as it is, edit one to fill a blank, submit),
+  `TextPageUiTest` (value + format, blank, expression).
+- REST/form routes ✅ `TextOptionsApiIT`, `InteractiveFormHandlerTest`, `TextHandlerHtmxTest`.
+- Demo ✅ `DemoObjectionDecisionIntegrationTest`, fingerprint regenerated (6.17.0).
+- Noticed, not touched:
+  - Which texts fit the contract and the language is decided in memory after the SQL narrowing, so
+    `total` and `limit` are applied after loading every candidate (alpha; see "no in-memory
+    pagination").
+  - The contract editor's example form cannot add a text to a data example (it shows and edits the
+    ones named); its offered texts are this catalog's only, `from` catalogs are typed by alias.
+  - The form refreshes texts 600 ms after any other field changes, one request per loaded field.
+
+## Standard texts, offers by source (16 December, feat/standard-texts)
+
+ADR 0059 as amended on 16 December (PR #1584 f4a02e0a7, 02dc160a9) and contract PR #144 145c2dc3:
+`x-epistola-texts` is `{sources: [{catalog?, texts?, tags?}]}`, no implicit own catalog, `*` for the
+own and every declared catalog. Contract published locally as `2.2.0-local.texts5`; the branch now
+sits on PR #1597 (contract 2.2.0-rc.2: caller context, template default theme), since the contract
+branch was rebased onto that main.
+
+- Core: `StandardTexts.reach` resolves sources to catalog versions; `TextStore.offered` selects per
+  source in SQL (one row per text however many sources take it); acceptance holds a block to
+  `Offer.includes`/`takes`. ✅ `GetTextOptionsTest` (own not implicit, keys beside tags, `*` and
+  dedupe), `StandardTextsGenerationTest` (catalog no source names, text no source selects).
+- References: a key a source lists is a template reference (not for `*`); relocation repoints it,
+  moving it to a source of the new catalog and dropping a source left with neither selector.
+  ✅ `TextReferencesTest` (unit), `TextRelocationTest` (rename), `TextCommandsTest` (listed text not
+  deleted; saving a contract listing a missing text is refused by the reference guard).
+- `ListOfferableTexts` (own + declared catalogs' texts by alias). ✅ `ListOfferableTextsTest`.
+- Contract editor: a row per source (catalog select, texts by name, tags), the union listed.
+  ✅ vitest 2630 (`SchemaSection.keywords.test.ts`, `rich-text-fields.test.ts`),
+  `DataContractTextOfferUiTest` (browser: catalogs handed over, tag chosen, saved offer),
+  `ContractTextDataTypeTest` (a declared catalog's data type through its alias).
+- Contract view lists each source. ✅ `SchemaFieldViewTest`, `DataContractTextFieldsHtmxTest`.
+- MCP descriptions; `TextMcpToolsIntegrationTest` had placeholders without ids since the marked
+  design (it was not run then) — fixed. ✅ 2 tests.
+- Demo 6.18.0: Explanation offers `decision` by tag and the hearing text by key. ✅ demo unit +
+  integration, fingerprint regenerated.
+- Noticed, not touched:
+  - The canvas does not edit the offer yet (ADR: one Rich text concept with "Allow standard texts"
+    and a source picker on the component); only the contract editor does.
+  - The contract editor checks no offer rules itself (a repeated source, an undeclared alias, a
+    listed key in a `*` source); saving or releasing does. Once the npm contract carries
+    `textOfferProblems`/`textOfferTakes`, the editor should use them instead of `offerTakes`.
+  - A declared catalog's text whose data type comes from a catalog that one declares is shown as
+    not fitting in the contract editor (it cannot resolve it); options and acceptance are right.
+  - A key listed in a `*` source is no reference, so deleting that text is not blocked; the release
+    check catches it.
+- Text editor (reported 16 December): switching a text's data type kept the values of the one
+  before, refused only at save. They are now marked and named. ✅ `text-editor-lib.test.ts` and
+  `textContentSchema.test.ts` (fail without), `TextPageUiTest` (switch, refused save, remove, saved).
+  Enter in the format or expression inputs submitted the form and saved; a late reply said Saved
+  over later edits (made `TextPageUiTest` flaky, 1 of 2 runs). ✅ vitest (fails without), 3/3 runs.
+  A text about several data types stays out of scope (ADR 0059, Later).

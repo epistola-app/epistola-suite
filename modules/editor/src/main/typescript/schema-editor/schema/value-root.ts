@@ -41,10 +41,13 @@ export type RootTypes = readonly SchemaFieldType[];
 /** A data contract's root: an object, which lists the data's fields. */
 export const OBJECT_ROOT: RootTypes = ['object'];
 
-/** Any type the editor offers, an object first: a data type's root (contract ADR 0009). */
+/**
+ * Any type the editor offers, an object first: a data type's root (contract ADR 0009). Rich text
+ * with fields is not one: what it defines belongs to a template's contract (docs/standard-texts.md).
+ */
 export const ANY_ROOT: RootTypes = [
   'object',
-  ...CONTRACT_FIELD_TYPES.filter((type) => type !== 'object'),
+  ...CONTRACT_FIELD_TYPES.filter((type) => type !== 'object' && type !== 'richTextFields'),
 ];
 
 /** Whether [rootTypes] allows a root other than an object. */

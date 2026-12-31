@@ -123,7 +123,9 @@ export const FIELD_TYPE_DEFS: readonly FieldTypeDef[] = [
     label: r.label,
     kind: 'ref',
     contractField: true,
-    arrayItem: true,
+    // Rich text with placeholders keeps its offer of texts on the field; a list item's would be on
+    // `items`, which the panel does not edit, so a list holds objects with such a field instead.
+    arrayItem: r.id !== 'richTextFields',
     stencilParam: false,
   })),
   {

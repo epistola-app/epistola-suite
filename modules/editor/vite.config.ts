@@ -38,6 +38,12 @@ export default defineConfig(({ mode }) => ({
         'theme-editor': resolve(__dirname, 'src/main/typescript/theme-editor-lib.ts'),
         'schema-editor': resolve(__dirname, 'src/main/typescript/schema-editor-lib.ts'),
         'data-form': resolve(__dirname, 'src/main/typescript/data-form-lib.ts'),
+        'text-editor': resolve(__dirname, 'src/main/typescript/text-editor-lib.ts'),
+        // Rich text with fields, for the pages that load it by link: a standard text's and the form.
+        'rich-text-fields': resolve(
+          __dirname,
+          'src/main/typescript/prosemirror/rich-text-fields.css',
+        ),
         'ai-plugin': resolve(__dirname, 'src/main/typescript/ai-plugin-lib.ts'),
         'walkthrough-plugin': resolve(__dirname, 'src/main/typescript/walkthrough-plugin-lib.ts'),
         'catalog-organise': resolve(__dirname, 'src/main/typescript/catalog-organise-lib.ts'),
