@@ -193,19 +193,39 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
     @Test
     fun `presets the 1_x upgrade kept that no catalog can declare are still read, and can be replaced`() {
         val catalog = lettersIn("Kept Presets")
-        // No command stores such presets; the upgrade copied them from the themes as they were.
-        jdbi.useHandle<Exception> { handle ->
-            handle.createUpdate("UPDATE catalog_versions SET presets = CAST(:presets AS JSONB) WHERE tenant_key = :t AND version_id = (SELECT next_version_id FROM catalogs WHERE tenant_key = :t AND catalog_key = 'letters')")
-                .bind("presets", """[{"key": "Small Print", "name": "Small Print", "description": null}, {"key": "muted", "name": "", "description": null}]""")
-                .bind("t", catalog.tenantKey)
-                .execute()
-        }
+        keepPresets(catalog, """[{"key": "Small Print", "name": "Small Print", "description": null}, {"key": "muted", "name": "", "description": null}]""")
         withMediator {
             assertThat(GetAvailablePresets(catalog, catalogVersion = null).query().map { it.key }).containsExactly("Small Print", "muted")
 
             assertThatThrownBy { SetCatalogPresets(catalog, GetCatalogThemeSettings(catalog, catalogVersion = null).query().presets, catalogVersion = null).execute() }
                 .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
             assertThat(SetCatalogPresets(catalog, listOf(CatalogPreset("small-print", "Small Print")), catalogVersion = null).execute().presets.map { it.key }).containsExactly("small-print")
+        }
+    }
+
+    /** Gives [catalog] the presets [json]. No command stores such ones; the 1.x upgrade copied them from the themes as they were. */
+    private fun keepPresets(catalog: CatalogId, json: String) = jdbi.useHandle<Exception> { handle ->
+        handle.createUpdate("UPDATE catalog_versions SET presets = CAST(:presets AS JSONB) WHERE tenant_key = :t AND version_id = (SELECT next_version_id FROM catalogs WHERE tenant_key = :t AND catalog_key = :key)")
+            .bind("presets", json)
+            .bind("t", catalog.tenantKey)
+            .bind("key", catalog.key)
+            .execute()
+    }
+
+    @Test
+    fun `a preset kept from 1_x that a dependency declares does not hold back the first preset of a catalog`() {
+        val catalog = lettersIn("First Preset Beside Kept Ones")
+        val brand = testCatalog(catalog.tenantKey, CatalogKey.of("brand"))
+        withMediator {
+            CreateCatalog(tenantKey = catalog.tenantKey, id = brand.key, name = "Brand").execute()
+            declares(catalog, brand)
+            keepPresets(brand, """[{"key": "Small Print", "name": "Small Print", "description": null}]""")
+            templateUsing(catalog, "Invoice", "Small Print")
+
+            DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute()
+
+            // Its blocks still name a preset that is available to them.
+            templateUsing(catalog, "Reminder", "Small Print")
         }
     }
 

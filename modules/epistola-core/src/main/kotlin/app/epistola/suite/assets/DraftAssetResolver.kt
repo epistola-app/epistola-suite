@@ -35,12 +35,12 @@ fun draftAssetResolver(
         ?.let { image -> dependencies.releasedBinary(image.contentHash)?.let { AssetResolution(it, image.mediaType) } }
     // An image that names no catalog is one of the release it is written in, else found by its id, which is the tenant's.
     if (origin.alias == null && origin.version != null) {
-        released(DraftDependencyView.Source.Release(origin.catalog, origin.version))?.let { return@AssetResolver it }
+        dependencies.named(origin.catalog, origin.version, alias = null)?.release?.let(::released)?.let { return@AssetResolver it }
     }
     val named = origin.alias?.let { dependencies.named(origin.catalog, origin.version, it) ?: return@AssetResolver null }
     named?.release?.let { return@AssetResolver released(it) }
     val catalog = named?.catalog
-    val namedDraft = catalog?.let { dependencies.draftOf(it) }?.let { CatalogReleaseRef(catalog, DraftRef.Id(it.key)) }
+    val namedDraft = named?.draft?.let { CatalogReleaseRef(it.catalog, DraftRef.Id(it.key)) }
     GetAssetContent(owning.tenantKey, AssetKey.of(assetId), catalog, catalogVersion = namedDraft ?: catalogVersion).query()
         ?.let { AssetResolution(it.content, it.mediaType.mimeType) }
 }

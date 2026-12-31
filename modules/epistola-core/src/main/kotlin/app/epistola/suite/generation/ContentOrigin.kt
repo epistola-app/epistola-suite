@@ -15,7 +15,8 @@ import tools.jackson.databind.ObjectMapper
 
 /**
  * Where a font or image reference is written, for rendering: in content of [catalog] at [version]
- * (null for a draft), naming its catalog by [alias].
+ * (as [app.epistola.suite.catalog.dependencies.DraftDependencyView.Named.version] says it: null for
+ * the draft the document reads), naming its catalog by [alias].
  *
  * A reference names its catalog by an alias of the content it is written in (ADR 0034 section 9), but
  * the renderer gets one document, with the theme's styles merged in and the stencils expanded, and one

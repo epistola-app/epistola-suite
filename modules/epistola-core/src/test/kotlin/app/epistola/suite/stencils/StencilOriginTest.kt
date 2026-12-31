@@ -164,6 +164,30 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `what a stencil of another catalog's draft uses is of the draft that one names, though the template pins a release`() {
+        val c = catalogs("Stencil draft of a draft")
+        withMediator {
+            importFont(c.type, wrong)
+            stencil(c.type, "inner", text(font = mapOf("key" to "corporate")))
+            mediator.releaseNext(c.type)
+            importFont(c.type, right)
+            declareDependency(c.tenant, c.parts.key, on = c.type.key, draft = true)
+            stencil(
+                c.parts,
+                "header",
+                stencilDocument {
+                    stencil("in", "inner", catalogKey = "type")
+                    build("in")
+                },
+            )
+            declareDependency(c.tenant, c.letters.key, on = c.parts.key)
+            declareDependency(c.tenant, c.letters.key, on = c.type.key)
+            letter(c.letters)
+        }
+        assertThat(fontsOf(preview(c.letters, workingCopy = true))).containsExactly(nameOf(right))
+    }
+
+    @Test
     @SkipCatalogInvariants("takes the pins from a release, as one cut before 2.0 has none")
     fun `a stencil of a release that pins nothing reads the release the template's pins`() {
         val c = catalogs("Unpinned stencil")

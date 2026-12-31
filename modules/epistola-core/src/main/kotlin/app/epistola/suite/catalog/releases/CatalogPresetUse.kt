@@ -125,7 +125,7 @@ class DeclareCatalogPresetHandler(private val jdbi: Jdbi) : CommandHandler<Decla
         val styled = jdbi.withHandle<Map<String, String>, Exception> { handle -> styledPresets(handle, handle.versionOf(command.catalog, command)) }
         val named = GetPresetUsage(command.catalog, command.catalogVersion).query()
             .filterValues { users -> users.any { it.catalogKey == command.catalog.key.value } }.keys
-        val undeclarable = named.filterNot(CatalogPreset::isKey).sorted()
+        val undeclarable = (named - available).filterNot(CatalogPreset::isKey).sorted()
         validate("presets", undeclarable.isEmpty()) {
             "Blocks of this catalog use the preset ${undeclarable.joinToString(", ") { "'$it'" }}, whose key a catalog cannot have: choose another preset for them first"
         }

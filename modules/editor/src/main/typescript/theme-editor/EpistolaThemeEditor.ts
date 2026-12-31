@@ -45,6 +45,8 @@ export class EpistolaThemeEditor extends LitElement {
   private _savedTimer?: ReturnType<typeof setTimeout>;
   /** A save is not answered yet. Not `_saveState`, which a change made meanwhile sets to dirty. */
   private _saving = false;
+  /** Whether a save was asked for while another was running. */
+  private _saveAsked = false;
   private _boundKeydown = this._handleKeydown.bind(this);
   private _boundBeforeUnload = this._handleBeforeUnload.bind(this);
 
@@ -147,17 +149,22 @@ export class EpistolaThemeEditor extends LitElement {
   private async _save(): Promise<void> {
     if (!this.themeState || !this.onSave) return;
     // What changed meanwhile is saved once this one is answered.
-    if (this._saving) return;
+    if (this._saving) {
+      this._saveAsked = true;
+      return;
+    }
     if (!this.themeState.isDirty) return;
 
     if (this._autosaveTimer) clearTimeout(this._autosaveTimer);
     if (this._savedTimer) clearTimeout(this._savedTimer);
 
-    const payload = this.themeState.computePatchPayload();
+    // A copy: the host may send it again, and by then the theme can have changed.
+    const payload = structuredClone(this.themeState.computePatchPayload());
     if (Object.keys(payload).length === 0) return;
 
     const sent = structuredClone(this.themeState.theme);
     this._saving = true;
+    this._saveAsked = false;
     this._saveState = 'saving';
     this.requestUpdate();
 
@@ -178,6 +185,8 @@ export class EpistolaThemeEditor extends LitElement {
     } catch (err) {
       this._saveState = 'error';
       this._errorMessage = err instanceof Error ? err.message : 'Save failed';
+      // A change made meanwhile was due already: the failed save was all that held it.
+      if (this._saveAsked) this._scheduleAutosave();
     } finally {
       this._saving = false;
     }

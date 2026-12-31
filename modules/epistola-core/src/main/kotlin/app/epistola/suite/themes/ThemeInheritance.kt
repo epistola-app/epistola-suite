@@ -70,7 +70,7 @@ class ThemeInheritance(
 ) {
     /** [theme], of [catalog], with everything it inherits, as version [at] reads it. */
     fun resolve(theme: Theme, at: ContentVersion, dependencies: DraftDependencyView = dependencyViews.of(at)): ThemeInheritanceResult {
-        val scope = Scope(theme.catalogId, at, dependencies, dependencies.releaseOf(theme.catalogId))
+        val scope = Scope(theme.catalogId, at, dependencies, dependencies.sourceOf(theme.catalogId), dependencies.releaseOf(theme.catalogId)?.version)
         val resolution = ThemeBases.resolve(ScopedTheme(resource(theme), scope))
         return result(theme, at, resolution.resolved, resolution.findings)
     }
@@ -169,16 +169,20 @@ class ThemeInheritance(
 
     /**
      * Where the references of [id]'s themes lead, as version [at] reads them through [dependencies].
-     * Themes of a [release], or of a draft [dependencies] names, name others by what that one pins, as
-     * rendering a release does; two of them can pin different releases of one catalog.
+     * Themes of a release, or of a draft that is named, name others by what that one declares, as
+     * rendering a release does; two of them can use different versions of one catalog. [version] says
+     * which this is ([DraftDependencyView.Named.version]).
      */
     private inner class Scope(
         val id: CatalogId,
         private val at: ContentVersion,
         private val dependencies: DraftDependencyView,
-        val release: DraftDependencyView.Source.Release?,
+        private val source: DraftDependencyView.Source?,
+        private val version: String?,
     ) : ThemeScope {
-        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = release?.version)
+        val release: DraftDependencyView.Source.Release? get() = source as? DraftDependencyView.Source.Release
+
+        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = version)
 
         override fun find(alias: String?, key: String): ThemeLookup {
             val target = scopeOf(alias) ?: return ThemeLookup.UndeclaredAlias
@@ -189,10 +193,17 @@ class ThemeInheritance(
 
         private fun scopeOf(alias: String?): Scope? {
             if (CatalogReferences.own(id, alias)) return this
-            return dependencies.named(id, release?.version, alias)?.let { Scope(it.catalog, at, dependencies, it.release) }
+            return dependencies.named(id, version, alias)?.let { Scope(it.catalog, at, dependencies, it.source, it.version) }
         }
 
-        private fun version(handle: Handle) = ContentVersion(id, if (release != null) ContentVersions.release(handle, id, release.version) else versionRead(handle, id, at, dependencies))
+        private fun version(handle: Handle) = ContentVersion(
+            id,
+            when (source) {
+                is DraftDependencyView.Source.Release -> ContentVersions.release(handle, id, source.version)
+                is DraftDependencyView.Source.Draft -> source.versionId
+                null -> versionRead(handle, id, at, dependencies)
+            },
+        )
     }
 
     companion object {

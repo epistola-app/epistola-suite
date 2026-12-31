@@ -287,6 +287,38 @@ class ThemeInheritanceTest : IntegrationTestBase() {
         }
     }
 
+    @Test
+    fun `a theme of another catalog's draft reads the draft that one names, though this catalog pins a release`() {
+        val corp = catalog("inherit-draft-of-draft", "corp")
+        val released = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Regular.ttf")
+        val drafted = bytes("epistola/catalogs/system/binaries/fonts/inter/inter-Bold.ttf")
+        withMediator {
+            font(corp, "corporate", released)
+            theme(corp, "base", mapOf("color" to "#111111", "fontFamily" to mapOf("key" to "corporate")))
+        }
+        release(corp, "1.0.0")
+        val brand = catalogIn(corp.tenantKey, "brand")
+        val letters = catalogIn(corp.tenantKey, "letters")
+        withMediator {
+            font(corp, "corporate", drafted)
+            UpdateTheme(id(corp, "base"), documentStyles = mapOf("color" to "#222222", "fontFamily" to mapOf("key" to "corporate")), catalogVersion = null).execute()
+            declareDependency(corp.tenantKey, brand.key, on = corp.key, draft = true)
+            theme(brand, "house", base = CatalogThemeRef("base", "corp"))
+            declareDependency(corp.tenantKey, letters.key, on = corp.key, release = "1.0.0")
+            declareDependency(corp.tenantKey, letters.key, on = brand.key)
+            theme(letters, "parks", base = CatalogThemeRef("house", "brand"))
+        }
+        template(letters, "parks", letters)
+
+        val draft = prepared(letters)
+        val (alias, key) = fontOf(draft.theme.documentStyles!!)
+        val font = withMediator { fontFamilyResolver(letters, CatalogReleaseRef(letters, DraftRef.Next), draft.dependencies).resolve(alias, key, 400, false) }?.bytes
+        assertThat(draft.theme.documentStyles).containsEntry("color", "#222222")
+        assertThat(font.contentEquals(drafted)).`as`("the preview draws in the font of the draft").isTrue
+        val chain = withMediator { GetResolvedTheme(id(letters, "parks"), catalogVersion = null).query() }!!.chain
+        assertThat(chain.map { it.key.value to it.version }).containsExactly("parks" to null, "house" to null, "base" to null)
+    }
+
     /** The overlap is made real: the first save is held open while the second starts. */
     @Test
     fun `two saves at once cannot together make a cycle`() {

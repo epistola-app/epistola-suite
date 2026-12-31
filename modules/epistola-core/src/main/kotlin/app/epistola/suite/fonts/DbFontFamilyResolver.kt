@@ -46,13 +46,14 @@ fun fontFamilyResolver(
     val fontKey = FontKey.validateOrNull(slug) ?: return@FontFamilyResolver null
     // A font a theme or stencil set is named as that names it.
     val origin = ContentOrigin.parse(alias, template.tenantId) ?: ContentOrigin(template, version = null, alias)
-    val (catalog, release) = dependencies.named(origin.catalog, origin.version, origin.alias) ?: return@FontFamilyResolver null
-    if (release != null) {
+    val named = dependencies.named(origin.catalog, origin.version, origin.alias) ?: return@FontFamilyResolver null
+    val catalog = named.catalog
+    named.release?.let { release ->
         val family = dependencies.released(release, "font", fontKey.value) as? FontResource ?: return@FontFamilyResolver null
         val face = pickNearestFace(family.variants, { it.weight }, { it.italic }, weight, italic) ?: return@FontFamilyResolver null
         return@FontFamilyResolver dependencies.releasedBinary(face.contentHash)?.let { FontFaceBytes(it, face.contentHash) }
     }
-    val namedDraft = dependencies.draftOf(catalog)?.let { CatalogReleaseRef(catalog, DraftRef.Id(it.key)) }
+    val namedDraft = named.draft?.let { CatalogReleaseRef(catalog, DraftRef.Id(it.key)) }
     // Which face applies is decided in the version being rendered, every time; only the bytes are
     // cached, by content hash ([ResolveFontFace]), so two versions never share a face by address.
     ResolveFontFace(

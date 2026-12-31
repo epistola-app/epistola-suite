@@ -77,4 +77,38 @@ describe('EpistolaThemeEditor saving', () => {
     await vi.advanceTimersByTimeAsync(AUTOSAVE);
     expect(sent[1]).toEqual({ name: 'House style', description: 'For letters' });
   });
+
+  it('sends the same change again when the host repeats a save, whatever changed since', async () => {
+    const payloads: { documentStyles: object }[] = [];
+    const editor = document.createElement('epistola-theme-editor') as EpistolaThemeEditor;
+    editor.init(
+      { id: 'house', name: 'House', documentStyles: { color: 'black' }, blockStylePresets: {} },
+      (payload) => {
+        payloads.push(payload as { documentStyles: object });
+        return new Promise(() => {});
+      },
+    );
+    document.body.append(editor);
+    editor.themeState!.updateDocumentStyle('color', 'red');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE);
+    editor.themeState!.updateDocumentStyle('color', 'blue');
+
+    expect(payloads[0]!.documentStyles).toEqual({ color: 'red' });
+  });
+
+  it('saves a change made while a slow save is running, also when that save fails', async () => {
+    const { state, sent, answers } = editorWithSaves();
+    state.updateName('House style');
+    await vi.advanceTimersByTimeAsync(AUTOSAVE);
+    state.updateDescription('For letters');
+    // The save takes longer than the pause after which the change would be saved.
+    await vi.advanceTimersByTimeAsync(2 * AUTOSAVE);
+    answers[0]!.reject(new Error('Timed out'));
+    await vi.advanceTimersByTimeAsync(2 * AUTOSAVE);
+
+    expect(sent).toEqual([
+      { name: 'House style' },
+      { name: 'House style', description: 'For letters' },
+    ]);
+  });
 });
