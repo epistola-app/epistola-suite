@@ -109,6 +109,10 @@ class ListRelocatableResourcesHandler(
                 SELECT 'dataType', c.namespace, c.catalog_key::text, d.id::text, d.name, c.name, c.released
                 FROM version_data_types d JOIN editable c ON c.version_id = d.version_id
                 WHERE d.tenant_key = :tenantKey
+                UNION ALL
+                SELECT 'text', c.namespace, c.catalog_key::text, x.id::text, x.name, c.name, c.released
+                FROM version_texts x JOIN editable c ON c.version_id = x.version_id
+                WHERE x.tenant_key = :tenantKey
             ) resources
             WHERE resource_type IN (<types>)
               AND (:search IS NULL OR resource_name ILIKE :search OR resource_key ILIKE :search)

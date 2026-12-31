@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "dataType",
+    "key": "objection-case",
+    "name": "Objection case",
+    "description": "An objection against an assessment: its reference, who lodged it and when it was received. Standard texts about objections are written on it, so a template with a field of this type is offered them.",
+    "tags": ["objection"],
+    "schema": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "title": "Case reference",
+          "description": "The reference the applicant quotes in letters about this case",
+          "maxLength": 40
+        },
+        "applicant": {
+          "type": "object",
+          "title": "Applicant",
+          "description": "The person who lodged the objection",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Full name",
+              "maxLength": 120
+            },
+            "email": {
+              "type": "string",
+              "format": "email",
+              "title": "Email address",
+              "maxLength": 200
+            }
+          },
+          "required": ["name"]
+        },
+        "receivedOn": {
+          "type": "string",
+          "format": "date",
+          "title": "Objection received on"
+        }
+      },
+      "required": ["reference", "applicant", "receivedOn"]
+    },
+    "dataExamples": [
+      {
+        "key": "floor-area",
+        "name": "Floor area objection",
+        "data": {
+          "reference": "BZ-2026-0142",
+          "applicant": {
+            "name": "Jane Jansen",
+            "email": "jane@example.com"
+          },
+          "receivedOn": "2026-10-02"
+        }
+      }
+    ]
+  }
+}

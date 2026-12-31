@@ -75,8 +75,8 @@ class WorkspaceBuilder {
         val catalogs = switcherCatalogs(everyCatalog, opened, recent.map { it.key })
 
         if (bar != null) {
-            val quality = ResolveAvailableFeatures(tenantKey).query()[KnownFeatures.QUALITY] == true
-            val scope = scope(bar, model["workspaceVersion"] as? String, path, { auth.has(it) }, quality)
+            val features = ResolveAvailableFeatures(tenantKey).query()
+            val scope = scope(bar, model["workspaceVersion"] as? String, path, { auth.has(it) }, features[KnownFeatures.QUALITY] == true, features[KnownFeatures.STANDARD_TEXTS] == true)
             remember(request, tenantKey, BackTarget(path + (request.queryString?.let { "?$it" } ?: ""), scope.name, bar.draftTitle.takeIf { scope.sideWork }))
             return Workspace(tenantKey, tenantName, catalogs, recent, scope, back = null, section = null)
         }
@@ -124,7 +124,7 @@ class WorkspaceBuilder {
          * Being inside the catalog [bar] shows. [publishedVersion] is set by a published version's
          * page, which is not a draft: the bar then names that version instead of the work.
          */
-        fun scope(bar: CatalogDraftBar, publishedVersion: String?, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false): CatalogScope {
+        fun scope(bar: CatalogDraftBar, publishedVersion: String?, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false, textsAvailable: Boolean = false): CatalogScope {
             val tenant = "/tenants/${bar.tenantKey.value}"
             val label: UiText = when {
                 publishedVersion != null -> UiText.verbatim(publishedVersion)
@@ -152,7 +152,7 @@ class WorkspaceBuilder {
                 bar = bar,
                 versionLabel = label,
                 sideWork = bar.onParallelWork,
-                sections = CatalogNav.sections(bar, path, may, qualityAvailable),
+                sections = CatalogNav.sections(bar, path, may, qualityAvailable, textsAvailable),
                 versions = versions,
                 statusHref = if (bar.editable && publishedVersion == null) "$tenant/catalogs/${bar.segmentValue}/bar-status" else null,
                 versionsHref = "$tenant/catalogs/${bar.segment.address}/releases",

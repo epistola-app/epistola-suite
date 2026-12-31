@@ -136,6 +136,8 @@
     const initialExamples = parseJsonScript('data-contract-examples', []);
     // The data types the contract's references resolve in (ADR 0061 section 5); null without them.
     const dataTypes = parseJsonScript('data-contract-data-types', null);
+    // The catalogs a rich-text field's sources can name, and their standard texts; null without them.
+    const texts = parseJsonScript('data-contract-texts', null);
     const { mountSchemaEditor } = await window.importEditorModule(
       container.dataset.editorModuleUrl,
     );
@@ -167,7 +169,14 @@
       initialExamples: initialExamples,
       dataTypes: dataTypes,
       readonly: readonly,
-      rules: { checkFormats },
+      // Rich text with placeholders is offered while standard texts (alpha) are on for the tenant.
+      rules: {
+        checkFormats,
+        textFields: container.dataset.textFields === 'true',
+        ...(texts && Array.isArray(texts.texts)
+          ? { texts: texts.texts, textCatalogs: texts.catalogs }
+          : {}),
+      },
       saveControlsContainer: document.getElementById('contract-save-controls'),
       validationAlertContainer: document.getElementById('contract-validation-alert'),
       callbacks: readonly

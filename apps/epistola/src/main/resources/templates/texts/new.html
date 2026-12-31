@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!--/* The create-text dialog (TextHandler): `dialog` is swapped into #dialog-mount, or embedded on
+           direct navigation; `text-form` is re-rendered with field errors. Model: `tenantId`,
+           `draftSegment` (the catalog it creates in), `languages` (those offered for its first
+           wording), and on error `formData`/`errors`. */-->
+    <th:block th:fragment="dialog">
+        <div th:replace="~{epistola-web/dialog :: dialog-shell(
+            dialogId='create-text-dialog',
+            title=#{ep.app.texts.new},
+            closeUrl=@{/tenants/{tenantId}/catalogs/{catalogSeg}/texts(tenantId=${tenantId},catalogSeg=${draftSegment.value})},
+            content=~{::text-form})}"></div>
+    </th:block>
+
+    <form th:fragment="text-form" id="create-text-form"
+          method="post" th:action="@{/tenants/{tenantId}/catalogs/{catalogSeg}/texts(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+          th:hx-post="@{/tenants/{tenantId}/catalogs/{catalogSeg}/texts(tenantId=${tenantId},catalogSeg=${draftSegment.value})}"
+          hx-target="#create-text-form" hx-swap="outerHTML">
+        <div th:replace="~{epistola-web/form-error :: form-error(id='create-text-error')}"></div>
+        <div class="ep-dialog-body">
+            <div class="form-group" th:classappend="${errors?.containsKey('name')} ? 'error' : ''">
+                <label class="ep-label" for="name" th:text="#{ep.common.name}">Name</label>
+                <input type="text" id="name" name="name" class="ep-input"
+                       required maxlength="100" placeholder="Objection granted" th:placeholder="#{ep.app.texts.name-placeholder}" data-slug-source="key"
+                       th:value="${formData?.name}">
+                <span class="form-error" th:if="${errors?.containsKey('name')}" th:text="${#text.of(errors.name)}"></span>
+            </div>
+
+            <div class="form-group" th:classappend="${errors?.containsKey('key')} ? 'error' : ''">
+                <label class="ep-label" for="key" th:text="#{ep.app.texts.key}">Key</label>
+                <input type="text" id="key" name="key" class="ep-input"
+                       required pattern="^[a-z0-9]+(-[a-z0-9]+)*$" minlength="3" maxlength="50"
+                       placeholder="objection-granted" th:placeholder="#{ep.app.texts.key-placeholder}"
+                       th:value="${formData?.key}">
+                <span class="form-hint" th:text="#{ep.app.texts.key-hint}">How a template's data contract offers it. Lowercase letters, digits and hyphens.</span>
+                <span class="form-error" th:if="${errors?.containsKey('key')}" th:text="${#text.of(errors.key)}"></span>
+            </div>
+
+            <div class="form-group" th:classappend="${errors?.containsKey('language')} ? 'error' : ''">
+                <label class="ep-label" for="language" th:text="#{ep.app.texts.language}">Language</label>
+                <select id="language" name="language" class="ep-select" required>
+                    <option th:each="l, at : ${languages}" th:value="${l.tag}" th:text="${l.name + ' (' + l.tag + ')'}"
+                            th:selected="${formData?.language != null ? formData.language == l.tag : at.first}">Dutch (nl)</option>
+                </select>
+                <span class="form-hint" th:text="#{ep.app.texts.language-hint}">The language you write it in first. You add its other languages on its page.</span>
+                <span class="form-error" th:if="${errors?.containsKey('language')}" th:text="${#text.of(errors.language)}"></span>
+            </div>
+        </div>
+        <div class="ep-dialog-footer">
+            <button type="button" class="ep-btn ep-btn-ghost"
+                    data-close-dialog="create-text-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="create-form-submit" th:text="#{ep.app.texts.create}">Create text</button>
+        </div>
+    </form>
+</body>
+</html>

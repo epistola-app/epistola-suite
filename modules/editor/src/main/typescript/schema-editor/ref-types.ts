@@ -26,13 +26,14 @@ import { EMPTY_RICH_TEXT_BLOCK_DOC } from '../prosemirror/richTextBlockSchema.js
 import { EMPTY_RICH_TEXT_INLINE_DOC } from '../prosemirror/richTextInlineSchema.js';
 import {
   RICH_TEXT_BLOCK_SCHEMA_REF,
+  RICH_TEXT_FIELDS_SCHEMA_REF,
   RICH_TEXT_INLINE_SCHEMA_REF,
   type JsonObject,
   type JsonValue,
 } from './types.js';
 
 /** Logical id of a registered reference type (kept narrow on purpose). */
-export type RefTypeId = 'richTextInline' | 'richTextBlock';
+export type RefTypeId = 'richTextInline' | 'richTextBlock' | 'richTextFields';
 
 export interface RefType {
   id: RefTypeId;
@@ -87,6 +88,14 @@ export const REF_TYPES: ReadonlyArray<RefType> = [
     id: 'richTextBlock',
     url: RICH_TEXT_BLOCK_SCHEMA_REF,
     label: 'Rich text (block)',
+    defaultValue: () => ({ ...(EMPTY_RICH_TEXT_BLOCK_DOC as unknown as JsonObject) }),
+    shallowShapeCheck: blockDocCheck,
+  },
+  {
+    // Block rich text whose placeholders name fields of the data (standard texts, ADR 0059).
+    id: 'richTextFields',
+    url: RICH_TEXT_FIELDS_SCHEMA_REF,
+    label: 'Rich text with standard texts',
     defaultValue: () => ({ ...(EMPTY_RICH_TEXT_BLOCK_DOC as unknown as JsonObject) }),
     shallowShapeCheck: blockDocCheck,
   },

@@ -197,6 +197,11 @@ parameter schemas, data types and their examples with the data types of the rele
 template's, a stencil's and a data type's change is judged on its resolved form, in one place: a
 catalog that uses only a data type including the one that changed is told too.
 
+That form (`JudgedSchemas`) is the field view of the bundled schema, not of the stored one. A field view
+follows a data type where a field is, and leaves its reference where a schema is only a possibility
+(`anyOf`, `oneOf`, `not`) or has no field of its own (`patternProperties`); from the bundle those references point into the
+schema itself, where the comparison follows them.
+
 ### 8. Older versions do not know data types
 
 Data types need no migration, but a version that predates them fails on any catalog version holding

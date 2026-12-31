@@ -28,6 +28,35 @@ describe('the dialect where a data type is involved (contract ADR 0009 part 2)',
     expect(dialectProblems(differs, false).map((p) => p.pointer)).toEqual(['/dependencies']);
   });
 
+  it('relabels past an extension keyword beside a $ref, which no dialect judges data by', () => {
+    // A contract made in the editor starts as draft 7; its rich-text field offers standard texts
+    // through `x-epistola-texts` beside the `$ref`, and gains a field of a data type.
+    const schema = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object' as const,
+      properties: {
+        case: { $ref: 'epistola:dataType/case' },
+        explanation: {
+          $ref: 'https://epistola.app/schemas/richtext-block-v2.json',
+          'x-epistola-texts': { sources: [{ tags: ['decision'] }] },
+        },
+      },
+    } as unknown as JsonSchema;
+
+    expect(inWrittenDialect(schema, false)?.$schema).toBe(DRAFT_2020_12);
+    expect(dialectProblems(inWrittenDialect(schema, false), false)).toEqual([]);
+
+    // A keyword that does judge data is still in the way.
+    const judged = {
+      ...schema,
+      properties: { ...schema.properties, note: { $ref: '#/$defs/note', minLength: 2 } },
+    } as unknown as JsonSchema;
+    expect(dialectProblems(judged, false).map((p) => p.pointer)).toEqual([
+      '/properties/note/minLength',
+    ]);
+    expect(inWrittenDialect(judged, false)?.$schema).toBe(schema.$schema);
+  });
+
   it('asks for 2020-12 where nothing is in the way but the schema was not relabelled (JSON edited by hand)', () => {
     const alike = schema({ $schema: D7, type: 'object', properties: { to: REF } });
     expect(dialectProblems(alike, false).map((p) => p.pointer)).toEqual(['/$schema']);

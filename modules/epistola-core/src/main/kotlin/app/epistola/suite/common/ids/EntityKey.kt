@@ -605,6 +605,36 @@ value class DataTypeKey(@JsonValue override val value: String) : SlugKey<DataTyp
 }
 
 /**
+ * Typed key for standard texts: the contract's resource key.
+ */
+@JvmInline
+value class TextKey(@JsonValue override val value: String) : SlugKey<TextKey> {
+    init {
+        require(value.length in CatalogKeys.MIN_LENGTH..CatalogKeys.MAX_LENGTH) {
+            "Text ID must be ${CatalogKeys.MIN_LENGTH}-${CatalogKeys.MAX_LENGTH} characters, got ${value.length}"
+        }
+        require(SLUG_PATTERN.matches(value)) {
+            "Text ID must be lowercase letters and digits in hyphen-separated parts"
+        }
+    }
+
+    companion object {
+        /** The contract's resource-key pattern; a leading digit is allowed. */
+        private val SLUG_PATTERN = Regex(CatalogKeys.PATTERN)
+
+        fun of(value: String): TextKey = TextKey(value)
+
+        @JvmStatic
+        @JsonCreator
+        fun fromJson(value: String): TextKey = TextKey(value)
+
+        fun validateOrNull(value: String): TextKey? = runCatching { TextKey(value) }.getOrNull()
+    }
+
+    override fun toString(): String = value
+}
+
+/**
  * Typed key for CodeList entities.
  */
 @JvmInline
