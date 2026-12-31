@@ -107,7 +107,7 @@ class CreateDocumentTemplateHandler(
             requireAtLeastOneDataExample(examples)
             resolved?.let { resolved ->
                 val errors = jdbi.withHandle<Map<String, List<app.epistola.suite.templates.validation.ValidationError>>, Exception> { handle ->
-                    contracts.resolveExamples(handle, handle.versionOf(command.id.catalogId, command), examples).validate(jsonSchemaValidator, resolved)
+                    contracts.resolveExamples(handle, handle.versionOf(command.id.catalogId, command), examples, saving = true).validate(jsonSchemaValidator, resolved)
                 }
                 if (errors.isNotEmpty()) throw DataModelValidationException(errors)
             }
