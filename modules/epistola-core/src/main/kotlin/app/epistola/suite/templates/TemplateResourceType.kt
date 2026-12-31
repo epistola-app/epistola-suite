@@ -122,7 +122,7 @@ class TemplateResourceType(
         // The data types its contract includes and its examples take values from (contract ADR 0009).
         addAll(DataTypeReferences.inSchema(resource.get("dataModel")))
         addAll(DataTypeReferences.inExamples(resource.get("dataExamples")))
-        // The texts its examples name in a standardText block (ADR 0059).
+        // The texts the values in its examples name (ADR 0059).
         addAll(TextReferences.inExamples(resource.get("dataExamples")))
         // And the texts its contract's offers list by key.
         addAll(TextReferences.inOffers(resource.get("dataModel")))
@@ -158,7 +158,7 @@ class TemplateResourceType(
         }
         if (DataTypeReferences.repointSchema(resource.get("dataModel"), to)) changed = true
         if (DataTypeReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
-        // A text its examples name in a standardText block.
+        // A text the values in its examples name.
         if (TextReferences.repointExamples(resource.get("dataExamples"), to)) changed = true
         // A text an offer in its contract lists by key.
         if (TextReferences.repointOffers(resource.get("dataModel"), to)) changed = true
