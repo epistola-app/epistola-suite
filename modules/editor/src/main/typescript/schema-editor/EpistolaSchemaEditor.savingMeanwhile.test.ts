@@ -87,6 +87,39 @@ describe('a field added while a save is under way', () => {
   });
 });
 
+describe('an example changed while the save that gives it its id is under way', () => {
+  it('stays the one being edited, is saved next, and the change can be undone', async () => {
+    const { editor, saves, saveControls, settle, click } = await mount([
+      { id: 'nano-1', name: 'New', data: { a: 'first' } },
+    ]);
+    const typeInFirstField = async (value: string) => {
+      const input = editor.querySelector<HTMLInputElement>('.dc-tree-input')!;
+      input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    };
+    await typeInFirstField('second');
+    await click(editor, '.dc-toolbar .dc-add-field-btn');
+    await click(saveControls, '.dc-save-btn');
+    await typeInFirstField('third');
+    saves[0].answer({
+      success: true,
+      dataExamples: [{ id: 'new', name: 'New', data: { a: 'second' } }],
+    });
+    await settle();
+
+    expect(editor.contractState?.dataExamples).toEqual([
+      { id: 'new', name: 'New', data: { a: 'third' } },
+    ]);
+    expect(saveControls.textContent).toContain('Unsaved changes');
+    expect(editor.querySelector<HTMLInputElement>('.dc-tree-input')!.value).toBe('third');
+
+    await click(editor, '.dc-example-toolbar-btn[title="Undo (Ctrl+Z)"]');
+    expect(editor.contractState?.dataExamples[0].data).toEqual({ a: 'second' });
+    expect(editor.contractState?.isExamplesDirty).toBe(false);
+  });
+});
+
 describe('a save nothing was changed during', () => {
   it('leaves nothing to undo', async () => {
     const { editor, saves, saveControls, settle, click } = await mount([

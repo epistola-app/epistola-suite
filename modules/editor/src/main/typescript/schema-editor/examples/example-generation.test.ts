@@ -18,6 +18,26 @@ function complete(schema: JsonSchema, existing: JsonObject) {
 }
 
 describe('completeExampleFromSchema', () => {
+  it('fills in what the items of a list that is a default value lack', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        people: {
+          type: 'array',
+          default: [{ name: 'Ada' }],
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, active: { type: 'boolean' } },
+          },
+        },
+      },
+    } as JsonSchema;
+
+    expect(completeExampleFromSchema(schema, {})).toEqual({
+      people: [{ name: 'Ada', active: false }],
+    });
+  });
+
   it('keeps generic schema completion independent from semantic providers', () => {
     const schema: JsonSchema = {
       type: 'object',
@@ -576,6 +596,32 @@ describe('applySchemaDefaults', () => {
     it('generates data the schema accepts', () => {
       const schema = person(['partner']);
       expect(validateDataAgainstSchema(complete(schema, {}), schema).valid).toBe(true);
+    });
+
+    /** A person with `children`, a list of at least [minItems] of [items]. */
+    const family = (minItems: number, items: unknown) =>
+      ({
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        $defs: {
+          person: {
+            type: 'object',
+            properties: { children: { type: 'array', minItems, items } },
+            required: ['children'],
+          },
+        },
+      }) as unknown as JsonSchema;
+
+    it('leaves a list of itself empty when it may be', () => {
+      const schema = family(0, { $ref: '#/$defs/person' });
+      expect(completeExampleFromSchema(schema, {})).toEqual({ person: { children: [] } });
+    });
+
+    it('fills a list that needs an item with an alternative that does not refer to it', () => {
+      const schema = family(1, { anyOf: [{ $ref: '#/$defs/person' }, { type: 'boolean' }] });
+      const example = completeExampleFromSchema(schema, {});
+      expect(example).toEqual({ person: { children: [false] } });
+      expect(validateDataAgainstSchema(example, schema).valid).toBe(true);
     });
 
     it('generates a small example, however many fields refer to it', () => {
