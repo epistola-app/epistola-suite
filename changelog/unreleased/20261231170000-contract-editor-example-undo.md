@@ -2,7 +2,7 @@
 type: fix
 scopes: [editor]
 audience: user
-issues: [1663]
+issues: [1730]
 title: Undoing a change to an example no longer takes back a renamed or removed field.
 ---
 

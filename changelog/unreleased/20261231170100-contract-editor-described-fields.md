@@ -2,7 +2,7 @@
 type: fix
 scopes: [editor]
 audience: user
-issues: [1666]
+issues: [1731]
 title: Saving a data contract no longer offers to delete example values it describes without naming.
 ---
 
