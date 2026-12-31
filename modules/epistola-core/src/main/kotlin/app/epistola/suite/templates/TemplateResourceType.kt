@@ -76,8 +76,10 @@ class TemplateResourceType(
     override fun changes(old: TemplateResource, new: TemplateResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
         // Its contract as each side resolves it (ADR 0061 section 7), so a data type's change reaches it.
-        val oldSchema = old.dataModel?.let(context.before)?.let { objectMapper.valueToTree<ObjectNode>(it) }
-        val newSchema = new.dataModel?.let(context.after)?.let { objectMapper.valueToTree<ObjectNode>(it) }
+        val oldFields = old.dataModel?.let(context.before)
+        val newFields = new.dataModel?.let(context.after)
+        val oldSchema = oldFields?.let { objectMapper.valueToTree<ObjectNode>(it) }
+        val newSchema = newFields?.let { objectMapper.valueToTree<ObjectNode>(it) }
         val through = DataTypeReferences.through(old.dataModel, new.dataModel)
         when {
             oldSchema == newSchema -> Unit
@@ -98,7 +100,8 @@ class TemplateResourceType(
                 }
             }
         }
-        FormatCheckChange.of(old.dataModel, old.checkFormats, new.dataModel, new.checkFormats)?.let { change ->
+        fun contract(resource: TemplateResource, fields: Map<String, Any?>?) = resource.dataModel?.let { FormatCheckChange.Contract(it, fields ?: it, resource.checkFormats) }
+        FormatCheckChange.of(contract(old, oldFields), contract(new, newFields))?.let { change ->
             reason(if (change == FormatCheckChange.TURNED_ON) ChangeKind.BREAKING else ChangeKind.ADDITIVE, change.description)
         }
         val oldVariants = old.variants.orEmpty().associateBy { it.key }

@@ -5,6 +5,8 @@
 package app.epistola.suite.templates.contracts
 
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.suite.validation.SchemaKeywords
+import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ArrayNode
@@ -12,6 +14,10 @@ import tools.jackson.databind.node.JsonNodeFactory
 import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.net.URLDecoder
+import java.util.IdentityHashMap
+import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 /**
  * Checks backwards compatibility between two JSON Schema versions: a new schema is backwards
@@ -25,14 +31,15 @@ import java.math.RoundingMode
  * ([app.epistola.suite.templates.contracts.queries.CheckDataContractChange]). Stateless —
  * instantiate directly, no Spring injection needed.
  *
- * Two schema nodes are compared as a whole, recursively. Local `$ref`s are followed (a cycle once)
- * and an `allOf` whose members do not conflict is merged first. A field with few possible values
- * (`enum`, `const`, yes/no, null) has each value judged against the new rules; other fields are
- * compared rule by rule, for the kinds of value the old schema accepted, so a new `minimum` narrows
- * a field only if it took numbers. Bounds are compared as bounds (`exclusiveMinimum: 0` against
- * `minimum: 1`), on whole numbers for an integer field, and a `default` excuses a missing field only
- * where generation fills it in. A rule this check cannot decide — a new or changed `pattern` or
- * `format`, a keyword it does not compare such as `anyOf` — counts as breaking, to be safe, with
+ * Two schema nodes are compared as a whole, recursively, each pair once: recursion ends there, and
+ * [MAX_STEPS] bounds what remains. Local `$ref`s are followed and an `allOf` whose members do not
+ * conflict is merged first. A field with few possible values (`enum`, `const`, yes/no, null) has
+ * each value judged against the new rules; other fields are compared rule by rule, for the kinds of
+ * value the old schema accepted, so a new `minimum` narrows a field only if it took numbers. Bounds
+ * are compared as bounds (`exclusiveMinimum: 0` against `minimum: 1`), on whole numbers for an
+ * integer field, and a `default` excuses a missing field only where generation fills it in. A rule
+ * this check cannot decide — a new or changed `pattern` or `format`, a keyword it does not compare
+ * such as `anyOf`, or a definition one refers to — counts as breaking, to be safe, with
  * [BreakingChange.certain] false. `SchemaCompatibilityOracleTest` holds all of this to the JSON
  * Schema validator itself.
  */
@@ -78,42 +85,58 @@ class SchemaCompatibilityChecker {
         }
 
         val changes = mutableListOf<BreakingChange>()
-        Comparison(oldSchema, newSchema, changes).compare(oldSchema, newSchema, At(path = "", subject = DATA, data = true))
+        try {
+            Comparison(oldSchema, newSchema, changes).compare(oldSchema, newSchema, At(path = "", subject = DATA, data = true))
+        } catch (_: TooComplexException) {
+            changes.clear()
+            changes += BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", "The schema is too complex to compare, so it may reject data accepted before", certain = false)
+        } catch (e: Exception) {
+            changes += notCompared(e)
+        } catch (e: StackOverflowError) {
+            changes += notCompared(e)
+        }
         return CompatibilityResult(compatible = changes.isEmpty(), breakingChanges = changes)
+    }
+
+    /** A schema the comparison fails on must not keep its catalog from being released: it counts as breaking, to be safe. */
+    private fun notCompared(cause: Throwable): BreakingChange {
+        log.warn("Schemas could not be compared, counted as breaking exception={} reason=\"{}\"", cause.javaClass.simpleName, cause.message)
+        return BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", "The schema could not be compared, so it may reject data accepted before", certain = false)
     }
 
     /**
      * Where a comparison is: the [path] a change is reported at, the [subject] its description names,
-     * whether generation fills in a missing field's `default` here in the old and the new contract,
-     * and the pairs of `$ref`s already being compared on the way down.
+     * and whether generation fills in a missing field's `default` here in the old and the new contract.
      */
     private data class At(
         val path: String,
         val subject: String,
-        val depth: Int = 0,
         val oldDefaults: Boolean = true,
         val newDefaults: Boolean = true,
-        val refs: Set<Pair<String, String>> = emptySet(),
         /** The data as a whole, which is always an object. */
         val data: Boolean = false,
         /** An old schema around this one holds a rule this check does not compare, which may already refuse what a change here does. */
         val uncertain: Boolean = false,
     ) {
-        fun field(name: String, oldDefaults: Boolean, newDefaults: Boolean) = At(if (path.isEmpty()) name else "$path.$name", "\"$name\"", depth + 1, oldDefaults, newDefaults, refs, uncertain = uncertain)
+        fun field(name: String, oldDefaults: Boolean, newDefaults: Boolean) = At(if (path.isEmpty()) name else "$path.$name", "\"$name\"", oldDefaults, newDefaults, uncertain = uncertain)
 
         // Generation fills in defaults only along `properties`, not in list items or unnamed fields.
-        fun items() = At("$path[]", "each item of $subject", depth + 1, oldDefaults = false, newDefaults = false, refs = refs, uncertain = uncertain)
+        fun items() = At("$path[]", "each item of $subject", oldDefaults = false, newDefaults = false, uncertain = uncertain)
 
         fun others() = At(
             path,
             if (data) "a field the contract does not name" else "a field of $subject the contract does not name",
-            depth + 1,
             oldDefaults = false,
             newDefaults = false,
-            refs = refs,
             uncertain = uncertain,
         )
     }
+
+    /** Two schemas and all that decides what comparing them finds, but where they are. */
+    private data class Compared(val old: JsonNode?, val new: JsonNode?, val oldDefaults: Boolean, val newDefaults: Boolean, val data: Boolean, val uncertain: Boolean)
+
+    /** Ends a comparison that takes more than [MAX_STEPS]. */
+    private class TooComplexException : RuntimeException("more than $MAX_STEPS steps", null, false, false)
 
     /** One comparison: the two contracts' roots, which their `$ref`s point into, and what it found. */
     private class Comparison(
@@ -121,19 +144,43 @@ class SchemaCompatibilityChecker {
         private val newRoot: ObjectNode,
         private val changes: MutableList<BreakingChange>,
     ) {
+        private val oldAnchors by lazy { anchors(oldRoot) }
+        private val newAnchors by lazy { anchors(newRoot) }
+
+        /** The pairs compared or being compared, and whether anything was found in them. */
+        private val compared = HashMap<Compared, Boolean>()
+        private var steps = 0
+
+        private fun spend(count: Int) {
+            steps += count
+            if (steps > MAX_STEPS) throw TooComplexException()
+        }
+
         private fun narrowed(at: At, description: String, certain: Boolean) {
             changes += BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, at.path, "${at.subject} $description", certain)
         }
 
-        fun compare(old: JsonNode?, new: JsonNode?, start: At) {
+        /** No default is filled in through a `$ref`, whatever is around it. An `allOf` that stays leaves the fields beside it their own. */
+        private fun direct(node: JsonNode?) = node == null || !node.has("\$ref")
+
+        /**
+         * Compares a pair once. One already compared, or a recursive definition being compared, has
+         * been reported; what was found in it is reported again where it is used again, until there
+         * are [MAX_REPEATED] changes to read.
+         */
+        fun compare(old: JsonNode?, new: JsonNode?, at: At) {
+            val pair = Compared(old, new, at.oldDefaults && direct(old), at.newDefaults && direct(new), at.data, at.uncertain)
+            val changed = compared[pair]
+            if (changed != null && (!changed || changes.size >= MAX_REPEATED)) return
+            spend(1)
+            compared[pair] = false
+            val before = changes.size
+            compareRules(old, new, at)
+            compared[pair] = changes.size > before
+        }
+
+        private fun compareRules(old: JsonNode?, new: JsonNode?, start: At) {
             var at = start
-            val oldRef = old?.get("\$ref")?.takeIf { it.isString }?.asString()
-            val newRef = new?.get("\$ref")?.takeIf { it.isString }?.asString()
-            if (oldRef != null && newRef != null) {
-                // A recursive definition: compared once on the way down, a difference shows there.
-                if (oldRef to newRef in at.refs) return
-                at = at.copy(refs = at.refs + (oldRef to newRef))
-            }
             val o = view(old, oldRoot) ?: return
             val oldTypes = o.schemaTypes()
             // The data as a whole is an object, so only the object an old schema accepts is promised.
@@ -141,10 +188,6 @@ class SchemaCompatibilityChecker {
             if (at.data && finiteValues(o)?.none { it.isObject } == true) return
             val n = view(new, newRoot) ?: return narrowed(at, "no longer accepts any value", certain = !at.uncertain && !isOpaque(o))
             if (o == n && !containsRef(o)) return
-            if (at.depth > MAX_DEPTH) {
-                narrowed(at, "changes deeper than this check compares", certain = false)
-                return
-            }
             // What an old schema with a keyword this check does not compare accepts is not known, so
             // no change on it, or within it, is certain to refuse a value.
             val opaque = at.uncertain || isOpaque(o)
@@ -176,7 +219,7 @@ class SchemaCompatibilityChecker {
             var uncomparedChanged = false
             for (keyword in UNCOMPARED) {
                 val value = n.get(keyword) ?: continue
-                if (value != o.get(keyword)) {
+                if (value != o.get(keyword) || refersToChanged(value, reference = keyword in REFERENCES)) {
                     narrowed(at, "has a new or changed $keyword, which this check does not compare", certain = false)
                     uncomparedChanged = true
                 }
@@ -187,6 +230,7 @@ class SchemaCompatibilityChecker {
                 compareValues(o, n, oTypes, if (at.data) finite.filter { it.isObject } else finite, at, opaque, uncomparedChanged)
                 return
             }
+            for (keyword in letThrough(o, n)) narrowed(at, "no longer has $keyword, so its other rules may now reject more", certain = false)
 
             val oBase = baseTypes(o, oTypes)
             val nTypes = n.schemaTypes()
@@ -214,14 +258,14 @@ class SchemaCompatibilityChecker {
             if (admits(oTypes, STRING) && admits(nTypes, STRING)) compareText(o, n, at, opaque)
             if (admits(oTypes, ARRAY) && admits(nTypes, ARRAY)) compareLists(o, n, at, opaque)
             if (admits(oTypes, OBJECT) && admits(nTypes, OBJECT)) {
-                compareObjects(o, n, at, opaque, oldDirect = at.oldDefaults && o === old, newDirect = at.newDefaults && n === new)
+                compareObjects(o, n, at, opaque, oldDirect = at.oldDefaults && direct(old) && o === old, newDirect = at.newDefaults && direct(new) && n === new)
             }
         }
 
         /** An old schema with few possible values: each one the new rules refuse is named. */
         private fun compareValues(o: ObjectNode, n: ObjectNode, oTypes: Set<String>, values: List<JsonNode>, at: At, opaque: Boolean, uncomparedChanged: Boolean) {
             // A rule the two share holds for every old value already, and may be one judged only by the validator.
-            val judged = withoutShared(n, o)
+            val judged = withoutShared(n, o) { keyword -> refersToChanged(n.get(keyword), reference = keyword in REFERENCES) }
             val refused = mutableListOf<JsonNode>()
             var undecided = false
             for (value in values) {
@@ -296,13 +340,13 @@ class SchemaCompatibilityChecker {
             // `items: false`: only an empty list was accepted, which nothing but a minimum refuses.
             if (!tuple && view(oldItems, oldRoot) == null) return
             lowered(o, n, "maxItems") { narrowed(at, "must now hold at most $it ${plural(it, "item")}", !opaque) }
-            val atMostOne = (o.int("maxItems") ?: Int.MAX_VALUE) <= 1
+            val atMostOne = (o.count("maxItems") ?: Long.MAX_VALUE) <= 1
             if (n.get("uniqueItems")?.asBoolean() == true && o.get("uniqueItems")?.asBoolean() != true && !atMostOne) {
                 narrowed(at, "must now hold unique items", !opaque)
             }
             if (tuple) {
                 // Tuple validation, `items` as a list: not compared.
-                if (newItems != null && newItems != oldItems) narrowed(at, "has new or changed items, which this check does not compare", certain = false)
+                if (newItems != null && (newItems != oldItems || refersToChanged(newItems))) narrowed(at, "has new or changed items, which this check does not compare", certain = false)
                 return
             }
             compare(oldItems, newItems, at.items())
@@ -322,10 +366,10 @@ class SchemaCompatibilityChecker {
             val newRequired = required(n)
             val closed = view(o.get("additionalProperties"), oldRoot) == null && !o.has("patternProperties")
 
-            val fewestBefore = maxOf(o.int("minProperties") ?: 0, oldRequired.size)
-            n.int("minProperties")?.let { if (it > fewestBefore) narrowed(at, "must now have at least $it ${plural(it, "field")}", certain) }
-            val mostBefore = minOf(o.int("maxProperties") ?: Int.MAX_VALUE, if (closed) oldNames.size else Int.MAX_VALUE)
-            n.int("maxProperties")?.let { if (it < mostBefore) narrowed(at, "must now have at most $it ${plural(it, "field")}", certain) }
+            val fewestBefore = maxOf(o.count("minProperties") ?: 0, oldRequired.size.toLong())
+            n.count("minProperties")?.let { if (it > fewestBefore) narrowed(at, "must now have at least $it ${plural(it, "field")}", certain) }
+            val mostBefore = minOf(o.count("maxProperties") ?: Long.MAX_VALUE, if (closed) oldNames.size.toLong() else Long.MAX_VALUE)
+            n.count("maxProperties")?.let { if (it < mostBefore) narrowed(at, "must now have at most $it ${plural(it, "field")}", certain) }
 
             for (name in oldNames) {
                 val newField = newProperties?.get(name)
@@ -357,6 +401,10 @@ class SchemaCompatibilityChecker {
                 // Data could hold the field before, but the contract promised something about it
                 // only if it said what fields it did not name may hold.
                 if (oldOthers != null && !(oldOthers.isBoolean && oldOthers.asBoolean())) compare(oldOthers, newField, at.field(name, false, newDirect))
+                // An old pattern that matches its name promised something about it.
+                (o.get("patternProperties") as? ObjectNode)?.properties()?.forEach { (pattern, promised) ->
+                    if (matches(pattern, name)) compare(promised, newField, at.field(name, false, newDirect))
+                }
             }
 
             for (name in newRequired - oldRequired - oldNames - newNames) {
@@ -368,6 +416,29 @@ class SchemaCompatibilityChecker {
             } else {
                 compare(oldOthers, n.get("additionalProperties"), at.others())
             }
+        }
+
+        /** Whether [pattern] matches somewhere in [name]; a pattern this cannot read may, to be safe. Every character it looks at is a step. */
+        private fun matches(pattern: String, name: String): Boolean {
+            val regex = try {
+                Pattern.compile(pattern)
+            } catch (_: PatternSyntaxException) {
+                return true
+            }
+            return regex.matcher(object : CharSequence by name {
+                override fun get(index: Int): Char {
+                    spend(1)
+                    return name[index]
+                }
+            }).find()
+        }
+
+        /** The values each `enum` lists, as [identity] tells them apart: looked through once for all that are looked up in it. */
+        private val listed = IdentityHashMap<ArrayNode, Set<Any>>()
+
+        private fun lists(enum: ArrayNode, value: JsonNode): Boolean = identity(value) in listed.getOrPut(enum) {
+            spend(size(enum))
+            enum.mapTo(HashSet(), ::identity)
         }
 
         /** The values [o] can take when they are few: its `enum` or `const`, or yes/no and null. Null otherwise. */
@@ -401,9 +472,10 @@ class SchemaCompatibilityChecker {
         private fun accepts(value: JsonNode, schema: ObjectNode?, root: ObjectNode, depth: Int = 0): Boolean? {
             if (schema == null) return false
             if (depth > MAX_DEPTH) return null
+            spend(1)
             val types = schema.schemaTypes()
             if (types.isNotEmpty() && valueTypes(value).none { it in types }) return false
-            (schema.get("enum") as? ArrayNode)?.let { values -> if (values.none { same(it, value) }) return false }
+            (schema.get("enum") as? ArrayNode)?.let { values -> if (!lists(values, value)) return false }
             schema.get("const")?.let { if (!same(it, value)) return false }
             var undecided = isOpaque(schema)
             fun member(result: Boolean?): Boolean {
@@ -413,8 +485,8 @@ class SchemaCompatibilityChecker {
             when {
                 value.isString -> {
                     val length = value.asString().let { it.codePointCount(0, it.length) }
-                    schema.int("minLength")?.let { if (length < it) return false }
-                    schema.int("maxLength")?.let { if (length > it) return false }
+                    schema.count("minLength")?.let { if (length < it) return false }
+                    schema.count("maxLength")?.let { if (length > it) return false }
                     if (schema.has("pattern") || schema.has("format")) undecided = true
                 }
 
@@ -427,8 +499,8 @@ class SchemaCompatibilityChecker {
                 }
 
                 value.isArray -> {
-                    schema.int("minItems")?.let { if (value.size() < it) return false }
-                    schema.int("maxItems")?.let { if (value.size() > it) return false }
+                    schema.count("minItems")?.let { if (value.size() < it) return false }
+                    schema.count("maxItems")?.let { if (value.size() > it) return false }
                     val items = value.toList()
                     if (schema.get("uniqueItems")?.asBoolean() == true && items.distinct().size != items.size) return false
                     when (val itemSchema = schema.get("items")) {
@@ -439,8 +511,8 @@ class SchemaCompatibilityChecker {
                 }
 
                 value.isObject -> {
-                    schema.int("minProperties")?.let { if (value.size() < it) return false }
-                    schema.int("maxProperties")?.let { if (value.size() > it) return false }
+                    schema.count("minProperties")?.let { if (value.size() < it) return false }
+                    schema.count("maxProperties")?.let { if (value.size() > it) return false }
                     if (required(schema).any { !value.has(it) }) return false
                     val properties = schema.get("properties") as? ObjectNode
                     for ((name, member) in value.properties()) {
@@ -450,6 +522,44 @@ class SchemaCompatibilityChecker {
                 }
             }
             return if (undecided) null else true
+        }
+
+        /** [SchemaCompatibilityChecker.merge], which copies both, paid for by their size. */
+        private fun merged(a: ObjectNode, b: ObjectNode): ObjectNode? {
+            spend(size(a) + size(b))
+            return merge(a, b)
+        }
+
+        /**
+         * The references that name something else in the new contract than in the old, or reach what
+         * does: a keyword this check does not compare may hold one, its own text the same.
+         */
+        private val changedReferences: Set<String> by lazy {
+            val names = references(oldRoot) + references(newRoot)
+            val reached = names.associateWith { reference ->
+                val old = definition(reference, oldRoot)
+                val new = definition(reference, newRoot)
+                spend(1 + (old?.let(::size) ?: 0) + (new?.let(::size) ?: 0))
+                if (old != new) null else old?.let(::references).orEmpty()
+            }
+            val changed = names.filterTo(mutableSetOf()) { reached[it] == null }
+            do {
+                spend(names.size)
+                val more = reached.filter { (name, into) -> name !in changed && into != null && into.any { it in changed } }.keys
+                changed += more
+            } while (more.isNotEmpty())
+            changed
+        }
+
+        /** Whether [value], what a keyword holds or a [reference] itself, stands for something else in the new contract. */
+        private fun refersToChanged(value: JsonNode, reference: Boolean = false): Boolean = if (reference) value.isString && value.asString() in changedReferences else references(value).any { it in changedReferences }
+
+        /** What a local [reference] names in [root], by JSON Pointer or by anchor. Null when nothing is there, or it is not local. */
+        private fun definition(reference: String, root: ObjectNode): JsonNode? {
+            if (!reference.startsWith("#")) return null
+            val fragment = reference.removePrefix("#")
+            if (fragment.isNotEmpty() && !fragment.startsWith("/")) return (if (root === oldRoot) oldAnchors else newAnchors)[fragment]
+            return root.at(decoded(fragment)).takeUnless { it.isMissingNode }
         }
 
         /**
@@ -462,23 +572,25 @@ class SchemaCompatibilityChecker {
             if (node == null || node.isMissingNode) return EMPTY
             if (node.isBoolean) return if (node.asBoolean()) EMPTY else null
             if (node !is ObjectNode) return EMPTY
+            spend(1)
             var result: ObjectNode = node
             val reference = node.get("\$ref")?.takeIf { it.isString }?.asString()
-            if (reference != null && reference.startsWith("#") && reference !in seen) {
-                val target = root.at(reference.removePrefix("#"))
-                if (!target.isMissingNode) {
-                    val resolved = view(target, root, seen + reference) ?: return null
-                    merge(resolved, node.deepCopy().apply { remove("\$ref") })?.let { result = it }
+            var following = seen
+            if (reference != null && reference !in seen) {
+                definition(reference, root)?.let { target ->
+                    following = seen + reference
+                    val resolved = view(target, root, following) ?: return null
+                    merged(resolved, node.deepCopy().apply { remove("\$ref") })?.let { result = it }
                 }
             }
             val allOf = result.get("allOf") as? ArrayNode
             if (allOf != null) {
-                var merged: ObjectNode? = result.deepCopy().apply { remove("allOf") }
+                var all: ObjectNode? = result.deepCopy().apply { remove("allOf") }
                 for (member in allOf) {
-                    val memberView = view(member, root, seen) ?: return null
-                    merged = merged?.let { merge(it, memberView) }
+                    val memberView = view(member, root, following) ?: return null
+                    all = all?.let { merged(it, memberView) }
                 }
-                if (merged != null) result = merged
+                if (all != null) result = all
             }
             val negated = result.get("not")
             if (negated != null && ((negated is ObjectNode && negated.size() == 0) || (negated.isBoolean && negated.asBoolean()))) return null
@@ -500,8 +612,15 @@ class SchemaCompatibilityChecker {
     }
 
     private companion object {
+        val log = LoggerFactory.getLogger(SchemaCompatibilityChecker::class.java)
         const val DATA = "The data"
         const val MAX_DEPTH = 32
+
+        /** Steps one comparison may take, a schema read or a keyword copied: far more than any contract written by hand needs. */
+        const val MAX_STEPS = 500_000
+
+        /** Changes found before those in a definition compared already are no longer listed at every use of it. */
+        const val MAX_REPEATED = 100
         const val STRING = "string"
         const val NUMBER = "number"
         const val INTEGER = "integer"
@@ -512,6 +631,8 @@ class SchemaCompatibilityChecker {
         val FINITE_TYPES = setOf(BOOLEAN, NULL)
         val FACTORY: JsonNodeFactory = JsonNodeFactory.instance
         val EMPTY: ObjectNode = FACTORY.objectNode()
+        val SMALLEST_COUNT: BigDecimal = BigDecimal.valueOf(Long.MIN_VALUE)
+        val LARGEST_COUNT: BigDecimal = BigDecimal.valueOf(Long.MAX_VALUE)
 
         /** Keywords that restrict values in ways this check does not compare. */
         val UNCOMPARED = listOf(
@@ -519,6 +640,58 @@ class SchemaCompatibilityChecker {
             "dependentRequired", "dependentSchemas", "dependencies", "patternProperties", "propertyNames",
             "prefixItems", "additionalItems", "contains", "minContains", "maxContains", "unevaluatedItems", "unevaluatedProperties",
         )
+
+        /** Keywords whose value names a schema elsewhere. */
+        val REFERENCES = setOf("\$ref", "\$dynamicRef", "\$recursiveRef")
+
+        /** Keywords that give a schema a name to refer to it by. */
+        val ANCHORS = listOf("\$anchor", "\$dynamicAnchor")
+
+        /** Keywords that apply schemas to the value itself, whose fields and items `unevaluated…` then leaves alone. */
+        val IN_PLACE = setOf("allOf", "anyOf", "oneOf", "if", "then", "else", "dependentSchemas") + REFERENCES
+
+        /**
+         * The keywords [n] lacks that kept some values of [o] from a rule [n] does have: a field one
+         * of them matched was not an additional one, an item not one of the rest.
+         */
+        fun letThrough(o: ObjectNode, n: ObjectNode): List<String> {
+            fun judges(vararg keywords: String) = keywords.any { keyword -> n.get(keyword)?.let { !(it.isBoolean && it.asBoolean()) && !(it is ObjectNode && it.isEmpty) } ?: false }
+            return o.propertyNames().filter { keyword ->
+                !n.has(keyword) &&
+                    when (keyword) {
+                        "patternProperties" -> judges("additionalProperties", "unevaluatedProperties")
+
+                        "additionalProperties" -> judges("unevaluatedProperties")
+
+                        "prefixItems" -> judges("items", "unevaluatedItems")
+
+                        "items", "contains" -> judges("unevaluatedItems")
+
+                        // Without it, one item must match.
+                        "minContains" -> n.has("contains") && (o.count(keyword) ?: 1) < 1
+
+                        in IN_PLACE -> judges("unevaluatedProperties", "unevaluatedItems")
+
+                        else -> false
+                    }
+            }
+        }
+
+        /** Every reference in [node], at any depth. */
+        fun references(node: JsonNode): Set<String> = buildSet {
+            fun collect(node: JsonNode) {
+                for (keyword in REFERENCES) node.text(keyword)?.let(::add)
+                node.forEach(::collect)
+            }
+            collect(node)
+        }
+
+        /** A URI fragment as the text it stands for; as it is when it is not one. */
+        fun decoded(fragment: String): String = try {
+            URLDecoder.decode(fragment.replace("+", "%2B"), Charsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            fragment
+        }
 
         /** Keywords judged on a value alone, which hold for every old value when both schemas share them. */
         val SELF_CONTAINED = listOf("pattern", "format", "\$ref", "anyOf", "oneOf", "allOf", "not", "dependentRequired", "propertyNames")
@@ -529,10 +702,32 @@ class SchemaCompatibilityChecker {
             "\$id", "\$schema", "\$anchor", "\$defs", "definitions", "contentMediaType", "contentEncoding",
         )
 
+        /**
+         * What each anchor in [root] names, for a reference such as `#address`; draft 7 and earlier write
+         * one as `"$id": "#address"`. Only a schema has one: a default value may hold a member of that name.
+         */
+        fun anchors(root: ObjectNode): Map<String, JsonNode> = buildMap {
+            fun collect(node: JsonNode) {
+                for (keyword in ANCHORS) node.text(keyword)?.let { putIfAbsent(it, node) }
+                node.text("\$id")?.takeIf { it.startsWith("#") }?.let { putIfAbsent(it.removePrefix("#"), node) }
+                if (node !is ObjectNode) return node.forEach(::collect)
+                for ((keyword, value) in node.properties()) {
+                    when (keyword) {
+                        in SchemaKeywords.DATA -> Unit
+                        in SchemaKeywords.NAMED_SCHEMAS -> value.forEach(::collect)
+                        else -> collect(value)
+                    }
+                }
+            }
+            collect(root)
+        }
+
         fun isOpaque(schema: ObjectNode) = UNCOMPARED.any { schema.has(it) } || schema.get("items") is ArrayNode
 
+        fun size(node: JsonNode): Int = 1 + node.sumOf { size(it) }
+
         fun containsRef(node: JsonNode): Boolean {
-            if (node.has("\$ref")) return true
+            if (REFERENCES.any(node::has)) return true
             for (child in node) if (containsRef(child)) return true
             return false
         }
@@ -568,9 +763,9 @@ class SchemaCompatibilityChecker {
             return result
         }
 
-        /** [n] without the self-contained keywords it shares with [o]. */
-        fun withoutShared(n: ObjectNode, o: ObjectNode): ObjectNode {
-            val shared = SELF_CONTAINED.filter { n.has(it) && n.get(it) == o.get(it) }
+        /** [n] without the self-contained keywords it shares with [o], unless one [refersToChanged]. */
+        fun withoutShared(n: ObjectNode, o: ObjectNode, refersToChanged: (String) -> Boolean): ObjectNode {
+            val shared = SELF_CONTAINED.filter { n.has(it) && n.get(it) == o.get(it) && !refersToChanged(it) }
             return if (shared.isEmpty()) n else n.deepCopy().apply { shared.forEach { remove(it) } }
         }
 
@@ -598,6 +793,9 @@ class SchemaCompatibilityChecker {
 
         /** Equal as JSON values, numbers by value: `1` and `1.0` alike. */
         fun same(a: JsonNode, b: JsonNode): Boolean = if (a.isNumber && b.isNumber) a.decimalValue().compareTo(b.decimalValue()) == 0 else a == b
+
+        /** What makes [value] the [same] as another, to look it up by. */
+        fun identity(value: JsonNode): Any = if (value.isNumber) value.decimalValue().stripTrailingZeros() else value
 
         /** The strictest lower (or upper) bound [schema] sets, as a whole number when [integers]. */
         fun bound(schema: ObjectNode, lower: Boolean, integers: Boolean): Bound? {
@@ -632,18 +830,19 @@ class SchemaCompatibilityChecker {
             return copy(value = whole, exclusive = false)
         }
 
-        fun ObjectNode.int(keyword: String): Int? = get(keyword)?.takeIf { it.isNumber }?.asInt()
+        /** A length or number of items a keyword sets; one past what a `Long` holds stands for the largest. */
+        fun ObjectNode.count(keyword: String): Long? = get(keyword)?.takeIf { it.isNumber }?.decimalValue()?.coerceIn(SMALLEST_COUNT, LARGEST_COUNT)?.toLong()
 
         /** Reports [keyword] when [new] sets it above [old], or above zero where [old] had none. */
-        fun raised(old: ObjectNode, new: ObjectNode, keyword: String, report: (Int) -> Unit) {
-            val value = new.int(keyword) ?: return
-            if (value > (old.int(keyword) ?: 0)) report(value)
+        fun raised(old: ObjectNode, new: ObjectNode, keyword: String, report: (Long) -> Unit) {
+            val value = new.count(keyword) ?: return
+            if (value > (old.count(keyword) ?: 0)) report(value)
         }
 
         /** Reports [keyword] when [new] sets it below [old], or where [old] had none. */
-        fun lowered(old: ObjectNode, new: ObjectNode, keyword: String, report: (Int) -> Unit) {
-            val value = new.int(keyword) ?: return
-            val before = old.int(keyword)
+        fun lowered(old: ObjectNode, new: ObjectNode, keyword: String, report: (Long) -> Unit) {
+            val value = new.count(keyword) ?: return
+            val before = old.count(keyword)
             if (before == null || value < before) report(value)
         }
 
@@ -651,13 +850,13 @@ class SchemaCompatibilityChecker {
 
         fun newFormat(old: ObjectNode, new: ObjectNode): String? = new.text("format")?.takeIf { it != old.text("format") }
 
-        fun ObjectNode.text(keyword: String): String? = get(keyword)?.takeIf { it.isString }?.asString()
+        fun JsonNode.text(keyword: String): String? = get(keyword)?.takeIf { it.isString }?.asString()
 
         fun hasDefault(field: JsonNode?) = field is ObjectNode && field.has("default")
 
         fun required(schema: ObjectNode): Set<String> = (schema.get("required") as? ArrayNode)?.filter { it.isString }?.map { it.asString() }?.toSet().orEmpty()
 
-        fun plural(count: Int, noun: String) = if (count == 1) noun else "${noun}s"
+        fun plural(count: Long, noun: String) = if (count == 1L) noun else "${noun}s"
 
         fun describeTypes(types: Set<String>) = types.sorted().joinToString(" or ")
 
