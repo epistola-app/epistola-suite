@@ -130,6 +130,7 @@ class RecordInstalledReleaseHandler(
     private val receivedReleases: ReceivedReleases,
     private val metrics: CatalogMetrics,
     private val types: app.epistola.suite.catalog.types.ResourceTypes,
+    private val receivedChecks: List<app.epistola.suite.catalog.releases.ReceivedReleaseCheck>,
 ) : CommandHandler<RecordInstalledRelease, String?> {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -307,6 +308,12 @@ class RecordInstalledReleaseHandler(
                 .execute()
         }
 
+        // With the releases it pins, which its archive was read without. Not for a catalog upgraded from
+        // 1.x: its content is here already, and refusing it would stop the upgrade.
+        if (command.published != null) {
+            val recorded = jdbi.withHandle<java.util.UUID?, Exception> { app.epistola.suite.catalog.releases.ContentVersions.release(it, command.catalog, version) }
+            receivedChecks.forEach { it.requireSatisfied(ContentVersion(command.catalog, checkNotNull(recorded) { "$version was just recorded" }), content) }
+        }
         if (command.release == null) advanceNextVersion(command.catalog, version)
         log.info("Recorded installed release catalog={} version={} tenant={}", command.catalogKey.value, version, command.tenantKey.value)
         return version

@@ -54,11 +54,13 @@ Type rules (`ParameterSchemaValidator`, run by `CreateStencil` and `UpdateStenci
 - Property names match `^[a-z][a-zA-Z0-9_]{0,63}$` (camelCase allowed, because they surface as
   `params.recipientName`). Reserved names are rejected: `params`, `item`, `sys`, `index`, and
   anything ending in `_index|_first|_last`.
-- Each property's `type` is one of `string` / `number` / `integer` / `boolean`, optionally with
-  `format: "date"` or `"date-time"`, **or** `array` whose `items.type` is one of those primitives.
+- A property may be any schema a data contract's field may be: an object, a list of objects, an
+  enum, a data type.
 - Defaults must match the declared type.
-- Anything else (nested objects, `oneOf`, enums, …) is rejected; the storage stays canonical JSON
-  Schema, so these can be lifted later without a migration.
+
+The editor's **Define parameters…** edits text, numbers, yes/no and dates, and lists of those. Any
+other parameter it keeps as it is: its name, description and required flag can be changed there, its
+type, limits and default cannot (#1639).
 
 ### 2.2 Bindings on the instance
 

@@ -169,7 +169,8 @@ async function mount(container) {
         catalogPath(segmentOf(ref.catalogKey)) +
         '/stencils/' +
         encodeURIComponent(ref.stencilKey);
-      // Each stencil's revision as last read or saved here, by its URL; a save names it.
+      // Each stencil's revision as last read or saved here, by its URL. A save names the revision the
+      // editor based its change on, and this one only when the editor does not know that.
       const stencilRevisions = new Map();
       const errorMessage = async (resp, fallback) => {
         const err = await resp.json().catch(() => ({}));
@@ -215,6 +216,7 @@ async function mount(container) {
             parameters: data.parameters ?? undefined,
             dataTypes: data.dataTypes ?? null,
             readsTemplateData: data.readsTemplateData === true,
+            revision: typeof data.revision === 'number' ? data.revision : undefined,
           };
         },
         // A stencil is created in a catalog, like every resource: the template's own.
@@ -238,7 +240,9 @@ async function mount(container) {
             update.parameterSchema === null
               ? { content: update.content, clearParameterSchema: true }
               : { content: update.content, parameterSchema: update.parameterSchema };
-          body.expectedRevision = overwrite ? null : (stencilRevisions.get(url) ?? null);
+          body.expectedRevision = overwrite
+            ? null
+            : (update.expectedRevision ?? stencilRevisions.get(url) ?? null);
           const resp = await fetch(url + '/content', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json', ...jsonHeaders() },
@@ -265,9 +269,10 @@ async function mount(container) {
             throw new Error(message);
           }
           const saved = await resp.json().catch(() => null);
-          if (saved && typeof saved.revision === 'number')
-            stencilRevisions.set(url, saved.revision);
           refreshBarStatus();
+          if (typeof saved?.revision !== 'number') return;
+          stencilRevisions.set(url, saved.revision);
+          return saved.revision;
         },
         markStencilReady: async (ref) => {
           const resp = await fetch(stencilUrl(ref) + '/ready', {

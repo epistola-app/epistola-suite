@@ -18,7 +18,19 @@ data class SchemaFieldView(
     val required: Boolean,
     val description: String?,
     val depth: Int,
+    /** The sources a rich-text field offers standard texts from (`x-epistola-texts`); empty for any other field. */
+    val offerSources: List<OfferSourceView> = emptyList(),
 )
+
+/**
+ * One source of a field's offer: its [catalog] (null for the template's own, `*` for the own and every
+ * one it declares, else an alias), the texts it lists by key and the tags it takes; every text of
+ * its catalogs when it names neither.
+ */
+data class OfferSourceView(val catalog: String?, val texts: List<String>, val tags: List<String>) {
+    val everyCatalog: Boolean get() = catalog == "*"
+    val everyText: Boolean get() = texts.isEmpty() && tags.isEmpty()
+}
 
 /**
  * The contract's fields in order, each nested field after its parent with a [SchemaFieldView.depth]
@@ -39,6 +51,7 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
             required = name in required,
             description = prop.get("description")?.asString(),
             depth = depth,
+            offerSources = offerSources(prop),
         )
         val items = prop.get("items") as? ObjectNode
         val children = when (prop.schemaType()) {
@@ -49,6 +62,15 @@ private fun collectFields(dataModel: ObjectNode, prefix: String, depth: Int): Li
         listOf(field) + children
     }
 }
+
+/** The sources [prop] offers standard texts from (`x-epistola-texts.sources`), as written. */
+private fun offerSources(prop: ObjectNode): List<OfferSourceView> = (prop.get("x-epistola-texts") as? ObjectNode)?.get("sources")
+    ?.filterIsInstance<ObjectNode>()
+    ?.map { source ->
+        fun strings(name: String) = source.get(name)?.filter { it.isString }?.map { it.asString() }.orEmpty()
+        OfferSourceView(source.get("catalog")?.takeIf { it.isString }?.asString(), strings("texts"), strings("tags"))
+    }
+    .orEmpty()
 
 /** The contract editor's name for [prop]'s type (field-types.ts), with a list's item type in it. */
 private fun fieldType(prop: ObjectNode): UiText {
@@ -75,6 +97,7 @@ private fun fieldType(prop: ObjectNode): UiText {
         null -> when (RefTypeRegistry.findByUrl(prop.get("\$ref")?.asString())?.id) {
             "richTextInline" -> UiText("ep.app.templates.field-type.rich-text-inline")
             "richTextBlock" -> UiText("ep.app.templates.field-type.rich-text-block")
+            "richTextFields" -> UiText("ep.app.templates.field-type.rich-text-fields")
             else -> UiText("ep.app.templates.field-type.unknown")
         }
 

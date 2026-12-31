@@ -366,6 +366,7 @@ content domain. What a type says, and where:
 | `ResourceType.references`                                    | templates (theme, variant attributes)       | the reference index (`ResourceContentStore`)        |
 | `ResourceRelocator` (move, rewrite, follow a move)           | each domain                                 | `MoveCatalogResourcesHandler`                       |
 | `ReleaseCheck`                                               | stencils                                    | `ReleaseCatalogDraft`                               |
+| `ReceivedReleaseCheck`                                       | data types                                  | `RecordInstalledRelease`                            |
 | `CatalogAttributeValues`                                     | attributes                                  | `UpdateCatalogMetadata`                             |
 
 Three decisions the work made:

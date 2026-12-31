@@ -37,6 +37,11 @@ spring:
 epistola:
   demo:
     enabled: true
+  # Where the browser reaches a local run (server.port in application.yaml): the interactive
+  # generation form's link is built on it, and without it no form is offered (docs/interactive-generation.md).
+  generation:
+    interactive:
+      public-base-url: http://localhost:4000
   # Local runs must not call epistola.app: they would be counted as real installations. Turn these
   # on to try the version check or the support badge against the live endpoints.
   version-check:

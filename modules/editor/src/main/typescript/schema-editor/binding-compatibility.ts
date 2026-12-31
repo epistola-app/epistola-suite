@@ -35,6 +35,9 @@ export const inlineExpressionPathDisabled: PathDisabledPredicate = (fp) => {
   if (isRefType(fp.ref, 'richTextBlock')) {
     return 'This is a Rich text (block) field — drop a Rich Text Variable component to bind it instead of an inline expression.';
   }
+  if (isRefType(fp.ref, 'richTextFields')) {
+    return 'This is a Rich text with standard texts field — drop a Rich Text Variable component to bind it instead of an inline expression.';
+  }
   if (fp.type === 'array' || fp.type === 'object') {
     return `Inline expressions cannot bind to ${fp.type} fields directly.`;
   }
@@ -43,10 +46,10 @@ export const inlineExpressionPathDisabled: PathDisabledPredicate = (fp) => {
 
 /**
  * Block-level Rich Text Variable: accepts only rich-text fields
- * (`richTextInline` or `richTextBlock`). Everything else is rejected.
+ * (`richTextInline`, `richTextBlock` or `richTextFields`). Everything else is rejected.
  */
 export const richTextVariablePathDisabled: PathDisabledPredicate = (fp) => {
-  if (isAnyRefType(fp.ref, ['richTextInline', 'richTextBlock'])) {
+  if (isAnyRefType(fp.ref, ['richTextInline', 'richTextBlock', 'richTextFields'])) {
     return null;
   }
   return 'A Rich Text Variable can only be bound to a Rich text field. Use a Text component with an inline expression for plain values.';

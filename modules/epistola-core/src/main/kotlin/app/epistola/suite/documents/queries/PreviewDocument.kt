@@ -42,6 +42,7 @@ import app.epistola.suite.templates.validation.TemplateDataAnalyzer
 import app.epistola.suite.templates.validation.TemplateDataInvalidException
 import app.epistola.suite.tenants.TenantNotFoundException
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.texts.StandardTexts
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
@@ -112,6 +113,7 @@ class PreviewDocumentHandler(
     private val variantResolver: VariantResolver,
     private val objectMapper: ObjectMapper,
     private val targetResolver: ReleaseTargetResolver,
+    private val standardTexts: StandardTexts,
     private val dataMarker: PreviewDataMarker,
 ) : QueryHandler<PreviewDocument, ByteArray> {
 
@@ -160,8 +162,12 @@ class PreviewDocumentHandler(
             if (!analysis.valid) throw TemplateDataInvalidException(analysis, preview.data)
         }
 
+        // Each standard text filled in, with what is missing shown as its label (ADR 0059).
+        val release = CatalogReleaseRef(query.catalog, DraftRef.Released(inputs.release.version))
+        val filled = standardTexts.fill(TemplateId(query.templateId, query.catalog), preview.variantKey, release, preview.data).data
+
         @Suppress("UNCHECKED_CAST")
-        val dataMap = objectMapper.convertValue(preview.data, Map::class.java) as Map<String, Any?>
+        val dataMap = objectMapper.convertValue(filled, Map::class.java) as Map<String, Any?>
         val out = ByteArrayOutputStream()
         generationService.renderPdfFromRelease(
             inputs = inputs,

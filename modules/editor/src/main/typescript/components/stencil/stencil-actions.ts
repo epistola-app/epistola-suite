@@ -25,6 +25,7 @@
 import { nanoid } from 'nanoid';
 import type { Node, NodeId, Slot, SlotId, TemplateDocument } from '../../types/index.js';
 import type { EditorEngine } from '../../engine/EditorEngine.js';
+import { isAncestor } from '../../engine/indexes.js';
 import type { StencilCallbacks, StencilRef, StencilWorkingCopy } from './types.js';
 import type { StencilEditingState } from './editing-state.js';
 import {
@@ -61,27 +62,51 @@ export interface StencilActionContext {
 /**
  * Start editing the stencil of this instance, in place. Shows the latest
  * working copy first (keeping the template's fills), then unlocks the
- * instance's content. Refuses a stencil of a read-only catalog.
+ * instance's content. Refuses a stencil of a read-only catalog, and one that
+ * is already being edited in another instance: both would hold their own version
+ * of it, and saving one would replace the other (#1638).
  */
 export async function startEditing(ctx: StencilActionContext): Promise<StencilWorkingCopy> {
   const ref = requireRef(ctx);
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-  const copy = fetched.get(stencilIdentity(ref));
+  const copy = loaded(fetched, ref);
   if (!copy) throw new Error(`Stencil '${ref.stencilKey}' no longer exists`);
   if (!copy.editable) {
     throw new Error(
       `Stencil '${ref.stencilKey}' belongs to the read-only catalog '${ref.catalogKey}'`,
     );
   }
-  refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
+  // Checked after the stencil was loaded, so two instances opened at once cannot both pass.
+  if (editedElsewhere(ctx)) {
+    throw new Error(
+      `Stencil '${ref.stencilKey}' is already being edited in another place in this template. Stop editing it there first.`,
+    );
+  }
+  refreshOrThrow(ctx, fetched);
+  // An instance no longer in the document would be edited again, beside this one, when its removal is undone.
+  for (const id of ctx.editing.editedInstances()) {
+    if (!ctx.engine.doc.nodes[id as NodeId]) ctx.editing.stop(id);
+  }
   ctx.editing.start(ctx.stencilNodeId, ctx.engine);
   // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
   const resolver = new DataTypeResolver(copy.dataTypes ?? null);
   ctx.editing.holdSchema(ctx.stencilNodeId, copy.parameterSchema ?? null, (schema) =>
     resolver.resolveSchema(schema),
   );
+  ctx.editing.holdRevision(ctx.stencilNodeId, copy.revision);
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
+}
+
+/** Whether the stencil of this instance is being edited in another instance of it in the document. */
+export function editedElsewhere(ctx: StencilActionContext): boolean {
+  const ref = stencilRef(ctx);
+  if (!ref) return false;
+  return ctx.editing.editedInstances().some((id) => {
+    if (id === ctx.stencilNodeId || !ctx.engine.doc.nodes[id as NodeId]) return false;
+    const other = stencilRef({ ...ctx, stencilNodeId: id as NodeId });
+    return other !== null && stencilIdentity(other) === stencilIdentity(ref);
+  });
 }
 
 /**
@@ -89,12 +114,22 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
  * parameters defined on the instance. The template's fills are not part of
  * the stencil and are left out; stencils nested in the content are saved by
  * reference. Every other instance of the stencil in the document is refreshed.
+ * One save at a time: one asked for while another is under way follows it.
  */
-export async function saveStencil(ctx: StencilActionContext): Promise<void> {
+export function saveStencil(ctx: StencilActionContext): Promise<void> {
+  return ctx.editing.inTurn(ctx.stencilNodeId, () => writeStencil(ctx));
+}
+
+async function writeStencil(ctx: StencilActionContext): Promise<void> {
   const ref = requireRef(ctx);
   if (!ctx.callbacks.saveStencil) throw new Error('saveStencil callback is not configured');
   const payload = stencilPayload(ctx);
-  await ctx.callbacks.saveStencil(ref, payload);
+  const expectedRevision = ctx.editing.heldRevision(ctx.stencilNodeId);
+  const revision = await ctx.callbacks.saveStencil(ref, {
+    ...payload,
+    ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+  });
+  if (typeof revision === 'number') ctx.editing.holdRevision(ctx.stencilNodeId, revision);
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(payload));
   // The preview renders a stencil as stored, and the template did not change: tell what renders it.
   ctx.engine.events.emit('rendered-content:change', { reason: 'stencil-saved' });
@@ -175,10 +210,13 @@ export async function saveEditedStencils(
 ): Promise<void> {
   if (!callbacks.saveStencil) return;
   for (const id of editing.editedInstances()) {
-    const node = engine.doc.nodes[id as NodeId];
-    if (!node || !isStencil(node) || !node.props.stencilKey) continue;
     const ctx: StencilActionContext = { engine, callbacks, editing, stencilNodeId: id as NodeId };
-    if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await saveStencil(ctx);
+    // Judged when its turn comes: a save under way may be of the same change.
+    await editing.inTurn(id, async () => {
+      const node = engine.doc.nodes[id as NodeId];
+      if (!editing.isEditing(id) || !isStencil(node) || !node.props.stencilKey) return;
+      if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await writeStencil(ctx);
+    });
   }
 }
 
@@ -211,12 +249,14 @@ export async function saveAndMarkReady(ctx: StencilActionContext): Promise<void>
 
 /**
  * Stop editing: show the stencil's saved working copy again, discarding what
- * was not saved, and lock the content. The template's fills are kept.
+ * was not saved, and lock the content. The template's fills are kept. When the
+ * stencil no longer exists there is nothing to show instead, so the content stays
+ * for the author to detach.
  */
 export async function stopEditing(ctx: StencilActionContext): Promise<void> {
   const ref = requireRef(ctx);
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-  refreshInstance(ctx.engine, ctx.stencilNodeId, fetched, ctx.callbacks.catalogKey);
+  if (loaded(fetched, ref)) refreshOrThrow(ctx, fetched);
   ctx.editing.stop(ctx.stencilNodeId, ctx.engine);
 }
 
@@ -243,15 +283,20 @@ export function detach(
 // ---------------------------------------------------------------------------
 
 /**
- * Re-expand instance [instanceId] from [fetched] (which must hold its stencil
- * and every stencil that one uses), keeping its bindings and fills.
+ * Re-expand instance [instanceId] from [fetched] (which must hold its stencil),
+ * keeping its bindings and fills. Not a change of the author's, so not one that
+ * undo takes back (#1640).
+ *
+ * Changes nothing, and returns why, when the stencil's content may not stand
+ * where the instance is, or when it would replace or drop an instance inside it
+ * whose stencil is being edited: its changes would be gone, and the next save
+ * would store what replaced them.
  */
-export function refreshInstance(
-  engine: EditorEngine,
+function refreshInstance(
+  { engine, editing, callbacks }: Omit<StencilActionContext, 'stencilNodeId'>,
   instanceId: NodeId,
   fetched: FetchedStencils,
-  documentCatalogKey: string,
-): void {
+): string | null {
   const doc = engine.doc;
   const node = doc.nodes[instanceId];
   if (!isStencil(node)) throw new Error(`Stencil node ${instanceId} not found`);
@@ -259,7 +304,7 @@ export function refreshInstance(
   if (!parentSlotId) throw new Error(`Stencil node ${instanceId} has no parent`);
   const parentSlot = doc.slots[parentSlotId];
   const index = parentSlot.children.indexOf(instanceId);
-  const scope = lexicalScopeAt(doc, parentSlotId, engine.indexes, documentCatalogKey);
+  const scope = lexicalScopeAt(doc, parentSlotId, engine.indexes, callbacks.catalogKey);
 
   const expanded = expandInstance(
     node,
@@ -268,10 +313,20 @@ export function refreshInstance(
     resolverOver(fetched),
     scopeRefs(scope),
   );
+  const edited = editing
+    .editedInstances()
+    .find(
+      (id) => isAncestor(id as NodeId, instanceId, engine.indexes) && !expanded.keptNodeIds.has(id),
+    );
+  if (edited) {
+    const key = stencilRef({ engine, callbacks, stencilNodeId: edited as NodeId })?.stencilKey;
+    return `Stencil '${key}' inside it is still being edited. Stop editing that one first.`;
+  }
 
   const wasSelected = engine.selectedNodeId === instanceId;
-  engine.dispatch({ type: 'RemoveNode', nodeId: instanceId }, { bypassLock: true });
-  engine.dispatch(
+  const silently = { bypassLock: true, skipUndo: true };
+  const removed = engine.dispatch({ type: 'RemoveNode', nodeId: instanceId }, silently);
+  const inserted = engine.dispatch(
     {
       type: 'InsertNode',
       node: expanded.node,
@@ -280,12 +335,33 @@ export function refreshInstance(
       index,
       _restoreNodes: expanded.descendants.length > 0 ? expanded.descendants : undefined,
     },
-    { bypassLock: true },
+    silently,
   );
+  if (!inserted.ok && removed.ok && removed.inverse) engine.dispatch(removed.inverse, silently);
   if (wasSelected) engine.selectNode(instanceId);
+  return inserted.ok ? null : inserted.error;
 }
 
-/** Refresh every instance of [ref] in the document but the one being acted on. */
+/** Refresh the instance [ctx] acts on, or say why it cannot be. */
+function refreshOrThrow(ctx: StencilActionContext, fetched: FetchedStencils): void {
+  const reason = refreshInstance(ctx, ctx.stencilNodeId, fetched);
+  if (reason) throw new Error(reason);
+}
+
+/** The working copy of [ref] in [fetched]; null when there is no such stencil. */
+function loaded(fetched: FetchedStencils, ref: StencilRef): StencilWorkingCopy | null {
+  const copy = fetched.get(stencilIdentity(ref));
+  if (copy === undefined) {
+    throw new Error(`Stencil '${ref.stencilKey}' could not be loaded. Try again.`);
+  }
+  return copy;
+}
+
+/**
+ * Refresh every instance of [ref] in the document but the one being acted on. One that cannot be
+ * refreshed now, because the stencil could not be loaded or another is being edited inside it, keeps
+ * showing what it showed.
+ */
 async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef): Promise<void> {
   const others = Object.values(ctx.engine.doc.nodes).filter((n) => {
     if (n.id === ctx.stencilNodeId) return false;
@@ -294,10 +370,11 @@ async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef)
   });
   if (others.length === 0) return;
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
+  if (!fetched.get(stencilIdentity(ref))) return;
   for (const other of others) {
     // An earlier refresh may have replaced an instance nested in this one.
     if (!ctx.engine.doc.nodes[other.id]) continue;
-    refreshInstance(ctx.engine, other.id, fetched, ctx.callbacks.catalogKey);
+    refreshInstance(ctx, other.id, fetched);
   }
 }
 

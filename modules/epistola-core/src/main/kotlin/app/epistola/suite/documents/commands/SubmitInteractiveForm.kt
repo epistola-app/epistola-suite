@@ -5,6 +5,7 @@
 package app.epistola.suite.documents.commands
 
 import app.epistola.suite.common.ids.GenerationRequestKey
+import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.interactive.BoundDataContract
 import app.epistola.suite.documents.interactive.EditedFields
@@ -15,7 +16,9 @@ import app.epistola.suite.documents.interactive.ReturnUrls
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.SystemInternal
+import app.epistola.suite.templates.validation.InvalidDataField
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
+import app.epistola.suite.texts.StandardTexts
 import org.jdbi.v3.core.Jdbi
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
@@ -27,7 +30,7 @@ sealed interface SubmitFormOutcome {
     /** The request is now pending. [redirectUrl] is the caller's `returnUrl` with the outcome added, or null. */
     data class Submitted(val requestId: GenerationRequestKey, val tenantKey: TenantKey, val redirectUrl: String?) : SubmitFormOutcome
 
-    /** The data does not satisfy the contract; the form stays open and nothing changed. */
+    /** The data does not satisfy the contract, or a standard text in it cannot be filled in; the form stays open and nothing changed. */
     data class Invalid(val analysis: TemplateDataAnalysis) : SubmitFormOutcome
 
     /** The form can no longer be submitted: submitted before (another tab, a replay), cancelled or expired. */
@@ -58,6 +61,7 @@ class SubmitInteractiveFormHandler(
     private val boundContract: BoundDataContract,
     private val objectMapper: ObjectMapper,
     private val links: InteractiveFormLinks,
+    private val standardTexts: StandardTexts,
 ) : CommandHandler<SubmitInteractiveForm, SubmitFormOutcome?> {
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -70,16 +74,23 @@ class SubmitInteractiveFormHandler(
 
         val analysis = boundContract.analyze(boundContract.of(request), command.data)
         if (!analysis.valid) return@inTransaction SubmitFormOutcome.Invalid(analysis)
+        // Each standard text filled in now (ADR 0059, rule 5): what cannot be, the person is told here.
+        val letter = standardTexts.fill(TemplateId(request.templateKey, request.catalogId), request.variantKey, StandardTexts.at(request), command.data)
+        if (letter.problems.isNotEmpty()) {
+            val invalid = letter.problems.map { InvalidDataField(path = pointerOf(it.field), keyword = UNFILLED, message = it.message, schema = null) }
+            return@inTransaction SubmitFormOutcome.Invalid(analysis.copy(valid = false, invalidFields = analysis.invalidFields + invalid))
+        }
 
         val edited = EditedFields.between(form.callerData, command.data)
         handle.createUpdate(
             """
             UPDATE document_generation_requests
-            SET data = :data::jsonb, status = 'PENDING', submitted_at = NOW()
+            SET data = :data::jsonb, standard_texts = :standardTexts::jsonb, status = 'PENDING', submitted_at = NOW()
             WHERE id = :id AND created_at = :createdAt AND status = 'AWAITING_INPUT'
             """,
         )
-            .bind("data", command.data.toString())
+            .bind("data", letter.data.toString())
+            .bind("standardTexts", letter.uses.takeIf { it.isNotEmpty() }?.let(objectMapper::writeValueAsString))
             .bind("id", request.id)
             .bind("createdAt", request.createdAt)
             .execute()
@@ -91,5 +102,13 @@ class SubmitInteractiveFormHandler(
 
         log.info("Interactive form submitted request={} editedFields={}", request.id, edited.size)
         SubmitFormOutcome.Submitted(request.id, request.tenantKey, form.returnUrl?.let { ReturnUrls.withOutcome(it, request.id, "pending") })
+    }
+
+    /** A place in the data (`decisions[1].note`) as a JSON Pointer (`/decisions/1/note`); the root for none. */
+    private fun pointerOf(at: String): String = if (at.isEmpty()) "" else "/" + at.replace("[", ".").replace("]", "").split('.').joinToString("/") { it.replace("~", "~0").replace("/", "~1") }
+
+    companion object {
+        /** In the place of a JSON Schema keyword, for a standard text that cannot be filled in. */
+        const val UNFILLED = "standard-text"
     }
 }

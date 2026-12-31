@@ -48,13 +48,15 @@ edited as JSON is never relabelled, and the banner asks for the `$schema` instea
 
 Whether a contract's formats are checked is the template's `checkFormats` (contract ADR 0009 part
 2), stored with the template and carried by its releases: `true` checks them in any dialect,
-`false` leaves them notes, draft 7 included. A template without the setting is judged as its
+`false` leaves them notes, draft 7 included. A field's `default` is judged the same way, when the
+contract or the setting is saved. `date-time` is the exception: its values are always checked, whatever
+the setting and the dialect, because rendering parses them, with or without a time zone. A template without the setting is judged as its
 dialect has it, as before the setting existed: drafts 4, 6 and 7 check formats, 2019-09 and
 2020-12 do not. A contract that includes a data type is checked either way. `UpdateDataContract`,
 `CreateDocumentTemplate` and `ImportTemplates` take it; a release judges data with the setting it
-released. Checking formats that were not checked, in a contract that has one, is a breaking change
-for a release and the contract editor's warning (`FormatCheckChange`); no longer checking them
-accepts more. The contract editor shows the setting as a "Check formats" switch: the stored value,
+released. Checking formats that were not checked, in a contract that had one, is a breaking change
+for a release and the contract editor's warning (`FormatCheckChange`), also when moving a field into
+a data type is what checks them; no longer checking them accepts more. The contract editor shows the setting as a "Check formats" switch: the stored value,
 or what the dialect does when there is none (sent only once changed), on for a contract started in
 the editor, and locked on, saying why, where the contract includes a data type. It checks the
 examples in the browser by the same setting. A data type's page offers no switch: data types are
@@ -233,9 +235,18 @@ other data types and stencil parameter schemas include by reference (contract AD
 
 - **Resolving.** Validation, defaults, field discovery and the example checks use the contract with
   every data type it includes resolved at the catalog version being read: the own draft, or the
-  release each declaration pins. A reference that does not resolve refuses the save. The
-  breaking-change check still compares contracts as stored: a change it cannot judge through a
-  data type is counted as breaking, to be safe (ADR 0061 section 7, not built yet).
+  release each declaration pins. A reference that does not resolve refuses the save. The number a
+  release needs, and what the contract editor warns about, judges contracts, parameter schemas and
+  data types as they resolve (ADR 0061 section 7): replacing fields by a data type that holds the same
+  ones breaks nothing, and narrowing a data type breaks the contracts that include it. A release
+  is refused when an example no longer fits the data types it is released with.
+  An example something in the draft takes its value from is not removed, by a save or by a merge.
+- **Size.** References are copied out where fields are listed and examples are checked, so
+  definitions that each refer twice to the next double at every level. A schema or an example that
+  would hold more than 20,000 values that way is refused when it is saved, released, exported or
+  imported (`SchemaExpansion`). An import counts the data types of the catalogs the release uses as
+  well (`ReceivedDataTypeCheck`). One an earlier version stored is still read and rendered, unless
+  it includes data types: its data cannot be judged without copying them in, so it is refused.
 - **Pages.** A catalog's data types have a list, which also shows its declared catalogs' data types,
   and a page each, edited in the same schema editor as contracts. A data type whose root is not an
   object is edited as one field, `value`.
@@ -390,6 +401,8 @@ A preview can also render such data and mark the faults in the PDF: see
 
 ## Related documentation
 
+- [Standard texts](standard-texts.md): the _rich text with placeholders_ type, whose placeholders name
+  fields of the data, and its `x-epistola-texts` keyword offering texts by tag and key (alpha).
 - [Epistola project overview](epistola.md)
 - [Data Contract Storage and Compatibility](schema-versioning.md)
 - [Catalog exchange format](exchange/README.md#parts--contract-versions)

@@ -56,12 +56,24 @@ class ProseMirrorConverter(
     private val marking: RenderMarking? = null,
     /** The data all converted content comes from, when it is not the template's own text. */
     private val shown: Traced? = null,
+    /** Converts a value supplied as data rather than template text: see [forSuppliedValues]. */
+    private val suppliedValue: Boolean = false,
 ) {
     /** This converter for content that is itself the value [outcome], such as a bound rich text. */
-    internal fun showing(outcome: Traced?): ProseMirrorConverter = if (outcome == null) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, marking, outcome)
+    internal fun showing(outcome: Traced?): ProseMirrorConverter = if (outcome == null) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, marking, outcome, suppliedValue)
 
     /** [text] as it is set in the PDF: cleaned up ([TextCleanup]) when this render does that. */
     fun renderable(text: String): String = if (cleanUpText) TextCleanup.clean(text) else text
+
+    /**
+     * This converter for rich text supplied as data, such as the value a Rich Text Variable shows.
+     * Its text is printed as written, and an expression node, which its schema does not allow, is
+     * left out: `{{…}}` typed by whoever wrote the value must not read the document's data (#1564).
+     * Only template text evaluates expressions.
+     */
+    val forSuppliedValues: ProseMirrorConverter by lazy {
+        if (suppliedValue) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, marking, shown, suppliedValue = true)
+    }
 
     /**
      * Converts ProseMirror JSON content to a list of iText block elements.
@@ -289,7 +301,9 @@ class ProseMirrorConverter(
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
                     append(
-                        if (marking != null) {
+                        if (suppliedValue) {
+                            textContent
+                        } else if (marking != null) {
                             ExpressionEvaluator.EMBEDDED_EXPRESSION.replace(textContent) {
                                 marking.plain(marking.evaluate(expressionEvaluator, it.groupValues[1], defaultLanguage, data, loopContext))
                             }
@@ -299,7 +313,7 @@ class ProseMirrorConverter(
                     )
                 }
 
-                "expression" -> {
+                "expression" -> if (!suppliedValue) {
                     @Suppress("UNCHECKED_CAST")
                     val exprAttrs = child["attrs"] as? Map<String, Any>
                     val expressionRaw = exprAttrs?.get("expression") as? String ?: ""
@@ -472,13 +486,21 @@ class ProseMirrorConverter(
             val type = child["type"] as? String ?: continue
 
             when (type) {
+                // A standard text's values are filled in before a document is drawn (ADR 0059); one that
+                // reaches here would be left out unseen.
+                VALUE, BLANK -> throw UnfilledStandardTextException()
+
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
 
                     @Suppress("UNCHECKED_CAST")
                     val marks = child["marks"] as? kotlin.collections.List<Map<String, Any>>
                     val asText = { value: String -> formattedText(renderable(value), marks, fontCache, face) }
-                    if (marking != null) {
+                    // Template text evaluates `{{…}}` in it with the default language; a supplied value
+                    // is printed as written, and in a marked preview shown as the data it is.
+                    if (suppliedValue) {
+                        paragraph.add(if (marking != null && shown != null) marking.used(asText(textContent), shown) else asText(textContent))
+                    } else if (marking != null) {
                         markedTexts(marking, textContent, data, loopContext, asText).forEach(paragraph::add)
                     } else {
                         // Process any embedded expressions in the text using the default language
@@ -491,7 +513,9 @@ class ProseMirrorConverter(
                     // This case should not be reached, but is kept as a safe fallback.
                 }
 
-                "expression" -> {
+                "expression" -> if (suppliedValue) {
+                    log.debug("Leaving out an expression node in supplied rich text")
+                } else {
                     // Expression atom node
                     @Suppress("UNCHECKED_CAST")
                     val attrs = child["attrs"] as? Map<String, Any>
@@ -698,6 +722,10 @@ class ProseMirrorConverter(
     companion object {
         private val log = org.slf4j.LoggerFactory.getLogger(ProseMirrorConverter::class.java)
 
+        /** A standard text's value, and a blank it leaves, in a letter's data (`richtext-block-v2`). */
+        private const val VALUE = "value"
+        private const val BLANK = "blank"
+
         /** Standard link color (blue) used for hyperlinks in PDF output. */
         private val LINK_COLOR = DeviceRgb(0, 0, 238)
 
@@ -753,3 +781,10 @@ class ProseMirrorConverter(
         null
     }
 }
+
+/**
+ * Rich text holds a standard text, or a mark for one of its placeholders, that was not filled in. A
+ * text is filled in from the letter's data before a document is drawn (ADR 0059); drawing it as it is
+ * would leave the text out without anyone seeing.
+ */
+class UnfilledStandardTextException : IllegalStateException("Rich text names a standard text that was not filled in before the document was drawn")

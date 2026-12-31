@@ -4,6 +4,9 @@
 
 ### Added
 
+- **`features.standardTexts` sets the installation default of the standard texts toggle** (alpha):
+  texts in a catalog that a template offers for its rich-text fields. Empty keeps the application
+  default, off.
 - **The chart is signed with cosign.** To check version X.Y.Z:
   `cosign verify ghcr.io/epistola-app/charts/epistola:X.Y.Z --certificate-oidc-issuer https://token.actions.githubusercontent.com --certificate-identity https://github.com/epistola-app/epistola-suite/.github/workflows/helm.yml@refs/tags/epistola-X.Y.Z`
 

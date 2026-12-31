@@ -233,6 +233,44 @@ enum class ValidationCode(val wire: String) {
     DATA_EXAMPLE_REFERENCE_INVALID("CATALOG_DATA_EXAMPLE_REFERENCE_INVALID"),
     DATA_EXAMPLE_MISSING("CATALOG_DATA_EXAMPLE_MISSING"),
     DATA_EXAMPLE_CYCLE("CATALOG_DATA_EXAMPLE_CYCLE"),
+
+    // Standard texts (docs/standard-texts.md, alpha): a text, and a template field offering texts.
+    TEXT_CONTENT_INVALID("CATALOG_TEXT_CONTENT_INVALID"),
+    TEXT_ALTERNATIVE_INVALID("CATALOG_TEXT_ALTERNATIVE_INVALID"),
+    TEXT_ALTERNATIVE_AMBIGUOUS("CATALOG_TEXT_ALTERNATIVE_AMBIGUOUS"),
+    TEXT_ROLE_TYPE_INVALID("CATALOG_TEXT_ROLE_TYPE_INVALID"),
+    TEXT_PLACEHOLDER_INVALID("CATALOG_TEXT_PLACEHOLDER_INVALID"),
+    TEMPLATE_TEXT_FIELD_INVALID("CATALOG_TEMPLATE_TEXT_FIELD_INVALID"),
+    TEMPLATE_TEXT_VALUE_INVALID("CATALOG_TEMPLATE_TEXT_VALUE_INVALID"),
+    TEXT_OFFER_MISPLACED("CATALOG_TEXT_OFFER_MISPLACED"),
+
+    /**
+     * Text options were asked for, or a letter named a standard text, while the tenant has the
+     * standard-texts feature off. Suite's own code, not one the contract registers, so the API sends
+     * the entry without it.
+     */
+    STANDARD_TEXTS_UNAVAILABLE("STANDARD_TEXTS_UNAVAILABLE"),
+
+    /**
+     * Text options were asked for a field that offers no texts in the template's data contract.
+     * Suite's own code, not one the contract registers.
+     */
+    TEXT_FIELD_INVALID("TEXT_FIELD_INVALID"),
+
+    /** A rich-text value holds a `blank` node no one filled in (contract 2.2, `text-blank-unfilled`). */
+    TEXT_BLANK_UNFILLED("TEXT_BLANK_UNFILLED"),
+
+    /**
+     * A rich-text value holds a `value` node of a placeholder that must have a value, and the data
+     * gives none (contract 2.2, `text-value-missing`).
+     */
+    TEXT_VALUE_MISSING("TEXT_VALUE_MISSING"),
+
+    /**
+     * A rich-text value holds a `value` node the release cannot fill in: its text or placeholder is
+     * not there, or the field's offer does not bind its role (contract 2.2, `text-value-unknown`).
+     */
+    TEXT_VALUE_UNKNOWN("TEXT_VALUE_UNKNOWN"),
     RESOURCE_METADATA_INVALID("CATALOG_RESOURCE_METADATA_INVALID"),
 
     // Cluster operations.

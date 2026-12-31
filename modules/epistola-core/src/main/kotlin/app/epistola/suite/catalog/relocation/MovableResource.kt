@@ -12,6 +12,7 @@ import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.FontKey
 import app.epistola.suite.common.ids.StencilKey
 import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TextKey
 import app.epistola.suite.common.ids.ThemeKey
 
 /**
@@ -52,6 +53,13 @@ enum class MovableResource(
     FONT(CatalogResourceType.FONT, { runCatching { FontKey.of(it) }.exceptionOrNull()?.message }),
     THEME(CatalogResourceType.THEME, { runCatching { ThemeKey.of(it) }.exceptionOrNull()?.message }),
     DATA_TYPE(CatalogResourceType.DATA_TYPE, { runCatching { DataTypeKey.of(it) }.exceptionOrNull()?.message }),
+
+    /**
+     * A template offers only texts of its own catalog (ADR 0059), by key and without an alias: a text
+     * and a template naming it cannot be parted, which the move planner holds
+     * (`text-leaves-its-template`).
+     */
+    TEXT(CatalogResourceType.TEXT, { runCatching { TextKey.of(it) }.exceptionOrNull()?.message }),
     ;
 
     companion object {

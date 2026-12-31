@@ -48,14 +48,9 @@ data class CatalogListRow(
 internal val CATALOG_ACTIVITY_CTE = """
             WITH activity(catalog_id, ts) AS (
                 SELECT catalog_id, content_updated_at FROM catalogs                      WHERE tenant_key = :t
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_templates x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
+                UNION ALL SELECT x.catalog_id, MAX(CASE WHEN x.resource_type = 'image' THEN x.created_at ELSE x.updated_at END)
+                FROM release_wire_resources x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
                 UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_template_variants x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_themes x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_stencils x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_attributes x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_code_lists x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.updated_at) FROM version_fonts x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
-                UNION ALL SELECT x.catalog_id, MAX(x.created_at) FROM version_images x WHERE x.tenant_key = :t AND ${inNextVersion("x")} GROUP BY x.catalog_id
             )
 """
 
@@ -92,11 +87,11 @@ internal const val CATALOG_ACTIVITY_JOIN = """LEFT JOIN (SELECT catalog_id, MAX(
  * **not** mistaken for drift — only an edit *after* the last release/import
  * trips it.
  *
- * Column choice per table mirrors what the export fingerprint actually sees:
- *  - `updated_at` for the live resource rows (each type's draft rows, ADR 0033),
- *    which hold the working copy a release and an export are built from;
- *  - `created_at` for `assets` (effectively immutable; a new asset is a
- *    change).
+ * The rows of every resource type count, a template's variants included, so a type added later does
+ * too. Which column mirrors what the export fingerprint actually sees:
+ *  - `updated_at` for a resource's draft row (ADR 0033), which holds the working copy a release and an
+ *    export are built from;
+ *  - `created_at` for an image (effectively immutable; a new one is a change).
  *
  * Conservative by design: it can over-warn (edit-then-revert to
  * byte-identical; a re-publish of unchanged content) but the only under-warn
