@@ -31,6 +31,15 @@ class GetTextOptionsTest : StandardTextsTestBase() {
     private fun found(id: String, label: String, value: String) = OfferedPlaceholder(id, label, PlaceholderStatus.FOUND, value)
 
     @Test
+    fun `a value the data leaves out is found in the contract's default, as the document will print it`() = test {
+        val tenant = released("text-options-default", offer = DECISIONS_ON_THE_CASE, office = "Den Haag")
+
+        val options = GetTextOptions(testCatalog(tenant, letters), template, "decisions[1].note", variantKey = dutch, data = data).query()
+
+        assertThat(options.texts.single { it.key == "local" }.placeholders).containsExactly(found("office", "Kantoor", "Den Haag"))
+    }
+
+    @Test
     fun `each text it offers comes with its values found in the data, and blanks for what cannot be filled`() = test {
         val tenant = released("text-options")
 

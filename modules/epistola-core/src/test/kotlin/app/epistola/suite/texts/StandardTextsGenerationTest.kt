@@ -96,6 +96,16 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
     }
 
     @Test
+    fun `a value reads the contract's default where the data leaves it out, as the document will`() {
+        val tenant = released("texts-generate-default", offer = DECISIONS_ON_THE_CASE, office = "Den Haag")
+
+        val request = generate(tenant, letter(doc(paragraph(value("local", "office", "Kantoor")))))
+
+        assertThat(note(request)).isEqualTo(doc(paragraph(words("Den Haag"))))
+        assertThat(request.data.get("case").has("office")).`as`("the data stays the caller's").isFalse()
+    }
+
+    @Test
     fun `an optional value the data does not give prints nothing`() {
         val tenant = released("texts-generate-optional")
 

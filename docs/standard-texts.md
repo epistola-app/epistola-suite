@@ -167,7 +167,8 @@ two inline nodes a text's wording brings in.
 - **A `value`** names a placeholder: the text by its key (`text`, with `catalog`, the alias of a
   declared catalog, when it is not the template's own) and the placeholder's `id`. Its `label` is for
   the screen. It may carry marks, which the filled-in value keeps. A person who wants other words
-  replaces the node with them.
+  replaces the node with them. It is filled in from the data as the document renders it: where the
+  data leaves a field out, from the data contract's default.
 - **A `blank`** is a place the person still has to write, shown by its label. A letter sent in with
   one is refused.
 - **`attrs.texts`** says which texts the value was made from, for counting only: nothing is filled

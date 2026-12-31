@@ -31,6 +31,8 @@ import app.epistola.suite.security.SecurityContext
 import app.epistola.suite.security.SystemUser
 import app.epistola.suite.templates.contracts.queries.ResolveDataContract
 import app.epistola.suite.templates.queries.variants.GetVariant
+import app.epistola.suite.templates.validation.FieldView
+import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
@@ -117,6 +119,7 @@ class StandardTexts(
     private val jdbi: Jdbi,
     private val texts: TextStore,
     private val localeResolver: TenantLocaleResolver,
+    private val schemaValidator: JsonSchemaValidator,
 ) {
     private val mapper = JsonMapper.builder().build()
 
@@ -164,10 +167,11 @@ class StandardTexts(
                 site.wordingOf(text.resource)?.let { Triple(text, alias, it) }
             }
             val mapping = Mapping(site.view, schemaPath, offer.roles)
+            val given = site.withDefaults(data.orEmpty())
             val options = fitting.take(limit).map { (text, alias, wording) ->
                 val placeholders = text.resource.placeholders.associateBy { it.id }
                 val statuses = TextFields.placeholdersIn(wording.content).filterNotNull().distinct().map { id ->
-                    statusOf(placeholders[id], id, mapping, field, data.orEmpty(), site.culture)
+                    statusOf(placeholders[id], id, mapping, field, given, site.culture)
                 }
                 val byId = statuses.associateBy { it.id }
                 TextOption(
@@ -203,6 +207,8 @@ class StandardTexts(
 
             @Suppress("UNCHECKED_CAST")
             val values = mapper.convertValue(data, Map::class.java) as Map<String, Any?>
+            // What the values read: the data as the document renders it, with the contract's defaults.
+            val given = site.withDefaults(values)
             val fields = site.fields().flatMap { field -> TextFields.valuesAt(values, field.dataPath).map { (path, value) -> Triple(field, path, value) } }
                 .filter { (_, _, value) -> holdsTextNodes(mapper.valueToTree(value)) }
             if (fields.isEmpty()) return@asSystem FilledLetter(data, emptyList(), emptyList())
@@ -217,7 +223,7 @@ class StandardTexts(
                 fields.forEach { (field, dataPath, value) ->
                     val doc = value as? Map<*, *> ?: return@forEach
                     TextFields.usedTextsIn(doc).forEach { uses += TextUse(dataPath, it.catalog, it.text) }
-                    val filler = Filler(reading, field.offer?.roles.orEmpty(), dataPath, values, site.culture, problems)
+                    val filler = Filler(reading, field.offer?.roles.orEmpty(), dataPath, given, site.culture, problems)
                     result = replaceAt(result, steps(dataPath), filler.doc(doc))
                 }
                 @Suppress("UNCHECKED_CAST")
@@ -228,7 +234,7 @@ class StandardTexts(
     }
 
     /** What is read once per template, variant and version. */
-    private class Site(
+    private inner class Site(
         val templateId: TemplateId,
         val at: CatalogReleaseRef,
         /** The contract's field view (contract ADR 0009 part 3b); null without a contract. */
@@ -237,7 +243,17 @@ class StandardTexts(
         /** The variant's attributes, which pick a text's wording with [language]. */
         val attributes: Map<String, String>,
         val culture: RenderCulture,
+        /** The contract's fields, whose defaults a document renders with; null without a contract. */
+        private val contractFields: FieldView?,
     ) {
+        /** [data] as a document renders it: with the contract's defaults where it leaves a field out. */
+        fun withDefaults(data: Map<String, Any?>): Map<String, Any?> {
+            val fields = contractFields ?: return data
+
+            @Suppress("UNCHECKED_CAST")
+            return mapper.convertValue(schemaValidator.applyDefaults(fields, mapper.valueToTree<ObjectNode>(data)), Map::class.java) as Map<String, Any?>
+        }
+
         /** Its rich-text fields that hold the values of texts. */
         fun fields(): List<TextFields.Field> = view?.let { TextFields.inSchema(it) }.orEmpty().filter { it.isRichText }
 
@@ -437,7 +453,7 @@ class StandardTexts(
         val view = contract?.let { mapper.convertValue(it.fields.node, Map::class.java) as Map<String, Any?> }
         val attributes = GetVariant(VariantId(variantKey, templateId), catalogVersion = at).query()?.attributes.orEmpty()
         val tenant = checkNotNull(GetTenant(templateId.tenantKey).query()) { "Tenant ${templateId.tenantKey} not found" }
-        return Site(templateId, at, view, localeResolver.resolve(tenant, attributes), attributes, localeResolver.resolveCulture(tenant, attributes))
+        return Site(templateId, at, view, localeResolver.resolve(tenant, attributes), attributes, localeResolver.resolveCulture(tenant, attributes), contract?.fields)
     }
 
     private fun <T> asSystem(tenantKey: TenantKey, block: () -> T): T = SecurityContext.runWithPrincipal(SystemUser.principalForTenant(tenantKey)) { block() }

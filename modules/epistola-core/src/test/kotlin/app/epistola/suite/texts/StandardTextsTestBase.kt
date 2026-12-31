@@ -88,7 +88,7 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
      * standard texts the test reads; its `decisions[].note` field offers [offer] (`x-epistola-texts`):
      * by default the texts tagged `decision`, of `letters` and of `shared`, binding `case` to `appeal`.
      */
-    protected fun released(name: String, toggle: Boolean = true, offer: String = DECISIONS_HERE_AND_SHARED): TenantKey {
+    protected fun released(name: String, toggle: Boolean = true, offer: String = DECISIONS_HERE_AND_SHARED, office: String? = null): TenantKey {
         val tenant = createTenant(name).id
         val catalog = testCatalog(tenant, letters)
         val shared = testCatalog(tenant, "shared")
@@ -116,7 +116,7 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
                     "required" to listOf("name"),
                 ),
                 "decisionDate" to mapOf("type" to "string", "format" to "date"),
-            ),
+            ) + listOfNotNull(office?.let { "office" to mapOf("type" to "string", "title" to "Kantoor", "default" to it) }),
         )
         val caseRole = mapOf("case" to TextRole("De zaak", TextDataType("epistola:dataType/case")))
         withMediator {
@@ -144,6 +144,8 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
                 roles = mapOf("party" to TextRole("De partij", TextDataType("epistola:dataType/case"))),
             )
             text("english-only", wording("en", doc(paragraph(words("Only in English")))))
+            // With [office]: a text whose value must be there, read from a field the contract gives a default.
+            if (office != null) text("local", wording("nl", doc(paragraph(words("Kantoor "), field("office")))), placeholders = listOf(TextPlaceholder("office", "Kantoor", expression = "office", role = "case")))
             text("other", wording("nl", doc(paragraph(words("Ander")))), tags = listOf("other"))
             text("plain", wording("nl", doc(paragraph(words("Zonder gegevens")))), wording("nl-NL", doc(paragraph(words("Zonder gegevens, Nederland")))), roles = emptyMap())
             CreateDocumentTemplate(id = templateId, name = "Decisions", catalogVersion = null).execute()
@@ -157,6 +159,9 @@ abstract class StandardTextsTestBase : IntegrationTestBase() {
 
     companion object {
         const val DECISIONS_HERE_AND_SHARED = """{ "sources": [{ "tags": ["decision"] }, { "catalog": "shared", "tags": ["decision"] }], "roles": { "case": "appeal" } }"""
+
+        /** The texts tagged `decision` of `letters`, binding `case` to the letter's own case: data a document fills defaults in. */
+        const val DECISIONS_ON_THE_CASE = """{ "sources": [{ "tags": ["decision"] }], "roles": { "case": "$$.case" } }"""
 
         val NAME = TextPlaceholder("name", "Naam", expression = "applicant.name", role = "case")
         val WHEN = TextPlaceholder("when", "Besluitdatum", expression = "decisionDate", format = mapOf("type" to "date"), optional = true, role = "case")
