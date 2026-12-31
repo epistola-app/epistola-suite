@@ -205,7 +205,7 @@ type. It does not; it leaves the data type out._
 A version that predates data types runs on their schema, so the migration is rollback-compatible. What
 it does with the content is another matter. `VersionResourceReader` there reads only the resource
 types it knows, so a data type is in none of its change lists or exports; its resource graph does not
-expect one, so the catalog pages of a tenant holding one fail. `ReleaseResourceStore` deletes from a
+expect one, so the catalog pages of a tenant fail once the next version of one of its catalogs holds one. `ReleaseResourceStore` deletes from a
 release it cuts what that content does not name: the release lacks the data type, and nothing says so.
 The next version keeps its row; a parallel draft becomes the release, and loses it. Only a contract or a stencil that
 includes a data type is refused, when it is saved, its data is validated or its catalog is released.
