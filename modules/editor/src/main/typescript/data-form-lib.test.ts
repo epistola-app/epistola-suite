@@ -35,6 +35,28 @@ describe('mountDataForm', () => {
     expect(container.querySelector('#field-items-error')).toBeNull();
   });
 
+  it('shows every field of the contract, and keeps data the caller sent beyond it when one is edited', () => {
+    const container = document.createElement('div');
+    let latest = {};
+    mountDataForm({
+      container,
+      definition: {
+        kind: 'generated',
+        schema: { type: 'object', properties: { name: { type: 'string' } } },
+      },
+      data: { name: 'Ann', systemId: 'x-1' },
+      problems: [],
+      onChange: (data) => (latest = data),
+    });
+    const inputs = [...container.querySelectorAll<HTMLInputElement>('input')];
+    expect(inputs.map((i) => i.value)).toEqual(['Ann']);
+
+    inputs[0]!.value = 'Bea';
+    inputs[0]!.dispatchEvent(new Event('input', { bubbles: true }));
+
+    expect(latest).toEqual({ name: 'Bea', systemId: 'x-1' });
+  });
+
   it('marks a wrong value a preview was refused for, not the fields still empty', () => {
     const container = document.createElement('div');
     const form = mountDataForm({

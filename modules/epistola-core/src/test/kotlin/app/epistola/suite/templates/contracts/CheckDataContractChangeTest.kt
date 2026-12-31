@@ -10,8 +10,12 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.UserKey
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.security.EpistolaPrincipal
+import app.epistola.suite.security.PermissionDeniedException
+import app.epistola.suite.security.TenantRole
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.contracts.queries.CheckDataContractChange
@@ -21,9 +25,11 @@ import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withRequiredDataExample
 import app.epistola.suite.testing.withoutSystemCatalog
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.util.UUID
 
 /**
  * The contract editor's check, dispatched: the schema about to be saved measured against the
@@ -123,6 +129,23 @@ class CheckDataContractChangeTest : IntegrationTestBase() {
 
         assertThat(result.base).isEqualTo("1.0.0")
         assertThat(result.breakingChanges).isEmpty()
+    }
+
+    @Test
+    fun `comparing a schema of one's own is for who may edit the template`() {
+        val tenant = tenantWith("Contract check permission", releasedContract)
+        fun member(vararg roles: TenantRole) = EpistolaPrincipal(
+            userId = UserKey.of(UUID.randomUUID().toString()),
+            externalId = "contract-check-${UUID.randomUUID()}",
+            email = "member@example.com",
+            displayName = "Member",
+            tenantMemberships = mapOf(tenant to roles.toSet()),
+            currentTenantId = tenant,
+        )
+
+        assertThatThrownBy { runAs(member(TenantRole.CONTENT_VIEWER)) { CheckDataContractChange(invoice(tenant), schema(noteNotNull)).query() } }
+            .isInstanceOf(PermissionDeniedException::class.java)
+        assertThat(runAs(member(TenantRole.CONTENT_VIEWER, TenantRole.CONTENT_AUTHOR)) { CheckDataContractChange(invoice(tenant), schema(noteNotNull)).query() }.breakingChanges).hasSize(1)
     }
 
     @Test

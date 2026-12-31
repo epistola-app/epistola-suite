@@ -46,6 +46,14 @@ object KnownFeatures {
     val INTERACTIVE_GENERATION = FeatureKey.of("interactive-generation")
 
     /**
+     * Standard texts (docs/standard-texts.md, ADR 0059): texts in a catalog, written against a data
+     * type with wording per language, that a template offers for its rich-text fields. Off, the texts
+     * pages, the text options call and the generation form's text picker are gone; rich text with
+     * placeholders that arrives as data is still filled in, because the data contract allows it.
+     */
+    val STANDARD_TEXTS = FeatureKey.of("standard-texts")
+
+    /**
      * Editor walkthrough — a guided, driver.js-driven tour of the template editor.
      *
      * A purely client-side onboarding aid: no server component, and toggle-only like [QUALITY].
@@ -62,6 +70,7 @@ object KnownFeatures {
         CATALOG_PUBLISHING,
         CATALOG_INSTALLING,
         INTERACTIVE_GENERATION,
+        STANDARD_TEXTS,
     )
 
     /**
@@ -157,6 +166,15 @@ object KnownFeatures {
             stage = FeatureStage.ALPHA,
             titleKey = "ep.core.features.interactive-generation.title",
             descriptionKey = "ep.core.features.interactive-generation.description",
+        ),
+        STANDARD_TEXTS to FeatureMetadata(
+            "Standard texts",
+            "Lets authors write texts once in a catalog and offer them in a template's rich-text fields, with " +
+                "values the template defines. Calling systems and the generation form let a person pick a text, " +
+                "edit it and send it as the document's data.",
+            stage = FeatureStage.ALPHA,
+            titleKey = "ep.core.features.standard-texts.title",
+            descriptionKey = "ep.core.features.standard-texts.description",
         ),
     )
 

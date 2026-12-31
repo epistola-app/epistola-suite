@@ -192,6 +192,7 @@
                                 <span th:if="${resource.type == 'attribute'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.attribute}">attribute</span>
                                 <span th:if="${resource.type == 'image'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.image}">image</span>
                                 <span th:if="${resource.type == 'codeList'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.code-list}">code list</span>
+                                <span th:if="${resource.type == 'dataType'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.data-type}">data type</span>
                                 <span th:if="${resource.type == 'font'}" class="badge badge-default" th:text="#{ep.app.catalog-pages.font}">font</span>
                                 <span th:if="${resource.type == 'image' and catalog.catalogMetadata.presentation != null and (resource.slug == catalog.catalogMetadata.presentation.iconImageKey or catalog.catalogMetadata.presentation.imageKeys.contains(resource.slug))}"
                                       class="badge badge-info" title="Used in the catalog presentation" th:title="#{ep.app.catalog-pages.used-presentation}" th:text="#{ep.app.catalog-pages.presentation}">presentation</span>

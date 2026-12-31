@@ -10,6 +10,7 @@ import app.epistola.catalog.protocol.StencilResource
 import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.suite.catalog.graph.ResourceReferenceSites
+import app.epistola.suite.catalog.types.ResourceTypes
 import app.epistola.suite.common.ids.CatalogKey
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
@@ -17,7 +18,7 @@ import tools.jackson.databind.ObjectMapper
 
 /**
  * One reference an entry of a merge holds: to a resource of [type] (as the catalog format names it:
- * `theme`, `stencil`, `image`, `font`, `codeList`, `attribute`) and [key], in [catalogKey], or in the
+ * `theme`, `stencil`, `image`, `font`, `codeList`, `attribute`, `dataType`) and [key], in [catalogKey], or in the
  * catalog itself when that is null.
  */
 data class EntryReference(val type: String, val catalogKey: String?, val key: String) {
@@ -37,12 +38,13 @@ data class EntryReference(val type: String, val catalogKey: String?, val key: St
 /**
  * The references an entry of a merge holds, as the catalog format carries them: a template's theme,
  * stencils, images, fonts and theme overrides in its documents and the attributes its variants name;
- * a stencil's content; a theme's fonts and the themes it inherits from; an attribute's code list; the catalog's default theme.
+ * a stencil's content; a theme's fonts and the themes it inherits from; an attribute's code list; the
+ * data types a contract, a parameter schema or a data type names; the catalog's default theme.
  * Embedded references are found by [ResourceReferenceSites], the one authority on them. An image named
  * without its catalog is looked up tenant-wide, so it names no entry.
  */
 @Component
-class MergeReferences(private val objectMapper: ObjectMapper) {
+class MergeReferences(private val objectMapper: ObjectMapper, private val types: ResourceTypes) {
 
     /** The references [value] holds. */
     fun of(value: MergeValue): List<EntryReference> = when (value) {
@@ -54,7 +56,12 @@ class MergeReferences(private val objectMapper: ObjectMapper) {
     }
 
     /** The references [resource] holds. */
-    fun of(resource: CatalogResource): List<EntryReference> = when (resource) {
+    fun of(resource: CatalogResource): List<EntryReference> = (inDocuments(resource) + ofType(resource)).distinct()
+
+    /** What its resource type finds, the index's own rule: the data types a contract, a parameter schema or a data type names. */
+    private fun ofType(resource: CatalogResource): List<EntryReference> = types.of(resource).references(objectMapper.valueToTree(resource)).map { EntryReference(it.type, it.alias, it.key) }
+
+    private fun inDocuments(resource: CatalogResource): List<EntryReference> = when (resource) {
         is TemplateResource -> buildList {
             resource.themeKey?.let { add(EntryReference("theme", resource.themeCatalogKey, it)) }
             addAll(embedded(resource.templateModel))
@@ -76,7 +83,7 @@ class MergeReferences(private val objectMapper: ObjectMapper) {
         is AttributeResource -> listOfNotNull(resource.codeListBinding?.let { EntryReference("codeList", it.catalogKey, it.key) })
 
         else -> emptyList()
-    }.distinct()
+    }
 
     private fun embedded(payload: Any?): List<EntryReference> {
         if (payload == null) return emptyList()
@@ -91,6 +98,7 @@ class MergeReferences(private val objectMapper: ObjectMapper) {
         /** How a sentence names a resource type. */
         fun word(type: String): String = when (type) {
             "codeList" -> "code list"
+            "dataType" -> "data type"
             else -> type
         }
     }

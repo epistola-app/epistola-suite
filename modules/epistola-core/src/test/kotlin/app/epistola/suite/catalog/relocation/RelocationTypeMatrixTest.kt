@@ -108,6 +108,11 @@ class RelocationTypeMatrixTest : RelocationTestSupport() {
                     assertThat(
                         app.epistola.suite.datatypes.queries.GetDataType(app.epistola.suite.common.ids.DataTypeId(app.epistola.suite.common.ids.DataTypeKey.of(target.key), catalog), catalogVersion = null).query()?.dataExamples?.map { it.key },
                     ).containsExactly("utrecht")
+
+                MovableResource.TEXT ->
+                    assertThat(
+                        app.epistola.suite.texts.queries.GetText(app.epistola.suite.common.ids.TextId(app.epistola.suite.common.ids.TextKey.of(target.key), catalog), catalogVersion = null).query()?.alternatives?.map { it.language },
+                    ).containsExactly("nl", "en")
             }
         }
     }

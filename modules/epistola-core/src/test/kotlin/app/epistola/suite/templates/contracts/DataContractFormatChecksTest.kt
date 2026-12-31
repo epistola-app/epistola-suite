@@ -40,6 +40,7 @@ import app.epistola.suite.tenants.queries.GetTenant
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.exportReleased
 import app.epistola.suite.testing.testCatalog
+import app.epistola.suite.validation.ValidationException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -134,6 +135,28 @@ class DataContractFormatChecksTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a default is judged as data is, by checkFormats and not by the dialect`() {
+        fun withDefault(dialect: String) = json(contract(dialect) + ("properties" to mapOf("email" to mapOf("type" to "string", "format" to "email", "default" to "hello"))))
+        fun save(catalog: CatalogId, dialect: String, checkFormats: Boolean) = withMediator {
+            UpdateDataContract(template(catalog), dataModel = withDefault(dialect), checkFormats = checkFormats, catalogVersion = null).execute()
+        }
+
+        val on = catalog("formats-default-on")
+        create(on, draft2020, good)
+        val refused = assertThrows<ValidationException>("generation would fill in a value it then refuses") { save(on, draft2020, checkFormats = true) }
+        assertThat(refused.message).startsWith("Property \"$.email\" has an invalid \"default\" value:")
+
+        // Saved while formats are notes, it is refused once they are to be checked.
+        save(on, draft2020, checkFormats = false)
+        assertThrows<ValidationException> { withMediator { UpdateDataContract(template(on), checkFormats = true, catalogVersion = null).execute() } }
+
+        val off = catalog("formats-default-off")
+        create(off, draft7, good)
+        save(off, draft7, checkFormats = false)
+        assertThat(accepts(off, emptyMap())).isTrue()
+    }
+
+    @Test
     fun `a release judges data with the checkFormats it released, while the draft moves on`() {
         val catalog = catalog("formats-release")
         create(catalog, draft2020, good, checkFormats = true)
@@ -204,4 +227,28 @@ class DataContractFormatChecksTest : IntegrationTestBase() {
         slots = mapOf("children" to Slot(id = "children", nodeId = "root", name = "children", children = listOf("text"))),
         themeRef = ThemeRef.Inherit,
     )
+
+    @Test
+    fun `checking formats breaks nothing for a contract with only date-times, which are always checked`() {
+        val catalog = catalog("formats-date-time")
+        val dates = json(mapOf("\$schema" to draft2020, "type" to "object", "properties" to mapOf("at" to mapOf("type" to "string", "format" to "date-time"))))
+        val variant = VariantId(VariantKey.INITIAL, template(catalog))
+        withMediator {
+            CreateDocumentTemplate(
+                template(catalog),
+                "Letter",
+                catalogVersion = null,
+                dataModel = dates,
+                dataExamples = listOf(DataExample(id = "first", name = "First", data = json(mapOf("at" to "2026-12-30T12:00:00Z")))),
+                checkFormats = false,
+            ).execute()
+            UpdateVariantContent(variant, model(), catalogVersion = null).execute()
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+        }
+        assertThat(accepts(catalog, mapOf("at" to "tomorrow"))).`as`("refused though formats are not checked").isFalse()
+
+        assertThat(withMediator { CheckDataContractChange(template(catalog), dates, checkFormats = true).query() }.breakingChanges).isEmpty()
+    }
 }

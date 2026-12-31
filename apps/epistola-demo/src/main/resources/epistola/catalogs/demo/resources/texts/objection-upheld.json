@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "text",
+    "key": "objection-upheld",
+    "name": "Objection upheld",
+    "description": "For a decision that agrees with the applicant.",
+    "tags": ["objection", "decision"],
+    "roles": {
+      "case": {
+        "label": "The objection case",
+        "type": {
+          "$ref": "epistola:dataType/objection-case"
+        }
+      }
+    },
+    "placeholders": [
+      {
+        "id": "reference",
+        "label": "Case reference",
+        "role": "case",
+        "expression": "reference"
+      },
+      {
+        "id": "applicant-name",
+        "label": "Full name",
+        "role": "case",
+        "expression": "applicant.name"
+      },
+      {
+        "id": "reference-in-capitals",
+        "label": "Reference in capitals",
+        "role": "case",
+        "expression": "$uppercase(reference)"
+      }
+    ],
+    "alternatives": [
+      {
+        "attributes": {
+          "system.locale": "en"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "We have reconsidered case "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " and agree with you, "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "applicant-name"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". The assessment is withdrawn."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "A new assessment follows within six weeks."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Quote "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference-in-capitals"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " in any reply."
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "attributes": {
+          "system.locale": "nl"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Wij hebben zaak "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " opnieuw bekeken en geven u gelijk, "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "applicant-name"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". De aanslag wordt ingetrokken."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "U ontvangt binnen zes weken een nieuwe aanslag."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Vermeld "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference-in-capitals"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " in uw antwoord."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -80,6 +80,7 @@ class DemoLoader(
                     ensureDemoBanner()
                     ensureQualityDemo()
                     ensureInteractiveGenerationDemo()
+                    ensureStandardTextsDemo()
                 }
             }
         } catch (e: Exception) {
@@ -173,6 +174,19 @@ class DemoLoader(
             mediator.send(SaveFeatureToggle(tenantKey, KnownFeatures.INTERACTIVE_GENERATION, enabled = true))
         } catch (e: Exception) {
             log.warn("Could not turn interactive generation on for the demo reason=\"{}\"", e.message)
+        }
+    }
+
+    /**
+     * Standard texts (alpha, docs/standard-texts.md) on for the demo tenant, so its objection decision
+     * offers the texts on its case's data type in the generation form and through the text options call. An upsert, so safe on
+     * every boot.
+     */
+    private fun ensureStandardTextsDemo() {
+        try {
+            mediator.send(SaveFeatureToggle(TenantKey.of(DEMO_TENANT_ID), KnownFeatures.STANDARD_TEXTS, enabled = true))
+        } catch (e: Exception) {
+            log.warn("Could not turn standard texts on for the demo reason=\"{}\"", e.message)
         }
     }
 
