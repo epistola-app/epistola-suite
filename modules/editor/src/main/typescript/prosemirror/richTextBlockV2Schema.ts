@@ -57,6 +57,9 @@ const value: NodeSpec = {
             : `ep-field-chip ep-value ep-value-${state} ep-field-blank`,
         'data-value-id': (node.attrs.id as string | null) ?? '',
         'data-value-text': (node.attrs.text as string | null) ?? '',
+        // A copy keeps the text's catalog and what it shows: the clipboard carries only the page.
+        ...(node.attrs.catalog ? { 'data-value-catalog': node.attrs.catalog as string } : {}),
+        ...(shown ? { 'data-value-shown': shown } : {}),
         'data-value-state': state,
         title: (node.attrs.label as string | null) ?? '',
         contenteditable: 'false',
@@ -70,7 +73,12 @@ const value: NodeSpec = {
       getAttrs: (dom) => ({
         id: dom.getAttribute('data-value-id') || null,
         text: dom.getAttribute('data-value-text') || null,
+        catalog: dom.getAttribute('data-value-catalog') || null,
         label: dom.getAttribute('title') || null,
+        shown:
+          dom.getAttribute('data-value-state') === 'missing'
+            ? null
+            : (dom.getAttribute('data-value-shown') ?? ''),
       }),
     },
   ],

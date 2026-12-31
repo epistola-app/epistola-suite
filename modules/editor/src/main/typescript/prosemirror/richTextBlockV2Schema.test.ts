@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Epistola Nederland B.V.
 //
 // SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment happy-dom
 
 import { describe, expect, it } from 'vitest';
-import { Node as ProsemirrorNode } from 'prosemirror-model';
+import { DOMParser, DOMSerializer, Node as ProsemirrorNode } from 'prosemirror-model';
 import {
   fromData,
   richTextBlockV2Schema,
@@ -130,6 +131,46 @@ describe("a letter's rich text with standard texts", () => {
         content: textBlocks(reasoned),
       }),
     ).not.toThrow();
+  });
+
+  it('keeps the catalog of a copied value and what it shows, as the clipboard carries it through the page', () => {
+    // A copy goes out through toDOM and a paste comes back through parseDOM, as ProseMirror's
+    // clipboard does: a value of a dependency's text must still name that catalog.
+    const letter = ProsemirrorNode.fromJSON(richTextBlockV2Schema, {
+      type: 'doc',
+      content: [
+        paragraph(
+          {
+            type: 'value',
+            attrs: {
+              text: 'reasoned',
+              catalog: 'shared',
+              id: 'date',
+              label: 'Date',
+              shown: '2 October',
+            },
+          },
+          { type: 'value', attrs: { text: 'upheld', id: 'note', label: 'Note', shown: '' } },
+          { type: 'value', attrs: { text: 'upheld', id: 'name', label: 'Name', shown: null } },
+        ),
+      ],
+    });
+    const page = document.createElement('div');
+    page.appendChild(
+      DOMSerializer.fromSchema(richTextBlockV2Schema).serializeFragment(letter.content),
+    );
+
+    const pasted = DOMParser.fromSchema(richTextBlockV2Schema).parse(page);
+
+    const values: Record<string, unknown>[] = [];
+    pasted.descendants((node) => {
+      if (node.type.name === 'value') values.push(node.attrs);
+    });
+    expect(values).toEqual([
+      { text: 'reasoned', catalog: 'shared', id: 'date', label: 'Date', shown: '2 October' },
+      { text: 'upheld', catalog: null, id: 'note', label: 'Note', shown: '' },
+      { text: 'upheld', catalog: null, id: 'name', label: 'Name', shown: null },
+    ]);
   });
 
   it('counts what is left to fill in, and names each text used once', () => {
