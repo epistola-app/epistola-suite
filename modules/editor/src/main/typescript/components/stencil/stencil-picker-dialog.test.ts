@@ -8,7 +8,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openStencilPickerDialog, type PrepareStencilFn } from './stencil-picker-dialog.js';
 import type { StencilCallbacks, StencilSummary } from './types.js';
 import type { JsonSchema } from '../../schema-editor/types.js';
-import { workingCopy, CATALOG, text } from './stencil-test-helpers.js';
+import {
+  createMockCallbacks,
+  setupEngine,
+  workingCopy,
+  CATALOG,
+  text,
+} from './stencil-test-helpers.js';
 
 const SUMMARY: StencilSummary = {
   stencilKey: 'greeting',
@@ -160,6 +166,29 @@ describe('openStencilPickerDialog', () => {
       ref: { stencilKey: 'new-one', catalogKey: CATALOG },
     });
     expect(createStencil).toHaveBeenCalledWith('new-one', 'New One');
+  });
+});
+
+describe('inserting a stencil made in the dialog', () => {
+  it('starts editing it, from the revision it was made at', async () => {
+    const mocks = createMockCallbacks([], {
+      createStencil: async (stencilKey) => ({ stencilKey, catalogKey: CATALOG, revision: 7 }),
+    });
+    const { engine, registry, rootSlotId, editing } = setupEngine(mocks);
+    const props = registry.get('stencil')!.onBeforeInsert!(engine, { targetSlotId: rootSlotId });
+    await tick();
+    const dialog = pickerDialog();
+    dialog.querySelector<HTMLElement>('.create-new')!.click();
+    const name = dialog.querySelector<HTMLInputElement>('#create-stencil-name')!;
+    name.value = 'New One';
+    name.dispatchEvent(new Event('input'));
+    dialog.querySelector<HTMLButtonElement>('.create-confirm')!.click();
+
+    const { node } = registry.createNode('stencil', (await props)!);
+
+    expect(node.props).toEqual({ stencilKey: 'new-one', catalogKey: CATALOG });
+    expect(editing.isEditing(node.id)).toBe(true);
+    expect(editing.heldRevision(node.id)).toBe(7);
   });
 });
 

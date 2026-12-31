@@ -933,4 +933,87 @@ describe('what the review of #1707 found', () => {
     expect(t.editing.heldRevision(node.id)).toBe(1);
     expect(Object.keys(node.props ?? {}).filter((key) => key.startsWith('_'))).toEqual([]);
   });
+
+  it('gives everything in a placeholder back, what is nested in it and its name for the parameters too', async () => {
+    const filled = storedInstance('S2', 'shell', {
+      body: [container('mine', [text('inner', 'Nested'), container('deeper', [text('deep')])])],
+    });
+    filled.slots!.children[0].props = { name: 'body', parametersAs: 'shellParams' };
+    const t = template([storedInstance('S1', 'shell'), filled]);
+    await actions.startEditing(t.ctx('S1'));
+    t.engine.dispatch({ type: 'RemoveNode', nodeId: 'S1:sp' as NodeId });
+    await t.beforeSave();
+    expect(t.engine.doc.nodes['inner' as NodeId]).toBeUndefined();
+
+    t.engine.undo();
+    await t.beforeSave();
+
+    expect(childrenOf(t.engine, 'S2:sp', 'fill')).toEqual(['mine']);
+    expect(childrenOf(t.engine, 'mine', 'children')).toEqual(['inner', 'deeper']);
+    expect(textOf(t.engine, 'inner')).toBe('Nested');
+    expect(childrenOf(t.engine, 'deeper', 'children')).toEqual(['deep']);
+    expect(t.engine.doc.nodes['S2:sp' as NodeId].props?.fillParametersAs).toBe('shellParams');
+  });
+
+  it('does not redo a change to a stencil that is no longer edited', async () => {
+    const t = template([storedInstance('A', 'signature')]);
+    const own = t.type(t.rootSlotId, 'In the template');
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    t.engine.undo();
+    t.engine.undo();
+    expect(t.engine.doc.nodes[own]).toBeUndefined();
+    await actions.stopEditing(t.ctx('A'));
+
+    expect(t.engine.redo()).toBe(true);
+    expect(t.engine.doc.nodes[own]).toBeDefined();
+    expect(t.engine.canRedo).toBe(false);
+    expect(t.engine.redo()).toBe(false);
+    expect(contentOf(t, 'A:box')).toEqual([]);
+  });
+
+  it('keeps what is selected in another instance selected when a save refreshes that one', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+    await actions.startEditing(t.ctx('A'));
+    for (const selected of ['B', 'B:st'] as NodeId[]) {
+      t.type('A:s:box:children', `typed with ${selected} selected`);
+      t.engine.selectNode(selected);
+
+      await actions.saveStencil(t.ctx('A'));
+
+      expect(contentOf(t, 'B:box')).toContain(`typed with ${selected} selected`);
+      expect(t.engine.selectedNodeId).toBe(selected);
+    }
+  });
+
+  it('forgets an instance still to be refreshed when it is removed', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    await actions.startEditing(t.ctx('P2:sig'));
+    await actions.saveStencil(t.ctx('P1'));
+    expect(t.editing.instancesBehind()).toEqual(['P2']);
+
+    t.engine.dispatch({ type: 'RemoveNode', nodeId: 'P2' as NodeId });
+    await actions.stopEditing(t.ctx('P1'));
+
+    expect(t.editing.instancesBehind()).toEqual([]);
+    expect(t.engine.doc.nodes['P2' as NodeId]).toBeUndefined();
+  });
+
+  it('saves when another instance is removed while the stencil is read for it', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    const load = t.callbacks.getStencil;
+    t.callbacks.getStencil = async (ref) => {
+      t.engine.dispatch({ type: 'RemoveNode', nodeId: 'B' as NodeId });
+      return load(ref);
+    };
+
+    await actions.saveStencil(t.ctx('A'));
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+    expect(t.engine.doc.nodes['B' as NodeId]).toBeUndefined();
+    expect(t.editing.instancesBehind()).toEqual([]);
+  });
 });
