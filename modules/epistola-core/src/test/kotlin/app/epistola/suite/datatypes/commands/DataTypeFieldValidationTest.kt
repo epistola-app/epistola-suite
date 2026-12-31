@@ -14,6 +14,7 @@ import app.epistola.suite.validation.ValidationException
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 /**
  * A data type's name, description and tags are held to what the REST contract allows (a description
@@ -69,5 +70,12 @@ class DataTypeFieldValidationTest {
         val created = create(name = "Postal address", description = "a < b".padEnd(1000, '.'), tags = tags)
         assertEquals(1000, created.description!!.length)
         assertEquals(20, update(tags = tags).tags!!.size)
+    }
+
+    @Test
+    fun `an update holds only what it names to the rules, and a name it does give is no blank one`() {
+        assertNull(UpdateDataType(id, catalogVersion = null).name)
+        assertEquals("", UpdateDataType(id, description = "", catalogVersion = null).description)
+        assertEquals("name", refusedField { UpdateDataType(id, name = " ", catalogVersion = null) })
     }
 }
