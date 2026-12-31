@@ -586,6 +586,8 @@ features:
   catalogInstalling: ""
   # Interactive generation (alpha). true requires generation.interactive.publicBaseUrl: without it no form can be served, so the chart refuses to render. Default off.
   interactiveGeneration: ""
+  # Standard texts (alpha, docs/standard-texts.md): texts a template offers for its rich-text fields. Default off.
+  standardTexts: ""
 
 # Application configuration
 exchange:

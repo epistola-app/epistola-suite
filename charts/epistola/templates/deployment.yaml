@@ -394,6 +394,10 @@ spec:
             - name: EPISTOLA_FEATURES_INTERACTIVEGENERATION
               value: {{ .Values.features.interactiveGeneration | quote }}
             {{- end }}
+            {{- if ne (toString .Values.features.standardTexts) "" }}
+            - name: EPISTOLA_FEATURES_STANDARDTEXTS
+              value: {{ .Values.features.standardTexts | quote }}
+            {{- end }}
 
             {{- /* Whether catalogs are changed here, or only received and run (ADR 0032) */}}
             - name: EPISTOLA_CATALOG_EDITING_ENABLED

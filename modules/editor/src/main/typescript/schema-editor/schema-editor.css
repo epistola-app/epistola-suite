@@ -24,6 +24,7 @@
 
 /* Floating bubble menu for rich-text value inputs */
 @import '../styles/bubble-menu.css';
+@import '../prosemirror/rich-text-fields.css';
 
 /* ============================================================================
  * Layout
@@ -422,6 +423,111 @@
     margin: 0;
     font-size: var(--ep-text-xs);
     color: var(--ep-stone-600);
+  }
+
+  /* What a rich-text field offers: its sources, each a catalog with chosen texts and tags as chips,
+     and the texts that gives. */
+  /* A source's label, with its remove button at the end of the line. */
+  .dc-offer-source-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ep-space-2);
+    min-height: 1.75rem;
+  }
+
+  .dc-offer-add-source {
+    align-self: flex-start;
+  }
+
+  .dc-offer-source {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-2);
+    margin-bottom: var(--ep-space-2);
+    padding: var(--ep-space-2) var(--ep-space-3);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+  }
+
+  .dc-offer-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+  }
+
+  .dc-offer-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ep-space-1);
+    padding: 2px var(--ep-space-2);
+    border: 1px solid var(--ep-terracotta-200);
+    border-radius: var(--ep-radius-full);
+    background: var(--ep-terracotta-50);
+    color: var(--ep-terracotta-700);
+    font-size: var(--ep-text-sm);
+  }
+
+  .dc-offer-chip-remove {
+    border: none;
+    background: none;
+    padding: 0 2px;
+    color: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--ep-terracotta-900);
+    }
+  }
+
+  .dc-offer-add {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .dc-offer-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-1);
+    max-height: 16rem;
+    overflow-y: auto;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--ep-space-2);
+      padding: var(--ep-space-1) var(--ep-space-2);
+      border: 1px solid var(--ep-stone-200);
+      border-radius: var(--ep-radius-sm);
+      background: var(--ep-white);
+      font-size: var(--ep-text-sm);
+    }
+  }
+
+  .dc-offer-name {
+    font-weight: 600;
+  }
+
+  .dc-offer-why {
+    color: var(--ep-stone-500);
+    font-size: var(--ep-text-xs);
+  }
+
+  .dc-offer-unfit .dc-offer-name {
+    color: var(--ep-stone-500);
+  }
+
+  .dc-offer-warning {
+    flex-basis: 100%;
+    color: var(--ep-amber-700, #b45309);
+    font-size: var(--ep-text-xs);
   }
 
   .dc-kept-keyword-scope {

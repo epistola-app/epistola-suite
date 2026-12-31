@@ -109,7 +109,8 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
               "properties": { "name": { "type": "string" }, "phone": { "type": "string" } },
               "required": ["name"]
             },
-            "invoiceDate": { "type": "string", "format": "date" }
+            "invoiceDate": { "type": "string", "format": "date" },
+            "remark": { "${"$"}ref": "https://epistola.app/schemas/richtext-block-v2.json" }
           },
           "required": ["customer", "invoiceDate"]
         }
@@ -636,6 +637,26 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         assertThat(outcome).isInstanceOf(SubmitFormOutcome.Invalid::class.java)
         assertThat((outcome as SubmitFormOutcome.Invalid).analysis.missingFields.map { it.path }).contains("/invoiceDate")
         assertThat(job(request).status).isEqualTo(RequestStatus.AWAITING_INPUT)
+    }
+
+    @Test
+    fun `a mark outside a standard text is refused at submit, where no document could draw it`() = withReleasedTemplate { setup ->
+        execute(SaveFeatureToggle(setup.tenant.id, KnownFeatures.STANDARD_TEXTS, true))
+        val request = execute(setup.generate("{}", incomplete))
+        val session = sessionOn(request)
+        fun remark(node: String) = json("""{"customer": {"name": "Ada"}, "invoiceDate": "2026-11-19", "remark": {"type": "doc", "content": [{"type": "paragraph", "content": [$node]}]}}""")
+
+        val outcome = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "field", "attrs": {"id": "reason", "label": "Reason"}}""")))
+
+        // Letter data holds values and blanks, never a placeholder's mark: rich text v2 refuses it.
+        assertThat(outcome).isInstanceOf(SubmitFormOutcome.Invalid::class.java)
+        assertThat((outcome as SubmitFormOutcome.Invalid).analysis.invalidFields.map { it.path })
+            .isNotEmpty
+            .allMatch { it.startsWith("/remark/") }
+        assertThat(job(request).status).isEqualTo(RequestStatus.AWAITING_INPUT)
+
+        val replaced = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "text", "text": "No permit was needed."}""")))
+        assertThat(replaced).isInstanceOf(SubmitFormOutcome.Submitted::class.java)
     }
 
     @Test

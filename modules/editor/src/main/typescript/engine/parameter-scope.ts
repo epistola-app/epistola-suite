@@ -19,7 +19,8 @@
  *
  * Resolution order per parameter (per call):
  *   1. Cached value from the async-eval cache (real JSONata, same library
- *      the PDF renderer uses). Cache hit → return it.
+ *      the PDF renderer uses). Cache hit → return it, or `<paramName>`
+ *      when the binding found nothing.
  *   2. Cache miss → schedule async evaluation (cache populates + canvas
  *      refreshes when ready). Meanwhile fall through to:
  *   3. Schema default.
@@ -78,10 +79,11 @@ function resolveValue(
   const trimmed = typeof expr === 'string' ? expr.trim() : '';
   if (trimmed && outer) {
     const cached = getCachedParamValue(nodeId, alias, name, trimmed, outer);
-    // A binding that finds nothing (it reads what is not in scope here) falls to the default or
+    // A binding that finds nothing (it reads what is not in scope here, or the example lacks it)
     // shows the parameter unbound, rather than an empty value the author cannot tell from a blank.
-    if (cached.found && cached.value !== undefined) return cached.value;
-    if (cached.found) return fallback(name, propSchema);
+    // Not its default: the document leaves such a parameter out, and uses the default only for one
+    // that is not bound (#1641).
+    if (cached.found) return cached.value !== undefined ? cached.value : `<${name}>`;
     // Kick off the async eval; the result populates the cache and triggers
     // ExpressionNodeView.refreshAll, which re-renders chips against the
     // updated scope. While pending we fall through to defaults below.

@@ -24,6 +24,7 @@ class InteractiveFormRoutes(private val handler: InteractiveFormHandler) {
             POST("/submit", handler::submit)
             POST("/cancel", handler::cancel)
             POST("/preview", handler::preview)
+            POST("/text-options", handler::textOptions)
         }
     }
 }

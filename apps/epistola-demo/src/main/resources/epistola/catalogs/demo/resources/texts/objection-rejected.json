@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 9,
+  "resource": {
+    "type": "text",
+    "key": "objection-rejected",
+    "name": "Objection rejected",
+    "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
+    "tags": ["objection", "decision"],
+    "roles": {
+      "case": {
+        "label": "The objection case",
+        "type": {
+          "$ref": "epistola:dataType/objection-case"
+        }
+      }
+    },
+    "placeholders": [
+      {
+        "id": "received-on",
+        "label": "Received on",
+        "role": "case",
+        "expression": "receivedOn",
+        "format": {
+          "type": "date",
+          "pattern": "d MMMM yyyy"
+        }
+      },
+      {
+        "id": "reference",
+        "label": "Case reference",
+        "role": "case",
+        "expression": "reference"
+      },
+      {
+        "id": "checked",
+        "label": "What was checked again"
+      }
+    ],
+    "alternatives": [
+      {
+        "attributes": {
+          "system.locale": "en"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "We received your objection on "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "received-on"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". Having considered it, we keep the assessment of case "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " as it is."
+                }
+              ]
+            },
+            {
+              "type": "bullet_list",
+              "content": [
+                {
+                  "type": "list_item",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "field",
+                          "attrs": {
+                            "id": "checked"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "list_item",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "The notice was sent before the deadline."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "attributes": {
+          "system.locale": "nl"
+        },
+        "content": {
+          "type": "doc",
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Wij ontvingen uw bezwaar op "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "received-on"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ". Na beoordeling blijft de aanslag in zaak "
+                },
+                {
+                  "type": "field",
+                  "attrs": {
+                    "id": "reference"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": " ongewijzigd."
+                }
+              ]
+            },
+            {
+              "type": "bullet_list",
+              "content": [
+                {
+                  "type": "list_item",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "field",
+                          "attrs": {
+                            "id": "checked"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "list_item",
+                  "content": [
+                    {
+                      "type": "paragraph",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "De aanslag is voor de termijn verstuurd."
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -79,28 +79,14 @@ class BrowseCatalogHandler(
      */
     private fun installedResources(query: BrowseCatalog): List<BrowseResource> = jdbi.withHandle<List<BrowseResource>, Exception> { handle ->
         handle.createQuery(
-            """
-            SELECT 'template' as type, id as slug, name, NULL as description FROM version_templates WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'theme', id, name, description FROM version_themes WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'stencil', id, name, description FROM version_stencils WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'attribute', id, display_name, NULL FROM version_attributes WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'image', id::text, name, NULL FROM version_images WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'codeList', id, display_name, description FROM version_code_lists WHERE tenant_key = :tenantKey AND version_id = :v
-            UNION ALL
-            SELECT 'font', slug::text, name, NULL FROM version_fonts WHERE tenant_key = :tenantKey AND version_id = :v
-            """,
+            "SELECT resource_type, resource_key, name, description FROM release_wire_resources WHERE tenant_key = :tenantKey AND version_id = :v",
         )
             .bind("tenantKey", query.tenantKey)
             .bindVersion("v", handle.versionOf(query.catalog, query).versionId)
             .map { rs, _ ->
                 BrowseResource(
-                    type = rs.getString("type"),
-                    slug = rs.getString("slug"),
+                    type = rs.getString("resource_type"),
+                    slug = rs.getString("resource_key"),
                     name = rs.getString("name"),
                     description = rs.getString("description"),
                     status = ResourceStatus.INSTALLED,
@@ -134,21 +120,7 @@ class BrowseCatalogHandler(
 
         val installedKeys = jdbi.withHandle<Set<String>, Exception> { handle ->
             handle.createQuery(
-                """
-                SELECT 'template:' || id FROM version_templates WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'theme:' || id FROM version_themes WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'stencil:' || id FROM version_stencils WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'attribute:' || id FROM version_attributes WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'image:' || id FROM version_images WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'codeList:' || id FROM version_code_lists WHERE tenant_key = :tenantKey AND version_id = :v
-                UNION ALL
-                SELECT 'font:' || slug FROM version_fonts WHERE tenant_key = :tenantKey AND version_id = :v
-                """,
+                "SELECT resource_type || ':' || resource_key FROM release_wire_resources WHERE tenant_key = :tenantKey AND version_id = :v",
             )
                 .bind("tenantKey", query.tenantKey)
                 .bindVersion("v", handle.versionOf(query.catalog, query).versionId)

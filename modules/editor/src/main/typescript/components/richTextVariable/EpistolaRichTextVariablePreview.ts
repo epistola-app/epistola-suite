@@ -135,6 +135,17 @@ export class EpistolaRichTextVariablePreview extends LitElement {
       text?: string;
       marks?: ReadonlyArray<{ type?: string; attrs?: Record<string, unknown> }>;
     };
+    // A placeholder of rich text names data by its path, which rendering fills in; the canvas has
+    // no data for it, so it shows the placeholder, as the PDF preview shows the value.
+    if (n.type === 'field') {
+      const attrs = (node as { attrs?: Record<string, unknown> }).attrs ?? {};
+      const shown = [attrs.value, attrs.label, attrs.path].find(
+        (text): text is string => typeof text === 'string' && text !== '',
+      );
+      return html`<span class="ep-field-chip" data-field-path=${String(attrs.path ?? '')}
+        >${shown ?? ''}</span
+      >`;
+    }
     if (n.type !== 'text') return nothing;
     let result: unknown = n.text ?? '';
     const marks = n.marks ?? [];

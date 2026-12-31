@@ -141,6 +141,10 @@
         "interactiveGeneration": {
           "description": "Interactive generation (alpha). Default off.",
           "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
+        },
+        "standardTexts": {
+          "description": "Standard texts (alpha): texts a template offers for its rich-text fields. Default off.",
+          "anyOf": [{ "type": "boolean" }, { "type": "string", "enum": ["", "true", "false"] }]
         }
       }
     },

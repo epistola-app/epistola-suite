@@ -12,7 +12,7 @@ import tools.jackson.databind.node.ObjectNode
  * stored contract, whose `epistola:dataType` references a validator cannot follow, does not compile
  * (ADR 0061 section 1). [checkFormats] says whether values must match each `format`, in any dialect:
  * as the template's setting has it, its contract's dialect deciding when it has none, and always
- * where a data type is involved (part 2); false leaves formats notes, draft 7 included.
+ * where a data type is involved (part 2); false leaves formats notes, draft 7 included, but `date-time`, always checked.
  */
 class BundledSchema internal constructor(
     val node: ObjectNode,

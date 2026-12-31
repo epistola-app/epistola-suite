@@ -17,6 +17,8 @@ import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.documents.interactive.Origins
 import app.epistola.suite.documents.queries.FormPreviewOutcome
+import app.epistola.suite.documents.queries.FormTextOptionsOutcome
+import app.epistola.suite.documents.queries.GetFormTextOptions
 import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.GetInteractiveFormSize
 import app.epistola.suite.documents.queries.InteractiveFormView
@@ -29,6 +31,7 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.time.EpistolaClock
+import app.epistola.suite.validation.ValidationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -128,16 +131,7 @@ class InteractiveFormHandler(
         val session = request.session(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
-        // One byte past the limit is enough to know, whether or not the body says how long it is.
-        val limit = properties.maxDataSize.toBytes().toInt()
-        val input = request.servletRequest().inputStream
-        var body = input.readNBytes(limit + 1)
-        if (body.size > limit) {
-            val form = GetInteractiveFormSize(requestId, session).query()?.takeIf { it.open } ?: return gone()
-            val extended = sizeLimit(form.bytes)
-            body += input.readNBytes(extended + 1 - body.size)
-            if (body.size > extended) return ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).headers(::privatePage).build()
-        }
+        val body = readBody(request, requestId, session) { return it }
         val data = readData(body) ?: return unreadable()
         return when (val outcome = PreviewInteractiveForm(requestId, session, data).query()) {
             null, is FormPreviewOutcome.Closed -> gone()
@@ -158,6 +152,57 @@ class InteractiveFormHandler(
         }
     }
 
+    /**
+     * `POST …/text-options` — the texts one rich-text field offers (ADR 0059, docs/standard-texts.md),
+     * each filled in from the data the person has filled in so far, its values marked:
+     * `{ "field": "decision", "data": { … } }`. A field
+     * that offers nothing, or standard texts being off, answers 404 like anything else not there: the
+     * page then offers no choice.
+     */
+    fun textOptions(request: ServerRequest): ServerResponse {
+        val requestId = request.requestIdOrNull() ?: return gone()
+        val session = request.session(requestId) ?: return gone()
+        val guard = request.headers().firstHeader(GUARD_HEADER)
+        if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
+        val read = readBody(request, requestId, session) { return it }
+        val body = runCatching { objectMapper.readValue(read, ObjectNode::class.java) }.getOrNull()
+        val field = body?.get("field")?.takeIf { it.isString }?.asString()
+        val data = body?.get("data")?.takeIf { it.isObject }
+        if (field == null || data == null) return ServerResponse.badRequest().headers(::privatePage).build()
+        val outcome = try {
+            @Suppress("UNCHECKED_CAST")
+            GetFormTextOptions(requestId, session, field, objectMapper.convertValue(data, Map::class.java) as Map<String, Any?>).query()
+        } catch (_: ValidationException) {
+            return ServerResponse.notFound().headers(::privatePage).build()
+        }
+        return when (outcome) {
+            null, is FormTextOptionsOutcome.Closed -> gone()
+
+            is FormTextOptionsOutcome.Offered -> ServerResponse.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(::privatePage)
+                .body(
+                    mapOf(
+                        "total" to outcome.options.total,
+                        "texts" to outcome.options.texts.map {
+                            mapOf(
+                                "key" to it.key,
+                                "catalog" to it.catalog,
+                                "name" to it.name,
+                                "description" to it.description,
+                                "tags" to it.tags,
+                                "content" to it.content,
+                                "placeholders" to it.placeholders.map { placeholder ->
+                                    mapOf("id" to placeholder.id, "label" to placeholder.label, "status" to placeholder.status.wire, "value" to placeholder.value)
+                                },
+                                "summary" to mapOf("found" to it.summary.found, "missing" to it.summary.missing, "blanks" to it.summary.blanks),
+                            )
+                        },
+                    ),
+                )
+        }
+    }
+
     /** What the page reads of a preview: how it went, what is wrong or missing where, and the PDF. */
     private fun previewAnswer(status: HttpStatus, outcome: String, problems: List<Map<String, String>> = emptyList(), incomplete: Boolean = false, pdf: ByteArray? = null) = ServerResponse.status(status)
         .contentType(MediaType.APPLICATION_JSON)
@@ -165,6 +210,23 @@ class InteractiveFormHandler(
         .body(mapOf("outcome" to outcome, "incomplete" to incomplete, "problems" to problems, "pdf" to pdf?.let(Base64.getEncoder()::encodeToString)))
 
     private fun stillMissing(paths: List<String>): List<Map<String, String>> = paths.map { mapOf("path" to it, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") }
+
+    /**
+     * The body of [request], read no further than what [requestId]'s form takes back; [refuse]d when
+     * there is more, or when a form that took more than the limit is no longer there or open.
+     */
+    private inline fun readBody(request: ServerRequest, requestId: GenerationRequestKey, session: String, refuse: (ServerResponse) -> Nothing): ByteArray {
+        // One byte past the limit is enough to know, whether or not the body says how long it is.
+        val limit = properties.maxDataSize.toBytes().toInt()
+        val input = request.servletRequest().inputStream
+        val body = input.readNBytes(limit + 1)
+        if (body.size <= limit) return body
+        val form = GetInteractiveFormSize(requestId, session).query()?.takeIf { it.open } ?: refuse(gone())
+        val extended = sizeLimit(form.bytes)
+        val whole = body + input.readNBytes(extended + 1 - body.size)
+        if (whole.size > extended) refuse(ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).headers(::privatePage).build())
+        return whole
+    }
 
     /**
      * The most bytes of data the page may send back for a form opened with [callerBytes] of it: the

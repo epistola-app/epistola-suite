@@ -95,6 +95,27 @@ class SchemaCompatibilityOracleTest {
         // A recursive definition, before and after it closes
         Entry("""{"${'$'}ref":"#/${'$'}defs/node"}""", """{"node":{"type":"object","properties":{"a":{"${'$'}ref":"#/${'$'}defs/node"}}}}"""),
         Entry("""{"${'$'}ref":"#/${'$'}defs/node"}""", """{"node":{"type":"object","properties":{"a":{"${'$'}ref":"#/${'$'}defs/node"}},"additionalProperties":false}}"""),
+        // The same reference behind a keyword the check does not compare, the definition changing
+        Entry("""{"anyOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"type":"boolean"}]}""", """{"code":{"type":"string"}}"""),
+        Entry("""{"anyOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"type":"boolean"}]}""", """{"code":{"type":"string","maxLength":3}}"""),
+        Entry("""{"oneOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"type":"boolean"}]}""", """{"code":{"type":"string"}}"""),
+        Entry("""{"oneOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"type":"boolean"}]}""", """{"code":{"type":"integer"}}"""),
+        Entry("""{"type":"object","patternProperties":{"^a":{"${'$'}ref":"#/${'$'}defs/code"}}}""", """{"code":{"type":"string"}}"""),
+        Entry("""{"type":"object","patternProperties":{"^a":{"${'$'}ref":"#/${'$'}defs/code"}}}""", """{"code":{"type":"integer"}}"""),
+        Entry("""{"${'$'}ref":"#/${'$'}defs/a%20code"}""", """{"a code":{"type":"string"}}"""),
+        Entry("""{"${'$'}ref":"#/${'$'}defs/a%20code"}""", """{"a code":{"type":"string","maxLength":3}}"""),
+        Entry("""{"${'$'}ref":"#code"}""", """{"code":{"${'$'}anchor":"code","type":"string"}}"""),
+        Entry("""{"${'$'}ref":"#code"}""", """{"code":{"${'$'}anchor":"code","type":"string","maxLength":3}}"""),
+        // What a keyword let through beside a rule for the rest, with it and without
+        Entry("""{"type":"object","patternProperties":{"^a":{"type":"integer"}},"additionalProperties":{"type":"boolean"}}"""),
+        Entry("""{"type":"object","patternProperties":{"^a":{"type":"integer"}},"additionalProperties":false}"""),
+        Entry("""{"type":"array","prefixItems":[{"type":"integer"}],"items":{"type":"string"}}"""),
+        Entry("""{"type":"array","prefixItems":[{"type":"string"}],"items":false}"""),
+        Entry("""{"type":"object","anyOf":[{"properties":{"a":{"type":"string"}}}],"unevaluatedProperties":false}"""),
+        Entry("""{"type":"object","unevaluatedProperties":false}"""),
+        Entry("""{"type":"object","additionalProperties":true,"unevaluatedProperties":false}"""),
+        Entry("""{"type":"array","contains":{"type":"integer"},"minContains":0}"""),
+        Entry("""{"type":"array","contains":{"type":"integer"}}"""),
     )
 
     private val values: List<JsonNode> = listOf(
@@ -214,7 +235,7 @@ class SchemaCompatibilityOracleTest {
      * and `items`, and the local `$ref`s, as the entries use them.
      */
     private fun promised(data: JsonNode, oldNode: JsonNode?, newNode: JsonNode?, oldRoot: ObjectNode, newRoot: ObjectNode): JsonNode {
-        fun resolve(node: JsonNode?, root: ObjectNode): JsonNode? = node?.get("\$ref")?.takeIf { it.isString }?.let { root.at(it.asString().removePrefix("#")) } ?: node
+        fun resolve(node: JsonNode?, root: ObjectNode): JsonNode? = node?.get("\$ref")?.takeIf { it.isString && it.asString().startsWith("#/") }?.let { root.at(it.asString().removePrefix("#")) } ?: node
         val old = resolve(oldNode, oldRoot)
         val new = resolve(newNode, newRoot)
         if (old !is ObjectNode || new !is ObjectNode) return data

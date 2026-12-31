@@ -205,3 +205,124 @@ describe('a default of each type', () => {
     });
   }
 });
+
+describe('a parameter whose type the dialog cannot edit (#1639)', () => {
+  const richer: NonNullable<JsonSchema['properties']> = {
+    address: { $ref: 'epistola:dataType/postal-address' },
+    lines: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'object', properties: { price: { type: 'number' } }, required: ['price'] },
+    },
+    status: { type: 'string', enum: ['open', 'closed'], default: 'open' },
+    email: { type: ['string', 'null'], format: 'email', description: 'Where to reply' },
+    code: { type: 'string', minLength: 3 },
+    names: { type: 'array', items: { type: 'string' }, default: ['Jansen, Jan'] },
+  };
+  const schema = (): JsonSchema => ({
+    type: 'object',
+    properties: { ...structuredClone(richer), note: { type: 'string' } },
+    required: ['address'],
+  });
+
+  async function select(panel: StencilParameterDefinitionsPanel, name: string) {
+    listItem(panel, name).click();
+    await settle(panel);
+  }
+
+  it('is kept as it is when another parameter changes', async () => {
+    const { panel, last } = await mount(schema());
+    await select(panel, 'note');
+    await type(panel, 'Description', 'A note');
+
+    expect(last()).toEqual({
+      type: 'object',
+      properties: { ...richer, note: { type: 'string', description: 'A note' } },
+      required: ['address'],
+    });
+  });
+
+  for (const name of Object.keys(richer)) {
+    it(`keeps every keyword of '${name}' when its name, description and required flag change`, async () => {
+      const { panel, last, valid } = await mount(schema());
+      await select(panel, name);
+      await type(panel, 'Name', 'renamed');
+      await type(panel, 'Description', 'Changed');
+      await check(panel, 'Required');
+
+      expect(valid()).toBe(true);
+      expect(last()?.properties?.renamed).toEqual({ ...richer[name], description: 'Changed' });
+      expect(last()?.required).toContain('renamed');
+      expect(Object.keys(last()?.properties ?? {})).toEqual(
+        Object.keys(schema().properties!).map((n) => (n === name ? 'renamed' : n)),
+      );
+    });
+  }
+
+  it('drops its description when that is cleared', async () => {
+    const { panel, last } = await mount(schema());
+    await select(panel, 'email');
+    await type(panel, 'Description', '');
+
+    expect(last()?.properties?.email).toEqual({ type: ['string', 'null'], format: 'email' });
+  });
+
+  it('offers no type, list or default to change for it, and says so', async () => {
+    const { panel } = await mount(schema());
+    await select(panel, 'status');
+
+    expect(() => field(panel, 'Type')).toThrow();
+    expect(() => field(panel, 'List of values')).toThrow();
+    expect(() => field(panel, 'Default')).toThrow();
+    expect(panel.textContent?.replace(/\s+/g, ' ')).toContain('cannot be changed in this dialog');
+
+    await select(panel, 'note');
+    expect((field(panel, 'Type') as HTMLSelectElement).value).toBe('string');
+  });
+
+  it('leaves a plain parameter editable whatever the order of its keywords', async () => {
+    const { panel } = await mount({
+      type: 'object',
+      properties: {
+        day: { default: '2026-01-31', format: 'date', description: 'D', type: 'string' },
+      },
+    });
+
+    expect(field(panel, 'Type')).toBeTruthy();
+    expect((field(panel, 'Default') as HTMLInputElement).value).toBe('2026-01-31');
+  });
+
+  it('keeps what the schema holds beside its parameters', async () => {
+    const { panel, last } = await mount({
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { size: { $ref: '#/$defs/size' }, note: { type: 'string' } },
+      $defs: { size: { type: 'string', enum: ['A4', 'A5'] } },
+      additionalProperties: false,
+    });
+    await select(panel, 'note');
+    await check(panel, 'Required');
+
+    expect(last()).toEqual({
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      type: 'object',
+      properties: { size: { $ref: '#/$defs/size' }, note: { type: 'string' } },
+      required: ['note'],
+      $defs: { size: { type: 'string', enum: ['A4', 'A5'] } },
+      additionalProperties: false,
+    });
+  });
+
+  it('keeps a parameter of the data type at the root required', async () => {
+    const stored: JsonSchema = {
+      $ref: 'epistola:dataType/postal-address',
+      type: 'object',
+      properties: { note: { type: 'string' } },
+      required: ['city', 'note'],
+    };
+    const { panel, last } = await mount(stored);
+    await check(panel, 'Required', false);
+
+    expect(last()).toEqual({ ...stored, required: ['city'] });
+  });
+});

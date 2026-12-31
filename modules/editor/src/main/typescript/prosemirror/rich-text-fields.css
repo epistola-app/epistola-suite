@@ -1,0 +1,452 @@
+/*
+ * SPDX-FileCopyrightText: Epistola Nederland B.V.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * Rich text with placeholders (richtext-block-v2, docs/standard-texts.md): the editing surface on
+ * a standard text's page and on the generation form, and each placeholder as a chip; a blank, which
+ * the person writing fills in, with a dashed border.
+ */
+
+@import '../styles/bubble-menu.css';
+
+@layer components {
+  .ep-rich-text-fields {
+    .dc-rich-text-container {
+      position: relative;
+      min-height: 7rem;
+      padding: var(--ep-space-2) var(--ep-space-3);
+      border: 1px solid var(--ep-stone-300);
+      border-radius: var(--ep-radius-md);
+      background: var(--ep-white);
+      line-height: 1.5;
+
+      &:focus-within {
+        border-color: var(--ep-terracotta-400);
+        box-shadow: 0 0 0 3px var(--ep-terracotta-100);
+      }
+
+      .ProseMirror {
+        outline: none;
+        min-height: 6rem;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+
+        p {
+          margin: 0 0 0.5em;
+        }
+
+        ul,
+        ol {
+          padding-left: 1.25em;
+          margin: 0 0 0.5em;
+        }
+      }
+    }
+
+    &[data-invalid] .dc-rich-text-container {
+      border-color: var(--ep-red-400, #f87171);
+    }
+  }
+
+  /* The toolbar above rich text with placeholders: formatting, and a choice of values to insert. */
+  .ep-rich-text-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    padding: 4px 6px;
+    border: 1px solid var(--ep-stone-300);
+    border-bottom: none;
+    border-radius: var(--ep-radius-md) var(--ep-radius-md) 0 0;
+    background: var(--ep-stone-50);
+
+    [hidden] {
+      display: none;
+    }
+  }
+
+  .ep-rich-text-toolbar + .dc-rich-text-container {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
+  .ep-rich-text-toolbar-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  /* The choices of a standard text and a value to insert: side by side, on a line under the formatting. */
+  .ep-rich-text-inserts {
+    flex: 1 1 100%;
+    gap: var(--ep-space-2);
+  }
+
+  .ep-rich-text-toolbar .ep-rich-text-insert {
+    width: 14rem;
+    flex: 0 1 14rem;
+  }
+
+  /* Writing stays central. Only a selected placeholder opens the adjacent inspector. */
+  .stdtext-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-4);
+
+    [hidden] {
+      display: none;
+    }
+  }
+
+  .stdtext-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ep-space-4);
+    align-items: start;
+
+    &:has(.stdtext-inspector:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+  }
+
+  .stdtext-card {
+    min-width: 0;
+    padding: var(--ep-space-5);
+  }
+
+  .stdtext-card-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .stdtext-settings {
+    padding: var(--ep-space-3) var(--ep-space-5);
+
+    > summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--ep-space-1) var(--ep-space-4);
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    > summary::before {
+      content: '▸';
+      color: var(--ep-stone-500);
+    }
+
+    &[open] > summary::before {
+      content: '▾';
+    }
+
+    > summary::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  /* What the closed settings still say: the data type the text is written against, and its tags. */
+  .stdtext-settings-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ep-space-1) var(--ep-space-4);
+    font-size: var(--ep-text-sm);
+    font-weight: 400;
+    color: var(--ep-stone-700);
+  }
+
+  .stdtext-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ep-space-4) var(--ep-space-6);
+    padding-top: var(--ep-space-4);
+
+    .form-group {
+      margin: 0;
+      min-width: 0;
+    }
+  }
+
+  /* The data contract's bar, for a text: whether it is saved, and Save. */
+  .stdtext-save {
+    position: sticky;
+    top: calc(var(--ep-sticky-offset) + var(--ep-space-2));
+    z-index: var(--ep-z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ep-space-3);
+    padding: var(--ep-space-2) var(--ep-space-2) var(--ep-space-2) var(--ep-space-5);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+    background: var(--ep-white);
+
+    > #text-save-status {
+      margin: 0;
+    }
+  }
+
+  .stdtext-inspector {
+    position: sticky;
+    top: calc(var(--ep-sticky-offset) + 4rem);
+  }
+
+  .stdtext-inspector-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ep-space-3);
+  }
+
+  .stdtext-selected,
+  .stdtext-computed-settings,
+  .stdtext-control {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-3);
+    min-width: 0;
+  }
+
+  .stdtext-control {
+    gap: var(--ep-space-1);
+  }
+
+  .stdtext-insert {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: var(--ep-space-3);
+  }
+
+  .stdtext-insert-content {
+    position: absolute;
+    top: calc(100% + var(--ep-space-2));
+    left: 0;
+    z-index: var(--ep-z-dropdown);
+    display: flex;
+    flex-direction: column;
+    gap: var(--ep-space-3);
+    width: min(30rem, calc(100vw - 5rem));
+    max-height: 65vh;
+    overflow-y: auto;
+    padding: var(--ep-space-4);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+    box-shadow: var(--ep-shadow-lg);
+    background: var(--ep-white);
+  }
+
+  .stdtext-advanced {
+    > summary {
+      cursor: pointer;
+      color: var(--ep-stone-600);
+    }
+    > :not(summary) {
+      margin-top: var(--ep-space-3);
+    }
+  }
+
+  .stdtext-language-menu {
+    position: relative;
+
+    &[open] > button {
+      position: absolute;
+      right: 0;
+      top: calc(100% + var(--ep-space-2));
+      z-index: var(--ep-z-dropdown);
+      white-space: nowrap;
+      background: var(--ep-white);
+      box-shadow: var(--ep-shadow-md);
+    }
+  }
+
+  .stdtext-list-key {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: var(--ep-space-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--ep-stone-500);
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  .stdtext-actions-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-width: calc(100vw - 1.5rem);
+    padding: var(--ep-space-3);
+    border: 1px solid var(--ep-stone-200);
+    border-radius: var(--ep-radius-md);
+    background: var(--ep-white);
+    box-shadow: var(--ep-shadow-lg);
+
+    &:popover-open {
+      display: flex;
+      flex-direction: column;
+      gap: var(--ep-space-2);
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .stdtext-workspace:has(.stdtext-inspector:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stdtext-inspector {
+      position: static;
+      order: -1;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .stdtext-settings-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .stdtext-card {
+      padding: var(--ep-space-3);
+    }
+  }
+
+  .stdtext-languages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ep-space-2);
+    margin-bottom: var(--ep-space-3);
+
+    .tab-nav {
+      flex: 1 1 auto;
+      margin-bottom: 0;
+    }
+  }
+
+  .stdtext-tag {
+    font-family: var(--ep-font-mono);
+    font-size: 0.8em;
+    color: var(--ep-stone-500);
+  }
+
+  .stdtext-add {
+    width: auto;
+  }
+
+  .stdtext-other {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ep-space-2);
+
+    .ep-input {
+      width: 12rem;
+    }
+  }
+
+  .stdtext-editor .dc-rich-text-container {
+    min-height: 24rem;
+
+    .ProseMirror {
+      min-height: 23rem;
+    }
+  }
+
+  .stdtext-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ep-space-2);
+    margin-top: var(--ep-space-2);
+  }
+
+  .stdtext-chips .stdtext-chip {
+    font: inherit;
+    font-size: 0.875rem;
+    padding: 0.15em 0.7em;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ep-terracotta-100);
+      border-color: var(--ep-terracotta-400);
+    }
+  }
+
+  .stdtext-role-fields + .stdtext-role-fields {
+    margin-top: var(--ep-space-3);
+  }
+
+  .stdtext-blank-row {
+    display: flex;
+    gap: var(--ep-space-2);
+    margin-top: var(--ep-space-2);
+
+    .ep-input {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+  }
+
+  .ep-field-chip {
+    display: inline-block;
+    padding: 0 0.4em;
+    margin: 0 0.05em;
+    border: 1px solid var(--ep-terracotta-200, #e8a98f);
+    border-radius: 999px;
+    background: var(--ep-terracotta-50, #fdf4ef);
+    color: var(--ep-terracotta-700, #9d5741);
+    font-size: 0.9em;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .ep-field-chip.ep-field-blank {
+    border-style: dashed;
+  }
+
+  .ProseMirror-selectednode.ep-field-chip {
+    outline: 2px solid var(--ep-terracotta-400, #b6684e);
+  }
+
+  /* In a letter: a value the data gives nothing, and a blank, wait for the person (dashed); a blank
+     is theirs to write over. */
+  .ep-blank,
+  .ep-value-missing {
+    font-style: italic;
+  }
+
+  .stdtext-expression .ep-input {
+    width: 100%;
+    margin-top: var(--ep-space-2);
+  }
+}
+
+/* A text's roles, in its settings (ADR 0059): a row each, its label, name and data type. */
+.stdtext-roles {
+  display: grid;
+  gap: var(--ep-space-2);
+  justify-items: start;
+
+  .stdtext-role-rows {
+    display: grid;
+    gap: var(--ep-space-2);
+    width: 100%;
+  }
+
+  .stdtext-role-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 2fr) minmax(6rem, 1fr) minmax(8rem, 2fr) auto;
+    gap: var(--ep-space-2);
+    align-items: center;
+  }
+
+  @media (max-width: 40rem) {
+    .stdtext-role-row {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+}
