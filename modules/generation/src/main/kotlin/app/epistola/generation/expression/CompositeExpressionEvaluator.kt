@@ -6,6 +6,8 @@ package app.epistola.generation.expression
 
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.SimplePathEvaluator
+import app.epistola.generation.marking.DataTracer
+import app.epistola.generation.marking.Traced
 import app.epistola.template.model.Expression
 import app.epistola.template.model.ExpressionLanguage
 
@@ -101,6 +103,23 @@ class CompositeExpressionEvaluator(
     ): List<Any?> {
         val evaluator = getEvaluator(expression.language)
         return evaluator.evaluateIterable(expression.raw, data, loopContext)
+    }
+
+    /**
+     * Evaluates an expression over data [tracer] follows, keeping what it read with its value.
+     *
+     * @param scope Everything the expression can name, [variables] included
+     * @param variables The loop variables, which JSONata also knows as `$item`
+     */
+    internal fun evaluateTraced(
+        raw: String,
+        language: ExpressionLanguage,
+        scope: Map<String, Any?>,
+        variables: Map<String, Any?>,
+        tracer: DataTracer,
+    ): Traced {
+        val evaluator = getEvaluator(language)
+        return tracer.trace { evaluator.evaluateTraced(raw, scope, variables, tracer) }
     }
 
     /**

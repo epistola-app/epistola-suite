@@ -6,6 +6,7 @@ package app.epistola.generation.expression
 
 import app.epistola.generation.DEFAULT_LOCALE
 import app.epistola.generation.DEFAULT_RENDER_TIMEZONE
+import app.epistola.generation.marking.DataTracer
 import com.dashjoin.jsonata.JException
 import com.dashjoin.jsonata.Jsonata.Fn2
 import com.dashjoin.jsonata.Jsonata.JFunction
@@ -48,16 +49,28 @@ class JsonataEvaluator(
         expression: String,
         data: Map<String, Any?>,
         loopContext: Map<String, Any?>,
-    ): Any? {
+    ): Any? = evaluate(expression, if (loopContext.isEmpty()) data else data + loopContext) { frame ->
+        // Bind loop context variables at the top level for easy access
+        loopContext.forEach { (key, value) ->
+            frame.bind(key, value)
+        }
+    }
+
+    override fun evaluateTraced(expression: String, scope: Map<String, Any?>, variables: Map<String, Any?>, tracer: DataTracer): Any? {
+        val trace = JsonataTrace(tracer, variables)
+        return trace.run { evaluate(expression, scope, checkInput = false, trace::attach) }
+    }
+
+    private fun evaluate(expression: String, context: Map<String, Any?>, checkInput: Boolean = true, prepare: (com.dashjoin.jsonata.Jsonata.Frame) -> Unit): Any? {
         val trimmed = expression.trim()
         if (trimmed.isEmpty()) return null
 
         return try {
-            // Merge loop context with data (loop context takes precedence)
-            val context = data + loopContext
-
             // Parse and evaluate the JSONata expression
             val jsonataExpr = jsonata(trimmed)
+            // Walks all of the data to see that it is JSON, for every expression. Followed data is slower to
+            // walk, and always comes from JSON.
+            jsonataExpr.isValidateInput = checkInput
 
             // Bounds between evaluation steps: a time budget and a recursion depth. A single
             // built-in call runs to completion inside one step, so the built-ins that could run
@@ -68,10 +81,7 @@ class JsonataEvaluator(
             // Register custom functions
             registerCustomFunctions(frame)
 
-            // Bind loop context variables at the top level for easy access
-            loopContext.forEach { (key, value) ->
-                frame.bind(key, value)
-            }
+            prepare(frame)
 
             jsonataExpr.evaluate(context, frame)
         } catch (e: ExpressionLimitException) {

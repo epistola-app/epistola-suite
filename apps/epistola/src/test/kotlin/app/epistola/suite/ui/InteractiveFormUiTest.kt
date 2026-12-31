@@ -25,6 +25,7 @@ import app.epistola.suite.documents.commands.GenerateDocument
 import app.epistola.suite.documents.interactive.InteractiveGeneration
 import app.epistola.suite.documents.interactive.InteractiveTrigger
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
@@ -41,6 +42,11 @@ import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.time.EpistolaClock
+import app.epistola.template.model.Node
+import app.epistola.template.model.Slot
+import app.epistola.template.model.TemplateDocument
+import app.epistola.template.model.ThemeRef
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import org.assertj.core.api.Assertions
 import org.junit.jupiter.api.Test
@@ -98,17 +104,126 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
     }
 
     @Test
-    fun `previewing before the data is complete marks what is missing`() {
+    fun `before the data is complete the preview shows by itself and says it marks what is missing, also on request`() {
         val request = waitingRequest()
 
         gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
-        // Nothing marked yet: the person has not been to the empty field.
-        assertThat(page.locator("#field-motivation-error")).hasCount(0)
-        page.getByTestId("form-preview-refresh").click()
+        val message = page.locator("[data-form-preview-message]")
+        assertThat(message).hasText("The preview marks what is still missing.")
+        assertThat(page.locator("[data-form-preview-frame]")).isVisible()
 
-        assertThat(page.locator("[data-form-preview-message]")).hasText("Fill in the marked fields to see a preview.")
+        page.getByTestId("form-preview-refresh").click()
+        assertThat(message).hasText("The preview marks what is still missing.")
+        // The preview says what is missing; the fields wait until the person has been there or submits.
+        assertThat(page.locator("#field-motivation-error")).hasCount(0)
+
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(message).hasText("")
+        assertThat(page.locator("[data-form-preview-frame]")).isVisible()
+    }
+
+    @Test
+    fun `a wrong value has to be corrected before there is a preview`() {
+        val request = waitingRequest()
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        page.locator("#field-email").fill("nobody")
+
+        assertThat(page.locator("[data-form-preview-message]")).hasText("Correct the marked fields to see a preview.")
         assertThat(page.locator("[data-form-preview-frame]")).isHidden()
-        assertThat(page.locator("#field-motivation-error")).isVisible()
+        assertThat(page.locator("#field-email-error")).isVisible()
+        assertThat(page.locator("#field-motivation-error")).hasCount(0)
+
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(page.locator("[data-form-progress]")).hasText("Correct the marked fields to continue.")
+        submitStaysHere(request)
+
+        // Now something is missing that no field shows by itself: a rule across two of them.
+        page.locator("#field-email").fill("ada@example.org")
+        assertThat(page.locator("[data-form-progress]")).hasText("Something is still missing. The preview marks where.")
+        assertThat(page.locator("#field-email-error")).hasCount(0)
+        submitStaysHere(request)
+        assertThat(page.locator("#field-vat-error")).isVisible()
+
+        page.locator("#field-vat").fill("NL1")
+        assertThat(page.locator("[data-form-progress]")).hasText("Everything required is filled in.")
+        assertThat(page.locator("[data-form-preview-message]")).hasText("")
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `data no document can be made from cannot be submitted, until it is changed`() {
+        val request = waitingRequest()
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        page.locator("#field-motivation").fill("too wide")
+        assertThat(page.locator("[data-form-preview-message]")).containsText("No document can be made from these details.")
+        assertThat(page.locator("[data-form-preview-frame]")).isHidden()
+        assertThat(page.locator("[data-form-progress]")).containsText("No document can be made from these details.")
+        submitStaysHere(request)
+
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(page.locator("[data-form-preview-frame]")).isVisible()
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `a preview the server fails to answer does not keep valid data from being submitted`() {
+        val request = waitingRequest()
+        page.route("**/preview") { it.fulfill(Route.FulfillOptions().setStatus(502)) }
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(page.locator("[data-form-preview-message]")).hasText("The preview could not be loaded. Use Refresh to try again.")
+        assertThat(page.locator("[data-form-progress]")).hasText("Everything required is filled in.")
+
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `a preview over the limit follows by itself, an answer about older data marks nothing, and Back leaves the form`() {
+        val request = waitingRequest()
+        var calls = 0
+        page.route("**/preview") {
+            calls++
+            when {
+                calls == 1 -> it.fulfill(Route.FulfillOptions().setStatus(429).setHeaders(mapOf("Retry-After" to "1")))
+
+                // A wrong value, corrected while its answer is on the way.
+                it.request().postData().orEmpty().contains("nobody") -> {
+                    page.locator("#field-email").fill("")
+                    it.resume()
+                }
+
+                else -> it.resume()
+            }
+        }
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        val message = page.locator("[data-form-preview-message]")
+        assertThat(message).hasText("The preview marks what is still missing.")
+        val steps = page.evaluate("history.length")
+
+        page.locator("#field-email").fill("nobody")
+        assertThat(page.locator("#field-email")).hasValue("")
+        assertThat(message).hasText("The preview marks what is still missing.")
+        assertThat(page.locator("#field-email-error")).hasCount(0)
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(message).hasText("")
+        org.assertj.core.api.Assertions.assertThat(page.evaluate("history.length")).isEqualTo(steps)
+    }
+
+    /** Submitting sends nothing: no request leaves the page, and the job still waits. */
+    private fun submitStaysHere(request: DocumentGenerationRequest) {
+        val sent = mutableListOf<String>()
+        page.onRequest { if (it.url().endsWith("/submit")) sent += it.url() }
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-title")).isVisible()
+        org.assertj.core.api.Assertions.assertThat(sent).isEmpty()
+        org.assertj.core.api.Assertions.assertThat(withMediator { GetGenerationJob(request.tenantKey, request.id).query() }!!.request.status).isEqualTo(RequestStatus.AWAITING_INPUT)
     }
 
     @Test
@@ -211,6 +326,18 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         }
     }
 
+    /** Prints `motivation`; "too wide" makes its expression cost more than one may, which fails a render. */
+    private fun letter(): TemplateDocument {
+        val expression = mapOf("type" to "expression", "attrs" to mapOf("expression" to "motivation = 'too wide' ? \$pad(motivation, 900000000) : motivation"))
+        val content = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Motivation: "), expression))))
+        return TemplateDocument(
+            root = "root",
+            nodes = mapOf("root" to Node(id = "root", type = "root", slots = listOf("s")), "text" to Node(id = "text", type = "text", props = mapOf("content" to content))),
+            slots = mapOf("s" to Slot(id = "s", nodeId = "root", name = "children", children = listOf("text"))),
+            themeRef = ThemeRef.Inherit,
+        )
+    }
+
     /** A request waiting for input on a released template whose contract requires `name` and `motivation`. */
     private fun waitingRequest(returnUrl: String? = null): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformuitest-${UUID.randomUUID().toString().take(8)}")
@@ -219,11 +346,11 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
         UpdateDataContract(
             templateId = variant.templateId,
-            dataModel = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
+            dataModel = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}, "email": {"type": "string", "pattern": "@"}, "vat": {"type": "string"}}, "required": ["name", "motivation"], "dependentRequired": {"email": ["vat"]}}"""),
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"name": "Ada", "motivation": "An example."}"""))),
             catalogVersion = null,
         ).execute()
-        UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
+        UpdateVariantContent(variant, letter(), catalogVersion = null).execute()
         mediator.publishAndRelease(variant)
         mediator.releaseNext(variant.templateId.catalogId)
         SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()

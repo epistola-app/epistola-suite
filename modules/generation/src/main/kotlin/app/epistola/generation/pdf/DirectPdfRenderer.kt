@@ -8,6 +8,8 @@ import app.epistola.generation.ProseMirrorConverter
 import app.epistola.generation.RenderCulture
 import app.epistola.generation.SystemParameterRegistry
 import app.epistola.generation.expression.CompositeExpressionEvaluator
+import app.epistola.generation.marking.DataMarking
+import app.epistola.generation.marking.DataTracer
 import app.epistola.template.model.DocumentStyles
 import app.epistola.template.model.ExpressionLanguage
 import app.epistola.template.model.Node
@@ -109,11 +111,12 @@ class DirectPdfRenderer(
         clock: Clock = Clock.systemUTC(),
         watermarkText: String? = null,
         limits: RenderLimits = this.limits,
+        dataMarking: DataMarking? = null,
     ) {
         // The deadline is this render's; every pass's budget reads it (EPIS-2026-009).
         val deadline = RenderDeadline(limits, System.nanoTime() + limits.timeout.toNanos())
         ScopedValue.where(currentDeadline, deadline).call<Unit, RuntimeException> {
-            renderWithinDeadline(document, data, outputStream, resolvedTheme, metadata, pdfaCompliant, assetResolver, fontFamilyResolver, renderingDefaults, renderMode, culture, clock, watermarkText)
+            renderWithinDeadline(document, data, outputStream, resolvedTheme, metadata, pdfaCompliant, assetResolver, fontFamilyResolver, renderingDefaults, renderMode, culture, clock, watermarkText, dataMarking)
         }
     }
 
@@ -131,6 +134,7 @@ class DirectPdfRenderer(
         culture: RenderCulture,
         clock: Clock,
         watermarkText: String?,
+        dataMarking: DataMarking?,
     ) {
         TwoPassAnalyzer.validate(document)
 
@@ -168,6 +172,7 @@ class DirectPdfRenderer(
                     clock = clock,
                     watermarkText = watermarkText,
                     locale = culture.locale.toLanguageTag(),
+                    dataMarking = dataMarking,
                 )
             } else {
                 renderSinglePass(
@@ -186,6 +191,7 @@ class DirectPdfRenderer(
                     clock = clock,
                     watermarkText = watermarkText,
                     locale = culture.locale.toLanguageTag(),
+                    dataMarking = dataMarking,
                 )
             }
         } catch (e: Exception) {
@@ -207,13 +213,15 @@ class DirectPdfRenderer(
         scopedEvaluator: CompositeExpressionEvaluator = expressionEvaluator,
         fontScope: FontProgramCache.Scope,
         clock: Clock = Clock.systemUTC(),
+        dataMarking: DataMarking?,
     ): RenderContext {
         val fontCache = FontCache(pdfaCompliant, fontFamilyResolver, fontScope)
         // A PDF/A render fails on these characters, so cleaning them up there changes no earlier output.
         val cleanUpText = pdfaCompliant || renderingDefaults.cleanUpText
-        val proseMirrorConverter = ProseMirrorConverter(scopedEvaluator, defaultExpressionLanguage, renderingDefaults, cleanUpText)
+        val marking = dataMarking?.let { RenderMarking(DataTracer(it.faults), it.markUsage, fontCache) }
+        val proseMirrorConverter = ProseMirrorConverter(scopedEvaluator, defaultExpressionLanguage, renderingDefaults, cleanUpText, marking)
         return RenderContext(
-            data = data,
+            data = marking?.tracer?.wrap(data) ?: data,
             loopContext = emptyMap(),
             documentStyles = effectiveDocumentStyles,
             expressionEvaluator = scopedEvaluator,
@@ -231,6 +239,7 @@ class DirectPdfRenderer(
             resolvedPageSettings = resolvedTheme.pageSettings,
             parameterSchemaProvider = parameterSchemaProvider,
             budget = if (currentDeadline.isBound) currentDeadline.get().let { RenderBudget.of(it.limits, it.nanos) } else RenderBudget.unlimited(),
+            marking = marking,
         )
     }
 
@@ -251,6 +260,7 @@ class DirectPdfRenderer(
         watermarkText: String? = null,
         /** The BCP 47 locale the document is formatted with: its /Lang, and in its generation context. */
         locale: String,
+        dataMarking: DataMarking?,
     ) {
         // pageSettings cascade: template override > theme-resolved > engine defaults.
         val pageSettings = document.pageSettingsOverride
@@ -273,6 +283,7 @@ class DirectPdfRenderer(
             scopedEvaluator = scopedEvaluator,
             fontScope = fontScope,
             clock = clock,
+            dataMarking = dataMarking,
         )
 
         // Render against the address-block-hoisted graph: an address block is a
@@ -314,6 +325,7 @@ class DirectPdfRenderer(
         watermarkText: String? = null,
         /** The BCP 47 locale the document is formatted with: its /Lang, and in its generation context. */
         locale: String,
+        dataMarking: DataMarking?,
     ) {
         // pageSettings cascade: template override > theme-resolved > engine defaults.
         val pageSettings = document.pageSettingsOverride
@@ -337,6 +349,7 @@ class DirectPdfRenderer(
             scopedEvaluator = scopedEvaluator,
             fontScope = fontScope,
             clock = clock,
+            dataMarking = dataMarking,
         )
 
         // Render against the address-block-hoisted graph (see renderSinglePass). The positional
@@ -364,6 +377,7 @@ class DirectPdfRenderer(
             scopedEvaluator = scopedEvaluator,
             fontScope = fontScope,
             clock = clock,
+            dataMarking = dataMarking,
         ).withTotalPages(FIRST_PASS_PAGE_TOTAL_PLACEHOLDER)
         val totalPages = performRenderWithContext(
             outputStream = tempOutput,
@@ -395,6 +409,7 @@ class DirectPdfRenderer(
             scopedEvaluator = scopedEvaluator,
             fontScope = fontScope,
             clock = clock,
+            dataMarking = dataMarking,
         ).withTotalPages(totalPages)
 
         performRenderWithContext(
@@ -494,6 +509,8 @@ class DirectPdfRenderer(
         // synchronous preview can't be passed off as final output. Registered last
         // so it paints on top of header/footer/address. Drawn only on END_PAGE, it
         // never affects layout — a watermarked preview paginates like the final.
+        context.marking?.legend()?.let { pdfDocument.addEventHandler(PdfDocumentEvent.END_PAGE, MarkLegendEventHandler(it)) }
+
         if (watermarkText != null) {
             pdfDocument.addEventHandler(
                 PdfDocumentEvent.END_PAGE,

@@ -29,43 +29,26 @@ class LoopNodeRenderer : NodeRenderer {
         val expression = extractExpression(node.props?.get("expression"), context.defaultExpressionLanguage)
             ?: return emptyList()
 
-        // Get the iterable from the expression
-        val iterable = context.expressionEvaluator.evaluateIterable(
-            expression,
-            context.effectiveData,
-            context.loopContext,
-        )
+        val items = LoopItems.of(node, expression, context)
 
-        if (iterable.isEmpty()) return emptyList()
-
-        val itemAlias = node.props?.get("itemAlias") as? String ?: "item"
-        val indexAlias = node.props?.get("indexAlias") as? String
+        if (items.isEmpty()) return items.marked(emptyList())
 
         val results = mutableListOf<IElement>()
 
         // Render slot children for each item
-        for ((index, item) in iterable.withIndex()) {
+        for (index in 0 until items.size) {
             // An iteration costs even when its slot is empty: a loop over a huge array is stopped too.
             context.budget.charge()
-            // Create new loop context with current item
-            val itemContext = context.loopContext.toMutableMap()
-            itemContext[itemAlias] = item
-            itemContext["${itemAlias}_index"] = index
-            itemContext["${itemAlias}_first"] = (index == 0)
-            itemContext["${itemAlias}_last"] = (index == iterable.size - 1)
 
-            // Add explicit index alias if provided
-            if (indexAlias != null) {
-                itemContext[indexAlias] = index
-            }
+            if (items.isPlaceholder(index)) items.placeholderNote?.let(results::add)
 
-            val childContext = context.copy(loopContext = itemContext)
+            val childContext = context.copy(loopContext = items.variables(index, context))
 
             // Render all slots with new context
             val childElements = registry.renderSlots(node, document, childContext)
             results.addAll(childElements)
         }
 
-        return results
+        return items.marked(results)
     }
 }

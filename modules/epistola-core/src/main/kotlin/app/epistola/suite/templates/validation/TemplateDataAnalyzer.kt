@@ -215,14 +215,26 @@ internal class ContractSchemas(private val root: ObjectNode) {
     fun itemsOf(schema: ObjectNode): ObjectNode? = withAllOf(schema).firstNotNullOfOrNull { it.get("items") as? ObjectNode }
 
     /** The schema at a data JSON Pointer, with local `$ref`s inlined, or null when no schema describes it. */
-    fun schemaAt(pointer: String): ObjectNode? {
+    fun schemaAt(pointer: String): ObjectNode? = placeAt(pointer)?.let(::inline)
+
+    /** [schemaAt] as it stands, for a look at a keyword of it: inlining copies all that is under it. */
+    fun placeAt(pointer: String): ObjectNode? {
         var current: ObjectNode = root
         for (token in TemplateDataAnalyzer.parsePointer(pointer)) {
             current = propertiesOf(current)[token]
                 ?: token.toIntOrNull()?.let { index -> itemAt(current, index) }
                 ?: return null
         }
-        return inline(current)
+        return deref(current)
+    }
+
+    /** What stands at the end of [evaluationPath], the keywords and names a validator walked from the root. */
+    fun along(evaluationPath: List<String>): JsonNode? = evaluationPath.fold<String, JsonNode?>(root) { at, step ->
+        when {
+            step == "\$ref" -> (at as? ObjectNode)?.let(::deref)
+            at is ArrayNode -> step.toIntOrNull()?.let(at::get)
+            else -> at?.get(step)
+        }
     }
 
     private fun itemAt(schema: ObjectNode, index: Int): ObjectNode? = withAllOf(schema).firstNotNullOfOrNull { member ->

@@ -85,6 +85,13 @@ Request → FeatureToggleService.isEnabled(tenantKey, featureKey)
    - **Thymeleaf templates**: resolve the toggle in the handler, or in a UI contributor through
      `UiRequestContext.tenantKey`, and put a flag on the model.
 
+### Telling API clients
+
+A toggle is about a tenant. What a _version_ of Suite supports is a separate list, which an
+authenticated `POST /api/ping` returns as `details.features`, whatever the toggles say. When a feature
+adds something to the REST API that the contract names in its `ServerFeature` enum, add it to the list
+in `EpistolaSystemApi` in the same change that makes it work.
+
 ## Database Schema
 
 ```sql

@@ -155,6 +155,26 @@ describe('buildParameterScope', () => {
     );
   });
 
+  it('shows a bound parameter unbound, not its default, when the binding finds nothing (#1641)', async () => {
+    const refreshSpy = vi.spyOn(ExpressionNodeView, 'refreshAll').mockImplementation(() => {});
+    const node = makeStencilNode(
+      {
+        type: 'object',
+        properties: { recipientName: { type: 'string', default: 'Anonymous' } },
+      },
+      { recipientName: 'customer.name' },
+    );
+    buildParameterScope(node, { evaluationContext: { customer: {} } });
+    await vi.waitFor(() => expect(refreshSpy).toHaveBeenCalled());
+
+    const scope = buildParameterScope(node, { evaluationContext: { customer: {} } });
+
+    expect((scope!.evaluationData!.params as Record<string, unknown>).recipientName).toBe(
+      '<recipientName>',
+    );
+    refreshSpy.mockRestore();
+  });
+
   it('resolves a JSONata literal binding asynchronously, then refreshes chips', async () => {
     const refreshSpy = vi.spyOn(ExpressionNodeView, 'refreshAll').mockImplementation(() => {});
     const node = makeStencilNode(

@@ -17,6 +17,8 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.DefaultVariantNotFoundException
+import app.epistola.suite.documents.preview.PreviewDataHandling
+import app.epistola.suite.documents.preview.PreviewDataMarker
 import app.epistola.suite.documents.preview.ReleasePreviewResolver
 import app.epistola.suite.generation.DocumentPreviewRenderer
 import app.epistola.suite.generation.GenerationService
@@ -53,6 +55,8 @@ import java.io.ByteArrayOutputStream
  * Data that breaks the contract fails with [TemplateDataInvalidException], which carries the
  * [AnalyzeTemplateData] result so the caller learns which fields to supply or correct.
  *
+ * [dataHandling] can have it render such data all the same, with the faults marked in the PDF.
+ *
  * @property tenantId Tenant that owns the template
  * @property templateId Template to preview
  * @property data JSON data to populate the template
@@ -76,6 +80,8 @@ data class PreviewDocument(
      * Generation never does this; a preview may, so an author can see unreleased work.
      */
     val workingCopy: Boolean = false,
+    /** What to do with missing, invalid and used data; by default refuse faults and mark nothing. */
+    val dataHandling: PreviewDataHandling = PreviewDataHandling(),
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
 ) : CatalogReleaseScoped,
@@ -108,6 +114,7 @@ class PreviewDocumentHandler(
     private val objectMapper: ObjectMapper,
     private val targetResolver: ReleaseTargetResolver,
     private val standardTexts: StandardTexts,
+    private val dataMarker: PreviewDataMarker,
 ) : QueryHandler<PreviewDocument, ByteArray> {
 
     override fun handle(query: PreviewDocument): ByteArray {
@@ -128,6 +135,7 @@ class PreviewDocumentHandler(
                 data = query.data,
                 catalogVersion = CatalogReleaseRef(query.catalog, DraftRef.Id(selection.source.draftId)),
                 partOfPreviewDocument = true,
+                dataHandling = query.dataHandling,
             ),
         )
     }
@@ -145,9 +153,11 @@ class PreviewDocumentHandler(
             query.variantSelectionCriteria,
             query.environmentId,
             query.releaseVersion,
+            emptyDataAsGiven = query.dataHandling.markMissing,
         )
         val inputs = preview.inputs
-        inputs.dataModel?.let {
+        val marking = query.dataHandling.takeUnless { it.marksNothing }?.let { dataMarker.marking(inputs.dataModel, preview.data, inputs.templateModel, it) }
+        inputs.dataModel?.takeIf { marking == null }?.let {
             val analysis = analyzer.analyze(it, preview.data, pathExtractor.extractReferencedPaths(inputs.templateModel))
             if (!analysis.valid) throw TemplateDataInvalidException(analysis, preview.data)
         }
@@ -171,6 +181,7 @@ class PreviewDocumentHandler(
             culture = localeResolver.resolveCulture(preview.tenant, inputs.variantAttributes),
             watermarkText = DocumentPreviewRenderer.PREVIEW_WATERMARK,
             purpose = app.epistola.suite.generation.RenderPurpose.PREVIEW,
+            dataMarking = marking,
         )
         return out.toByteArray()
     }
@@ -190,6 +201,7 @@ class PreviewDocumentHandler(
                 data = query.data,
                 catalogVersion = query.catalogVersion,
                 partOfPreviewDocument = true,
+                dataHandling = query.dataHandling,
             ),
         )
     }

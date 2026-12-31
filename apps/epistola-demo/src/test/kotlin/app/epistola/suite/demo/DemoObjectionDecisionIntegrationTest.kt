@@ -10,6 +10,7 @@ import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.documents.queries.AnalyzeTemplateData
 import app.epistola.suite.documents.queries.PreviewDocument
 import app.epistola.suite.features.KnownFeatures
@@ -58,6 +59,10 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
         GetDataContract(TemplateId(template, testCatalog(TenantId(tenant), demoCatalog)), catalogVersion = null).query()
     }!!.dataExamples.single { it.id == key }.data
 
+    private fun textOf(pdf: ByteArray): String = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
+        (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
+    }.replace(Regex("\\s+"), " ")
+
     @Test
     fun `sent before the decision is written, the data lacks exactly the motivation and the decision date`() {
         val tenant = installed()
@@ -71,6 +76,24 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `sent before the decision is written, a preview shows the letter with both gaps marked`() {
+        val tenant = installed()
+        val beforeTheDecision = example(tenant).deepCopy().apply { remove(listOf("motivation", "decisionDate")) }
+
+        val text = textOf(
+            withMediator {
+                PreviewDocument(testCatalog(tenant, demoCatalog), template, beforeTheDecision, dataHandling = PreviewDataHandling(markMissing = true, markUsed = true), catalogVersion = null).query()
+            },
+        )
+
+        assertThat(text)
+            .contains("Dear Jane Jansen,")
+            .contains("missing: motivation")
+            .contains("missing: decisionDate")
+            .contains("value from data")
+    }
+
+    @Test
     fun `completed by a person, the letter renders what they filled in`() {
         val tenant = installed()
         val completed = example(tenant).deepCopy().apply {
@@ -79,9 +102,7 @@ class DemoObjectionDecisionIntegrationTest : IntegrationTestBase() {
         }
 
         val pdf = withMediator { PreviewDocument(catalog = testCatalog(tenant, demoCatalog), templateId = template, data = completed, catalogVersion = null).query() }
-        val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
-            (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
-        }.replace(Regex("\\s+"), " ")
+        val text = textOf(pdf)
 
         assertThat(text)
             .contains("Decision on your objection")

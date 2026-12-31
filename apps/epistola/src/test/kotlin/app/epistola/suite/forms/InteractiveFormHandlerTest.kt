@@ -232,20 +232,30 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
-    fun `the preview renders the job's own template for valid data and lists what is missing otherwise`() {
+    fun `the preview renders the job's own template for valid data, says when it marks what is missing, and lists wrong values`() {
         val request = waitingRequest()
         val session = open(request)
         val guard = guardOf(get("/forms/${request.id.value}", session).body())
 
         val pdf = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane","motivation":"Because."}""")
         assertThat(pdf.statusCode()).isEqualTo(200)
-        assertThat(pdf.headers().firstValue("Content-Type")).hasValue("application/pdf")
-        assertThat(String(pdf.body().copyOfRange(0, 5))).isEqualTo("%PDF-")
+        val answer = ObjectMapper().readTree(pdf.body())
+        assertThat(answer.path("incomplete").asBoolean()).isFalse()
+        assertThat(answer.path("problems").size()).isZero()
+        assertThat(String(java.util.Base64.getDecoder().decode(answer.path("pdf").asString()).copyOfRange(0, 5))).isEqualTo("%PDF-")
         assertPrivateBytes(pdf)
 
         val missing = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane"}""")
-        assertThat(missing.statusCode()).isEqualTo(422)
-        assertThat(String(missing.body())).contains("/motivation")
+        assertThat(missing.statusCode()).isEqualTo(200)
+        val gaps = ObjectMapper().readTree(missing.body())
+        assertThat(gaps.path("incomplete").asBoolean()).isTrue()
+        assertThat(gaps.path("problems").toList().map { it.path("path").asString() + " " + it.path("kind").asString() }).containsExactly("/motivation missing")
+        assertThat(gaps.path("pdf").asString()).isNotEmpty()
+
+        val wrong = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":5}""")
+        assertThat(wrong.statusCode()).isEqualTo(422)
+        assertThat(ObjectMapper().readTree(wrong.body()).path("problems").toList().map { it.path("path").asString() + " " + it.path("kind").asString() })
+            .containsExactly("/name invalid", "/motivation missing")
 
         val unguarded = postJson("/forms/${request.id.value}/preview", session, "forged", """{"name":"Jane","motivation":"Because."}""")
         assertThat(unguarded.statusCode()).isEqualTo(404)

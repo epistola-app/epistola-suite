@@ -27,10 +27,12 @@ import org.junit.jupiter.api.Test
  * builds their archives, and implements the port.
  */
 class CatalogExchangeIndependenceTest {
-    private val coreClasses: JavaClasses =
+    // Only the classes the rule is about: a dependency's target is named without importing it. All of
+    // the module took most of this JVM's heap.
+    private val catalogClasses: JavaClasses =
         ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("app.epistola.suite")
+            .importPackages("app.epistola.suite.catalog")
 
     @Test
     fun `the catalog domain does not depend on the Exchange integration`() {
@@ -44,6 +46,6 @@ class CatalogExchangeIndependenceTest {
                 "catalog records publication intent through CatalogReleasePublicationPort so the Exchange " +
                     "integration stays optional and absent-able (ADR 0018); a direct reference would make the " +
                     "catalog domain unusable without it",
-            ).check(coreClasses)
+            ).check(catalogClasses)
     }
 }

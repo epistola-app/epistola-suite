@@ -4,6 +4,7 @@
 
 package app.epistola.suite.documents.interactive
 
+import app.epistola.generation.marking.DataFault
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
@@ -13,6 +14,8 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.preview.PreviewDataHandling
+import app.epistola.suite.documents.preview.PreviewDataMarker
 import app.epistola.suite.generation.release.ReleaseRef
 import app.epistola.suite.generation.release.ReleaseRenderSource
 import app.epistola.suite.mediator.Mediator
@@ -25,6 +28,7 @@ import app.epistola.suite.templates.queries.variants.GetVariantContent
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.templates.validation.TemplateDataAnalyzer
+import app.epistola.suite.templates.validation.TemplateDataInvalidException
 import app.epistola.suite.tenants.TenantNotFoundException
 import app.epistola.suite.tenants.queries.GetTenant
 import org.springframework.stereotype.Component
@@ -54,6 +58,7 @@ class BoundDataContract(
     private val pathExtractor: TemplatePathExtractor,
     private val schemaValidator: JsonSchemaValidator,
     private val mediator: Mediator,
+    private val dataMarker: PreviewDataMarker,
 ) {
     /** The contract of a target about to be bound: a release ([releaseVersion]) or a draft ([draftId]). */
     fun of(
@@ -100,5 +105,27 @@ class BoundDataContract(
     fun analyze(contract: BoundContract, data: ObjectNode): TemplateDataAnalysis {
         val dataModel = contract.dataModel ?: return TemplateDataAnalysis.NO_CONTRACT
         return analyzer.analyze(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), contract.referencedPaths)
+    }
+
+    /**
+     * JSON Pointers of what [data] still lacks, exactly what a preview of it marks as missing: also what a
+     * rule across fields asks for, which [analyze] reports at the value around it.
+     */
+    fun missing(contract: BoundContract, data: ObjectNode): List<String> {
+        val dataModel = contract.dataModel ?: return emptyList()
+        val everything = PreviewDataHandling(markMissing = true, markInvalid = true)
+        return dataMarker.marking(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), everything) { contract.referencedPaths }
+            .faults.filter { it.kind == DataFault.Kind.MISSING }.map { it.pointer }.distinct()
+    }
+
+    /** What keeps [data] from a preview that does [handling] with it; null when it can render. */
+    fun refusal(contract: BoundContract, data: ObjectNode, handling: PreviewDataHandling): TemplateDataAnalysis? {
+        val dataModel = contract.dataModel ?: return null
+        return try {
+            dataMarker.marking(dataModel, schemaValidator.applyDefaults(dataModel.fields, data), handling) { contract.referencedPaths }
+            null
+        } catch (refused: TemplateDataInvalidException) {
+            refused.analysis
+        }
     }
 }

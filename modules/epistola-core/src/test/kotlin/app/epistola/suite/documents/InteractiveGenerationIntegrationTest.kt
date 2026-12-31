@@ -7,8 +7,11 @@ package app.epistola.suite.documents
 import app.epistola.suite.applications.commands.CreateApplication
 import app.epistola.suite.applications.commands.SetApplicationReturnUrls
 import app.epistola.suite.applications.queries.GetApplication
+import app.epistola.suite.catalog.releases.GetCatalogDraft
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
+import app.epistola.suite.common.ids.EnvironmentId
+import app.epistola.suite.common.ids.EnvironmentKey
 import app.epistola.suite.common.ids.GenerationRequestKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
@@ -39,8 +42,12 @@ import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.ListGenerationJobs
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
+import app.epistola.suite.environments.commands.CreateEnvironment
+import app.epistola.suite.environments.commands.DeployCatalogRelease
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
+import app.epistola.suite.generation.DraftDocumentRenderer
+import app.epistola.suite.generation.generationContext
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.security.EpistolaPrincipal
@@ -60,6 +67,9 @@ import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
 import app.epistola.template.model.ThemeRef
+import com.itextpdf.kernel.pdf.PdfDocument
+import com.itextpdf.kernel.pdf.PdfReader
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
@@ -68,6 +78,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.io.ByteArrayInputStream
 import java.time.Duration
 import java.time.ZoneOffset
 import java.util.UUID
@@ -81,6 +92,9 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
 
     @Autowired
     private lateinit var jdbi: Jdbi
+
+    @Autowired
+    private lateinit var draftRenderer: DraftDocumentRenderer
 
     private val objectMapper = ObjectMapper()
 
@@ -507,19 +521,66 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
-    fun `a preview renders the bound template for valid data, never for invalid data or another form`() = withReleasedTemplate { setup ->
+    fun `a preview renders the bound template, marking what is missing, never a wrong value or another form`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate("""{"customer": {}}""", incomplete))
         val other = execute(setup.generate("{}", incomplete))
         val session = sessionOn(request)
 
         val rendered = query(PreviewInteractiveForm(request.id, session, json(complete)))
         assertThat(rendered).isInstanceOf(FormPreviewOutcome.Rendered::class.java)
-        assertThat(String((rendered as FormPreviewOutcome.Rendered).pdf.copyOfRange(0, 5))).isEqualTo("%PDF-")
+        assertThat((rendered as FormPreviewOutcome.Rendered).missing).isNull()
+        assertThat(textOf(rendered.pdf)).contains("Ada").doesNotContain("missing")
 
-        val invalid = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {}}""")))
-        assertThat((invalid as FormPreviewOutcome.Invalid).analysis.missingFields.map { it.path }).contains("/invoiceDate")
+        val gaps = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {}}"""))) as FormPreviewOutcome.Rendered
+        assertThat(gaps.missing).containsExactlyInAnyOrder("/customer/name", "/invoiceDate")
+        assertThat(textOf(gaps.pdf)).contains("missing: customer.name", "missing data")
+
+        val wrong = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}"""))) as FormPreviewOutcome.Invalid
+        assertThat(wrong.wrong.invalidFields.map { it.path }).containsExactly("/customer/name")
+        assertThat(wrong.wrong.missingFields).`as`("what is missing would be marked, so it is no reason to refuse").isEmpty()
+        assertThat(wrong.missing).`as`("but the form keeps it marked").containsExactly("/invoiceDate")
 
         assertThat(query(PreviewInteractiveForm(other.id, session, json(complete)))).isNull()
+    }
+
+    @Test
+    fun `a form on a deployed draft previews with gaps marked, and is still refused when submitted with them`() = withReleasedTemplate { setup ->
+        val catalog = testCatalog(setup.tenant.id, CatalogKey.DEFAULT)
+        val environment = EnvironmentId(EnvironmentKey.of("test"), TenantId(setup.tenant.id))
+        execute(CreateEnvironment(environment, "Test", production = false))
+        execute(DeployCatalogRelease(environment, catalog, query(GetCatalogDraft(catalog))!!.versionId))
+        val request = execute(setup.generate("{}", incomplete).copy(environmentId = environment.key))
+        assertThat(request.draftId).isNotNull()
+        val session = sessionOn(request)
+
+        val gaps = query(PreviewInteractiveForm(request.id, session, json("""{"customer": {}}"""))) as FormPreviewOutcome.Rendered
+        assertThat(gaps.missing).containsExactlyInAnyOrder("/customer/name", "/invoiceDate")
+        assertThat(textOf(gaps.pdf)).contains("missing: customer.name")
+        val whole = query(PreviewInteractiveForm(request.id, session, json(complete))) as FormPreviewOutcome.Rendered
+        assertThat(whole.missing).isNull()
+        assertThat(textOf(whole.pdf)).contains("Ada").doesNotContain("missing")
+        assertThat(query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}""")))).isInstanceOf(FormPreviewOutcome.Invalid::class.java)
+
+        assertThat(execute(SubmitInteractiveForm(request.id, session, json("""{"customer": {}}""")))).isInstanceOf(SubmitFormOutcome.Invalid::class.java)
+        assertThat(job(request).status).isEqualTo(RequestStatus.AWAITING_INPUT)
+        // What a worker renders with, should such data ever reach it.
+        assertThrows<IllegalArgumentException> {
+            draftRenderer.render(catalog, setup.template.id, setup.variant.id, json("""{"customer": {}}"""), request.draftId!!, request.generationContext())
+        }
+    }
+
+    private fun textOf(pdf: ByteArray): String = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { doc ->
+        (1..doc.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(doc.getPage(it)) }
+    }.replace(Regex("\\s+"), " ")
+
+    @Test
+    fun `previews of wrong values do not count against the form's limit`() = withReleasedTemplate { setup ->
+        val request = execute(setup.generate("{}", incomplete))
+        val session = sessionOn(request)
+        repeat(InteractiveFormPreview.PREVIEWS_PER_MINUTE + 1) {
+            assertThat(query(PreviewInteractiveForm(request.id, session, json("""{"customer": {"name": 5}}""")))).isInstanceOf(FormPreviewOutcome.Invalid::class.java)
+        }
+        assertThat(query(PreviewInteractiveForm(request.id, session, json("{}")))).isInstanceOf(FormPreviewOutcome.Rendered::class.java)
     }
 
     @Test
@@ -553,9 +614,11 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
 
         val outcome = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "field", "attrs": {"id": "reason", "label": "Reason"}}""")))
 
+        // Letter data holds values and blanks, never a placeholder's mark: rich text v2 refuses it.
         assertThat(outcome).isInstanceOf(SubmitFormOutcome.Invalid::class.java)
-        assertThat((outcome as SubmitFormOutcome.Invalid).analysis.invalidFields.map { it.path to it.message })
-            .containsExactly("/remark" to "'remark': a mark for a placeholder is only allowed inside a standard text")
+        assertThat((outcome as SubmitFormOutcome.Invalid).analysis.invalidFields.map { it.path })
+            .isNotEmpty
+            .allMatch { it.startsWith("/remark/") }
         assertThat(job(request).status).isEqualTo(RequestStatus.AWAITING_INPUT)
 
         val replaced = execute(SubmitInteractiveForm(request.id, session, remark("""{"type": "text", "text": "No permit was needed."}""")))

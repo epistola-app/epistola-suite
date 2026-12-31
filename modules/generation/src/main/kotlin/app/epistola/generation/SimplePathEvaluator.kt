@@ -4,6 +4,7 @@
 
 package app.epistola.generation
 
+import app.epistola.generation.marking.DataTracer
 import app.epistola.generation.expression.ExpressionEvaluator as ExpressionEvaluatorInterface
 
 /**
@@ -37,7 +38,7 @@ class SimplePathEvaluator : ExpressionEvaluatorInterface {
         if (trimmed.isEmpty()) return null
 
         // Merge loop context with data (loop context takes precedence)
-        val context = data + loopContext
+        val context = if (loopContext.isEmpty()) data else data + loopContext
 
         // Parse the path into segments
         val segments = parsePath(trimmed)
@@ -45,6 +46,8 @@ class SimplePathEvaluator : ExpressionEvaluatorInterface {
 
         return resolvePath(segments, context)
     }
+
+    override fun evaluateTraced(expression: String, scope: Map<String, Any?>, variables: Map<String, Any?>, tracer: DataTracer): Any? = evaluate(expression, scope).also { tracer.tookItems() }
 
     private fun parsePath(path: String): List<PathSegment> {
         val segments = mutableListOf<PathSegment>()

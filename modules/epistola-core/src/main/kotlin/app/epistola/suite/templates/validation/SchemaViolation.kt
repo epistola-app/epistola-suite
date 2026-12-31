@@ -14,6 +14,9 @@ package app.epistola.suite.templates.validation
  * @property message Human-readable message from the validator
  * @property conditional True when the keyword was evaluated inside `anyOf`/`oneOf`/`not`/`if`/`then`/`else`,
  *   so it only applies to one branch and does not on its own mean the data needs that change
+ * @property evaluationPath The keywords and names walked through the schema to [keyword], itself included
+ * @property arguments What the keyword compared: for `minItems` the least and the actual number of items, for
+ *   `dependentRequired` the absent property first
  */
 data class SchemaViolation(
     val keyword: String,
@@ -21,4 +24,6 @@ data class SchemaViolation(
     val property: String?,
     val message: String,
     val conditional: Boolean,
+    val evaluationPath: List<String> = emptyList(),
+    val arguments: List<Any?> = emptyList(),
 )

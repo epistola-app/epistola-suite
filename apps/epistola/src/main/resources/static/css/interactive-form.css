@@ -104,6 +104,16 @@
   text-align: center;
 }
 
+/* Beside a rendered preview: a line above it, not the placeholder for one. */
+.iform-preview-message:has(+ .iform-preview-frame:not([hidden])) {
+  flex: none;
+  justify-content: flex-start;
+  margin-bottom: var(--ep-space-2);
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
 .iform-preview-message:empty {
   display: none;
 }

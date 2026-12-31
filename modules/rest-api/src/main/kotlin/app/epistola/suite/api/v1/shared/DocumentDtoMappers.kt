@@ -14,6 +14,8 @@ import app.epistola.api.model.GenerationJobResponse
 import app.epistola.api.model.GenerationJobStatus
 import app.epistola.api.model.GenerationJobType
 import app.epistola.api.model.PreviewDocumentRequest
+import app.epistola.api.model.PreviewFaultHandling
+import app.epistola.api.model.PreviewUsageHandling
 import app.epistola.api.model.VariantSelectionAttribute
 import app.epistola.suite.catalog.Catalog
 import app.epistola.suite.catalog.CatalogName
@@ -26,6 +28,7 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.documents.queries.DocumentMetadata
 import app.epistola.suite.documents.queries.GenerationJobResult
 import app.epistola.suite.documents.queries.PreviewDocument
@@ -292,6 +295,11 @@ internal fun PreviewDocumentRequest.toQuery(
         variantId = variantKey?.let { VariantKey.of(it) },
         variantSelectionCriteria = attributes?.toSelectionCriteria(catalog),
         data = data,
+        dataHandling = PreviewDataHandling(
+            markMissing = dataHandling?.missing == PreviewFaultHandling.MARK,
+            markInvalid = dataHandling?.invalid == PreviewFaultHandling.MARK,
+            markUsed = dataHandling?.used == PreviewUsageHandling.MARK,
+        ),
         // A released release is rendered by its number, exactly.
         releaseVersion = named?.takeUnless { it.isDraft }?.version?.version ?: versionRange,
         workingCopy = draft != null,

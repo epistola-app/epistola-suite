@@ -16,6 +16,8 @@ import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.preview.PreviewDataHandling
+import app.epistola.suite.documents.preview.PreviewDataMarker
 import app.epistola.suite.generation.DocumentPreviewRenderer
 import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.Mediator
@@ -56,6 +58,8 @@ data class PreviewVariant(
     override val catalogVersion: CatalogReleaseRef?,
     /** Rendered for a [PreviewDocument], which is the preview itself: counted once, as that (generation statistics). */
     val partOfPreviewDocument: Boolean = false,
+    /** What to do with missing, invalid and used data; by default refuse faults and mark nothing. */
+    val dataHandling: PreviewDataHandling = PreviewDataHandling(),
 ) : CatalogReleaseScoped,
     Query<ByteArray>,
     RequiresPermission {
@@ -79,6 +83,7 @@ class PreviewVariantHandler(
     private val localeResolver: TenantLocaleResolver,
     private val templateDocumentValidator: TemplateDocumentValidator,
     private val standardTexts: StandardTexts,
+    private val dataMarker: PreviewDataMarker,
 ) : QueryHandler<PreviewVariant, ByteArray> {
 
     override fun handle(query: PreviewVariant): ByteArray {
@@ -106,7 +111,8 @@ class PreviewVariantHandler(
         // A field the caller omitted falls back to its schema `default`, applied
         // before validation and rendering so a preview matches actual generation.
         val effectiveData = if (contract != null) schemaValidator.applyDefaults(contract.fields, query.data) else query.data
-        if (contract != null) {
+        val marking = query.dataHandling.takeUnless { it.marksNothing }?.let { dataMarker.marking(contract, effectiveData, templateModel, it) }
+        if (contract != null && marking == null) {
             val errors = schemaValidator.validate(contract.schema, effectiveData)
             if (errors.isNotEmpty()) {
                 val errorMessages = errors.joinToString("; ") { "${it.path}: ${it.message}" }
@@ -130,6 +136,7 @@ class PreviewVariantHandler(
             tenant = tenant,
             data = filled,
             culture = culture,
+            dataMarking = marking,
         )
     }
 }

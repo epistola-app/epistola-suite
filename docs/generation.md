@@ -129,6 +129,41 @@ renders like any other; a form not completed in time is cancelled with `cancelRe
 A template's page in the web UI starts the same request: **Generate document**, optionally with a
 form, followed on a page of its own until the PDF can be downloaded.
 
+### Marking missing, invalid and used data in a preview (alpha)
+
+A preview is refused when its data breaks the data contract, and does not show which text comes from
+the data. `dataHandling` on `/documents/preview` changes either, per kind (contract ADR 0013):
+
+```json
+"dataHandling": { "missing": "mark", "invalid": "mark", "used": "mark" }
+```
+
+| Member    | Default  | With `mark`                                                                                                                       |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `missing` | `refuse` | Renders although required data is missing, with a marking at each place that needs it                                             |
+| `invalid` | `refuse` | Renders although supplied data is wrong, showing the value as supplied, as plain text, marked                                     |
+| `used`    | `plain`  | Highlights where data is used: shown in the document, or only deciding what it shows (a condition, the list a table repeats over) |
+
+A legend at the foot of each page that has markings explains them; they differ in line and label as
+well as in color. It works for a release, a draft and through an environment. Without `dataHandling`
+a preview is exactly as before.
+
+- **Missing or invalid** is decided by `TemplateDataFaults`. A null or an empty text the contract
+  refuses counts as missing, and so do too few items in a list; other violations are invalid. A
+  choice (`oneOf`, `anyOf`) is judged by the option the data comes closest to. This is not the
+  split of [the data analysis](data-contracts.md), which lists fields to ask someone for.
+- **The kind left at `refuse`** still answers 400 `template-data-invalid`, naming only what has to be
+  solved.
+- **With `missing: mark`, empty data is taken as given.** Otherwise a preview of a release without
+  data uses the first data example.
+- **Values computed from missing data** are replaced by the marking, never by a partial result. The
+  renderer follows data through each expression (`DataTracer`); where it cannot tell whether a
+  condition can be decided, it treats it as undecided and shows the content, marked.
+- **Generation never does this.** `GenerationService` refuses a marking for anything but a preview.
+
+Whether a server supports this is in `details.features` of `POST /api/ping`, as
+`preview-data-handling`. The editor preview and the MCP tools do not offer it.
+
 ## Rendering a document
 
 ### Components
@@ -213,11 +248,11 @@ more than `max-elements` nodes and loop iterations together, or once it has run 
 checked between nodes and between laid-out top-level elements. The UI preview answers `422` with
 the reason, and refuses a request body over 8 MB with `413`; a generation job fails with the reason.
 
-| Property                                               | Default | Effect                                        |
-| ------------------------------------------------------ | ------- | --------------------------------------------- |
-| `epistola.generation.render-limits.max-elements`       | `20000` | Nodes plus loop iterations per rendering pass |
-| `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render      |
-| `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render                 |
+| Property                                               | Default | Effect                                                                                         |
+| ------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| `epistola.generation.render-limits.max-elements`       | `20000` | Nodes plus loop iterations per rendering pass                                                  |
+| `epistola.generation.render-limits.generation-timeout` | `15s`   | How long a generated document may render                                                       |
+| `epistola.generation.render-limits.preview-timeout`    | `5s`    | How long a preview may render, except on an interactive form, which has the generation timeout |
 
 The Helm chart sets them through `generation.renderLimits.*`.
 

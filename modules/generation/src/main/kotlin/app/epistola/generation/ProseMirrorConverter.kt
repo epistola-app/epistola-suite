@@ -6,9 +6,12 @@ package app.epistola.generation
 
 import app.epistola.catalog.protocol.FontRef
 import app.epistola.generation.expression.CompositeExpressionEvaluator
+import app.epistola.generation.expression.ExpressionEvaluator
 import app.epistola.generation.expression.UnsupportedExpressionLanguages
+import app.epistola.generation.marking.Traced
 import app.epistola.generation.pdf.BookmarkEntry
 import app.epistola.generation.pdf.MarkerColumnListRenderer
+import app.epistola.generation.pdf.RenderMarking
 import app.epistola.generation.pdf.RenderingDefaults
 import app.epistola.generation.pdf.StyleApplicator
 import app.epistola.generation.pdf.TextCleanup
@@ -49,9 +52,16 @@ class ProseMirrorConverter(
     private val renderingDefaults: RenderingDefaults = RenderingDefaults.CURRENT,
     /** Clean up characters no font draws ([TextCleanup]) in every string this converter sets. */
     private val cleanUpText: Boolean = false,
+    /** Marks where data is missing, invalid or used; null in every render but a marked preview. */
+    private val marking: RenderMarking? = null,
+    /** The data all converted content comes from, when it is not the template's own text. */
+    private val shown: Traced? = null,
     /** Converts a value supplied as data rather than template text: see [forSuppliedValues]. */
     private val suppliedValue: Boolean = false,
 ) {
+    /** This converter for content that is itself the value [outcome], such as a bound rich text. */
+    internal fun showing(outcome: Traced?): ProseMirrorConverter = if (outcome == null) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, marking, outcome, suppliedValue)
+
     /** [text] as it is set in the PDF: cleaned up ([TextCleanup]) when this render does that. */
     fun renderable(text: String): String = if (cleanUpText) TextCleanup.clean(text) else text
 
@@ -62,7 +72,7 @@ class ProseMirrorConverter(
      * Only template text evaluates expressions.
      */
     val forSuppliedValues: ProseMirrorConverter by lazy {
-        if (suppliedValue) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, suppliedValue = true)
+        if (suppliedValue) this else ProseMirrorConverter(expressionEvaluator, defaultLanguage, renderingDefaults, cleanUpText, marking, shown, suppliedValue = true)
     }
 
     /**
@@ -290,7 +300,17 @@ class ProseMirrorConverter(
             when (child["type"] as? String) {
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
-                    append(if (suppliedValue) textContent else expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext))
+                    append(
+                        if (suppliedValue) {
+                            textContent
+                        } else if (marking != null) {
+                            ExpressionEvaluator.EMBEDDED_EXPRESSION.replace(textContent) {
+                                marking.plain(marking.evaluate(expressionEvaluator, it.groupValues[1], defaultLanguage, data, loopContext))
+                            }
+                        } else {
+                            expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext)
+                        },
+                    )
                 }
 
                 "expression" -> if (!suppliedValue) {
@@ -300,8 +320,12 @@ class ProseMirrorConverter(
                     // A JavaScript expression fails the render; it is never evaluated as JSONata.
                     UnsupportedExpressionLanguages.rejectJavaScript(exprAttrs?.get("language") as? String)
                     val language = defaultLanguage
+                    if (marking != null) {
+                        append(marking.plain(marking.evaluate(expressionEvaluator, expressionRaw, language, data, loopContext)))
+                        continue
+                    }
                     val value = expressionEvaluator.evaluate(expressionRaw, language, data, loopContext)
-                    append(app.epistola.generation.expression.ExpressionEvaluator.valueToString(value))
+                    append(ExpressionEvaluator.valueToString(value))
                 }
             }
         }
@@ -468,38 +492,20 @@ class ProseMirrorConverter(
 
                 "text" -> {
                     val textContent = child["text"] as? String ?: ""
-                    // Template text evaluates `{{…}}` in it with the default language; a supplied value
-                    // is printed as written.
-                    val processedText = renderable(
-                        if (suppliedValue) {
-                            textContent
-                        } else {
-                            expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext)
-                        },
-                    )
 
-                    // Check for link mark to create a Link element instead of plain Text
                     @Suppress("UNCHECKED_CAST")
                     val marks = child["marks"] as? kotlin.collections.List<Map<String, Any>>
-                    val linkHref = marks?.findLinkHref()
-
-                    val text: Text = if (linkHref != null) {
-                        val link = Link(processedText, PdfAction.createURI(linkHref))
-                            .setUnderline()
-                            .setFontColor(LINK_COLOR)
-                        // Accessible description for the link (WCAG PDF13)
-                        link.accessibilityProperties.setAlternateDescription(processedText)
-                        link
+                    val asText = { value: String -> formattedText(renderable(value), marks, fontCache, face) }
+                    // Template text evaluates `{{…}}` in it with the default language; a supplied value
+                    // is printed as written, and in a marked preview shown as the data it is.
+                    if (suppliedValue) {
+                        paragraph.add(if (marking != null && shown != null) marking.used(asText(textContent), shown) else asText(textContent))
+                    } else if (marking != null) {
+                        markedTexts(marking, textContent, data, loopContext, asText).forEach(paragraph::add)
                     } else {
-                        Text(processedText)
+                        // Process any embedded expressions in the text using the default language
+                        paragraph.add(asText(expressionEvaluator.processTemplate(textContent, defaultLanguage, data, loopContext)))
                     }
-
-                    // Apply marks (formatting)
-                    if (marks != null) {
-                        applyMarks(text, marks, fontCache, face)
-                    }
-
-                    paragraph.add(text)
                 }
 
                 "hard_break", "hardBreak" -> {
@@ -518,6 +524,10 @@ class ProseMirrorConverter(
                     // expression fails the render; it is never evaluated as JSONata.
                     UnsupportedExpressionLanguages.rejectJavaScript(attrs?.get("language") as? String)
                     val language = defaultLanguage
+                    if (marking != null) {
+                        addMarkedExpression(paragraph, marking, marking.evaluate(expressionEvaluator, expressionRaw, language, data, loopContext), fontCache, face)
+                        continue
+                    }
                     val value = expressionEvaluator.evaluate(
                         expressionRaw,
                         language,
@@ -527,7 +537,7 @@ class ProseMirrorConverter(
                     if (isRichTextDoc(value)) {
                         addRichTextInline(paragraph, value, fontCache, face)
                     } else {
-                        paragraph.add(Text(renderable(app.epistola.generation.expression.ExpressionEvaluator.valueToString(value))))
+                        paragraph.add(Text(renderable(ExpressionEvaluator.valueToString(value))))
                     }
                 }
             }
@@ -562,6 +572,7 @@ class ProseMirrorConverter(
         doc: Any?,
         fontCache: app.epistola.generation.pdf.FontCache,
         face: FaceContext,
+        source: Traced? = null,
     ) {
         val docMap = doc as? Map<String, Any?> ?: return
         val blocks = docMap["content"] as? kotlin.collections.List<Map<String, Any>> ?: return
@@ -577,19 +588,8 @@ class ProseMirrorConverter(
                     "text" -> {
                         val textContent = renderable(child["text"] as? String ?: "")
                         val marks = child["marks"] as? kotlin.collections.List<Map<String, Any>>
-                        val linkHref = marks?.findLinkHref()
-                        val text: Text = if (linkHref != null) {
-                            val link = Link(textContent, PdfAction.createURI(linkHref))
-                                .setUnderline()
-                                .setFontColor(LINK_COLOR)
-                            // Accessible description for the link (WCAG PDF13)
-                            link.accessibilityProperties.setAlternateDescription(textContent)
-                            link
-                        } else {
-                            Text(textContent)
-                        }
-                        if (marks != null) applyMarks(text, marks, fontCache, face)
-                        paragraph.add(text)
+                        val text = formattedText(textContent, marks, fontCache, face)
+                        paragraph.add(if (marking != null && source != null) marking.used(text, source) else text)
                     }
 
                     "hard_break", "hardBreak" -> {
@@ -600,6 +600,66 @@ class ProseMirrorConverter(
                 }
             }
         }
+    }
+
+    /** [content] with its [marks]: a link element when one of them is a link, plain text otherwise. */
+    private fun formattedText(
+        content: String,
+        marks: kotlin.collections.List<Map<String, Any>>?,
+        fontCache: app.epistola.generation.pdf.FontCache,
+        face: FaceContext,
+    ): Text {
+        val linkHref = marks?.findLinkHref()
+        val text: Text = if (linkHref != null) {
+            val link = Link(content, PdfAction.createURI(linkHref))
+                .setUnderline()
+                .setFontColor(LINK_COLOR)
+            // Accessible description for the link (WCAG PDF13)
+            link.accessibilityProperties.setAlternateDescription(content)
+            link
+        } else {
+            Text(content)
+        }
+        if (marks != null) applyMarks(text, marks, fontCache, face)
+        return text
+    }
+
+    /** The text pieces of [template] in a marked render: its fixed text as it is, each value with its marking. */
+    private fun markedTexts(
+        marking: RenderMarking,
+        template: String,
+        data: Map<String, Any?>,
+        loopContext: Map<String, Any?>,
+        asText: (String) -> Text,
+    ): kotlin.collections.List<Text> = buildList {
+        fun fixed(text: String) {
+            if (text.isNotEmpty()) add(if (shown != null) marking.used(asText(text), shown) else asText(text))
+        }
+        var end = 0
+        for (match in ExpressionEvaluator.EMBEDDED_EXPRESSION.findAll(template)) {
+            fixed(template.substring(end, match.range.first))
+            addAll(marking.inline(marking.evaluate(expressionEvaluator, match.groupValues[1], defaultLanguage, data, loopContext), asText))
+            end = match.range.last + 1
+        }
+        fixed(template.substring(end))
+        if (isEmpty()) add(asText(""))
+    }
+
+    private fun addMarkedExpression(
+        paragraph: Paragraph,
+        marking: RenderMarking,
+        outcome: Traced,
+        fontCache: app.epistola.generation.pdf.FontCache,
+        face: FaceContext,
+    ) {
+        if (isRichTextDoc(outcome.shown)) {
+            val whole = marking.tracer.whole(outcome)
+            if (whole.missing.isEmpty() && whole.invalid.isEmpty()) {
+                addRichTextInline(paragraph, whole.shown, fontCache, face, whole)
+                return
+            }
+        }
+        marking.inline(outcome) { Text(renderable(it)) }.forEach(paragraph::add)
     }
 
     private fun applyMarks(text: Text, marks: kotlin.collections.List<Map<String, Any>>, fontCache: app.epistola.generation.pdf.FontCache, face: FaceContext) {

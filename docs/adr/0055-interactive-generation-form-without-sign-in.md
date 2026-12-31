@@ -73,7 +73,9 @@ browser holds that redirect to `form-action` too).
 ### 5. The preview renders only the job's own target, within bounds
 
 The preview's body is data only: the job's bound release or draft, variant and theme are fixed when
-the job is accepted. Data that does not validate is not rendered (the answer lists what is missing).
+the job is accepted. A wrong value is not rendered (the answer lists which). Missing data is, since
+December 2026: each place that needs it is marked (contract ADR 0013), so the preview cannot be taken for
+the document, and data that is complete still previews as exactly what submitting produces.
 Each form gets one preview at a time and 20 a minute; each node renders `preview-concurrency` (4)
 at once over all forms, on the request thread, outside the job queue. Beyond that: 429.
 
@@ -116,7 +118,8 @@ to that caller. Every other reader sees the job wait, without one.
 - **Spring Security's session and CSRF token on the public chain.** Would create an HTTP session per
   anonymous visitor and tie the form to the UI's session store. The guard does the job without it.
 - **Rendering incomplete data in the preview leniently.** Kinder to the person, but then the preview
-  is not what submitting produces. Deferred until authors ask.
+  is not what submitting produces. Deferred at first, then adopted for missing data only, once a render
+  could mark the gaps; a wrong value is still refused, since the person can correct it on the spot.
 
 ## Consequences
 

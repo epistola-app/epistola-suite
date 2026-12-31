@@ -39,6 +39,8 @@ export class StencilEditingState {
   private readonly _editing = new Set<string>();
   private readonly _saved = new Map<string, string>();
   private readonly _schemas = new Map<string, HeldSchema>();
+  private readonly _revisions = new Map<string, number>();
+  private readonly _turns = new Map<string, Promise<unknown>>();
 
   /**
    * Hold [schema], the stencil's parameter schema as stored, while the stencil of [nodeId] is edited
@@ -64,6 +66,28 @@ export class StencilEditingState {
   /** [schema]'s parameters, as the stencil of [nodeId] resolves them. */
   parametersOf(nodeId: NodeId | string, schema: JsonSchema): JsonSchema {
     return (this._schemas.get(nodeId)?.resolve ?? ((s: JsonSchema) => s))(schema);
+  }
+
+  /** Record the revision the stencil of [nodeId] was opened at or last saved as; undefined: not known. */
+  holdRevision(nodeId: NodeId | string, revision: number | undefined): void {
+    if (revision === undefined) this._revisions.delete(nodeId);
+    else this._revisions.set(nodeId, revision);
+  }
+
+  /** The revision a save of the stencil of [nodeId] is based on, whatever was read of it since. */
+  heldRevision(nodeId: NodeId | string): number | undefined {
+    return this._revisions.get(nodeId);
+  }
+
+  /**
+   * Run [save] once every earlier save of the stencil of [nodeId] is done, so it is based on the
+   * revision that one made (#1642). An earlier save that failed does not stop it.
+   */
+  inTurn<T>(nodeId: NodeId | string, save: () => Promise<T>): Promise<T> {
+    const previous = this._turns.get(nodeId) ?? Promise.resolve();
+    const turn = previous.catch(() => undefined).then(save);
+    this._turns.set(nodeId, turn);
+    return turn;
   }
 
   isEditing(nodeId: NodeId | string): boolean {
@@ -96,6 +120,7 @@ export class StencilEditingState {
     this._editing.delete(nodeId);
     this._saved.delete(nodeId);
     this._schemas.delete(nodeId);
+    this._revisions.delete(nodeId);
     engine?.setComponentState(STENCIL_EDITING_STATE_KEY, [...this._editing]);
   }
 }

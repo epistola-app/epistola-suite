@@ -39,16 +39,10 @@ class DataListNodeRenderer : NodeRenderer {
         val expression = extractExpression(node.props?.get("expression"), context.defaultExpressionLanguage)
             ?: return emptyList()
 
-        val iterable = context.expressionEvaluator.evaluateIterable(
-            expression,
-            context.effectiveData,
-            context.loopContext,
-        )
+        val items = LoopItems.of(node, expression, context)
 
-        if (iterable.isEmpty()) return emptyList()
+        if (items.isEmpty()) return items.marked(emptyList())
 
-        val itemAlias = node.props?.get("itemAlias") as? String ?: "item"
-        val indexAlias = node.props?.get("indexAlias") as? String
         val listType = node.props?.get("listType") as? String ?: "bullet"
         val bulletStyle = node.props?.get("bulletStyle") as? String ?: "disc"
 
@@ -87,27 +81,19 @@ class DataListNodeRenderer : NodeRenderer {
             applyLetterSpacing = context.renderingDefaults.applyLetterSpacing,
         )
 
-        for ((index, item) in iterable.withIndex()) {
-            val itemContext = context.loopContext.toMutableMap()
-            itemContext[itemAlias] = item
-            itemContext["${itemAlias}_index"] = index
-            itemContext["${itemAlias}_first"] = (index == 0)
-            itemContext["${itemAlias}_last"] = (index == iterable.size - 1)
-            if (indexAlias != null) {
-                itemContext[indexAlias] = index
-            }
-
-            val childContext = inheritedContext.copy(loopContext = itemContext)
+        for (index in 0 until items.size) {
+            val childContext = inheritedContext.copy(loopContext = items.variables(index, context))
             val childElements = registry.renderSlots(node, document, childContext)
 
             val listItem = ListItem()
             listItem.setMarginBottom(
-                if (!context.renderingDefaults.listItemSpacingBetweenOnly || index < iterable.lastIndex) {
+                if (!context.renderingDefaults.listItemSpacingBetweenOnly || index < items.size - 1) {
                     listItemSpacing
                 } else {
                     0f
                 },
             )
+            if (items.isPlaceholder(index)) items.placeholderNote?.let(listItem::add)
             for (element in childElements) {
                 when (element) {
                     is IBlockElement -> listItem.add(element)
@@ -118,7 +104,7 @@ class DataListNodeRenderer : NodeRenderer {
             list.add(listItem)
         }
 
-        return listOf(list)
+        return items.marked(listOf(list))
     }
 
     private fun createList(listType: String, bulletSymbol: Text): List = when (listType) {
