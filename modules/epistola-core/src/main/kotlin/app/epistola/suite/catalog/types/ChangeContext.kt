@@ -27,6 +27,6 @@ class ChangeContext(
  * interface and the data types domain implements it, so the catalog depends on no domain (ADR 0039).
  */
 interface SchemaResolution {
-    /** A schema's fields in version [at]: itself when it includes no data type. */
+    /** A schema in version [at] as a change to it is judged, its fields and what else it includes: itself when it includes no data type. */
     fun fieldsIn(at: ContentVersion): (Map<String, Any?>) -> Map<String, Any?>
 }

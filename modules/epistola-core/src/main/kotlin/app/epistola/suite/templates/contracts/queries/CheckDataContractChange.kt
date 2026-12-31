@@ -84,7 +84,7 @@ class CheckDataContractChangeHandler(
     private fun judged(handle: Handle, at: ContentVersion, schema: ObjectNode, checkFormats: Boolean?): SchemaChangeCheck.JudgedSchema {
         @Suppress("UNCHECKED_CAST")
         val stored = objectMapper.convertValue(schema, Map::class.java) as Map<String, Any?>
-        val fields = contracts.fieldsOf(handle, at, stored) ?: stored
+        val fields = contracts.judged(handle, at, stored)
         return SchemaChangeCheck.JudgedSchema(FormatCheckChange.Contract(stored, fields, checkFormats), objectMapper.valueToTree(fields))
     }
 }

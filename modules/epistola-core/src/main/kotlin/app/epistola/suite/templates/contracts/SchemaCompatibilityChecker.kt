@@ -4,6 +4,7 @@
 
 package app.epistola.suite.templates.contracts
 
+import app.epistola.suite.validation.SchemaKeywords
 import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.ArrayNode
@@ -12,6 +13,9 @@ import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.net.URLDecoder
+import java.util.IdentityHashMap
+import java.util.regex.Pattern
+import java.util.regex.PatternSyntaxException
 
 /**
  * Checks backwards compatibility between two JSON Schema versions: a new schema is backwards
@@ -154,14 +158,15 @@ class SchemaCompatibilityChecker {
             changes += BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, at.path, "${at.subject} $description", certain)
         }
 
+        /** No default is filled in through a `$ref`, whatever is around it. An `allOf` that stays leaves the fields beside it their own. */
+        private fun direct(node: JsonNode?) = node == null || !node.has("\$ref")
+
         /**
          * Compares a pair once. One already compared, or a recursive definition being compared, has
          * been reported; what was found in it is reported again where it is used again, until there
          * are [MAX_REPEATED] changes to read.
          */
         fun compare(old: JsonNode?, new: JsonNode?, at: At) {
-            // No default is filled in through a `$ref` or an `allOf`, whatever is around it.
-            fun direct(node: JsonNode?) = node == null || (!node.has("\$ref") && !node.has("allOf"))
             val pair = Compared(old, new, at.oldDefaults && direct(old), at.newDefaults && direct(new), at.data, at.uncertain)
             val changed = compared[pair]
             if (changed != null && (!changed || changes.size >= MAX_REPEATED)) return
@@ -228,7 +233,7 @@ class SchemaCompatibilityChecker {
             if (admits(oTypes, STRING) && admits(nTypes, STRING)) compareText(o, n, at, opaque)
             if (admits(oTypes, ARRAY) && admits(nTypes, ARRAY)) compareLists(o, n, at, opaque)
             if (admits(oTypes, OBJECT) && admits(nTypes, OBJECT)) {
-                compareObjects(o, n, at, opaque, oldDirect = at.oldDefaults && o === old, newDirect = at.newDefaults && n === new)
+                compareObjects(o, n, at, opaque, oldDirect = at.oldDefaults && direct(old) && o === old, newDirect = at.newDefaults && direct(new) && n === new)
             }
         }
 
@@ -371,8 +376,10 @@ class SchemaCompatibilityChecker {
                 // Data could hold the field before, but the contract promised something about it
                 // only if it said what fields it did not name may hold.
                 if (oldOthers != null && !(oldOthers.isBoolean && oldOthers.asBoolean())) compare(oldOthers, newField, at.field(name, false, newDirect))
-                // One of the old patterns may match its name, and then promised something about it.
-                (o.get("patternProperties") as? ObjectNode)?.forEach { compare(it, newField, at.field(name, false, newDirect)) }
+                // An old pattern that matches its name promised something about it.
+                (o.get("patternProperties") as? ObjectNode)?.properties()?.forEach { (pattern, promised) ->
+                    if (matches(pattern, name)) compare(promised, newField, at.field(name, false, newDirect))
+                }
             }
 
             for (name in newRequired - oldRequired - oldNames - newNames) {
@@ -384,6 +391,29 @@ class SchemaCompatibilityChecker {
             } else {
                 compare(oldOthers, n.get("additionalProperties"), at.others())
             }
+        }
+
+        /** Whether [pattern] matches somewhere in [name]; a pattern this cannot read may, to be safe. Every character it looks at is a step. */
+        private fun matches(pattern: String, name: String): Boolean {
+            val regex = try {
+                Pattern.compile(pattern)
+            } catch (_: PatternSyntaxException) {
+                return true
+            }
+            return regex.matcher(object : CharSequence by name {
+                override fun get(index: Int): Char {
+                    spend(1)
+                    return name[index]
+                }
+            }).find()
+        }
+
+        /** The values each `enum` lists, as [identity] tells them apart: looked through once for all that are looked up in it. */
+        private val listed = IdentityHashMap<ArrayNode, Set<Any>>()
+
+        private fun lists(enum: ArrayNode, value: JsonNode): Boolean = identity(value) in listed.getOrPut(enum) {
+            spend(size(enum))
+            enum.mapTo(HashSet(), ::identity)
         }
 
         /** The values [o] can take when they are few: its `enum` or `const`, or yes/no and null. Null otherwise. */
@@ -417,9 +447,10 @@ class SchemaCompatibilityChecker {
         private fun accepts(value: JsonNode, schema: ObjectNode?, root: ObjectNode, depth: Int = 0): Boolean? {
             if (schema == null) return false
             if (depth > MAX_DEPTH) return null
+            spend(1)
             val types = schema.schemaTypes()
             if (types.isNotEmpty() && valueTypes(value).none { it in types }) return false
-            (schema.get("enum") as? ArrayNode)?.let { values -> if (values.none { same(it, value) }) return false }
+            (schema.get("enum") as? ArrayNode)?.let { values -> if (!lists(values, value)) return false }
             schema.get("const")?.let { if (!same(it, value)) return false }
             var undecided = isOpaque(schema)
             fun member(result: Boolean?): Boolean {
@@ -588,6 +619,9 @@ class SchemaCompatibilityChecker {
         /** Keywords whose value names a schema elsewhere. */
         val REFERENCES = setOf("\$ref", "\$dynamicRef", "\$recursiveRef")
 
+        /** Keywords that give a schema a name to refer to it by. */
+        val ANCHORS = listOf("\$anchor", "\$dynamicAnchor")
+
         /** Keywords that apply schemas to the value itself, whose fields and items `unevaluated…` then leaves alone. */
         val IN_PLACE = setOf("allOf", "anyOf", "oneOf", "if", "then", "else", "dependentSchemas") + REFERENCES
 
@@ -643,12 +677,22 @@ class SchemaCompatibilityChecker {
             "\$id", "\$schema", "\$anchor", "\$defs", "definitions", "contentMediaType", "contentEncoding",
         )
 
-        /** What each anchor in [root] names, for a reference such as `#address`; draft 7 and earlier write one as `"$id": "#address"`. */
+        /**
+         * What each anchor in [root] names, for a reference such as `#address`; draft 7 and earlier write
+         * one as `"$id": "#address"`. Only a schema has one: a default value may hold a member of that name.
+         */
         fun anchors(root: ObjectNode): Map<String, JsonNode> = buildMap {
             fun collect(node: JsonNode) {
-                node.text("\$anchor")?.let { putIfAbsent(it, node) }
+                for (keyword in ANCHORS) node.text(keyword)?.let { putIfAbsent(it, node) }
                 node.text("\$id")?.takeIf { it.startsWith("#") }?.let { putIfAbsent(it.removePrefix("#"), node) }
-                node.forEach(::collect)
+                if (node !is ObjectNode) return node.forEach(::collect)
+                for ((keyword, value) in node.properties()) {
+                    when (keyword) {
+                        in SchemaKeywords.DATA -> Unit
+                        in SchemaKeywords.NAMED_SCHEMAS -> value.forEach(::collect)
+                        else -> collect(value)
+                    }
+                }
             }
             collect(root)
         }
@@ -658,7 +702,7 @@ class SchemaCompatibilityChecker {
         fun size(node: JsonNode): Int = 1 + node.sumOf { size(it) }
 
         fun containsRef(node: JsonNode): Boolean {
-            if (node.has("\$ref")) return true
+            if (REFERENCES.any(node::has)) return true
             for (child in node) if (containsRef(child)) return true
             return false
         }
@@ -724,6 +768,9 @@ class SchemaCompatibilityChecker {
 
         /** Equal as JSON values, numbers by value: `1` and `1.0` alike. */
         fun same(a: JsonNode, b: JsonNode): Boolean = if (a.isNumber && b.isNumber) a.decimalValue().compareTo(b.decimalValue()) == 0 else a == b
+
+        /** What makes [value] the [same] as another, to look it up by. */
+        fun identity(value: JsonNode): Any = if (value.isNumber) value.decimalValue().stripTrailingZeros() else value
 
         /** The strictest lower (or upper) bound [schema] sets, as a whole number when [integers]. */
         fun bound(schema: ObjectNode, lower: Boolean, integers: Boolean): Bound? {

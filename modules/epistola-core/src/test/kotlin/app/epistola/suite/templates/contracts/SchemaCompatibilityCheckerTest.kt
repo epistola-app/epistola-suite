@@ -766,6 +766,32 @@ class SchemaCompatibilityCheckerTest {
         }
 
         @Test
+        fun `a default value that looks like an anchor is not one`() {
+            fun contract(type: String) = """{"type":"object","default":{"@anchor":"code","type":"string"},"properties":{"f":{"@ref":"#code"}},"@defs":{"c":{"@anchor":"code","type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("string"), contract("integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a pattern that takes long on a name is given up on`() {
+            val name = "a".repeat(40) + "!"
+            fun contract(properties: String) = """{"type":"object","patternProperties":{"^(a|aa)+\\1b$":{"type":"integer"}}$properties}"""
+
+            assertThat(assertTimeoutPreemptively(Duration.ofSeconds(20)) { changes(contract(""), contract(""","properties":{"$name":{"type":"string"}}""")) })
+                .containsExactly(": The schema is too complex to compare, so it may reject data accepted before")
+        }
+
+        @Test
+        fun `a long list of values is compared, and one changed in it found`() {
+            fun contract(values: Iterable<Int>) = """{"type":"object","properties":{"n":{"description":"${values.last()}","type":"integer","enum":[${values.joinToString()}]}}}"""
+
+            assertTimeoutPreemptively(Duration.ofSeconds(20)) {
+                assertThat(changes(contract(1..50_000), contract(0..50_000))).isEmpty()
+                assertThat(changes(contract(1..50_000), contract(2..50_001))).containsExactly("n: \"n\" no longer accepts: 1")
+            }
+        }
+
+        @Test
         fun `a default that excuses a field in one place does not excuse it in a list`() {
             // The two rules cannot be joined into one schema, so the allOf stays.
             fun entry(required: String) = """{"type":"object","properties":{"a":{"type":"string","default":"x"}}$required,"allOf":[{"maxProperties":4},{"maxProperties":5}]}"""
