@@ -37,6 +37,21 @@ class TextCompatibilityTest {
     }
 
     @Test
+    fun `a role binding removed breaks the values it fills, one changed may, one added does not`() {
+        val bound = schema("""{"sources":[{}],"roles":{"case":"case"}}""")
+        val unbound = schema("""{"sources":[{}]}""")
+        val rebound = schema("""{"sources":[{}],"roles":{"case":"appeal"}}""")
+        val more = schema("""{"sources":[{}],"roles":{"case":"case","party":"party"}}""")
+        val removed = SchemaCompatibilityChecker().checkCompatibility(bound, unbound)
+        assertThat(removed.compatible).isFalse()
+        assertThat(removed.breakingChanges.single().certain).isTrue()
+        val changed = SchemaCompatibilityChecker().checkCompatibility(bound, rebound)
+        assertThat(changed.breakingChanges).`as`("a value may then read data that is not there").singleElement().satisfies({ assertThat(it.certain).isFalse() })
+        assertThat(SchemaCompatibilityChecker().checkCompatibility(bound, more).compatible).isTrue()
+        assertThat(SchemaCompatibilityChecker().checkCompatibility(unbound, bound).compatible).isTrue()
+    }
+
+    @Test
     fun `what waiting letter data names may not go or change meaning, what is added or reworded may`() {
         val blank = TextPlaceholder("reason", "Reason")
         val computed = TextPlaceholder("name", "Name", expression = "applicant.name", optional = true, role = "case")

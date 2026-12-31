@@ -160,6 +160,17 @@ class SchemaCompatibilityChecker {
                 val previous = offer(previousTexts)
                 val next = offer(n.get(TextFields.TEXTS))
                 if (previous == null || next == null || !next.covers(previous)) narrowed(at, "permits fewer standard text selections", certain = previous != null && next != null)
+                // A value of a role the field no longer binds cannot be filled in, so a letter holding one is
+                // refused; one bound to other data still fills in, unless that data is not there.
+                if (previous != null && next != null) {
+                    previous.roles.forEach { (role, binding) ->
+                        when (next.roles[role]) {
+                            null -> narrowed(at, "no longer binds the standard texts' role '$role'", certain = true)
+                            binding -> Unit
+                            else -> narrowed(at, "binds the standard texts' role '$role' to other data", certain = false)
+                        }
+                    }
+                }
             }
 
             var uncomparedChanged = false
