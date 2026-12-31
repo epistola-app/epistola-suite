@@ -38,10 +38,11 @@ import org.springframework.stereotype.Component
  * catalog's own key is refused here, as in a contract.
  */
 @Component
-class DataTypeChecks(private val scopes: DataTypeScopes) {
+class DataTypeChecks(private val scopes: DataTypeScopes, private val exampleUse: DataTypeExampleUse) {
     /** Refuses [fields] as data type [key] of draft [at], with the first problem by place. */
     fun requireValid(handle: Handle, at: ContentVersion, key: String, fields: DataTypeFields) {
         val resource = fields.resource(key).copy(metadata = fields.metadata?.takeIf { it.isNotEmpty() })
+        exampleUse.holdTaken(handle, at, fields.dataExamples.map { it.data })
         val scope = scopes.of(handle, at, listOf(resource))
         ownKeyReference(at.catalog.key.value, fields, scope)?.let { throw it }
         // Before the validator, which follows references without a limit.

@@ -67,9 +67,16 @@ class ReleaseDataTypeCheck(
             dependencyResolver = { ResourceResolution.PRESENT },
             dataTypeScope = scope,
         )
+        // Without a contract to judge its examples by, the validator does not look at what they take.
+        val untyped = (resource as? TemplateResource)?.takeIf { it.dataModel == null }?.let { untypedExamples(it, scope) }.orEmpty()
         // Only what data types decide: publishing judged the rest, with the binaries and declarations at hand.
         return ResourceValidator.validate(ResourceDetail(CatalogWireSchema.CURRENT_VERSION, resource), context, PATH).findings
-            .filter { finding -> finding.severity == ValidationSeverity.ERROR && FIELDS.any { finding.path.startsWith(RESOURCE + it) } }
+            .filter { finding -> finding.severity == ValidationSeverity.ERROR && FIELDS.any { finding.path.startsWith(RESOURCE + it) } } + untyped
+    }
+
+    /** The values the examples of [template] take that are not there. */
+    private fun untypedExamples(template: TemplateResource, scope: DataTypeScope): List<CatalogValidationFinding> = template.dataExamples.orEmpty().flatMapIndexed { index, example ->
+        DataContracts.resolveExample(example.data, scope).findings.map { CatalogValidationFinding(it.code, ValidationSeverity.ERROR, "${RESOURCE}dataExamples[$index].data#${it.pointer}", it.message) }
     }
 
     private fun usesDataTypes(resource: CatalogResource): Boolean = when (resource) {

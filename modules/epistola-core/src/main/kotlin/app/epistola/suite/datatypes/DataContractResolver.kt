@@ -41,6 +41,7 @@ class DataContractResolver(
     private val jdbi: Jdbi,
     private val scopes: DataTypeScopes,
     private val objectMapper: ObjectMapper,
+    private val exampleUse: DataTypeExampleUse,
 ) : SchemaResolution {
     override fun fieldsIn(at: ContentVersion): (Map<String, Any?>) -> Map<String, Any?> = { schema -> fieldsOf({ at }, schema) ?: schema }
 
@@ -118,14 +119,16 @@ class DataContractResolver(
      * data of the data type example it names (contract ADR 0009 part 1a), resolved in version [at].
      * An example that does not resolve keeps what did, and its reasons are in
      * [ResolvedExamples.errors]; examples that would become too large together ([SchemaExpansion]) are
-     * not resolved. Examples without a reference are returned as they are, reading nothing.
+     * not resolved. Examples without a reference are returned as they are, reading nothing. When they
+     * are about to be saved, [saving], what they take stays there until they are ([DataTypeExampleUse.holdTaken]).
      */
-    fun resolveExamples(handle: Handle, at: ContentVersion, examples: List<DataExample>): ResolvedExamples {
+    fun resolveExamples(handle: Handle, at: ContentVersion, examples: List<DataExample>, saving: Boolean = false): ResolvedExamples {
         val keyed = assignDataExampleKeys(examples)
         if (keyed.none { includesExampleReference(it.data) }) return ResolvedExamples(keyed, emptyMap())
+        val stored = keyed.map { objectMapper.convertValue(it.data, Any::class.java) }
+        if (saving) exampleUse.holdTaken(handle, at, stored)
         val scope = scopes.of(handle, at)
         val errors = mutableMapOf<String, List<ValidationError>>()
-        val stored = keyed.map { objectMapper.convertValue(it.data, Any::class.java) }
         if (!SchemaExpansion.examplesFit(stored, scope)) {
             return ResolvedExamples(keyed, keyed.filter { includesExampleReference(it.data) }.associate { checkNotNull(it.key) to listOf(ValidationError(SchemaExpansion.EXAMPLE_REFUSAL, "")) })
         }

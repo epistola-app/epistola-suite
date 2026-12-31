@@ -150,6 +150,27 @@ object DraftResources {
         .orElse(null)
 
     /**
+     * Holds draft [at]'s rows of [type] at [keys] as they are until the transaction ends: a writer of one
+     * ([lockRevision]) is waited for, or waits. For content that is only right while they are.
+     */
+    fun holdUnchanged(handle: Handle, at: ContentVersion, type: String, keys: Collection<String>) {
+        handle.createQuery(
+            """
+            SELECT resource_key FROM release_resources
+            WHERE tenant_key = :t AND version_id = :v AND resource_type = :type AND resource_key IN (<keys>) AND parent_id IS NULL
+            ORDER BY resource_key
+            FOR SHARE
+            """,
+        )
+            .bind("t", at.tenantKey)
+            .bindVersion("v", at.versionId)
+            .bind("type", type)
+            .bindList("keys", keys)
+            .mapTo(String::class.java)
+            .list()
+    }
+
+    /**
      * Moves draft [source]'s row of [type] [key] to [targetKey] in draft [target], holding
      * [contentHash] (a payload names its key). The identity follows
      * (`sync_draft_resource_identity`). False when the source has no such row.

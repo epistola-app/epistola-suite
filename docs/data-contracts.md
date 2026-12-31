@@ -236,6 +236,7 @@ other data types and stencil parameter schemas include by reference (contract AD
   release each declaration pins. A reference that does not resolve refuses the save. The number a
   release needs judges contracts, parameter schemas and data types as they resolve, and a release
   is refused when an example no longer fits the data types it is released with (ADR 0061 section 7).
+  An example something in the draft takes its value from is not removed, by a save or by a merge.
 - **Size.** References are copied out where fields are listed and examples are checked, so
   definitions that each refer twice to the next double at every level. A schema or an example that
   would hold more than 20,000 values that way is refused when it is saved, released, exported or
