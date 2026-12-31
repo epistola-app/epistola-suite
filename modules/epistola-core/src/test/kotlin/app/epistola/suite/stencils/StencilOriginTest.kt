@@ -9,7 +9,13 @@ import app.epistola.suite.assets.commands.DeleteAsset
 import app.epistola.suite.assets.commands.UploadAsset
 import app.epistola.suite.catalog.CatalogKey
 import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclaredCatalogDependency
+import app.epistola.suite.catalog.commands.UpdateCatalogDependencies
 import app.epistola.suite.catalog.declareDependency
+import app.epistola.suite.catalog.queries.GetCatalog
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.CreateCatalogDraft
+import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.StencilId
 import app.epistola.suite.common.ids.StencilKey
@@ -188,6 +194,30 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `an image a stencil names without a catalog is of the draft that stencil is read from`() {
+        val c = catalogs("Stencil image of a draft")
+        withMediator {
+            importFont(c.type, wrong)
+            mediator.releaseNext(c.type)
+            // Only these drafts hold the images: not their catalogs' next versions, nor any release.
+            val typeDraft = draft(c.type)
+            stencil(c.type, "inner", logo(upload(c.type, typeDraft)), typeDraft)
+            val partsDraft = draft(c.parts)
+            dependOn(c.parts, partsDraft, c.type, typeDraft)
+            val header = stencilDocument {
+                stencil("in", "inner", catalogKey = "type")
+                node("logo", "image", mapOf("imageKey" to upload(c.parts, partsDraft), "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+                build("in", "logo")
+            }
+            stencil(c.parts, "header", header, partsDraft)
+            dependOn(c.letters, null, c.parts, partsDraft)
+            declareDependency(c.tenant, c.letters.key, on = c.type.key)
+            letter(c.letters)
+        }
+        assertThat(logos(preview(c.letters, workingCopy = true))).`as`("the image of parts' draft, and the one of the draft of type it names").isEqualTo(2)
+    }
+
+    @Test
     @SkipCatalogInvariants("takes the pins from a release, as one cut before 2.0 has none")
     fun `a stencil of a release that pins nothing reads the release the template's pins`() {
         val c = catalogs("Unpinned stencil")
@@ -253,8 +283,24 @@ class StencilOriginTest : IntegrationTestBase() {
         return document.copy(nodes = document.nodes.mapValues { (id, node) -> if (id == "line") node.copy(styles = mapOf("fontFamily" to font)) else node })
     }
 
-    private fun stencil(catalog: CatalogId, key: String, content: TemplateDocument) {
-        CreateStencil(StencilId(StencilKey.of(key), catalog), key, content = content, catalogVersion = null).execute()
+    private fun stencil(catalog: CatalogId, key: String, content: TemplateDocument, version: CatalogReleaseRef? = null) {
+        CreateStencil(StencilId(StencilKey.of(key), catalog), key, content = content, catalogVersion = version).execute()
+    }
+
+    /** A draft of [catalog] beside its next version. */
+    private fun draft(catalog: CatalogId) = CatalogReleaseRef(catalog, DraftRef.Id(CreateCatalogDraft(catalog, "Redesign").execute().versionId))
+
+    private fun dependOn(catalog: CatalogId, version: CatalogReleaseRef?, other: CatalogId, draft: CatalogReleaseRef) {
+        val key = (draft.draft as DraftRef.Id).key
+        val target = GetCatalog(other).query()!!
+        UpdateCatalogDependencies(catalog, listOf(DeclaredCatalogDependency(target.registry, target.namespace, other.key.value, null, key)), catalogVersion = version).execute()
+    }
+
+    private fun upload(catalog: CatalogId, version: CatalogReleaseRef): String = UploadAsset(catalog, "logo.png", AssetMediaType.PNG, png(), LOGO_SIZE, LOGO_SIZE, catalogVersion = version).execute().id.value
+
+    private fun logo(imageKey: String) = stencilDocument {
+        node("logo", "image", mapOf("imageKey" to imageKey, "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+        build("logo")
     }
 
     private fun assertFonts(letters: CatalogId, expected: ByteArray) {
