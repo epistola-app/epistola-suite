@@ -213,7 +213,13 @@ class StandardTexts(
                 .filter { (_, _, value) -> holdsTextNodes(mapper.valueToTree(value)) }
             if (fields.isEmpty()) return@asSystem FilledLetter(data, emptyList(), emptyList())
             if (!available(templateId.tenantKey)) {
-                return@asSystem FilledLetter(data, emptyList(), listOf(TextProblem(fields.first().second, null, "This letter holds a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)))
+                // Nothing is read, so each value and blank prints as its label, as one not filled in does:
+                // a preview still renders, and a document is refused with the one problem.
+                val labelled = fields.fold<Triple<TextFields.Field, String, Any?>, Any?>(values) { result, (_, dataPath, value) ->
+                    (value as? Map<*, *>)?.let { replaceAt(result, steps(dataPath), asLabels(it)) } ?: result
+                }
+                val problem = TextProblem(fields.first().second, null, "This letter holds a standard text, but standard texts are off for this tenant", ValidationCode.STANDARD_TEXTS_UNAVAILABLE)
+                return@asSystem FilledLetter(mapper.valueToTree(labelled), emptyList(), listOf(problem))
             }
             val uses = mutableListOf<TextUse>()
             val problems = mutableListOf<TextProblem>()
@@ -301,6 +307,25 @@ class StandardTexts(
         }
     }
 
+    /** [doc], one rich-text value, with each `value` and `blank` node in it printed as `[label]`. */
+    private fun asLabels(doc: Map<*, *>): Map<String, Any?> {
+        fun nodes(nodes: List<*>): List<Any?> = nodes.map { node ->
+            val map = node as? Map<*, *> ?: return@map node
+            when (map["type"]) {
+                TextFields.VALUE, TextFields.BLANK -> {
+                    val attrs = map["attrs"] as? Map<*, *>
+                    val label = attrs?.get("label") as? String ?: attrs?.get("id") as? String ?: ""
+                    textNode("[$label]", map["marks"] as? List<*>)
+                }
+
+                else -> if (map["content"] is List<*>) LinkedHashMap(map).apply { put("content", nodes(map["content"] as List<*>)) } else node
+            }
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        return LinkedHashMap(doc as Map<String, Any?>).apply { put("content", nodes(doc["content"] as? List<*> ?: emptyList<Any?>())) }
+    }
+
     /**
      * Fills the `value` nodes of one rich-text value at [dataPath] (rule 4): each text read at the
      * pinned version, each placeholder's role found by [roles], the field's bindings, and its
@@ -367,12 +392,6 @@ class StandardTexts(
                     textNode("[$label]", marks)
                 }
             }
-        }
-
-        private fun textNode(text: String, marks: List<*>?): Map<String, Any?> = buildMap {
-            put("type", "text")
-            put("text", text)
-            marks?.takeIf { it.isNotEmpty() }?.let { put("marks", it) }
         }
     }
 
@@ -525,6 +544,13 @@ class StandardTexts(
                 if (type == "doc" && data.get("attrs")?.get("texts") != null) return true
             }
             return (data.isObject || data.isArray) && data.any { holdsTextNodes(it) }
+        }
+
+        /** A text node of [text], with [marks] when there are any. */
+        private fun textNode(text: String, marks: List<*>?): Map<String, Any?> = buildMap {
+            put("type", "text")
+            put("text", text)
+            marks?.takeIf { it.isNotEmpty() }?.let { put("marks", it) }
         }
 
         /**

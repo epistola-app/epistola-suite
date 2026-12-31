@@ -4,21 +4,34 @@
 
 package app.epistola.suite.texts
 
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.DraftRef
+import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.commands.BatchGenerationItem
 import app.epistola.suite.documents.commands.GenerateDocument
 import app.epistola.suite.documents.commands.GenerateDocumentBatch
 import app.epistola.suite.documents.model.DocumentGenerationRequest
+import app.epistola.suite.documents.queries.PreviewVariant
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
+import app.epistola.template.model.Node
+import app.epistola.template.model.Slot
+import app.epistola.template.model.TemplateDocument
+import app.epistola.template.model.ThemeRef
+import com.itextpdf.kernel.pdf.PdfDocument
+import com.itextpdf.kernel.pdf.PdfReader
+import com.itextpdf.kernel.pdf.canvas.parser.PdfTextExtractor
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.ObjectNode
+import java.io.ByteArrayInputStream
 
 /**
  * A letter's standard-text values are filled in when it is sent in (ADR 0059, rule 4): each `value`
@@ -30,6 +43,9 @@ import tools.jackson.databind.node.ObjectNode
 class StandardTextsGenerationTest : StandardTextsTestBase() {
     @Autowired
     private lateinit var jdbi: Jdbi
+
+    @Autowired
+    private lateinit var standardTexts: StandardTexts
 
     private val appeal = mapOf("applicant" to mapOf("name" to "Jane"), "decisionDate" to "2026-10-02")
 
@@ -163,6 +179,34 @@ class StandardTextsGenerationTest : StandardTextsTestBase() {
 
         assertThat(refused.code).isEqualTo(ValidationCode.STANDARD_TEXTS_UNAVAILABLE)
     }
+
+    @Test
+    fun `a preview prints each value and blank as its label while the feature is off, and says why`() {
+        val tenant = released("texts-preview-off", toggle = false)
+        val data: ObjectNode = json.valueToTree(mapOf("remark" to doc(paragraph(words("Besluit "), value("upheld", "name", "Naam"), words(" "), blank("Reden")))))
+
+        val filled = withMediator { standardTexts.fill(TemplateId(template, testCatalog(tenant, letters)), dutch, CatalogReleaseRef(testCatalog(tenant, letters), DraftRef.Next), data) }
+        assertThat(filled.data.path("remark").toString()).doesNotContain("\"value\"").doesNotContain("\"blank\"").contains("[Naam]").contains("[Reden]")
+        assertThat(filled.problems.map { it.code }).containsExactly(ValidationCode.STANDARD_TEXTS_UNAVAILABLE)
+
+        val pdf = withMediator { PreviewVariant(testCatalog(tenant, letters), template, dutch, data, templateModel = showing("remark"), catalogVersion = null).query() }
+        val text = PdfDocument(PdfReader(ByteArrayInputStream(pdf))).use { document ->
+            (1..document.numberOfPages).joinToString("\n") { PdfTextExtractor.getTextFromPage(document.getPage(it)) }
+        }
+        assertThat(text).contains("Besluit [Naam] [Reden]")
+    }
+
+    /** A template that shows only the rich text at [binding]. */
+    private fun showing(binding: String) = TemplateDocument(
+        modelVersion = 1,
+        root = "root",
+        nodes = mapOf(
+            "root" to Node(id = "root", type = "root", slots = listOf("children")),
+            "shown" to Node(id = "shown", type = "richTextVariable", slots = emptyList(), props = mapOf("binding" to binding)),
+        ),
+        slots = mapOf("children" to Slot(id = "children", nodeId = "root", name = "children", children = listOf("shown"))),
+        themeRef = ThemeRef.Inherit,
+    )
 
     @Test
     fun `a batch fills each item, and refuses naming the item`() {
