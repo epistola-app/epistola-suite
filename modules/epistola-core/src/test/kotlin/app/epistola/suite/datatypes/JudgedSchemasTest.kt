@@ -86,6 +86,19 @@ class JudgedSchemasTest {
     }
 
     @Test
+    fun `a definition of the schema itself is kept when a data type's own would take its name`() {
+        val name = "address/\$defs/city"
+        val schema = mapOf("anyOf" to listOf(type("address"), ref("#/\$defs/address~1\$defs~1city"))) + definitions(name to nothing)
+        val stored = fields("city" to mapOf("anyOf" to listOf(ref("#/\$defs/city")))) + definitions("city" to string)
+
+        val judged = judged(schema, scope("address" to stored))!!
+
+        assertThat(definitionsOf(judged)).containsEntry(name, nothing).hasSize(3)
+        assertThat(definitionsOf(judged).values).contains(string)
+        assertThat(dangling(judged)).isEmpty()
+    }
+
+    @Test
     fun `a built-in schema stays named by its id, as in a schema without a data type`() {
         val builtIn = ref(SchemaReferences.BUILT_IN_IDS.first())
 
