@@ -107,33 +107,20 @@ class TemplateGenerationHandlerTest : BaseIntegrationTest() {
 
     @Test
     fun `the dialog fills in the first example as it is sent, a data type's example taken in`() {
-        val tenant = withMediator {
-            val tenant = TenantKey.of("templategenerationha-${UUID.randomUUID().toString().take(8)}")
-            createTenant(tenant, "Generation Tenant")
-            val variant = variantOf(tenant)
-            CreateDataType(
-                DataTypeId(DataTypeKey.of("person"), variant.templateId.catalogId),
-                "Person",
-                schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string"))),
-                dataExamples = listOf(DataTypeExampleEntry("ada", "Ada", mapOf("name" to "Ada Lovelace"))),
-                catalogVersion = null,
-            ).execute()
-            CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
-            UpdateDataContract(
-                templateId = variant.templateId,
-                dataModel = json("""{"type": "object", "properties": {"to": {"${'$'}ref": "epistola:dataType/person"}}}"""),
-                dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"to": {"${'$'}epistolaExample": "epistola:dataType/person#ada"}}"""))),
-                catalogVersion = null,
-            ).execute()
-            UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
-            mediator.publishAndRelease(variant)
-            mediator.releaseNext(variant.templateId.catalogId)
-            tenant
-        }
+        val tenant = tenantWithDataTypeExample()
 
         val dialog = get("${page(tenant)}/generate", "HX-Request" to "true").body()
 
         assertThat(dialog).contains("&quot;name&quot; : &quot;Ada Lovelace&quot;").doesNotContain("epistolaExample")
+    }
+
+    @Test
+    fun `the page's preview buttons carry the first example as it is sent, a data type's example taken in`() {
+        val tenant = tenantWithDataTypeExample()
+
+        val page = get(page(tenant)).body()
+
+        assertThat(page).contains("data-testid=\"variant-preview\"", "Ada Lovelace").doesNotContain("epistolaExample")
     }
 
     @Test
@@ -368,6 +355,31 @@ class TemplateGenerationHandlerTest : BaseIntegrationTest() {
             if (formsOn) SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()
         }
         return tenant
+    }
+
+    /** A tenant whose template `letter` has an example that refers to a data type's example. */
+    private fun tenantWithDataTypeExample(): TenantKey = withMediator {
+        val tenant = TenantKey.of("templategenerationha-${UUID.randomUUID().toString().take(8)}")
+        createTenant(tenant, "Generation Tenant")
+        val variant = variantOf(tenant)
+        CreateDataType(
+            DataTypeId(DataTypeKey.of("person"), variant.templateId.catalogId),
+            "Person",
+            schema = mapOf("type" to "object", "properties" to mapOf("name" to mapOf("type" to "string"))),
+            dataExamples = listOf(DataTypeExampleEntry("ada", "Ada", mapOf("name" to "Ada Lovelace"))),
+            catalogVersion = null,
+        ).execute()
+        CreateDocumentTemplate(variant.templateId, "Letter", catalogVersion = null).execute()
+        UpdateDataContract(
+            templateId = variant.templateId,
+            dataModel = json("""{"type": "object", "properties": {"to": {"${'$'}ref": "epistola:dataType/person"}}}"""),
+            dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"to": {"${'$'}epistolaExample": "epistola:dataType/person#ada"}}"""))),
+            catalogVersion = null,
+        ).execute()
+        UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
+        mediator.publishAndRelease(variant)
+        mediator.releaseNext(variant.templateId.catalogId)
+        tenant
     }
 
     private fun variantOf(tenant: TenantKey) = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("letter"), CatalogId.default(TenantId(tenant))))
