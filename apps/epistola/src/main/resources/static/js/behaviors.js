@@ -269,6 +269,16 @@ document.addEventListener(
   true,
 );
 
+// ── History restore: load a page with an editor again ───────────────────────
+// htmx's history cache keeps a page as markup: an editor in it comes back as what it last showed,
+// marked as mounted, with nothing behind it. After an upgrade the markup also names a module that is
+// gone, or none. The address bar already has the page's address here, so loading it is enough.
+document.addEventListener('htmx:historyCacheHit', function (event) {
+  if (!/data-editor-mounted|<ep-catalog-organise/.test(event.detail.item.content)) return;
+  event.preventDefault();
+  window.location.reload();
+});
+
 // ── History restore: re-promote restored dialogs to modal ────────────────────
 // htmx's history cache serialises `<dialog open>` but NOT showModal()'s
 // top-layer state (backdrop, centering, ESC-to-close). On Back/Forward a mount

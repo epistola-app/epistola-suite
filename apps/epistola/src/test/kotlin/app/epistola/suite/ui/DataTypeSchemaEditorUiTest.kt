@@ -93,6 +93,56 @@ class DataTypeSchemaEditorUiTest : BasePlaywrightTest() {
     }
 
     @Test
+    fun `the editor works after Back to its page`() {
+        editorAfterBack(renderedByAnOlderVersion = false, loadedAnew = false)
+    }
+
+    @Test
+    fun `the editor works after Back to its page from one that was loaded anew`() {
+        editorAfterBack(renderedByAnOlderVersion = false)
+    }
+
+    /** The page Back shows is the one the browser kept, which names the module of the version that rendered it. */
+    @Test
+    fun `the editor works after Back to its page from one that was loaded anew after an upgrade`() {
+        editorAfterBack(renderedByAnOlderVersion = true)
+    }
+
+    private fun editorAfterBack(renderedByAnOlderVersion: Boolean, loadedAnew: Boolean = true) {
+        val id = withMediator {
+            val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-back-ui-${System.nanoTime()}"), "Data Type Back UI").execute()
+            val id = DataTypeId(DataTypeKey.of("address"), CatalogId.default(TenantId(tenant.id)))
+            CreateDataType(
+                id,
+                "Address",
+                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
+                dataExamples = listOf(DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
+                catalogVersion = null,
+            ).execute()
+            id
+        }
+        gotoAndReady("/tenants/${id.tenantKey.value}/catalogs/default/data-types/address")
+        assertThat(page.locator("#example-name-input")).isVisible()
+        if (renderedByAnOlderVersion) {
+            page.evaluate("() => { const e = document.getElementById('data-type-editor'); e.dataset.editorModuleUrl = e.dataset.editorModuleUrl.replace(/-[0-9a-f]{32}/, '-' + '0'.repeat(32)); }")
+        }
+
+        val left = page.url()
+        page.locator("main a[href^='/tenants/${id.tenantKey.value}/']").filter(com.microsoft.playwright.Locator.FilterOptions().setVisible(true)).first().click()
+        page.waitForURL { it != left }
+        page.htmxSettle()
+        if (loadedAnew) page.reload()
+        page.htmxSettle()
+        page.goBack()
+        page.htmxSettle()
+
+        val exampleName = page.locator("#example-name-input")
+        exampleName.fill("Utrecht centre")
+        exampleName.press("Tab")
+        assertThat(page.locator("#data-type-save-controls .dc-save-btn")).isEnabled()
+    }
+
+    @Test
     fun `a data type whose root is a string is edited as its value and saved as a string schema`() {
         val id = withMediator {
             val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-value-ui-${System.nanoTime()}"), "Data Type Value UI").execute()
