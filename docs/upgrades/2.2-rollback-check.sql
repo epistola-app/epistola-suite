@@ -28,6 +28,13 @@ WHERE resource_type IN ('template', 'stencil')
   AND EXISTS (SELECT 1 FROM resource_references x
               WHERE x.tenant_key = s.tenant_key AND x.content_hash = s.content_hash AND x.resource_type = 'dataType')
 UNION ALL
+SELECT tenant_key, 'standard text', catalog, version, resource_type, resource_key
+FROM stored WHERE resource_type = 'text'
+UNION ALL
+SELECT tenant_key, 'offers standard texts', catalog, version, resource_type, resource_key
+FROM stored WHERE resource_type IN ('template', 'stencil')
+  AND jsonb_path_exists(resource, '$.**."$ref" ? (@ == "https://epistola.app/schemas/richtext-block-v2.json")')
+UNION ALL
 SELECT tenant_key, 'theme inheritance', catalog, version, resource_type, resource_key
 FROM stored WHERE resource_type = 'theme' AND jsonb_path_exists(resource, '$.inheritsFrom[*]')
 UNION ALL

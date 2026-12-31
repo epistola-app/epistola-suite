@@ -5,6 +5,7 @@
 package app.epistola.suite.migration
 
 import app.epistola.catalog.protocol.CatalogThemeRef
+import app.epistola.catalog.protocol.TextAlternative
 import app.epistola.suite.catalog.commands.MarkCatalogReady
 import app.epistola.suite.catalog.commands.ReleaseCatalogDraft
 import app.epistola.suite.common.ids.CatalogId
@@ -13,11 +14,15 @@ import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.common.ids.TextId
+import app.epistola.suite.common.ids.TextKey
 import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.documents.commands.GenerateDocument
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.generation.collect.commands.EmitGenerationResult
 import app.epistola.suite.generation.collect.domain.ResultStatus
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
@@ -25,6 +30,7 @@ import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.TestTemplateBuilder
 import app.epistola.suite.testing.default
+import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.themes.commands.CreateTheme
 import app.epistola.suite.time.EpistolaClock
 import org.assertj.core.api.Assertions.assertThat
@@ -110,6 +116,26 @@ class RollbackTo22CheckTest : IntegrationTestBase() {
             assertThat(check(tenant.id)).containsExactlyInAnyOrderElementsOf(
                 versions.flatMap { version -> stored.map { (feature, type, key) -> Found(feature, version, type, key) } } +
                     Found("caller context", null, "generation request", "1 requests"),
+            )
+        }
+    }
+
+    @Test
+    fun `it lists standard texts and the contracts that offer them`(): Unit = scenario {
+        given {
+            val tenant = tenant("Rollback check texts")
+            val catalog = CatalogId.default(TenantId(tenant.id))
+            val templateId = TemplateId(template(tenant.id, "Letter").id, catalog)
+            execute(SaveFeatureToggle(tenant.id, KnownFeatures.STANDARD_TEXTS, true))
+            val wording = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Granted")))))
+            execute(CreateText(TextId(TextKey.of("granted"), catalog), "Granted", alternatives = listOf(TextAlternative(mapOf("system.locale" to "en"), wording)), catalogVersion = null))
+            val offering = json("""{"type": "object", "properties": {"note": {"${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json", "x-epistola-texts": {"sources": [{}]}}}}""")
+            execute(UpdateDataContract(templateId, dataModel = offering, dataExamples = listOf(DataExample("e", "E", json("{}"))), catalogVersion = null))
+            tenant to templateId
+        }.whenever { it }.then { (tenant, templateId), _ ->
+            assertThat(check(tenant.id)).containsExactlyInAnyOrder(
+                Found("standard text", "next version", "text", "granted"),
+                Found("offers standard texts", "next version", "template", templateId.key.value),
             )
         }
     }
