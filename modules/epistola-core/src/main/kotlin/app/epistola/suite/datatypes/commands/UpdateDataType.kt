@@ -9,7 +9,6 @@ import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
 import app.epistola.suite.catalog.releases.versionOf
 import app.epistola.suite.catalog.requireCatalogEditable
-import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.datatypes.DataType
@@ -64,7 +63,7 @@ class UpdateDataTypeHandler(
         return jdbi.withHandle<DataType?, Exception> { handle ->
             val at = handle.versionOf(command.id.catalogId, command)
             // Locked, so the change is applied to what is there, and two writers do not race.
-            val revision = DraftResources.lockRevision(handle, at, DataTypeStore.DATA_TYPE, command.id.key.value) ?: return@withHandle null
+            val revision = examples.lockWithTaken(handle, at, command.id.key.value, command.dataExamples.map { it.data }) ?: return@withHandle null
             Revisions.refuse("Data type '${command.id.key.value}'", command.expectedRevision, revision)
             val fields = DataTypeFields(command.name, command.description, command.tags, command.schema, command.dataExamples)
             checks.requireValid(handle, at, command.id.key.value, fields)

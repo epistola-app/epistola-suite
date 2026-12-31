@@ -13,8 +13,11 @@ import app.epistola.suite.catalog.commands.UpgradeCatalogDependencies
 import app.epistola.suite.catalog.merge.MergeRefusedException
 import app.epistola.suite.catalog.merge.MergeReleaseIntoDraft
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.ContentVersion
+import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.catalog.releases.CreateCatalogDraft
 import app.epistola.suite.catalog.releases.DraftRef
+import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -25,22 +28,21 @@ import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.datatypes.commands.UpdateDataType
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
+import app.epistola.suite.templates.commands.UpdateDataExample
+import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.templates.validation.DataModelValidationException
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.validation.ValidationException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
+import tools.jackson.databind.node.ObjectNode
 
 /**
  * An example of a data type that something takes its value from is not lost, by whichever way the data
@@ -49,7 +51,7 @@ import java.util.concurrent.TimeoutException
 class DataTypeExampleKeptTest : IntegrationTestBase() {
     @Autowired private lateinit var mapper: ObjectMapper
 
-    @Autowired private lateinit var transactions: PlatformTransactionManager
+    @Autowired private lateinit var jdbi: Jdbi
 
     private val letters = CatalogKey.of("letters")
     private val common = CatalogKey.of("common")
@@ -70,42 +72,36 @@ class DataTypeExampleKeptTest : IntegrationTestBase() {
     }
 
     /** A data type whose example is `address#utrecht`. */
-    private fun createParty(catalog: CatalogId) = CreateDataType(
+    private fun createParty(catalog: CatalogId, catalogVersion: CatalogReleaseRef? = null) = CreateDataType(
         catalog.dataType("party"),
         "Party",
         schema = mapOf("\$ref" to "epistola:dataType/address"),
-        dataExamples = listOf(DataTypeExampleEntry("first", "First", mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))),
-        catalogVersion = null,
+        dataExamples = listOf(takes("first", "address#utrecht")),
+        catalogVersion = catalogVersion,
     ).execute()
 
-    /** A template whose example takes `address#utrecht`. */
-    private fun createLetter(catalog: CatalogId) = CreateDocumentTemplate(
-        TemplateId(TemplateKey.of("letter"), catalog),
-        "Letter",
-        catalogVersion = null,
-        dataModel = mapper.valueToTree(mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")))),
-        dataExamples = listOf(DataExample(id = "first", name = "First", data = mapper.valueToTree(mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/address#utrecht"))))),
-    ).execute()
+    private fun takes(key: String, example: String) = DataTypeExampleEntry(key, key, mapOf("\$epistolaExample" to "epistola:dataType/$example"))
+
+    private fun updateAddress(catalog: CatalogId, examples: List<DataTypeExampleEntry>, catalogVersion: CatalogReleaseRef? = null) = UpdateDataType(catalog.dataType("address"), "Address", schema = schema, dataExamples = examples, catalogVersion = catalogVersion).execute()
+
+    private fun CatalogId.letter() = TemplateId(TemplateKey.of("letter"), this)
+
+    private val contract: ObjectNode by lazy { mapper.valueToTree(mapOf("type" to "object", "properties" to mapOf("to" to mapOf("\$ref" to "epistola:dataType/address")))) }
+
+    private fun example(data: Map<String, Any?>) = DataExample(id = "first", name = "First", data = mapper.valueToTree(data))
+
+    private fun taking(example: String) = mapOf("to" to mapOf("\$epistolaExample" to "epistola:dataType/$example"))
+
+    /** A template whose example takes `address#utrecht`, with a data contract or without. */
+    private fun createLetter(catalog: CatalogId, dataModel: ObjectNode? = contract, data: Map<String, Any?> = taking("address#utrecht")) = CreateDocumentTemplate(catalog.letter(), "Letter", catalogVersion = null, dataModel = dataModel, dataExamples = listOf(example(data))).execute()
 
     private fun removeExample(catalog: CatalogId, catalogVersion: CatalogReleaseRef? = null) = UpdateDataType(catalog.dataType("address"), "Address", schema = schema, dataExamples = emptyList(), catalogVersion = catalogVersion).execute()
 
     /** What becomes of removing the example while [use] of it is saved but not committed. */
-    private fun removingWhile(catalog: CatalogId, use: () -> Unit): Throwable? {
-        lateinit var removal: CompletableFuture<Unit>
-        withMediator {
-            TransactionTemplate(transactions).executeWithoutResult {
-                use()
-                removal = CompletableFuture.runAsync { withMediator { removeExample(catalog) } }.thenApply { }
-                // Either done, or waiting for this transaction.
-                try {
-                    removal.get(2, TimeUnit.SECONDS)
-                } catch (_: TimeoutException) {
-                } catch (_: ExecutionException) {
-                }
-            }
-        }
-        return runCatching { removal.get(20, TimeUnit.SECONDS) }.exceptionOrNull()?.cause
-    }
+    private fun removingWhile(catalog: CatalogId, use: () -> Unit): Throwable? = whileHeldOpen(
+        hold = { withMediator { use() } },
+        contend = { runCatching { withMediator { removeExample(catalog) } }.exceptionOrNull() },
+    )
 
     @Test
     fun `an example is not removed while a data type taking it is being saved`() {
@@ -119,6 +115,106 @@ class DataTypeExampleKeptTest : IntegrationTestBase() {
         val catalog = catalog("example-race-template")
 
         assertThat(removingWhile(catalog) { createLetter(catalog) }).isInstanceOf(ValidationException::class.java).hasMessageContaining("template 'letter' takes its value from it")
+    }
+
+    @Test
+    fun `an example is not removed while a template without a data contract takes it`() {
+        val created = catalog("example-race-create")
+        assertThat(removingWhile(created) { createLetter(created, dataModel = null) }).hasMessageContaining("template 'letter' takes its value from it")
+
+        val saved = catalog("example-race-contract")
+        withMediator { createLetter(saved, dataModel = null, data = emptyMap()) }
+        assertThat(removingWhile(saved) { UpdateDataContract(saved.letter(), dataExamples = listOf(example(taking("address#utrecht"))), catalogVersion = null).execute() })
+            .hasMessageContaining("template 'letter' takes its value from it")
+
+        val edited = catalog("example-race-example")
+        withMediator { createLetter(edited, dataModel = null, data = emptyMap()) }
+        assertThat(removingWhile(edited) { UpdateDataExample(edited.letter(), "first", data = mapper.valueToTree(taking("address#utrecht")), catalogVersion = null).execute() })
+            .hasMessageContaining("template 'letter' takes its value from it")
+    }
+
+    @Test
+    fun `a template without a data contract does not take an example that is not there`() {
+        val catalog = catalog("example-none")
+        withMediator {
+            assertThatThrownBy { createLetter(catalog, dataModel = null, data = taking("address#gone")) }.isInstanceOf(DataModelValidationException::class.java)
+            createLetter(catalog, dataModel = null, data = emptyMap())
+            assertThatThrownBy { UpdateDataContract(catalog.letter(), dataExamples = listOf(example(taking("address#gone"))), catalogVersion = null).execute() }.isInstanceOf(DataModelValidationException::class.java)
+            assertThatThrownBy { UpdateDataExample(catalog.letter(), "first", data = mapper.valueToTree(taking("address#gone")), catalogVersion = null).execute() }.isInstanceOf(DataModelValidationException::class.java)
+        }
+    }
+
+    @Test
+    fun `two data types that take examples of each other are saved at the same moment`() {
+        val catalog = catalog("example-lock-order")
+        withMediator {
+            createParty(catalog)
+            updateAddress(catalog, listOf(utrecht, takes("home", "party#first")))
+        }
+
+        val saved = whileHeldOpen(
+            hold = { jdbi.useHandle<Exception> { DraftResources.lockRevision(it, ContentVersion(catalog, ContentVersions.next(it, catalog)), "dataType", "address") } },
+            contend = {
+                withMediator { UpdateDataType(catalog.dataType("party"), "Party renamed", schema = mapOf("\$ref" to "epistola:dataType/address"), dataExamples = listOf(takes("first", "address#utrecht")), catalogVersion = null).execute() }
+            },
+            // Saving the address needs the party, which the other must not hold while it waits for the address.
+            then = { withMediator { updateAddress(catalog, listOf(utrecht, takes("home", "party#first"))) } },
+        )
+
+        assertThat(saved?.name).isEqualTo("Party renamed")
+    }
+
+    /** A release 2.0.0 of [catalog] that differs from 1.0.0 by [change], which its next version does not have. */
+    private fun releasedBeside(catalog: CatalogId, change: (CatalogReleaseRef) -> Unit) {
+        mediator.releaseNext(catalog)
+        val beside = CatalogReleaseRef(catalog, DraftRef.Id(requireNotNull(CreateCatalogDraft(catalog, "Beside").execute().versionId)))
+        change(beside)
+        MarkCatalogReady(catalog, catalogVersion = beside).execute()
+        ReleaseCatalogDraft(catalog = catalog, version = "2.0.0", catalogVersion = beside).execute()
+    }
+
+    @Test
+    fun `an example a merge brings a use of is not removed at the same moment`() {
+        val catalog = catalog("example-merge-race")
+        withMediator { releasedBeside(catalog) { createParty(catalog, it) } }
+
+        assertThat(removingWhile(catalog) { MergeReleaseIntoDraft(catalog, "2.0.0", catalogVersion = null).execute() })
+            .hasMessageContaining("data type 'party' takes its value from it")
+    }
+
+    @Test
+    fun `a merge does not make examples take values from each other in a circle`() {
+        val catalog = catalog("example-merge-circle")
+        withMediator {
+            CreateDataType(catalog.dataType("party"), "Party", schema = schema, dataExamples = listOf(utrecht), catalogVersion = null).execute()
+            releasedBeside(catalog) { beside -> updateAddress(catalog, listOf(takes("utrecht", "party#utrecht")), beside) }
+            UpdateDataType(catalog.dataType("party"), "Party", schema = schema, dataExamples = listOf(takes("utrecht", "address#utrecht")), catalogVersion = null).execute()
+
+            assertThatThrownBy { MergeReleaseIntoDraft(catalog, "2.0.0", catalogVersion = null).execute() }.isInstanceOf(MergeRefusedException::class.java).hasMessageContaining("party")
+        }
+    }
+
+    @Test
+    fun `a merge does not move a dependency to a release without an example the draft takes`() {
+        val tenant = createTenant("example-merge-dependency").id
+        val catalog = testCatalog(tenant, letters)
+        val source = testCatalog(tenant, common)
+        withMediator {
+            listOf(common, letters).forEach { CreateCatalog(tenant, it, it.value).execute() }
+            CreateDataType(source.dataType("address"), "Address", schema = schema, dataExamples = listOf(utrecht), catalogVersion = null).execute()
+            mediator.releaseNext(source)
+            DeclareCatalogDependency(catalog, source, catalogVersion = null).execute()
+            CreateDataType(catalog.dataType("other"), "Other", schema = schema, catalogVersion = null).execute()
+            releasedBeside(catalog) { beside ->
+                removeExample(source)
+                mediator.releaseNext(source)
+                UpgradeCatalogDependencies(catalog, catalogVersion = beside).execute()
+            }
+            createLetter(catalog, dataModel = null, data = taking("common/address#utrecht"))
+
+            assertThatThrownBy { MergeReleaseIntoDraft(catalog, "2.0.0", catalogVersion = null).execute() }
+                .isInstanceOf(MergeRefusedException::class.java).hasMessageContaining("template 'letter'").hasMessageContaining("utrecht")
+        }
     }
 
     @Test

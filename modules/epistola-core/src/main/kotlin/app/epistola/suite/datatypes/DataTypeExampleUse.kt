@@ -6,6 +6,7 @@ package app.epistola.suite.datatypes
 
 import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.TemplateResource
+import app.epistola.catalog.schema.DataContracts
 import app.epistola.catalog.schema.ExampleReference
 import app.epistola.catalog.schema.ExampleReferences
 import app.epistola.catalog.schema.LocatedExampleReference
@@ -17,6 +18,7 @@ import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.catalog.revisions.StoredContent
 import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.validation.SchemaExpansion
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Handle
@@ -31,7 +33,7 @@ import tools.jackson.databind.ObjectMapper
  * ([ReleaseDataTypeCheck]).
  */
 @Component
-class DataTypeExampleUse(private val store: DataTypeStore, private val objectMapper: ObjectMapper) : MergeResultCheck {
+class DataTypeExampleUse(private val store: DataTypeStore, private val scopes: DataTypeScopes, private val objectMapper: ObjectMapper) : MergeResultCheck {
     /** Refuses leaving out an example of data type [id] of draft [at] that another resource of it takes, when only [kept] stay. */
     fun requireKept(handle: Handle, at: ContentVersion, id: DataTypeId, kept: Set<String>) {
         val removed = store.get(handle, at, id)?.dataExamples.orEmpty().map { it.key }.toSet() - kept
@@ -54,25 +56,52 @@ class DataTypeExampleUse(private val store: DataTypeStore, private val objectMap
         if (keys.isNotEmpty()) DraftResources.holdUnchanged(handle, at, DataTypeStore.DATA_TYPE, keys)
     }
 
-    /** What [after] takes from an example of its own data types that is not there, and [before] did not miss. */
-    override fun broken(before: CatalogContent, after: CatalogContent): List<String> = (missing(after) - missing(before)).map { (user, reference) ->
-        "$user takes its value from example '${reference.exampleKey}' of data type '${reference.key}', which would be gone"
+    /**
+     * [holdTaken] for saving data type [key], whose own row is locked with them, all in the order of their
+     * keys: two data types that take examples of each other do not each wait for what the other holds. The
+     * revision of [key]; null when the draft has none.
+     */
+    fun lockWithTaken(handle: Handle, at: ContentVersion, key: String, data: List<Any?>): Long? {
+        val taken = data.flatMap(::takenBy).map { it.key }.distinct() - key
+        fun hold(keys: List<String>) {
+            if (keys.isNotEmpty()) DraftResources.holdUnchanged(handle, at, DataTypeStore.DATA_TYPE, keys)
+        }
+        hold(taken.filter { it < key })
+        val revision = DraftResources.lockRevision(handle, at, DataTypeStore.DATA_TYPE, key) ?: return null
+        hold(taken.filter { it > key })
+        return revision
     }
 
-    /** By the resource that takes it, every example [content] takes from a data type it has that lacks it. */
-    private fun missing(content: CatalogContent): Set<Pair<String, ExampleReference>> {
-        val resources = content.resourceDetails.toSortedMap().values.map { it.resource }
-        val held = resources.filterIsInstance<DataTypeResource>().associate { type -> type.key to type.dataExamples.orEmpty().map { it.key }.toSet() }
-        return resources.flatMapTo(linkedSetOf()) { resource ->
-            val examples = when (resource) {
-                is TemplateResource -> resource.dataExamples.orEmpty().map { it.data }
-                is DataTypeResource -> resource.dataExamples.orEmpty().map { it.data }
-                else -> emptyList()
+    override fun hold(handle: Handle, at: ContentVersion, content: CatalogContent) = holdTaken(handle, at, taking(content).flatMap { it.data })
+
+    /**
+     * The examples of [content] that do not resolve in draft [at]: one that is not there, in a data type
+     * of its own or of the release a dependency names, a circle, or more than an example may become.
+     */
+    override fun problems(handle: Handle, at: ContentVersion, content: CatalogContent): Set<String> {
+        val taking = taking(content)
+        if (taking.isEmpty()) return emptySet()
+        val scope = scopes.of(handle, at)
+        return taking.flatMapTo(linkedSetOf()) { (user, data) ->
+            // Before resolving them, which follows references without a limit.
+            if (!SchemaExpansion.examplesFit(data, scope)) {
+                listOf("$user: ${SchemaExpansion.EXAMPLE_REFUSAL}")
+            } else {
+                data.flatMap { DataContracts.resolveExample(it, scope).findings }.map { "an example of $user would no longer resolve: ${it.message}" }
             }
-            examples.flatMap(::takenBy)
-                .filter { reference -> held[reference.key]?.let { reference.exampleKey !in it } ?: false }
-                .map { "${MergeReferences.word(resource.type)} '${resource.key}'" to it }
         }
+    }
+
+    /** A resource whose examples take values from others: how a message names it, and those examples' data. */
+    private data class Taking(val user: String, val data: List<Any?>)
+
+    private fun taking(content: CatalogContent): List<Taking> = content.resourceDetails.toSortedMap().values.mapNotNull { detail ->
+        val examples = when (val resource = detail.resource) {
+            is TemplateResource -> resource.dataExamples.orEmpty().map { it.data }
+            is DataTypeResource -> resource.dataExamples.orEmpty().map { it.data }
+            else -> emptyList()
+        }.filter { ExampleReferences.find(it).isNotEmpty() }
+        if (examples.isEmpty()) null else Taking("${MergeReferences.word(detail.resource.type)} '${detail.resource.key}'", examples)
     }
 
     /** The examples of the own catalog's data types [data] takes values from. */
