@@ -41,6 +41,13 @@ export interface ExpressionNodeViewOptions {
   getLocale?: () => string;
 }
 
+/**
+ * An expression that is only a path, such as `params.address.street`. Only of one of these is a
+ * placeholder what the reader misses: any other makes something of its values, and would make
+ * something else of a placeholder than the document does of nothing.
+ */
+const READS_ONE_VALUE = /^\s*(?:\w+|`[^`]+`)(?:\[\d+\])*(?:\.(?:\w+|`[^`]+`)(?:\[\d+\])*)*\s*$/;
+
 export class ExpressionNodeView implements NodeView {
   /** All live instances, for bulk refresh when data example changes. */
   private static _instances = new Set<ExpressionNodeView>();
@@ -173,7 +180,7 @@ export class ExpressionNodeView implements NodeView {
 
     const placeholders = this._getPlaceholderData?.();
     const evaluated = evaluateExpression(expr, data, locale).then((result) =>
-      result === undefined && placeholders
+      result === undefined && placeholders && READS_ONE_VALUE.test(expr)
         ? evaluateExpression(expr, placeholders, locale)
         : result,
     );

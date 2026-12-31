@@ -19,7 +19,8 @@
  * component state so the canvas and inspector re-render.
  */
 
-import type { NodeId } from '../../types/index.js';
+import type { AnyCommand, CommandResult } from '../../engine/commands.js';
+import type { NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 import type { JsonSchema } from '../../schema-editor/types.js';
 import type { DetachedFill } from './instances.js';
 
@@ -36,6 +37,28 @@ interface HeldSchema {
   resolve: (schema: JsonSchema) => JsonSchema;
 }
 
+const FILL_ROOT = '__fill__' as NodeId;
+
+/** [fill] as a document of its own. */
+function documentOf(fill: DetachedFill): TemplateDocument {
+  const root = { id: FILL_ROOT, type: 'root', slots: [fill.slotId] };
+  const slot = { id: fill.slotId, nodeId: FILL_ROOT, name: 'children', children: fill.children };
+  return {
+    modelVersion: 1,
+    root: FILL_ROOT,
+    nodes: { ...fill.nodes, [FILL_ROOT]: root },
+    slots: { ...fill.slots, [fill.slotId]: slot },
+    themeRef: { type: 'inherit' },
+  } as TemplateDocument;
+}
+
+/** The fill [before] with what [doc], its document, holds now. */
+function fillOf(doc: TemplateDocument, before: DetachedFill): DetachedFill {
+  const { [FILL_ROOT]: _root, ...nodes } = doc.nodes;
+  const { [before.slotId]: slot, ...slots } = doc.slots;
+  return { ...before, children: [...slot.children], nodes, slots };
+}
+
 export class StencilEditingState {
   private readonly _editing = new Set<string>();
   private readonly _saved = new Map<string, string>();
@@ -45,6 +68,7 @@ export class StencilEditingState {
   private readonly _stencils = new Map<string, string>();
   private readonly _behind = new Set<string>();
   private readonly _parked = new Map<string, Map<string, DetachedFill>>();
+  private readonly _seen = new Map<string, string>();
 
   /**
    * Hold [schema], the stencil's parameter schema as stored, while the stencil of [nodeId] is edited
@@ -127,6 +151,40 @@ export class StencilEditingState {
   /** The instances that still show an earlier version of their stencil. */
   instancesBehind(): string[] {
     return [...this._behind];
+  }
+
+  /** Remember that instance [nodeId] of [stencil] (its identity) is in the document. */
+  markSeen(nodeId: NodeId | string, stencil: string): void {
+    this._seen.set(nodeId, stencil);
+  }
+
+  /** The instances of [stencil] that are, or once were, in the document: undo can bring one back. */
+  seenInstancesOf(stencil: string): string[] {
+    return [...this._seen].filter(([, seen]) => seen === stencil).map(([id]) => id);
+  }
+
+  /**
+   * Apply [command], by [apply], to the kept fill it is about; null when it is about none. Undo and
+   * redo reach what was written there this way while its placeholder is gone.
+   */
+  changeParked(
+    command: AnyCommand,
+    apply: (doc: TemplateDocument, command: AnyCommand) => CommandResult,
+  ): CommandResult | null {
+    const { nodeId, targetSlotId } = command as { nodeId?: NodeId; targetSlotId?: SlotId };
+    for (const fills of this._parked.values()) {
+      for (const [name, fill] of fills) {
+        const about =
+          (nodeId !== undefined && fill.nodes[nodeId]) ||
+          (targetSlotId !== undefined &&
+            (targetSlotId === fill.slotId || fill.slots[targetSlotId]));
+        if (!about) continue;
+        const result = apply(documentOf(fill), command);
+        if (result.ok) fills.set(name, fillOf(result.doc, fill));
+        return result;
+      }
+    }
+    return null;
   }
 
   /**

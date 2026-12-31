@@ -91,8 +91,13 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   // removal is undone. One of another stencil is still edited then, and saved.
   for (const id of ctx.editing.editedInstances()) {
     const gone = !ctx.engine.doc.nodes[id as NodeId];
-    if (gone && ctx.editing.editedStencil(id) === stencilIdentity(ref)) ctx.editing.stop(id);
+    if (gone && ctx.editing.editedStencil(id) === stencilIdentity(ref)) {
+      ctx.editing.stop(id);
+      // Should undo bring it back, with what was not saved: it then shows the stencil as saved.
+      ctx.editing.markBehind(id, true);
+    }
   }
+  noteInstances(ctx);
   ctx.editing.start(ctx.stencilNodeId, ctx.engine, stencilIdentity(ref));
   // The schema as stored is edited and saved; the instance binds its parameters (ADR 0062 section 2).
   const resolver = new DataTypeResolver(copy.dataTypes ?? null);
@@ -102,6 +107,18 @@ export async function startEditing(ctx: StencilActionContext): Promise<StencilWo
   ctx.editing.holdRevision(ctx.stencilNodeId, copy.revision);
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(stencilPayload(ctx)));
   return copy;
+}
+
+/** Remember the instances in the document, so one removed is known when undo brings it back. */
+function noteInstances({
+  engine,
+  editing,
+  callbacks,
+}: Omit<StencilActionContext, 'stencilNodeId'>): void {
+  for (const node of Object.values(engine.doc.nodes)) {
+    const ref = stencilRefOf(node, callbacks.catalogKey);
+    if (ref) editing.markSeen(node.id, stencilIdentity(ref));
+  }
 }
 
 /** Whether the stencil of this instance is being edited in another instance of it in the document. */
@@ -115,6 +132,11 @@ export function editedElsewhere(ctx: StencilActionContext): boolean {
   });
 }
 
+/** A stencil that was saved, and why another place in the document does not show it yet, if one does not. */
+export interface StencilSaved {
+  notShownElsewhere: string | null;
+}
+
 /**
  * Save the instance's content as the stencil's working copy, with the
  * parameters defined on the instance. The template's fills are not part of
@@ -122,11 +144,11 @@ export function editedElsewhere(ctx: StencilActionContext): boolean {
  * reference. Every other instance of the stencil in the document is refreshed.
  * One save at a time: one asked for while another is under way follows it.
  */
-export function saveStencil(ctx: StencilActionContext): Promise<void> {
+export function saveStencil(ctx: StencilActionContext): Promise<StencilSaved> {
   return ctx.editing.inTurn(ctx.stencilNodeId, () => writeStencil(ctx));
 }
 
-async function writeStencil(ctx: StencilActionContext): Promise<void> {
+async function writeStencil(ctx: StencilActionContext): Promise<StencilSaved> {
   const ref = requireRef(ctx);
   if (!ctx.callbacks.saveStencil) throw new Error('saveStencil callback is not configured');
   const payload = stencilPayload(ctx);
@@ -139,7 +161,7 @@ async function writeStencil(ctx: StencilActionContext): Promise<void> {
   ctx.editing.markSaved(ctx.stencilNodeId, payloadSnapshot(payload));
   // The preview renders a stencil as stored, and the template did not change: tell what renders it.
   ctx.engine.events.emit('rendered-content:change', { reason: 'stencil-saved' });
-  await refreshOtherInstances(ctx, ref);
+  return { notShownElsewhere: await refreshOtherInstances(ctx, ref) };
 }
 
 /** What "Save stencil" sends for this instance: its content without the template's fills, and its parameters. */
@@ -215,6 +237,7 @@ export async function saveEditedStencils(
   editing: StencilEditingState,
 ): Promise<void> {
   if (!callbacks.saveStencil) return;
+  noteInstances({ engine, callbacks, editing });
   for (const id of editing.editedInstances()) {
     const ctx: StencilActionContext = { engine, callbacks, editing, stencilNodeId: id as NodeId };
     // Judged when its turn comes: a save under way may be of the same change.
@@ -224,6 +247,8 @@ export async function saveEditedStencils(
       if (editing.hasUnsaved(id, payloadSnapshot(stencilPayload(ctx)))) await writeStencil(ctx);
     });
   }
+  // One that could not be loaded may be by now, and undo may have brought one back.
+  await refreshInstancesBehind({ engine, callbacks, editing });
 }
 
 /**
@@ -231,7 +256,7 @@ export async function saveEditedStencils(
  * required parameter of this instance is unbound, since the stencil's own
  * check would then fail on the template that just wrote it.
  */
-export async function saveAndMarkReady(ctx: StencilActionContext): Promise<void> {
+export async function saveAndMarkReady(ctx: StencilActionContext): Promise<StencilSaved> {
   const ref = requireRef(ctx);
   if (!ctx.callbacks.markStencilReady) {
     throw new Error('markStencilReady callback is not configured');
@@ -251,7 +276,7 @@ export async function saveAndMarkReady(ctx: StencilActionContext): Promise<void>
   await saveStencil(ctx);
   await ctx.callbacks.markStencilReady(ref);
   ctx.editing.stop(ctx.stencilNodeId, ctx.engine);
-  await refreshInstancesBehind(ctx);
+  return { notShownElsewhere: await refreshInstancesBehind(ctx) };
 }
 
 /**
@@ -270,20 +295,24 @@ export async function stopEditing(ctx: StencilActionContext): Promise<void> {
 
 /**
  * Convert this stencil into a regular `container`, severing the link to
- * the stencil. Children are preserved.
+ * the stencil. Children are preserved. Done at once; what follows only shows the saved
+ * stencil where editing this one kept it from being shown.
  */
-export function detach(
+export async function detach(
   ctx: Pick<StencilActionContext, 'engine' | 'stencilNodeId'> & {
     editing?: StencilEditingState;
+    callbacks?: StencilCallbacks | null;
   },
-): void {
+): Promise<void> {
   ctx.engine.dispatch({
     type: 'ReplaceNode',
     nodeId: ctx.stencilNodeId,
     newType: 'container',
     newProps: {},
   });
-  ctx.editing?.stop(ctx.stencilNodeId, ctx.engine);
+  const { engine, editing, callbacks } = ctx;
+  editing?.stop(ctx.stencilNodeId, engine);
+  if (editing && callbacks) await refreshInstancesBehind({ engine, editing, callbacks });
 }
 
 // ---------------------------------------------------------------------------
@@ -400,50 +429,66 @@ const couldNotLoad = (ref: StencilRef) =>
  * Refresh every instance of [ref] in the document but the one being acted on. One that cannot be
  * refreshed now, because the stencil could not be loaded or it, or another inside it, is being edited
  * (a save may finish after its author went on in another instance), keeps showing what it showed until
- * editing stops ({@link refreshInstancesBehind}).
+ * editing stops ({@link refreshInstancesBehind}), and so does one that was removed, should undo bring
+ * it back. Returns why one was not refreshed, or null.
  */
-async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef): Promise<void> {
+async function refreshOtherInstances(
+  ctx: StencilActionContext,
+  ref: StencilRef,
+): Promise<string | null> {
+  for (const id of ctx.editing.seenInstancesOf(stencilIdentity(ref))) {
+    if (!ctx.engine.doc.nodes[id as NodeId]) ctx.editing.markBehind(id, true);
+  }
   const others = Object.values(ctx.engine.doc.nodes).filter((n) => {
     if (n.id === ctx.stencilNodeId) return false;
     const r = stencilRefOf(n, ctx.callbacks.catalogKey);
     return r !== null && stencilIdentity(r) === stencilIdentity(ref);
   });
-  if (others.length === 0) return;
+  if (others.length === 0) return null;
   const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-  for (const other of others) refreshOrMarkBehind(ctx, other.id, ref, fetched);
+  const reasons = others.map((other) => refreshOrMarkBehind(ctx, other.id, ref, fetched));
+  return reasons.find((reason) => reason !== null) ?? null;
 }
 
 /**
  * Refresh the instances that could not be when their stencil was saved, now that editing one
- * stopped. One that still cannot be is tried again the next time.
+ * stopped or the template is saved. One that still cannot be, or that is not in the document until
+ * undo brings it back, is tried again the next time. Returns why one was not refreshed, or null.
  */
-async function refreshInstancesBehind(ctx: StencilActionContext): Promise<void> {
+async function refreshInstancesBehind(
+  ctx: Omit<StencilActionContext, 'stencilNodeId'>,
+): Promise<string | null> {
+  let notRefreshed: string | null = null;
   for (const id of ctx.editing.instancesBehind()) {
     const ref = stencilRef({ ...ctx, stencilNodeId: id as NodeId });
     // One being edited shows the author's version, and is refreshed when that ends.
     if (!ref || ctx.editing.isEditing(id)) {
-      if (!ref) ctx.editing.markBehind(id, false);
+      // Something else than a stencil now, such as a detached one.
+      if (!ref && ctx.engine.doc.nodes[id as NodeId]) ctx.editing.markBehind(id, false);
       continue;
     }
     const fetched = await fetchStencilTree(ref, ctx.callbacks.getStencil);
-    refreshOrMarkBehind(ctx, id as NodeId, ref, fetched);
+    notRefreshed ??= refreshOrMarkBehind(ctx, id as NodeId, ref, fetched);
   }
+  return notRefreshed;
 }
 
-/** Refresh instance [id] of [ref], or remember that it shows an earlier version. */
+/** Refresh instance [id] of [ref], or remember that it shows an earlier version and return why. */
 function refreshOrMarkBehind(
-  ctx: StencilActionContext,
+  ctx: Omit<StencilActionContext, 'stencilNodeId'>,
   id: NodeId,
   ref: StencilRef,
   fetched: FetchedStencils,
-): void {
-  // An earlier refresh may have replaced an instance nested in this one.
-  if (!ctx.engine.doc.nodes[id]) return ctx.editing.markBehind(id, false);
-  const shown =
-    !ctx.editing.isEditing(id) &&
-    Boolean(fetched.get(stencilIdentity(ref))) &&
-    refreshInstance(ctx, id, fetched) === null;
-  ctx.editing.markBehind(id, !shown);
+): string | null {
+  // Not there (removed while the stencil was read, or replaced by an earlier refresh around it), being
+  // edited (it shows the author's version), or of a stencil that is gone: nothing to say about it.
+  const passedOver =
+    !ctx.engine.doc.nodes[id] ||
+    ctx.editing.isEditing(id) ||
+    fetched.get(stencilIdentity(ref)) === null;
+  const reason = passedOver ? null : refreshInstance(ctx, id, fetched);
+  ctx.editing.markBehind(id, passedOver || reason !== null);
+  return reason;
 }
 
 /**

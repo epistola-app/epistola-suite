@@ -441,6 +441,8 @@ export interface ExpandedInstance {
 
 /** What a document wrote into one placeholder of an instance, apart from the instance. */
 export interface DetachedFill extends Fill {
+  /** The slot that held it. */
+  slotId: SlotId;
   nodes: Nodes;
   slots: Slots;
 }
@@ -466,7 +468,11 @@ export function detachedFill(
     }
   };
   fill.children.forEach(collect);
-  return { ...fill, nodes, slots };
+  const placeholder = topLevelPlaceholders(roots, source.nodes, source.slots).get(name)!;
+  const slotId = slotsOf(placeholder, source.slots).find(
+    (s) => s.name === PLACEHOLDER_SLOT_FILL,
+  )!.id;
+  return { ...fill, slotId, nodes, slots };
 }
 
 /**

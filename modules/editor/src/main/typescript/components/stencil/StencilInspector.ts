@@ -386,14 +386,15 @@ export class StencilInspector extends LitElement {
 
   private _handleSave = () =>
     this._run(async (ctx) => {
-      await stencilActions.saveStencil(ctx);
-      return 'Stencil saved';
+      return savedMessage('Stencil saved', await stencilActions.saveStencil(ctx));
     });
 
   private _handleSaveAndMarkReady = () =>
     this._run(async (ctx) => {
-      await stencilActions.saveAndMarkReady(ctx);
-      return 'Stencil saved and marked ready';
+      return savedMessage(
+        'Stencil saved and marked ready',
+        await stencilActions.saveAndMarkReady(ctx),
+      );
     });
 
   private _handleStopEditing = () =>
@@ -404,10 +405,11 @@ export class StencilInspector extends LitElement {
 
   private _handleDetach = () => {
     // Detach works even without callbacks — it's a pure local operation.
-    stencilActions.detach({
+    void stencilActions.detach({
       engine: this.engine,
       stencilNodeId: this.node.id,
       editing: this.editing,
+      callbacks: this.callbacks,
     });
     this._setMessage('Converted to container', 'success');
   };
@@ -448,4 +450,11 @@ export class StencilInspector extends LitElement {
       this._busy = false;
     }
   }
+}
+
+/** [done], and why another place in the template does not show what was saved, if one does not. */
+function savedMessage(done: string, { notShownElsewhere }: stencilActions.StencilSaved): string {
+  return notShownElsewhere
+    ? `${done}. Another place in this template does not show it yet: ${notShownElsewhere}`
+    : done;
 }

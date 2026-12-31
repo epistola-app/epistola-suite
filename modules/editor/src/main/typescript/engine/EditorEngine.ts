@@ -153,14 +153,13 @@ export class EditorEngine {
         this.dispatch({ type: 'UpdateNodeProps', nodeId, props: { content } }, { skipUndo: true });
       },
       applySnapshot: (nodeId: NodeId, content: unknown) => {
-        this.dispatch(
-          {
-            type: 'UpdateNodeProps',
-            nodeId,
-            props: { content: content != null ? structuredClone(content) : null },
-          },
-          { skipUndo: true },
-        );
+        const command: AnyCommand = {
+          type: 'UpdateNodeProps',
+          nodeId,
+          props: { content: content != null ? structuredClone(content) : null },
+        };
+        if (this._doc.nodes[nodeId]) this.dispatch(command, { skipUndo: true });
+        else this._applyToKept(command);
       },
       undo: () => this.undo(),
       redo: () => this.redo(),
@@ -656,9 +655,21 @@ export class EditorEngine {
       }
       this._recomputeStyles();
       this._notify(result.structureChanged, command.type, command);
+      return result;
     }
 
-    return result;
+    return this._applyToKept(command) ?? result;
+  }
+
+  /** Applies [command] to content a block keeps out of the document, see `applyToKept`; null when none does. */
+  private _applyToKept(command: AnyCommand): CommandResult | null {
+    for (const definition of this.registry.all()) {
+      const result = definition.applyToKept?.(command, (doc, c) =>
+        applyCommand(doc, buildIndexes(doc), c, this.registry, { bypassLock: true }),
+      );
+      if (result) return result;
+    }
+    return null;
   }
 
   // -----------------------------------------------------------------------

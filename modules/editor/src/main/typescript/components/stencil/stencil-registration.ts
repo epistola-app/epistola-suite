@@ -345,6 +345,8 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
       await saveEditedStencils(engineUnknown as EditorEngine, options.callbacks, editing);
     },
 
+    applyToKept: (command, apply) => editing.changeParked(command, apply),
+
     onBeforeInsert: async (engineUnknown, context) => {
       const callbacks = options.callbacks;
       // No callbacks — create an empty, unlinked stencil container.
