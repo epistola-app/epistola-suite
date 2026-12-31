@@ -155,8 +155,9 @@ describe('a stencil nested in another', () => {
       stencil('brief', {}, [stencil('header', { naam: 'naam' }, [text('t')])]),
     ]);
 
-    // The renderer leaves it empty; the canvas shows it unbound rather than a value it never gets.
-    expect((await settledContext(engine, 't')).params).toEqual({ naam: '<naam>' });
+    // The renderer leaves it out; the canvas shows it unbound rather than a value it never gets.
+    expect((await settledContext(engine, 't')).params).toEqual({});
+    expect(engine.getPlaceholderContextAt('t' as NodeId).params).toEqual({ naam: '<naam>' });
   });
 });
 

@@ -30,6 +30,8 @@ import { collapseEditorSelection } from './selection.js';
 export interface ExpressionNodeViewOptions {
   getFieldPaths: () => FieldPath[];
   getExampleData?: () => Record<string, unknown> | undefined;
+  /** The example data with a placeholder for each value that is missing: what to show when an expression finds nothing. */
+  getPlaceholderData?: () => Record<string, unknown> | undefined;
   /**
    * Returns the BCP-47 locale the editor session resolved (variant attribute
    * → tenant default → app default). Read on every `evaluateExpression` call
@@ -60,6 +62,7 @@ export class ExpressionNodeView implements NodeView {
   private _dialogOpen = false;
   private _getFieldPaths: () => FieldPath[];
   private _getExampleData: (() => Record<string, unknown> | undefined) | undefined;
+  private _getPlaceholderData: (() => Record<string, unknown> | undefined) | undefined;
   private _getLocale: (() => string) | undefined;
 
   /** Monotonic counter to discard stale async resolution results. */
@@ -76,6 +79,7 @@ export class ExpressionNodeView implements NodeView {
     this._getPos = getPos;
     this._getFieldPaths = options.getFieldPaths;
     this._getExampleData = options.getExampleData;
+    this._getPlaceholderData = options.getPlaceholderData;
     this._getLocale = options.getLocale;
 
     // Create the chip element
@@ -167,7 +171,13 @@ export class ExpressionNodeView implements NodeView {
     const generation = ++this._displayGeneration;
     const locale = this._getLocale?.() ?? DEFAULT_LOCALE;
 
-    evaluateExpression(expr, data, locale).then((result) => {
+    const placeholders = this._getPlaceholderData?.();
+    const evaluated = evaluateExpression(expr, data, locale).then((result) =>
+      result === undefined && placeholders
+        ? evaluateExpression(expr, placeholders, locale)
+        : result,
+    );
+    evaluated.then((result) => {
       // Discard stale result (example switched or node destroyed since we started)
       if (generation !== this._displayGeneration) return;
 

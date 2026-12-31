@@ -21,7 +21,7 @@
 import type { ComponentDefinition } from '../../engine/registry.js';
 import type { EditorEngine } from '../../engine/EditorEngine.js';
 import type { Node, NodeId, Slot, SlotId } from '../../types/index.js';
-import type { StencilCallbacks, StencilRef } from './types.js';
+import type { CreatedStencil, StencilCallbacks, StencilRef } from './types.js';
 import { openStencilPickerDialog, type PrepareStencilFn } from './stencil-picker-dialog.js';
 import {
   expandInstance,
@@ -57,6 +57,20 @@ export interface StencilOptions {
 const INSERT_FETCHED = '_fetched';
 const INSERT_SCOPE = '_scope';
 const INSERT_EDITING = '_editing';
+const INSERT_REVISION = '_revision';
+
+/**
+ * The props that insert [created], a stencil just made, and start editing it in place. Its first save
+ * is based on the revision it was made at, so one a colleague made since is not replaced unasked.
+ */
+export function newStencilProps(created: CreatedStencil): Record<string, unknown> {
+  return {
+    stencilKey: created.stencilKey,
+    catalogKey: created.catalogKey,
+    [INSERT_EDITING]: true,
+    [INSERT_REVISION]: created.revision,
+  };
+}
 
 /** The sentence an author reads when a stencil cannot go where they put it. */
 export function nestingRefusal(picked: StencilRef, finding: InstanceFinding): string {
@@ -364,11 +378,7 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
 
       if (result.action === 'create-new') {
         // A new, empty stencil: insert it and start editing it in place.
-        return {
-          stencilKey: result.ref.stencilKey,
-          catalogKey: result.ref.catalogKey,
-          [INSERT_EDITING]: true,
-        };
+        return newStencilProps(result.ref);
       }
 
       const overrides: Record<string, unknown> = {
@@ -388,15 +398,18 @@ export function createStencilDefinition(options: StencilOptions): ComponentDefin
       const fetched = props?.[INSERT_FETCHED] as FetchedStencils | undefined;
       const scope = props?.[INSERT_SCOPE] as LexicalScope | undefined;
       const startEditing = props?.[INSERT_EDITING] === true;
+      const revision = props?.[INSERT_REVISION] as number | undefined;
       if (props) {
         delete props[INSERT_FETCHED];
         delete props[INSERT_SCOPE];
         delete props[INSERT_EDITING];
+        delete props[INSERT_REVISION];
       }
       if (startEditing) {
         const { stencilKey, catalogKey } = props ?? {};
         const ref = { stencilKey: String(stencilKey), catalogKey: String(catalogKey) };
         editing.start(nodeId, undefined, stencilIdentity(ref));
+        editing.holdRevision(nodeId, revision);
       }
 
       const childrenSlotId = `${nodeId}:${STENCIL_SLOT_CHILDREN}` as SlotId;

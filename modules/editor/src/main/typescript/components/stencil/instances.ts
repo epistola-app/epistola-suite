@@ -641,6 +641,23 @@ export async function fetchStencilTree(
   return fetched;
 }
 
+/**
+ * A stencil that [root] is made of but that could not be loaded; null when all were, or do not exist.
+ * Expanding without it would show nothing where its content is.
+ */
+export function notLoadedIn(fetched: FetchedStencils, root: StencilRef): StencilRef | null {
+  let level: StencilRef[] = [root];
+  for (let depth = 0; depth <= MAX_STENCIL_NESTING_DEPTH && level.length > 0; depth++) {
+    const missing = level.find((ref) => !fetched.has(stencilIdentity(ref)));
+    if (missing) return missing;
+    level = level.flatMap((ref) => {
+      const copy = fetched.get(stencilIdentity(ref));
+      return copy ? referencedStencils(copy.content, ref.catalogKey) : [];
+    });
+  }
+  return null;
+}
+
 /** A resolver over stencils fetched with {@link fetchStencilTree}. */
 export function resolverOver(fetched: FetchedStencils): StencilResolver {
   return (ref) => {

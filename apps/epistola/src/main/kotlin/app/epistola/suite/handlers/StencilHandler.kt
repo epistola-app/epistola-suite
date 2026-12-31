@@ -330,7 +330,7 @@ class StencilHandler(
             ?: return ServerResponse.badRequest().contentType(MediaType.APPLICATION_JSON).body(mapOf("error" to "catalogKey is required"))
         val stencilId = StencilId(StencilKey.of(req.id), segment.catalogIn(tenantId))
 
-        CreateStencil(
+        val created = CreateStencil(
             id = stencilId,
             name = req.name,
             description = req.description,
@@ -342,7 +342,7 @@ class StencilHandler(
 
         return ServerResponse.status(201)
             .contentType(MediaType.APPLICATION_JSON)
-            .body(mapOf("stencilId" to req.id, "catalogKey" to segment.key.value))
+            .body(mapOf("stencilId" to req.id, "catalogKey" to segment.key.value, "revision" to created.revision))
     }
 
     // ── Detail & Update & Delete ───────────────────────────────────────────

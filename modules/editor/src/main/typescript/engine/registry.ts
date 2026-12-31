@@ -207,6 +207,11 @@ export interface ScopeDeclaration {
   /** Preview data to inject into the evaluation context (e.g., first array item). */
   evaluationData?: Record<string, unknown>;
   /**
+   * [evaluationData] with a text standing in for each value that is missing, for what shows a value and
+   * finds none. Never evaluated otherwise: a stand-in is not a value.
+   */
+  placeholderData?: Record<string, unknown>;
+  /**
    * The component opens a lexical scope, as a stencil instance does: its content is written apart
    * from where the instance sits. `isolated` content sees only what this declaration adds, plus
    * `sys`: not the template's data, loop variables or an outer scope, as the renderer evaluates it.

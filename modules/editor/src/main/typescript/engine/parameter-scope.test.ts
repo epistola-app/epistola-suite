@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { buildParameterScope } from './parameter-scope.js';
 import { clearParameterCache } from './parameter-evaluation-cache.js';
 import { ExpressionNodeView } from '../prosemirror/ExpressionNodeView.js';
+import { evaluateExpression } from './resolve-expression.js';
 import type { Node } from '../types/index.js';
 import { nodeId } from './test-helpers.js';
 import { materializeScopeDeclaration } from './schema-scopes.js';
@@ -139,7 +140,7 @@ describe('buildParameterScope', () => {
       properties: { recipientName: { type: 'string' } },
     });
     const scope = buildParameterScope(node, { evaluationContext: {} });
-    expect((scope!.evaluationData!.params as Record<string, unknown>).recipientName).toBe(
+    expect((scope!.placeholderData!.params as Record<string, unknown>).recipientName).toBe(
       '<recipientName>',
     );
   });
@@ -169,7 +170,7 @@ describe('buildParameterScope', () => {
 
     const scope = buildParameterScope(node, { evaluationContext: { customer: {} } });
 
-    expect((scope!.evaluationData!.params as Record<string, unknown>).recipientName).toBe(
+    expect((scope!.placeholderData!.params as Record<string, unknown>).recipientName).toBe(
       '<recipientName>',
     );
     refreshSpy.mockRestore();
@@ -183,7 +184,7 @@ describe('buildParameterScope', () => {
     );
     // First call: cache miss, kicks off async eval, returns synthetic placeholder.
     let scope = buildParameterScope(node, { evaluationContext: {} });
-    expect((scope!.evaluationData!.params as Record<string, unknown>).p).toBe('<p>');
+    expect((scope!.placeholderData!.params as Record<string, unknown>).p).toBe('<p>');
 
     // Wait for the async eval to settle.
     await vi.waitFor(() => expect(refreshSpy).toHaveBeenCalled());
@@ -229,6 +230,30 @@ describe('buildParameterScope', () => {
     const scope = buildParameterScope(node, { evaluationContext });
     expect((scope!.evaluationData!.params as Record<string, unknown>).greeting).toBe('Hello Alice');
 
+    refreshSpy.mockRestore();
+  });
+});
+
+describe('an unbound parameter in an expression', () => {
+  beforeEach(() => clearParameterCache());
+
+  const properties = { name: { type: 'string', default: 'Anonymous' }, other: { type: 'string' } };
+
+  it('is absent, as in the document, and has a placeholder to show', async () => {
+    const refreshSpy = vi.spyOn(ExpressionNodeView, 'refreshAll').mockImplementation(() => {});
+    const node = makeStencilNode({ type: 'object', properties }, { name: 'customer.name' });
+    buildParameterScope(node, { evaluationContext: { customer: {} } });
+    await vi.waitFor(() => expect(refreshSpy).toHaveBeenCalled());
+
+    const scope = buildParameterScope(node, { evaluationContext: { customer: {} } })!;
+
+    expect(
+      await evaluateExpression(
+        "$exists(params.name) ? 'Present' : 'Missing'",
+        scope.evaluationData!,
+      ),
+    ).toBe('Missing');
+    expect(scope.placeholderData).toEqual({ params: { name: '<name>', other: '<other>' } });
     refreshSpy.mockRestore();
   });
 });

@@ -17,7 +17,13 @@
  * Uses native <dialog> element, same pattern as asset-picker-dialog.ts.
  */
 
-import type { StencilCallbacks, StencilRef, StencilSummary, StencilWorkingCopy } from './types.js';
+import type {
+  CreatedStencil,
+  StencilCallbacks,
+  StencilRef,
+  StencilSummary,
+  StencilWorkingCopy,
+} from './types.js';
 import type { FieldPath } from '../../engine/schema-paths.js';
 import type { FetchedStencils } from './instances.js';
 import { renderBindingRow } from './binding-row.js';
@@ -49,7 +55,7 @@ export type PrepareStencilFn = (
 ) => Promise<{ ok: true; prepared: PreparedStencil } | { ok: false; message: string }>;
 
 export type StencilPickerResult =
-  | { action: 'create-new'; ref: StencilRef }
+  | { action: 'create-new'; ref: CreatedStencil }
   | {
       action: 'use-existing';
       prepared: PreparedStencil;

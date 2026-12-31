@@ -313,6 +313,14 @@ export class EditorEngine {
     return this._collectAncestorScopeState(nodeId, this.getExampleData()).evaluationContext ?? {};
   }
 
+  /**
+   * [getEvaluationContextAt], with a placeholder (`<name>`) for each parameter that has no value there.
+   * For what shows a value and finds none; a condition or a loop would take a placeholder for a value.
+   */
+  getPlaceholderContextAt(nodeId: NodeId): Record<string, unknown> {
+    return this._collectAncestorScopeState(nodeId, this.getExampleData()).placeholderContext ?? {};
+  }
+
   /** Materialize a node's declarative scope against the real ancestor environment. */
   getScopeDeclarationAt(nodeId: NodeId, nodeOverride?: Node): ScopeDeclaration | null {
     const node = nodeOverride ?? this._doc.nodes[nodeId];
@@ -351,22 +359,30 @@ export class EditorEngine {
     fields: FieldPath[];
     environment: SchemaScopeEnvironment;
     evaluationContext?: Record<string, unknown>;
+    placeholderContext?: Record<string, unknown>;
     isolated: boolean;
   } {
     interface ScopeState {
       fields: FieldPath[];
       environment: SchemaScopeEnvironment;
       data?: Record<string, unknown>;
+      /** [data], with a placeholder for each value that is missing. */
+      shown?: Record<string, unknown>;
       isolated: boolean;
     }
     let state: ScopeState = {
       fields: [],
       environment: { dataRoot: this._dataSchemaRoot, bindings: {} },
       data: evaluationContext,
+      shown: evaluationContext,
       isolated: false,
     };
     /** Per open lexical scope: what was in scope where it opened, and the data it added. */
-    const opened: Array<{ outer: ScopeState; own?: Record<string, unknown> }> = [];
+    const opened: Array<{
+      outer: ScopeState;
+      own?: Record<string, unknown>;
+      ownShown?: Record<string, unknown>;
+    }> = [];
 
     const path = this._getAncestorsRootToNode(nodeId);
     path.forEach((ancestorId, i) => {
@@ -375,14 +391,18 @@ export class EditorEngine {
       const def = this.registry.get(node.type);
       const scope = def?.scopeProvider?.(node, { evaluationContext: state.data });
       if (scope) {
+        const own = scope.evaluationData;
+        const ownShown = scope.placeholderData ?? own;
         if (scope.lexical) {
-          opened.push({ outer: state, own: scope.evaluationData });
+          opened.push({ outer: state, own, ownShown });
           if (scope.lexical.isolated) {
             const sys = state.data?.sys;
+            const kept = state.data === undefined ? undefined : sys === undefined ? {} : { sys };
             state = {
               fields: [],
               environment: { dataRoot: undefined, bindings: {} },
-              data: state.data === undefined ? undefined : sys === undefined ? {} : { sys },
+              data: kept,
+              shown: kept,
               isolated: true,
             };
           }
@@ -391,7 +411,8 @@ export class EditorEngine {
         state = {
           fields: [...state.fields, ...materialized.variables],
           environment: materialized.environment,
-          data: scope.evaluationData ? { ...state.data, ...scope.evaluationData } : state.data,
+          data: own ? { ...state.data, ...own } : state.data,
+          shown: ownShown ? { ...state.shown, ...ownShown } : state.shown,
           isolated: state.isolated,
         };
       }
@@ -402,11 +423,16 @@ export class EditorEngine {
         if (slotId && this._doc.slots[slotId]?.name === restore.slot) {
           const enclosing = opened.pop()!;
           const passAs = restore.passAs?.(node);
-          const passed = passAs ? Object.values(enclosing.own ?? {})[0] : undefined;
+          const { outer, own, ownShown } = enclosing;
+          const passed = passAs ? Object.values(own ?? {})[0] : undefined;
           state =
             passAs && passed !== undefined
-              ? { ...enclosing.outer, data: { ...enclosing.outer.data, [passAs]: passed } }
-              : enclosing.outer;
+              ? {
+                  ...outer,
+                  data: { ...outer.data, [passAs]: passed },
+                  shown: { ...outer.shown, [passAs]: Object.values(ownShown ?? {})[0] },
+                }
+              : outer;
         }
       }
     });
@@ -414,6 +440,7 @@ export class EditorEngine {
       fields: state.fields,
       environment: state.environment,
       evaluationContext: state.data,
+      placeholderContext: state.shown,
       isolated: state.isolated,
     };
   }

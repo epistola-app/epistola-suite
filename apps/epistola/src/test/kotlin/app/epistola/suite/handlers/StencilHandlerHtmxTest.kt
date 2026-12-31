@@ -562,6 +562,8 @@ class StencilHandlerHtmxTest : BaseIntegrationTest() {
             assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
             assertThat(response.body).contains("\"stencilId\":\"json-created\"")
             assertThat(response.body).contains("\"catalogKey\":\"default\"")
+            // What the editor's first save is based on, so one of a colleague is not replaced unasked.
+            assertThat(response.body).contains("\"revision\":1")
         }
     }
 

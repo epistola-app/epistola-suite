@@ -39,6 +39,7 @@ import {
   expandInstance,
   fetchStencilTree,
   lexicalScopeAt,
+  notLoadedIn,
   resolverOver,
   scopeRefs,
   topLevelPlaceholders,
@@ -295,7 +296,7 @@ export function detach(
  * undo takes back (#1640).
  *
  * Changes nothing, and returns why, when the stencil's content may not stand
- * where the instance is, or when it would replace or drop an instance inside it
+ * where the instance is, when a stencil in it could not be loaded, or when it would replace or drop an instance inside it
  * whose stencil is being edited: its changes would be gone, and the next save
  * would store what replaced them.
  *
@@ -310,6 +311,9 @@ function refreshInstance(
   const doc = engine.doc;
   const node = doc.nodes[instanceId];
   if (!isStencil(node)) throw new Error(`Stencil node ${instanceId} not found`);
+  const ref = stencilRef({ engine, callbacks, stencilNodeId: instanceId });
+  const notLoaded = ref && notLoadedIn(fetched, ref);
+  if (notLoaded) return couldNotLoad(notLoaded);
   const parentSlotId = engine.indexes.parentSlotByNodeId.get(instanceId);
   if (!parentSlotId) throw new Error(`Stencil node ${instanceId} has no parent`);
   const parentSlot = doc.slots[parentSlotId];
@@ -384,15 +388,19 @@ function refreshOrThrow(ctx: StencilActionContext, fetched: FetchedStencils): vo
 function loaded(fetched: FetchedStencils, ref: StencilRef): StencilWorkingCopy | null {
   const copy = fetched.get(stencilIdentity(ref));
   if (copy === undefined) {
-    throw new Error(`Stencil '${ref.stencilKey}' could not be loaded. Try again.`);
+    throw new Error(couldNotLoad(ref));
   }
   return copy;
 }
 
+const couldNotLoad = (ref: StencilRef) =>
+  `Stencil '${ref.stencilKey}' could not be loaded. Try again.`;
+
 /**
  * Refresh every instance of [ref] in the document but the one being acted on. One that cannot be
- * refreshed now, because the stencil could not be loaded or another is being edited inside it, keeps
- * showing what it showed until editing stops ({@link refreshInstancesBehind}).
+ * refreshed now, because the stencil could not be loaded or it, or another inside it, is being edited
+ * (a save may finish after its author went on in another instance), keeps showing what it showed until
+ * editing stops ({@link refreshInstancesBehind}).
  */
 async function refreshOtherInstances(ctx: StencilActionContext, ref: StencilRef): Promise<void> {
   const others = Object.values(ctx.engine.doc.nodes).filter((n) => {
@@ -432,7 +440,9 @@ function refreshOrMarkBehind(
   // An earlier refresh may have replaced an instance nested in this one.
   if (!ctx.engine.doc.nodes[id]) return ctx.editing.markBehind(id, false);
   const shown =
-    Boolean(fetched.get(stencilIdentity(ref))) && refreshInstance(ctx, id, fetched) === null;
+    !ctx.editing.isEditing(id) &&
+    Boolean(fetched.get(stencilIdentity(ref))) &&
+    refreshInstance(ctx, id, fetched) === null;
   ctx.editing.markBehind(id, !shown);
 }
 

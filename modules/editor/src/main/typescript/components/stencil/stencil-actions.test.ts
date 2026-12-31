@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NodeId, SlotId, TemplateDocument } from '../../types/index.js';
 import { isSlotLocked } from '../../engine/locks.js';
 import * as actions from './stencil-actions.js';
 import { expand, resolverOver } from './instances.js';
 import { stencilIdentity } from './node-types.js';
+import { newStencilProps } from './stencil-registration.js';
 import {
   buildDocument,
   CATALOG,
@@ -882,5 +883,54 @@ describe('what the review of #1707 found', () => {
     await actions.stopEditing(t.ctx('P2:sig'));
 
     expect(textOf(t.engine, 'P2:pt')).toBe('Newer page');
+  });
+
+  it('leaves the instance edited now alone when a save of the one edited before finishes', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+    const store = t.callbacks.saveStencil!;
+    let answer = () => {};
+    t.callbacks.saveStencil = async (ref, update) => {
+      await store(ref, update);
+      await new Promise<void>((resolve) => (answer = resolve));
+    };
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'first');
+    const saving = t.beforeSave();
+    await vi.waitFor(() => expect(t.saved).toHaveLength(1));
+
+    await actions.stopEditing(t.ctx('A'));
+    await actions.startEditing(t.ctx('B'));
+    t.type('B:s:box:children', 'second');
+    answer();
+    await saving;
+
+    expect(contentOf(t, 'B:box')).toEqual(['first', 'second']);
+  });
+
+  it('keeps showing a stencil inside it that cannot be loaded', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    t.failToLoad('signature');
+
+    await actions.saveStencil(t.ctx('P1'));
+    expect(textOf(t.engine, 'P2:sig:st')).toBe('Kind regards');
+    await expect(actions.startEditing(t.ctx('P2:sig'))).rejects.toThrow('could not be loaded');
+    await expect(actions.stopEditing(t.ctx('P1'))).rejects.toThrow(
+      "'signature' could not be loaded",
+    );
+    expect(textOf(t.engine, 'P1:sig:st')).toBe('Kind regards');
+  });
+
+  it('bases the first save of a stencil made here on the revision it was made at', () => {
+    const t = template([]);
+    const { node } = t.registry.createNode('stencil', {
+      stencilKey: 'new',
+      catalogKey: CATALOG,
+      ...newStencilProps({ stencilKey: 'new', catalogKey: CATALOG, revision: 1 }),
+    });
+
+    expect(t.editing.isEditing(node.id)).toBe(true);
+    expect(t.editing.heldRevision(node.id)).toBe(1);
+    expect(Object.keys(node.props ?? {}).filter((key) => key.startsWith('_'))).toEqual([]);
   });
 });
