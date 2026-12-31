@@ -39,6 +39,8 @@ import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.FormPreviewOutcome
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.GetInteractiveForm
+import app.epistola.suite.documents.queries.GetInteractiveFormSize
+import app.epistola.suite.documents.queries.InteractiveFormSize
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.ListGenerationJobs
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
@@ -507,6 +509,19 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         assertThat(execute(SubmitInteractiveForm(other.id, session, json(complete)))).isNull()
         assertThat(execute(CancelInteractiveForm(other.id, session))).isNull()
         assertThat(query(GetInteractiveForm(request.id, "forged.session"))).isNull()
+    }
+
+    @Test
+    fun `the size of the caller's data is known to a session on the form, also once it is closed`() = withReleasedTemplate { setup ->
+        val request = execute(setup.generate("""{"customer": {"name": "Zoë"}}""", incomplete))
+        val session = sessionOn(request)
+        val bytes = """{"customer":{"name":"Zoë"}}""".toByteArray().size
+
+        assertThat(query(GetInteractiveFormSize(request.id, session))).isEqualTo(InteractiveFormSize(bytes, open = true))
+        assertThat(query(GetInteractiveFormSize(request.id, "forged.session"))).isNull()
+
+        execute(CancelInteractiveForm(request.id, session))
+        assertThat(query(GetInteractiveFormSize(request.id, session))).isEqualTo(InteractiveFormSize(bytes, open = false))
     }
 
     @Test
