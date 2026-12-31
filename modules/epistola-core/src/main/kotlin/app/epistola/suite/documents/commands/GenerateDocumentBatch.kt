@@ -34,6 +34,8 @@ import app.epistola.suite.security.Permission
 import app.epistola.suite.security.RequiresPermission
 import app.epistola.suite.templates.services.VariantResolver
 import app.epistola.suite.templates.services.VariantSelectionCriteria
+import app.epistola.suite.texts.StandardTexts
+import app.epistola.suite.validation.ValidationException
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.kotlin.mapTo
 import org.slf4j.LoggerFactory
@@ -144,6 +146,7 @@ class GenerateDocumentBatchHandler(
     private val jdbi: Jdbi,
     private val releaseTargetResolver: ReleaseTargetResolver,
     private val usage: DeploymentUsage,
+    private val standardTexts: StandardTexts,
     private val objectMapper: ObjectMapper,
 ) : CommandHandler<GenerateDocumentBatch, BatchKey> {
 
@@ -171,6 +174,14 @@ class GenerateDocumentBatchHandler(
             )
         }
 
+        // Each standard text an item names, filled in from its data (ADR 0059, rule 5); one that cannot
+        // be refuses the batch, naming the item.
+        val letters = command.items.mapIndexed { index, item ->
+            val letter = standardTexts.fill(TemplateId(item.templateId, item.catalog), targets[index].variantKey, StandardTexts.at(item.catalog, targets[index]), item.data)
+            letter.problems.firstOrNull()?.let { throw ValidationException("items[$index].data" + (if (it.field.isEmpty()) "" else ".${it.field}"), it.message, it.code) }
+            letter
+        }
+
         return jdbi.inTransaction<BatchKey, Exception> { handle ->
             val batchId = BatchKey.generate()
             handle.createUpdate(
@@ -191,7 +202,7 @@ class GenerateDocumentBatchHandler(
                 INSERT INTO document_generation_requests (
                     id, batch_id, tenant_key, catalog_key, registry, namespace, template_key, variant_key, version_key,
                     environment_key, release_version, draft_id, draft_label, catalog_version_id, template_resource_id, data, filename, correlation_id, routing_key, document_key, status,
-                    application_id, context
+                    application_id, context, standard_texts
                 )
                 VALUES (:id, :batchId, :tenantId, :catalogKey,
                         (SELECT registry FROM catalogs WHERE tenant_key = :tenantId AND catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey)),
@@ -201,7 +212,7 @@ class GenerateDocumentBatchHandler(
                         COALESCE(:draftId, (SELECT r.version_key FROM catalog_versions r JOIN catalogs c ON c.tenant_key = r.tenant_key AND c.catalog_id = r.catalog_id
                          WHERE r.state = 'released' AND c.tenant_key = :tenantId AND c.catalog_id = epistola_catalog_id(:tenantId, :catalogKey_ns, :catalogKey) AND r.version = :releaseVersion)),
                         :templateResourceId, :data::jsonb, :filename, :correlationId, :routingKey, NULL, :status,
-                        :applicationId, :context::jsonb)
+                        :applicationId, :context::jsonb, :standardTexts::jsonb)
                 """,
             )
 
@@ -222,7 +233,8 @@ class GenerateDocumentBatchHandler(
                     .bind("draftId", targets[index].draft?.draftId)
                     .bind("draftLabel", targets[index].draft?.label)
                     .bind("templateResourceId", targets[index].templateResourceId)
-                    .bind("data", item.data.toString())
+                    .bind("data", letters[index].data.toString())
+                    .bind("standardTexts", letters[index].uses.takeIf { it.isNotEmpty() }?.let(objectMapper::writeValueAsString))
                     .bind("filename", item.filename)
                     .bind("correlationId", item.correlationId)
                     .bind("applicationId", applicationId)

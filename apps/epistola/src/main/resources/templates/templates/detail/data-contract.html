@@ -52,7 +52,23 @@
                                         <span th:if="${field.required}" style="color: var(--ep-red-600);" th:text="#{ep.app.templates.required}">Required</span>
                                         <span th:unless="${field.required}" class="text-muted" th:text="#{ep.app.templates.optional}">Optional</span>
                                     </td>
-                                    <td class="text-muted" th:text="${field.description ?: ''}"></td>
+                                    <td class="text-muted">
+                                        <th:block th:text="${field.description ?: ''}"></th:block>
+                                        <div th:each="source : ${field.offerSources}" data-testid="field-offer-source">
+                                            <th:block th:if="${source.catalog == null}" th:text="#{ep.app.templates.offer-from-own}">From this catalog:</th:block>
+                                            <th:block th:if="${source.everyCatalog}" th:text="#{ep.app.templates.offer-from-every}">From this catalog and every catalog it depends on:</th:block>
+                                            <th:block th:if="${source.catalog != null and !source.everyCatalog}" th:text="#{ep.app.templates.offer-from-catalog(${source.catalog})}">From catalog shared:</th:block>
+                                            <th:block th:if="${source.everyText}" th:text="#{ep.app.templates.offer-every-text}">every standard text</th:block>
+                                            <th:block th:if="${!#lists.isEmpty(source.texts)}">
+                                                <th:block th:text="#{ep.app.templates.offers-texts}">the standard texts</th:block>
+                                                <code th:each="key : ${source.texts}" th:text="${key}" style="margin-right: var(--ep-space-1);"></code>
+                                            </th:block>
+                                            <th:block th:if="${!#lists.isEmpty(source.tags)}">
+                                                <th:block th:text="#{ep.app.templates.offers-tags}">the standard texts tagged</th:block>
+                                                <span th:each="tag : ${source.tags}" class="badge badge-outline" th:text="${tag}"></span>
+                                            </th:block>
+                                        </div>
+                                    </td>
                                 </tr>
                             </tbody>
                         </table>
@@ -94,10 +110,11 @@
             <!-- data-contract-editor: template-detail.js mounts the editor on
                  htmx:load (idempotent via data-editor-mounted). -->
             <div id="data-contract-container" data-contract-editor
-                 th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment ?: catalogId},data-template-id=${template.id},data-readonly=${!editable},data-revision=${contractRevision},data-check-formats=${contractCheckFormats}"></div>
+                 th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment ?: catalogId},data-template-id=${template.id},data-readonly=${!editable},data-revision=${contractRevision},data-check-formats=${contractCheckFormats},data-text-fields=${contractTextFields}"></div>
             <script id="data-contract-schema" type="application/json" th:inline="javascript">/*[[${contractDataModel}]]*/ null</script>
             <script id="data-contract-examples" type="application/json" th:inline="javascript">/*[[${contractDataExamples}]]*/ []</script>
             <script id="data-contract-data-types" type="application/json" th:inline="javascript">/*[[${contractDataTypes}]]*/ null</script>
+            <script id="data-contract-texts" type="application/json" th:inline="javascript">/*[[${contractTexts}]]*/ null</script>
         </th:block>
     </th:block>
 </body>

@@ -28,7 +28,11 @@ class SchemaFieldViewTest {
             "address": { "type": "object", "properties": { "city": { "type": "string" } } },
             "lines": { "type": "array", "items": { "type": "object", "properties": { "qty": { "type": "integer" } } } },
             "tags": { "type": "array", "items": { "type": "string" } },
-            "bio": { "${'$'}ref": "https://epistola.app/schemas/richtext-block-v1.json" }
+            "bio": { "${'$'}ref": "https://epistola.app/schemas/richtext-block-v1.json" },
+            "explanation": {
+              "${'$'}ref": "https://epistola.app/schemas/richtext-block-v2.json",
+              "x-epistola-texts": { "sources": [{ "tags": ["decision"], "texts": ["hearing"] }, { "catalog": "shared" }, { "catalog": "*", "tags": ["closing"] }] }
+            }
           }
         }
         """,
@@ -50,8 +54,22 @@ class SchemaFieldViewTest {
                 "lines[].qty" to "ep.app.templates.field-type.integer",
                 "tags" to "ep.app.templates.field-type.list-of",
                 "bio" to "ep.app.templates.field-type.rich-text-block",
+                "explanation" to "ep.app.templates.field-type.rich-text-fields",
             ),
         )
+    }
+
+    @Test
+    fun `a rich-text field says which sources it offers standard texts from`() {
+        val sources = fields.getValue("explanation").offerSources
+        assertThat(sources).containsExactly(
+            OfferSourceView(null, listOf("hearing"), listOf("decision")),
+            OfferSourceView("shared", emptyList(), emptyList()),
+            OfferSourceView("*", emptyList(), listOf("closing")),
+        )
+        assertThat(sources.map { it.everyText }).containsExactly(false, true, false)
+        assertThat(sources.map { it.everyCatalog }).containsExactly(false, false, true)
+        assertThat(fields.getValue("bio").offerSources).isEmpty()
     }
 
     @Test

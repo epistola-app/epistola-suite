@@ -42,6 +42,8 @@ data class FeatureDefaults(
     val catalogInstalling: Boolean = false,
     /** Interactive generation (contract ADR 0011). Off while the feature is ALPHA. */
     val interactiveGeneration: Boolean = false,
+    /** Standard texts. Off while the feature is ALPHA. */
+    val standardTexts: Boolean = false,
 ) {
     fun isEnabled(featureKey: FeatureKey): Boolean = when (featureKey) {
         KnownFeatures.SUPPORT_REQUESTS -> supportRequests
@@ -52,6 +54,7 @@ data class FeatureDefaults(
         KnownFeatures.CATALOG_PUBLISHING -> catalogPublishing
         KnownFeatures.CATALOG_INSTALLING -> catalogInstalling
         KnownFeatures.INTERACTIVE_GENERATION -> interactiveGeneration
+        KnownFeatures.STANDARD_TEXTS -> standardTexts
         else -> false
     }
 }

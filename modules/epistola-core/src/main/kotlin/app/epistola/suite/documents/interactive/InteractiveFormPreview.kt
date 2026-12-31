@@ -5,6 +5,7 @@
 package app.epistola.suite.documents.interactive
 
 import app.epistola.generation.pdf.PdfMetadata
+import app.epistola.suite.common.ids.TemplateId
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.preview.PreviewDataHandling
 import app.epistola.suite.documents.preview.PreviewDataMarker
@@ -22,6 +23,7 @@ import app.epistola.suite.security.SystemUser
 import app.epistola.suite.templates.validation.JsonSchemaValidator
 import app.epistola.suite.tenants.TenantNotFoundException
 import app.epistola.suite.tenants.queries.GetTenant
+import app.epistola.suite.texts.StandardTexts
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -48,6 +50,7 @@ class InteractiveFormPreview(
     private val localeResolver: TenantLocaleResolver,
     private val objectMapper: ObjectMapper,
     private val mediator: Mediator,
+    private val standardTexts: StandardTexts,
     private val dataMarker: PreviewDataMarker,
     properties: InteractiveGenerationProperties,
 ) {
@@ -61,7 +64,9 @@ class InteractiveFormPreview(
         SecurityContext.runWithPrincipal(SystemUser.principalForTenant(request.tenantKey)) { renderNow(request, data, dataHandling) }
     }
 
-    private fun renderNow(request: DocumentGenerationRequest, data: ObjectNode, dataHandling: PreviewDataHandling?): ByteArray {
+    private fun renderNow(request: DocumentGenerationRequest, given: ObjectNode, dataHandling: PreviewDataHandling?): ByteArray {
+        // Each standard text filled in as submitting would, with what is missing shown as its label (ADR 0059).
+        val data = standardTexts.fill(TemplateId(request.templateKey, request.catalogId), request.variantKey, StandardTexts.at(request), given).data
         val draftId = request.draftId
         if (draftId != null) {
             return draftRenderer.render(request.catalogId, request.templateKey, request.variantKey, data, draftId, request.generationContext(), dataHandling).pdf

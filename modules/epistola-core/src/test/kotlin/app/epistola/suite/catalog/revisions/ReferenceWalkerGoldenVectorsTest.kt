@@ -37,6 +37,7 @@ class ReferenceWalkerGoldenVectorsTest {
                 app.epistola.suite.fonts.FontResourceType(),
                 app.epistola.suite.assets.ImageResourceType(),
                 app.epistola.suite.datatypes.DataTypeResourceType(objectMapper),
+                app.epistola.suite.texts.TextResourceType(),
             ),
         )
     }

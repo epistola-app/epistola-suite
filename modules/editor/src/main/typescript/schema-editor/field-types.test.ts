@@ -75,6 +75,7 @@ describe('field-types registry', () => {
       'datetime',
       'richTextInline',
       'richTextBlock',
+      'richTextFields',
       'array',
       'object',
     ]);

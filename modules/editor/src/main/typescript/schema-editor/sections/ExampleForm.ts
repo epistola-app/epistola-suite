@@ -73,7 +73,13 @@ function resolvePropertyType(
 
 /** True for any field type that the registry recognises as a ref-shaped value. */
 function isRefFieldType(type: string): type is RefTypeId {
-  return type === 'richTextInline' || type === 'richTextBlock';
+  return type === 'richTextInline' || type === 'richTextBlock' || type === 'richTextFields';
+}
+
+/** The rich-text input's mode for a rich-text field type. */
+function richTextMode(type: string): 'inline' | 'block' | 'block-v2' {
+  if (type === 'richTextInline') return 'inline';
+  return type === 'richTextFields' ? 'block-v2' : 'block';
 }
 
 /**
@@ -965,6 +971,7 @@ function renderOwnValue(
 
     case 'richTextInline':
     case 'richTextBlock':
+    case 'richTextFields':
       return html`
         <div class="dc-tree-row dc-tree-row-rich-text">
           <span
@@ -985,7 +992,8 @@ function renderOwnValue(
               .value=${value ?? null}
               ?readOnly=${readOnly}
               .placeholder=${name}
-              .mode=${type === 'richTextInline' ? 'inline' : 'block'}
+              .mode=${richTextMode(type)}
+              .offersTexts=${false}
               @rich-text-change=${(e: CustomEvent<{ value: JsonValue }>) =>
                 onChange(path, e.detail.value)}
             ></epistola-rich-text-input>
@@ -1629,6 +1637,7 @@ function renderPrimitiveInput(
       `;
     case 'richTextInline':
     case 'richTextBlock':
+    case 'richTextFields':
       return html`
         <epistola-rich-text-input
           class="dc-array-item-input ${errorClass}"
@@ -1636,7 +1645,7 @@ function renderPrimitiveInput(
           ?readOnly=${readOnly}
           .placeholder=${label}
           aria-label="${label}"
-          .mode=${type === 'richTextInline' ? 'inline' : 'block'}
+          .mode=${richTextMode(type)}
           @rich-text-change=${(e: CustomEvent<{ value: JsonValue }>) => onChange(e.detail.value)}
         ></epistola-rich-text-input>
       `;

@@ -40,9 +40,9 @@
     "url": "https://github.com/epistola-app"
   },
   "release": {
-    "version": "6.16.0",
-    "releasedAt": "2026-12-28T00:00:00Z",
-    "fingerprint": "v6:ff6fc4c865ec02672e4be316eaca5459fc646bf1cbaadf3a226dfc2810dfee5c"
+    "version": "6.21.0",
+    "releasedAt": "2026-12-30T00:00:00Z",
+    "fingerprint": "v6:70874a32f72be8f4b8289c70330d6cf5288dbf166572cb73bdd1d0bac8419987"
   },
   "catalogDependencies": [
     {
@@ -144,12 +144,44 @@
       "detailUrl": "./resources/data-types/postal-address.json"
     },
     {
+      "type": "dataType",
+      "key": "objection-case",
+      "name": "Objection case",
+      "description": "An objection against an assessment: its reference, who lodged it and when it was received. Standard texts about objections read it as a role, and a template binds that role to where the case is in its data.",
+      "updatedAt": "2026-12-30T00:00:00Z",
+      "detailUrl": "./resources/data-types/objection-case.json"
+    },
+    {
       "type": "stencil",
       "key": "postal-address-block",
       "name": "Postal Address Block",
       "description": "An address block whose parameters are the Postal address data type: a name, a street and a city, bound once per letter. A change to the data type reaches every letter that uses the block.",
       "updatedAt": "2026-12-07T00:00:00Z",
       "detailUrl": "./resources/stencils/postal-address-block.json"
+    },
+    {
+      "type": "text",
+      "key": "objection-upheld",
+      "name": "Objection upheld",
+      "description": "For a decision that agrees with the applicant.",
+      "updatedAt": "2026-12-30T00:00:00Z",
+      "detailUrl": "./resources/texts/objection-upheld.json"
+    },
+    {
+      "type": "text",
+      "key": "objection-rejected",
+      "name": "Objection rejected",
+      "description": "For a decision that keeps the assessment as it is. The person writing the letter fills in what was checked.",
+      "updatedAt": "2026-12-30T00:00:00Z",
+      "detailUrl": "./resources/texts/objection-rejected.json"
+    },
+    {
+      "type": "text",
+      "key": "objection-hearing",
+      "name": "About the hearing",
+      "description": "A paragraph about the hearing, with no placeholders and no roles: it reads nothing from the data, so any field that names it offers it.",
+      "updatedAt": "2026-12-30T00:00:00Z",
+      "detailUrl": "./resources/texts/objection-hearing.json"
     },
     {
       "type": "template",
@@ -163,8 +195,8 @@
       "type": "template",
       "key": "objection-decision",
       "name": "Objection Decision",
-      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
-      "updatedAt": "2026-12-25T00:00:00Z",
+      "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision' and one more named by key, in the letter's language. Those texts read a role, the objection case, which the field binds to its case; their values (the case's reference, applicant and date received) are filled in when the letter is sent in, and a blank is left for the person writing to fill in.",
+      "updatedAt": "2026-12-30T00:00:00Z",
       "detailUrl": "./resources/templates/objection-decision.json"
     },
     {

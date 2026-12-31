@@ -35,6 +35,7 @@ const val CATALOG_BASELINE_SCHEMA_VERSION: Int = CatalogWireSchema.BASELINE_VERS
  * not images, so nothing a font holds needs an image installed first.
  * `dataType` comes first: a stencil's parameter schema and a template's data contract include data
  * types, and a data type includes nothing but other data types (contract ADR 0009).
+ * `text` precedes `template`: a template's data contract offers texts of its own catalog.
  */
 val RESOURCE_INSTALL_ORDER: Map<String, Int> = mapOf(
     "dataType" to 0,
@@ -44,5 +45,6 @@ val RESOURCE_INSTALL_ORDER: Map<String, Int> = mapOf(
     "attribute" to 4,
     "theme" to 5,
     "stencil" to 6,
-    "template" to 7,
+    "text" to 7,
+    "template" to 8,
 )

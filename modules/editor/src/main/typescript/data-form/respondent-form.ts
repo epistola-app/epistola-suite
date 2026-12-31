@@ -18,6 +18,13 @@ import type {
   JsonSchemaProperty,
   JsonValue,
 } from '../schema-editor/types.js';
+import {
+  DEFAULT_STANDARD_TEXT_LABELS,
+  isRichTextWithFields,
+  renderStandardTextControl,
+  type StandardTextLabels,
+  type TextOptionsState,
+} from './standard-texts.js';
 
 /** A field the server refused, by JSON Pointer; `missing` when it is a required field left empty. */
 export interface FieldProblem {
@@ -34,12 +41,18 @@ export interface RespondentFormState {
   touched: Set<string>;
   /** After a submit attempt: every problem shows, also on fields not visited. */
   showAll: boolean;
+  /** What each rich-text-with-fields field has offered so far, by JSON Pointer. */
+  texts?: Map<string, TextOptionsState>;
+  /** The words of the standard text choice, in the reader's language. */
+  textLabels?: StandardTextLabels;
 }
 
 export interface RespondentFormHandlers {
   /** A field's new value; `undefined` removes it. */
   set(pointer: string, value: JsonValue | undefined): void;
   touch(pointer: string): void;
+  /** Asks what a rich-text-with-fields field offers; absent when the page offers no standard texts. */
+  loadTexts?(pointer: string): void;
 }
 
 type Node = JsonSchemaProperty;
@@ -296,6 +309,25 @@ function field(
   if (kind === 'array') return list(ctx, node, pointer, label, required);
   const id = fieldId(pointer);
   const message = messageFor(ctx, pointer);
+  if (isRichTextWithFields(node)) {
+    const load = ctx.on.loadTexts;
+    return html`<div class="iform-field" ?data-invalid=${!!message}>
+      <label class="iform-label" for="${id}">${label}${requiredMark(required)}</label>
+      ${help(node, id)}
+      ${renderStandardTextControl({
+        node,
+        id,
+        value: getAt(ctx.state.data, pointer),
+        options: ctx.state.texts?.get(pointer),
+        labels: ctx.state.textLabels ?? DEFAULT_STANDARD_TEXT_LABELS,
+        aria: describedBy(node, message, id),
+        set: (value) => ctx.on.set(pointer, value),
+        touch: () => ctx.on.touch(pointer),
+        ...(load ? { load: () => load(pointer) } : {}),
+      })}
+      ${error(message, id)}
+    </div>`;
+  }
   if (kind === 'boolean') {
     const value = getAt(ctx.state.data, pointer);
     return html`<div class="iform-field iform-field-check" ?data-invalid=${!!message}>
