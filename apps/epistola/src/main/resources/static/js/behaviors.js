@@ -273,10 +273,24 @@ document.addEventListener(
 // htmx's history cache keeps a page as markup: an editor in it comes back as what it last showed,
 // marked as mounted, with nothing behind it. After an upgrade the markup also names a module that is
 // gone, or none. The address bar already has the page's address here, so loading it is enough.
+//
+// The browser then asks about unsaved changes. Someone who stays keeps the page they were on, so its
+// address goes back in the bar, after the one Back went to. Only the Navigation API tells that they
+// stayed; without it the page still stays, under the other address.
 document.addEventListener('htmx:historyCacheHit', function (event) {
   if (!/data-editor-mounted|<ep-catalog-organise/.test(event.detail.item.content)) return;
   event.preventDefault();
-  window.location.reload();
+  if (!window.navigation) {
+    window.location.reload();
+    return;
+  }
+  // Where htmx keeps the address of the page that is shown.
+  const shown = sessionStorage.getItem('htmx-current-path-for-history');
+  const reload = window.navigation.reload();
+  reload.finished.catch(function () {});
+  reload.committed.catch(function () {
+    if (shown) history.pushState({ htmx: true }, '', shown);
+  });
 });
 
 // ── History restore: re-promote restored dialogs to modal ────────────────────

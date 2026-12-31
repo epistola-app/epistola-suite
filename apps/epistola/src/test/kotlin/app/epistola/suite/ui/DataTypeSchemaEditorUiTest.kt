@@ -108,19 +108,42 @@ class DataTypeSchemaEditorUiTest : BasePlaywrightTest() {
         editorAfterBack(renderedByAnOlderVersion = true)
     }
 
+    @Test
+    fun `staying on a page with unsaved changes keeps its address, and leaving it goes to the page asked for`() {
+        val address = dataType("address")
+        withMediator { CreateDataType(DataTypeId(DataTypeKey.of("person"), address.catalogId), "Person", schema = SCHEMA, dataExamples = EXAMPLES, catalogVersion = null).execute() }
+        gotoAndReady("/tenants/${address.tenantKey.value}/catalogs/default/data-types/address")
+        val addressPage = page.url()
+        page.locator("main a[href^='/tenants/${address.tenantKey.value}/']").filter(com.microsoft.playwright.Locator.FilterOptions().setVisible(true)).first().click()
+        page.waitForURL { it != addressPage }
+        page.htmxSettle()
+        page.locator("a[href$='/data-types/person']").first().click()
+        page.waitForURL("**/data-types/person")
+        val personPage = page.url()
+        page.locator("#example-name-input").fill("Someone")
+        page.locator("#example-name-input").press("Tab")
+
+        val answers = ArrayDeque(listOf(false, true))
+        page.onDialog { if (answers.removeFirst()) it.accept() else it.dismiss() }
+        page.evaluate("() => history.go(-2)")
+        page.waitForCondition { answers.size == 1 }
+        assertThat(page.locator("#example-name-input")).hasValue("Someone")
+        assertThat(page).hasURL(personPage)
+
+        page.evaluate("url => { location.href = url }", addressPage)
+        assertThat(page).hasURL(addressPage)
+        assertThat(page.locator("#example-name-input")).hasValue("Utrecht")
+    }
+
+    private fun dataType(key: String): DataTypeId = withMediator {
+        val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-back-ui-${System.nanoTime()}"), "Data Type Back UI").execute()
+        val id = DataTypeId(DataTypeKey.of(key), CatalogId.default(TenantId(tenant.id)))
+        CreateDataType(id, "Address", schema = SCHEMA, dataExamples = EXAMPLES, catalogVersion = null).execute()
+        id
+    }
+
     private fun editorAfterBack(renderedByAnOlderVersion: Boolean, loadedAnew: Boolean = true) {
-        val id = withMediator {
-            val tenant = TestNamespaces.createTenant(TenantKey.of("data-type-back-ui-${System.nanoTime()}"), "Data Type Back UI").execute()
-            val id = DataTypeId(DataTypeKey.of("address"), CatalogId.default(TenantId(tenant.id)))
-            CreateDataType(
-                id,
-                "Address",
-                schema = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string"))),
-                dataExamples = listOf(DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht"))),
-                catalogVersion = null,
-            ).execute()
-            id
-        }
+        val id = dataType("address")
         gotoAndReady("/tenants/${id.tenantKey.value}/catalogs/default/data-types/address")
         assertThat(page.locator("#example-name-input")).isVisible()
         if (renderedByAnOlderVersion) {
@@ -170,5 +193,10 @@ class DataTypeSchemaEditorUiTest : BasePlaywrightTest() {
         val stored = withMediator { GetDataType(id, catalogVersion = null).query() }!!
         org.assertj.core.api.Assertions.assertThat(stored.schema).isEqualTo(mapOf("type" to "string", "pattern" to "^[1-9][0-9]{3} ?[A-Z]{2}$"))
         org.assertj.core.api.Assertions.assertThat(stored.dataExamples.single().data).isEqualTo("3511 AB")
+    }
+
+    private companion object {
+        val SCHEMA = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string")))
+        val EXAMPLES = listOf(DataTypeExampleEntry("utrecht", "Utrecht", mapOf("city" to "Utrecht")))
     }
 }
