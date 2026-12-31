@@ -43,7 +43,7 @@ class DataContractResolver(
     private val objectMapper: ObjectMapper,
     private val exampleUse: DataTypeExampleUse,
 ) : SchemaResolution {
-    override fun fieldsIn(at: ContentVersion): (Map<String, Any?>) -> Map<String, Any?> = { schema -> fieldsOf({ at }, schema) ?: schema }
+    override fun fieldsIn(at: ContentVersion): (Map<String, Any?>) -> Map<String, Any?> = { schema -> jdbi.withHandle<Map<String, Any?>, Exception> { judged(it, at, schema) } }
 
     /**
      * [stored] resolved in version [at], reading on [handle]. [checkFormats] is its template's setting
@@ -75,8 +75,7 @@ class DataContractResolver(
 
     /**
      * A stored schema's fields (contract ADR 0009 part 3b) in the version [at] gives, a schema without
-     * data type references: what a change is judged on (ADR 0061 section 7), and for a stencil's
-     * parameter schema its parameters, which an expanded instance carries (ADR 0062 section 2).
+     * data type references: for a stencil's parameter schema its parameters, which an expanded instance carries (ADR 0062 section 2).
      * [stored] itself when it includes no data type, reading nothing; also when [at] finds no
      * version, where nothing could be followed, and when it becomes too large ([SchemaExpansion]).
      */
@@ -89,6 +88,16 @@ class DataContractResolver(
 
     /** [fieldsOf] on an open [handle]. */
     fun fieldsOf(handle: Handle, at: ContentVersion, stored: Map<String, Any?>?): Map<String, Any?>? = if (stored == null || !DataContracts.includesDataType(stored)) stored else viewed(stored, scopes.of(handle, at))
+
+    /**
+     * [stored] in version [at] as a change to it is judged ([JudgedSchemas]): its fields, and every
+     * other place it includes a data type at. [stored] itself when it includes none, reading nothing.
+     */
+    fun judged(handle: Handle, at: ContentVersion, stored: Map<String, Any?>): Map<String, Any?> {
+        if (!DataContracts.includesDataType(stored)) return stored
+        val scope = scopes.of(handle, at)
+        return JudgedSchemas.of(stored, scope) ?: viewed(stored, scope)
+    }
 
     /** [schema]'s field view, or [schema] itself when that would be too large to build. */
     private fun viewed(schema: Map<String, Any?>, scope: DataTypeScope): Map<String, Any?> = if (SchemaExpansion.fits(schema, scope)) DataContracts.fieldView(schema, scope) else schema

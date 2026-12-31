@@ -9,8 +9,10 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertTimeoutPreemptively
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.time.Duration
 
 class SchemaCompatibilityCheckerTest {
 
@@ -552,6 +554,168 @@ class SchemaCompatibilityCheckerTest {
         }
     }
 
+    /** Valid contracts the visual editor does not write, but an import, the REST API or MCP can (#1647). */
+    @Nested
+    inner class ContractsFromElsewhere {
+        private fun changes(old: String, new: String) = checker.checkCompatibility(schema(old), schema(new)).breakingChanges
+
+        @Test
+        fun `a reference to an anchor is followed`() {
+            fun contract(address: String, title: String = "") = """{"type":"object"$title,"properties":{"to":{"${'$'}ref":"#address"}},"${'$'}defs":{"address":{"${'$'}anchor":"address",$address}}}"""
+
+            assertThat(changes(contract(""""type":"string""""), contract(""""type":"string"""", title = ""","title":"Letter""""))).isEmpty()
+            assertThat(changes(contract(""""type":"string""""), contract(""""type":"string","maxLength":3""")).map { it.description })
+                .containsExactly("\"to\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a size larger than an int is compared`() {
+            fun contract(size: String) = """{"type":"object","properties":{"text":{"type":"string","maxLength":$size}}}"""
+
+            assertThat(changes(contract("4294967295"), contract("4294967296"))).isEmpty()
+            assertThat(changes(contract("4294967296"), contract("4294967295")).map { it.description })
+                .containsExactly("\"text\" must now be at most 4294967295 characters")
+        }
+
+        @Test
+        fun `a definition whose allOf names itself is compared`() {
+            fun contract(more: String = "") = """{"type":"object","properties":{"code":{"${'$'}ref":"#/${'$'}defs/code"}$more},"${'$'}defs":{"code":{"allOf":[{"${'$'}ref":"#/${'$'}defs/code"},{"minLength":1},{"minLength":2}]}}}"""
+
+            assertThat(changes(contract(), contract(""","name":{"type":"string"}"""))).isEmpty()
+        }
+
+        @Test
+        fun `a contract that cannot be compared counts as breaking, to be safe`() {
+            // No whole number is a multiple of 0, a division the comparison cannot make.
+            val change = changes(
+                """{"type":"object","properties":{"count":{"type":"integer"}}}""",
+                """{"type":"object","properties":{"count":{"type":"integer","multipleOf":0}}}""",
+            ).single()
+
+            assertThat(change.description).isEqualTo("The schema could not be compared, so it may reject data accepted before")
+            assertThat(change.certain).isFalse()
+        }
+    }
+
+    /** What a comparison may cost, whatever the schemas (#1646). */
+    @Nested
+    inner class Limits {
+        private val note = ""","note":{"type":"string"}"""
+
+        /** `r` is the first of [count] definitions, each with a field per definition [refersTo] gives it. */
+        private fun contract(count: Int, more: String = "", leaf: String = "", refersTo: (Int) -> List<Int>): ObjectNode {
+            val definitions = (0 until count).joinToString(",") { i ->
+                val fields = refersTo(i).joinToString(",") { """"f$it":{"${'$'}ref":"#/${'$'}defs/d$it"}""" }
+                """"d$i":{"type":"object","properties":{$fields}${if (i == count - 1) leaf else ""}}"""
+            }
+            return schema("""{"type":"object","properties":{"r":{"${'$'}ref":"#/${'$'}defs/d0"}$more},"${'$'}defs":{$definitions}}""")
+        }
+
+        @Test
+        fun `definitions that all refer to each other are each compared once`() {
+            val everyOther = { i: Int -> (0 until 11).filter { it != i } }
+
+            val result = assertTimeoutPreemptively(Duration.ofSeconds(10)) { checker.checkCompatibility(contract(11, refersTo = everyOther), contract(11, note, refersTo = everyOther)) }
+
+            assertThat(result.breakingChanges).isEmpty()
+        }
+
+        @Test
+        fun `a change in definitions that all refer to each other is reported, not for every path to it`() {
+            val everyOther = { i: Int -> (0 until 7).filter { it != i } }
+
+            val result = checker.checkCompatibility(contract(7, refersTo = everyOther), contract(7, leaf = ""","required":["f0"]""", refersTo = everyOther))
+
+            assertThat(result.breakingChanges).isNotEmpty().hasSizeLessThan(200)
+            assertThat(result.breakingChanges.map { it.description }.distinct()).containsExactly("\"f0\" is now required")
+        }
+
+        @Test
+        fun `a definition used in two places is reported at both`() {
+            fun twice(city: String) = schema("""{"type":"object","properties":{"home":{"${'$'}ref":"#/${'$'}defs/address"},"work":{"${'$'}ref":"#/${'$'}defs/address"}},"${'$'}defs":{"address":{"type":"object","properties":{"city":$city}}}}""")
+
+            assertThat(checker.checkCompatibility(twice("""{"type":"string"}"""), twice("""{"type":"integer"}""")).breakingChanges.map { it.path })
+                .containsExactly("home.city", "work.city")
+        }
+
+        @Test
+        fun `a long chain of definitions is compared to its end`() {
+            val next = { i: Int -> if (i < 59) listOf(i + 1) else emptyList() }
+
+            assertThat(checker.checkCompatibility(contract(60, refersTo = next), contract(60, note, refersTo = next)).breakingChanges).isEmpty()
+            assertThat(checker.checkCompatibility(contract(60, refersTo = next), contract(60, leaf = ""","required":["z"]""", refersTo = next)).breakingChanges.map { it.description })
+                .containsExactly("\"z\" added as required")
+        }
+
+        @Test
+        fun `a rule beside a recursive reference is compared`() {
+            fun node(rule: String) = schema("""{"type":"object","properties":{"f":{"${'$'}ref":"#/${'$'}defs/node"}},"${'$'}defs":{"node":{"type":"object","properties":{"child":{"${'$'}ref":"#/${'$'}defs/node"$rule}}}}}""")
+            assertThat(checker.checkCompatibility(node(""), node(""","minProperties":1""")).breakingChanges.map { it.description })
+                .containsExactly("\"child\" must now have at least 1 field")
+        }
+
+        @Test
+        fun `a schema whose reading multiplies is too complex, one uncertain breaking change`() {
+            // Each definition doubles the next: 2^18 readings from about a kilobyte.
+            val definitions = (0 until 18).joinToString(",") { """"d$it":{"allOf":[{"${'$'}ref":"#/${'$'}defs/d${it + 1}"},{"${'$'}ref":"#/${'$'}defs/d${it + 1}"}]}""" }
+            val doubling = schema("""{"type":"object","allOf":[{"${'$'}ref":"#/${'$'}defs/d0"}],"${'$'}defs":{$definitions,"d18":{"type":"object"}}}""")
+
+            val change = checker.checkCompatibility(schema("""{"type":"object"}"""), doubling).breakingChanges.single()
+
+            assertThat(change.description).isEqualTo("The schema is too complex to compare, so it may reject data accepted before")
+            assertThat(change.certain).isFalse()
+        }
+    }
+
+    /** What a keyword the check does not compare may hide (#1648). */
+    @Nested
+    inner class BehindUncomparedKeywords {
+        private fun changes(oldField: String, newField: String, oldDefs: String = "{}", newDefs: String = oldDefs) = checker.checkCompatibility(
+            schema("""{"type":"object","properties":{"f":$oldField},"${'$'}defs":$oldDefs}"""),
+            schema("""{"type":"object","properties":{"f":$newField},"${'$'}defs":$newDefs}"""),
+        ).breakingChanges.map { "${it.description}${if (it.certain) "" else " (not certain)"}" }
+
+        private val code = """{"code":{"type":"string"},"other":{"type":"integer"}}"""
+        private val shortCode = """{"code":{"type":"string","maxLength":3},"other":{"type":"integer"}}"""
+
+        @Test
+        fun `a definition that changed behind a keyword this check does not compare counts as breaking`() {
+            val reference = """{"${'$'}ref":"#/${'$'}defs/code"}"""
+            for ((keyword, field) in listOf(
+                "anyOf" to """{"anyOf":[$reference,{"type":"integer"}]}""",
+                "oneOf" to """{"oneOf":[$reference,{"type":"integer"}]}""",
+                "not" to """{"not":$reference}""",
+                "patternProperties" to """{"type":"object","patternProperties":{"^x":$reference}}""",
+                "prefixItems" to """{"type":"array","prefixItems":[$reference]}""",
+            )) {
+                assertThat(changes(field, field, code, shortCode)).describedAs(keyword)
+                    .containsExactly("\"f\" has a new or changed $keyword, which this check does not compare (not certain)")
+                assertThat(changes(field, field, code, """{"code":{"type":"string"},"other":{"type":"number"}}""")).describedAs("$keyword, another definition changed").isEmpty()
+            }
+        }
+
+        @Test
+        fun `a definition reached through another, or named with an escape, is seen`() {
+            val field = """{"anyOf":[{"${'$'}ref":"#/${'$'}defs/a%20b"},{"type":"integer"}]}"""
+            assertThat(changes(field, field, """{"a b":{"${'$'}ref":"#/${'$'}defs/c"},"c":{"type":"string"}}""", """{"a b":{"${'$'}ref":"#/${'$'}defs/c"},"c":{"type":"string","maxLength":3}}""")).hasSize(1)
+            val direct = """{"${'$'}ref":"#/${'$'}defs/a%20b"}"""
+            assertThat(changes(direct, direct, """{"a b":{"type":"string"}}""", """{"a b":{"type":"string","maxLength":3}}"""))
+                .containsExactly("\"f\" must now be at most 3 characters")
+        }
+
+        @Test
+        fun `a keyword gone counts as breaking where it let something through`() {
+            assertThat(changes("""{"type":"object","patternProperties":{"^x":{"type":"integer"}},"additionalProperties":{"type":"string"}}""", """{"type":"object","additionalProperties":{"type":"string"}}"""))
+                .containsExactly("\"f\" no longer has patternProperties, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"type":"object","patternProperties":{"^x":{"type":"integer"}}}""", """{"type":"object"}""")).isEmpty()
+            assertThat(changes("""{"type":"array","prefixItems":[{"type":"integer"}],"items":{"type":"string"}}""", """{"type":"array","items":{"type":"string"}}"""))
+                .containsExactly("\"f\" no longer has prefixItems, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"type":"object","anyOf":[{"properties":{"a":{}}}],"unevaluatedProperties":false}""", """{"type":"object","unevaluatedProperties":false}"""))
+                .containsExactly("\"f\" no longer has anyOf, so its other rules may now reject more (not certain)")
+            assertThat(changes("""{"anyOf":[{"type":"string"},{"type":"integer"}]}""", """{}""")).isEmpty()
+        }
+    }
+
     @Nested
     inner class EmptySchemas {
         @Test
@@ -564,6 +728,76 @@ class SchemaCompatibilityCheckerTest {
         fun `empty schema to schema with properties is compatible`() {
             val result = checker.checkCompatibility(schema("""{"type":"object"}"""), schema("""{"type":"object","properties":{"name":{"type":"string"}}}"""))
             assertThat(result.compatible).isTrue()
+        }
+    }
+
+    /** What the review of #1709 found. */
+    @Nested
+    inner class ReviewFindings {
+        private fun changes(old: String, new: String) = checker.checkCompatibility(schema(old), schema(new)).breakingChanges.map { "${it.path}: ${it.description}" }
+
+        @Test
+        fun `a new optional field that no old pattern matches breaks nothing`() {
+            val pattern = """"patternProperties":{"^x-":{"type":"integer"}}"""
+
+            assertThat(changes("""{"type":"object",$pattern}""", """{"type":"object",$pattern,"properties":{"name":{"type":"string"}}}""")).isEmpty()
+        }
+
+        @Test
+        fun `a new field that an old pattern matches is compared with it`() {
+            val pattern = """"patternProperties":{"^x-":{"type":"integer"}}"""
+
+            assertThat(changes("""{"type":"object",$pattern}""", """{"type":"object",$pattern,"properties":{"x-a":{"type":"string"}}}""")).isNotEmpty()
+        }
+
+        @Test
+        fun `a definition reached by its dynamic anchor is compared`() {
+            fun contract(type: String) = """{"type":"object","properties":{"f":{"@ref":"#text"}},"@defs":{"t":{"@dynamicAnchor":"text","type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("string"), contract("integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a definition that changed behind a dynamic reference counts as breaking`() {
+            fun contract(keyword: String, type: String) = """{"type":"object","properties":{"f":{"@$keyword":"#/@defs/t"}},"@defs":{"t":{"type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("dynamicRef", "string"), contract("dynamicRef", "integer"))).isNotEmpty()
+            assertThat(changes(contract("recursiveRef", "string"), contract("recursiveRef", "integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a default value that looks like an anchor is not one`() {
+            fun contract(type: String) = """{"type":"object","default":{"@anchor":"code","type":"string"},"properties":{"f":{"@ref":"#code"}},"@defs":{"c":{"@anchor":"code","type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("string"), contract("integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a pattern that takes long on a name is given up on`() {
+            val name = "a".repeat(40) + "!"
+            fun contract(properties: String) = """{"type":"object","patternProperties":{"^(a|aa)+\\1b$":{"type":"integer"}}$properties}"""
+
+            assertThat(assertTimeoutPreemptively(Duration.ofSeconds(20)) { changes(contract(""), contract(""","properties":{"$name":{"type":"string"}}""")) })
+                .containsExactly(": The schema is too complex to compare, so it may reject data accepted before")
+        }
+
+        @Test
+        fun `a long list of values is compared, and one changed in it found`() {
+            fun contract(values: Iterable<Int>) = """{"type":"object","properties":{"n":{"description":"${values.last()}","type":"integer","enum":[${values.joinToString()}]}}}"""
+
+            assertTimeoutPreemptively(Duration.ofSeconds(20)) {
+                assertThat(changes(contract(1..50_000), contract(0..50_000))).isEmpty()
+                assertThat(changes(contract(1..50_000), contract(2..50_001))).containsExactly("n: \"n\" no longer accepts: 1")
+            }
+        }
+
+        @Test
+        fun `a default that excuses a field in one place does not excuse it in a list`() {
+            // The two rules cannot be joined into one schema, so the allOf stays.
+            fun entry(required: String) = """{"type":"object","properties":{"a":{"type":"string","default":"x"}}$required,"allOf":[{"maxProperties":4},{"maxProperties":5}]}"""
+            fun contract(required: String) = entry(required).let { """{"type":"object","properties":{"one":$it,"many":{"type":"array","items":$it}}}""" }
+
+            assertThat(changes(contract(""), contract(""","required":["a"]"""))).anySatisfy { assertThat(it).startsWith("many[].a: ") }
         }
     }
 }
