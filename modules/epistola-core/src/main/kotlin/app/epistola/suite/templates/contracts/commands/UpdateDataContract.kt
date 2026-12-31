@@ -99,7 +99,7 @@ class UpdateDataContractHandler(
 
             val warnings = mutableMapOf<String, List<String>>()
             if (dataModel != null && examples.isNotEmpty()) {
-                val errors = contracts.resolveExamples(handle, at, examples).validate(jsonSchemaValidator, contracts.resolve(handle, at, dataModel, checkFormats).orThrow())
+                val errors = contracts.resolveExamples(handle, at, examples, saving = true).validate(jsonSchemaValidator, contracts.resolve(handle, at, dataModel, checkFormats).orThrow())
                 if (errors.isNotEmpty()) {
                     if (!command.forceUpdate) throw DataModelValidationException(errors)
                     warnings.putAll(errors.mapValues { (_, list) -> list.map { it.message } })

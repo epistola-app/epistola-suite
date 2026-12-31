@@ -148,7 +148,11 @@ class CatalogCanonicalizer(private val objectMapper: ObjectMapper) {
         hasAsset = content.assetContents::containsKey,
     ) { contentPath ->
         content.assetContents[contentPath]
-    }.use { archive -> CatalogValidator.validate(archive, CatalogValidationPolicy(verifyFingerprint = false)) }
+    }.use { archive ->
+        // First: the validator follows a contract's references without a limit.
+        ResourceExpansion.findings(archive).takeIf { it.isNotEmpty() }?.let(::CatalogValidationReport)
+            ?: CatalogValidator.validate(archive, CatalogValidationPolicy(verifyFingerprint = false))
+    }
 
     fun requirePublishable(content: CatalogContent) {
         val report = publishability(content)

@@ -129,6 +129,7 @@ class MergeReleaseIntoDraftHandler(
     private val writer: DraftResourceWriter,
     private val inputs: MergeInputReader,
     private val referenceCheck: MergeReferenceCheck,
+    private val resultChecks: List<MergeResultCheck>,
     private val mergedContent: MergedContentReader,
     private val objectMapper: ObjectMapper,
     private val fingerprints: app.epistola.suite.catalog.CatalogFingerprintService,
@@ -167,6 +168,8 @@ class MergeReleaseIntoDraftHandler(
         val after = inputs.draftInput(at)
         // In the merge's transaction: what it wrote is checked too, as the database holds it.
         referenceCheck.requireResolved(catalog, plan, actions, after)
+        val broken = resultChecks.flatMap { it.broken(checkNotNull(plan.inputs.ours.content), checkNotNull(after.content)) }
+        if (broken.isNotEmpty()) throw MergeRefusedException(catalogKey, "Cannot merge v${command.release} into ${draft.label}: ${broken.joinToString("; ")}.")
         val recorded = objectMapper.writeValueAsString(resolutions.toSortedMap().mapValues { it.value.wire })
         val held = fingerprints.storeBaseline(held(plan, actions, after.fingerprints))
         jdbi.useHandle<Exception> { drafts.recordMerged(it, tenantKey, draft.versionId, command.release, plan.inputs.mergeBase, recorded, held) }
