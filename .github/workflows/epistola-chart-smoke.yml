@@ -26,7 +26,7 @@ jobs:
           fetch-depth: 0 # the app's tags, to pick the image below
 
       - name: Set up tools with mise
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
 
       - name: Run chart smoke test
         # The chart's appVersion is chosen ahead of its release (Chart.yaml), so on main it can name

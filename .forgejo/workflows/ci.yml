@@ -31,7 +31,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup tools with mise
-        uses: https://github.com/jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5
+        uses: https://github.com/jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -41,7 +41,7 @@ jobs:
         run: pnpm build
 
       - name: Setup Gradle
-        uses: https://github.com/gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        uses: https://github.com/gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # Compiling and testing are two Gradle runs here, unlike build.yml. A runner here gives a job
       # less memory than a GitHub runner (16 GB): in one run, the Kotlin daemon (~1.9 GB) and the
@@ -94,7 +94,7 @@ jobs:
         uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup tools with mise
-        uses: https://github.com/jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5
+        uses: https://github.com/jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -126,7 +126,7 @@ jobs:
         uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup tools with mise
-        uses: https://github.com/jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5
+        uses: https://github.com/jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
@@ -135,7 +135,7 @@ jobs:
         run: pnpm build
 
       - name: Setup Gradle
-        uses: https://github.com/gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        uses: https://github.com/gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Install Playwright browsers
         run: |
