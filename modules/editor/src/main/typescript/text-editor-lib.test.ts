@@ -12,6 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { NodeSelection } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { DOMSerializer, Node as ProsemirrorNode } from 'prosemirror-model';
+import { textContentSchema } from './prosemirror/textContentSchema.js';
 import {
   languageName,
   mountRoleList,
@@ -296,6 +298,74 @@ describe('the standard text editor', () => {
       [...container.querySelectorAll('[data-field-id="name"]')].map((c) => c.textContent),
     ).toEqual(['Name', 'Name']);
     expect(editor.getPlaceholders()[0]!.label).toBe('Name');
+    editor.destroy();
+    container.remove();
+    panel.remove();
+  });
+
+  it('takes a placeholder pasted from another text with its definition, under a new id when its id means something else here', async () => {
+    const container = document.createElement('div');
+    const panel = document.createElement('div');
+    document.body.append(container, panel);
+    const name = { id: 'name', label: 'Applicant', expression: 'applicant.name', role: 'case' };
+    const wording = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'field', attrs: { id: 'name' } }] }],
+    };
+    const editor = mountTextEditor({
+      container,
+      panel,
+      alternatives: [nl(wording)],
+      placeholders: [name],
+      roles: CASE,
+      fieldsOf: (type) => FIELDS[type] ?? [],
+    });
+    await settle();
+    // Copied from another text: a computed total, and a "name" that there means the case's party.
+    const other = ProsemirrorNode.fromJSON(textContentSchema, {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'field',
+              attrs: { id: 'total', label: 'Total', expression: 'sum(items.price)', role: 'case' },
+            },
+            { type: 'text', text: ' ' },
+            {
+              type: 'field',
+              attrs: { id: 'name', label: 'Party', expression: 'party.name', role: 'case' },
+            },
+            {
+              type: 'field',
+              attrs: { id: 'name', label: 'Party', expression: 'party.name', role: 'case' },
+            },
+          ],
+        },
+      ],
+    });
+    const page = document.createElement('div');
+    page.appendChild(DOMSerializer.fromSchema(textContentSchema).serializeFragment(other.content));
+    const view = (
+      container.querySelector('epistola-rich-text-input') as unknown as { _view: EditorView }
+    )._view;
+
+    view.pasteHTML(page.innerHTML);
+    await settle();
+
+    const placeholders = editor.getPlaceholders();
+    expect(placeholders.find((p) => p.id === 'name')).toEqual(name);
+    expect(placeholders.find((p) => p.id === 'total')).toEqual({
+      id: 'total',
+      label: 'Total',
+      expression: 'sum(items.price)',
+      role: 'case',
+    });
+    const party = placeholders.filter((p) => p.label === 'Party');
+    expect(party).toHaveLength(1);
+    expect(party[0]).toMatchObject({ expression: 'party.name', role: 'case' });
+    expect(party[0]!.id).not.toBe('name');
     editor.destroy();
     container.remove();
     panel.remove();

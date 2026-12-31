@@ -22,7 +22,7 @@ import { LitElement, html, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { EditorState, NodeSelection, type Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { Node as ProsemirrorNode, type Schema } from 'prosemirror-model';
+import { Fragment, Node as ProsemirrorNode, Slice, type Schema } from 'prosemirror-model';
 import { history, undo, redo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap, toggleMark, chainCommands } from 'prosemirror-commands';
@@ -189,6 +189,14 @@ export class EpistolaRichTextInput extends LitElement {
   @property({ type: Boolean }) offersTexts = true;
   /** The words of the toolbar, in the reader's language; English by default. */
   @property({ attribute: false }) placeholderLabels: PlaceholderLabels = {};
+  /**
+   * The attributes for the placeholders a paste or drop brings into a standard text (text-content
+   * only), given those it carries, in order: the text editor keeps a placeholder it defines alike and
+   * gives one its id means something else for a new id. None keeps them as they come.
+   */
+  @property({ attribute: false }) pastedPlaceholders?: (
+    pasted: ReadonlyArray<Record<string, unknown>>,
+  ) => ReadonlyArray<Record<string, unknown>>;
   /** Accept programmatic focus (e.g. from a label's for attribute) and forward to ProseMirror. */
   override focus(): void {
     this._view?.focus();
@@ -332,6 +340,31 @@ export class EpistolaRichTextInput extends LitElement {
     view.focus();
   }
 
+  /** [slice], pasted or dropped, with its placeholders as [pastedPlaceholders] takes them. */
+  private _withPastedPlaceholders(slice: Slice): Slice {
+    const take = this.pastedPlaceholders;
+    if (this.mode !== 'text-content' || !take) return slice;
+    const pasted: Record<string, unknown>[] = [];
+    slice.content.descendants((node) => {
+      if (node.type.name === 'field') pasted.push(node.attrs);
+    });
+    if (pasted.length === 0) return slice;
+    const taken = take(pasted);
+    let next = 0;
+    const map = (fragment: Fragment): Fragment => {
+      const nodes: ProsemirrorNode[] = [];
+      fragment.forEach((node) => {
+        if (node.type.name === 'field') {
+          nodes.push(node.type.create(taken[next++] ?? node.attrs, null, node.marks));
+        } else {
+          nodes.push(node.isLeaf ? node : node.copy(map(node.content)));
+        }
+      });
+      return Fragment.fromArray(nodes);
+    };
+    return new Slice(map(slice.content), slice.openStart, slice.openEnd);
+  }
+
   /** What each value shows, from [texts] as they are now. */
   private _refreshTexts(): void {
     const view = this._view;
@@ -346,11 +379,17 @@ export class EpistolaRichTextInput extends LitElement {
       return;
     }
     if (doc.eq(view.state.doc)) return;
-    view.dispatch(
-      view.state.tr
-        .replaceWith(0, view.state.doc.content.size, doc.content)
-        .setMeta('addToHistory', false),
-    );
+    // Only what a value shows changes, so each node keeps its place: setting just that attribute
+    // keeps the cursor where it is and what undo takes back.
+    const tr = view.state.tr;
+    doc.descendants((node, pos) => {
+      if (node.type.name !== 'value') return;
+      const current = view.state.doc.nodeAt(pos);
+      if (current?.type.name === 'value' && current.attrs.shown !== node.attrs.shown) {
+        tr.setNodeAttribute(pos, 'shown', node.attrs.shown);
+      }
+    });
+    if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false));
   }
 
   private get _emptyDoc(): JsonObject {
@@ -374,6 +413,7 @@ export class EpistolaRichTextInput extends LitElement {
     this._view = new EditorView(this._container, {
       state,
       editable: () => !this.readOnly,
+      transformPasted: (slice) => this._withPastedPlaceholders(slice),
       dispatchTransaction: (tr) => {
         if (!this._view) return;
         const newState = this._view.state.apply(tr);

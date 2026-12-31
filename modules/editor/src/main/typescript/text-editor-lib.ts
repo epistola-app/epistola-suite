@@ -327,6 +327,31 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     }
   }
 
+  /**
+   * The placeholders a paste brings in, from this text or another: one this text defines alike
+   * keeps its id; one whose id means something else here gets a new id, the same for each chip of
+   * that id in the paste. A new id defines its placeholder as it came.
+   */
+  function pastedPlaceholders(pasted: ReadonlyArray<Json>): Json[] {
+    const taken = new Set([
+      ...defined.keys(),
+      ...wordings.flatMap(({ content }) => chipsIn(content).map((attrs) => String(attrs.id))),
+    ]);
+    const renamed = new Map<string, string>();
+    return pasted.map((attrs) => {
+      const id = String(attrs.id);
+      const here = defined.get(id);
+      if (!here || JSON.stringify(here) === JSON.stringify(definitionOf(attrs))) return attrs;
+      let fresh = renamed.get(id);
+      if (!fresh) {
+        fresh = placeholderId(id, taken);
+        taken.add(fresh);
+        renamed.set(id, fresh);
+      }
+      return { ...attrs, id: fresh };
+    });
+  }
+
   function add(attributes: Record<string, string>, content: JsonValue | null): void {
     const input = document.createElement('epistola-rich-text-input') as EpistolaRichTextInput;
     const language = attributes[LOCALE] ?? '';
@@ -336,6 +361,7 @@ export function mountTextEditor(options: TextEditorOptions): TextEditorInstance 
     input.readOnly = readOnly;
     input.dataset.language = language;
     input.lang = language;
+    input.pastedPlaceholders = pastedPlaceholders;
     const wording = { attributes, content: shownContent, input };
     input.addEventListener('rich-text-change', (event) => {
       wording.content = (event as CustomEvent<{ value: JsonValue }>).detail.value;

@@ -38,6 +38,34 @@ export function placeholderText(attrs: Record<string, unknown>): string {
   return (attrs.label as string | null) ?? (attrs.id as string | null) ?? '…';
 }
 
+/** The parts of a placeholder's definition a chip writes on the page, beside its id. */
+function definitionInDom(attrs: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof attrs.label === 'string') out['data-field-label'] = attrs.label;
+  if (typeof attrs.expression === 'string' && attrs.expression)
+    out['data-field-expression'] = attrs.expression;
+  if (typeof attrs.role === 'string' && attrs.role) out['data-field-role'] = attrs.role;
+  if (attrs.optional === true) out['data-field-optional'] = 'true';
+  if (attrs.format && typeof attrs.format === 'object')
+    out['data-field-format'] = JSON.stringify(attrs.format);
+  return out;
+}
+
+/** A format a chip wrote on the page, or null for none or one that is not a format. */
+function formatFrom(written: string | null): PlaceholderFormat | null {
+  if (!written) return null;
+  try {
+    const format = JSON.parse(written) as unknown;
+    return format &&
+      typeof format === 'object' &&
+      typeof (format as PlaceholderFormat).type === 'string'
+      ? (format as PlaceholderFormat)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 const field: NodeSpec = {
   inline: true,
   group: 'inline',
@@ -63,6 +91,8 @@ const field: NodeSpec = {
         class: classes.join(' '),
         'data-field-id': (node.attrs.id as string | null) ?? '',
         'data-field-kind': kind,
+        // A copy carries the whole definition: the clipboard takes only the page.
+        ...definitionInDom(node.attrs),
         title:
           kind === 'expression' ? String(node.attrs.expression) : String(node.attrs.label ?? ''),
         contenteditable: 'false',
@@ -75,7 +105,11 @@ const field: NodeSpec = {
       tag: 'span.ep-field-chip',
       getAttrs: (dom) => ({
         id: dom.getAttribute('data-field-id') || null,
-        label: dom.textContent,
+        label: dom.getAttribute('data-field-label') ?? dom.textContent,
+        expression: dom.getAttribute('data-field-expression') || null,
+        role: dom.getAttribute('data-field-role') || null,
+        optional: dom.getAttribute('data-field-optional') === 'true' ? true : null,
+        format: formatFrom(dom.getAttribute('data-field-format')),
       }),
     },
   ],

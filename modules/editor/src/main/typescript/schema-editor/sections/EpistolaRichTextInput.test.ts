@@ -5,7 +5,9 @@
 // @vitest-environment happy-dom
 
 import { describe, expect, it } from 'vitest';
-import { EditorState, NodeSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { undo } from 'prosemirror-history';
 import { buildRichTextInputPlugins, EpistolaRichTextInput } from './EpistolaRichTextInput.js';
 import { richTextBlockSchema } from '../../prosemirror/richTextBlockSchema.js';
 import { richTextInlineSchema } from '../../prosemirror/richTextInlineSchema.js';
@@ -207,6 +209,34 @@ describe('EpistolaRichTextInput toolbar (block-v2)', () => {
     await input.updateComplete;
     expect(input.textContent).toContain('We agree, Piet');
     expect(emitted).toEqual([]);
+    input.remove();
+  });
+
+  it('keeps the cursor and what undo takes back when the values it shows change', async () => {
+    const { input } = await mounted((i) => {
+      i.value = { type: 'doc', content: granted.content };
+      i.texts = [granted];
+    });
+    const view = (input as unknown as { _view: EditorView })._view;
+    // The person types "Yes. " at the start of the letter, and the cursor stays after it.
+    view.dispatch(
+      view.state.tr.setSelection(TextSelection.create(view.state.doc, 1)).insertText('Yes. '),
+    );
+    const cursor = view.state.selection.from;
+
+    input.texts = [
+      {
+        ...granted,
+        placeholders: [{ id: 'name', label: 'Name', status: 'found' as const, value: 'Piet' }],
+      },
+    ];
+    await input.updateComplete;
+
+    expect(input.textContent).toContain('Yes. We agree, Piet');
+    expect(view.state.selection.from).toBe(cursor);
+    expect(undo(view.state, view.dispatch)).toBe(true);
+    expect(input.textContent).toContain('We agree, Piet');
+    expect(input.textContent).not.toContain('Yes.');
     input.remove();
   });
 

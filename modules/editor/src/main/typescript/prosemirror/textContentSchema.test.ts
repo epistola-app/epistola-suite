@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: Epistola Nederland B.V.
 //
 // SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment happy-dom
 
 import { describe, expect, it } from 'vitest';
-import { Node as ProsemirrorNode } from 'prosemirror-model';
+import { DOMParser, DOMSerializer, Node as ProsemirrorNode } from 'prosemirror-model';
 import {
   PLACEHOLDER_ID_PATTERN,
   idsIn,
@@ -49,6 +50,44 @@ describe("a standard text's own content", () => {
     expect(kinds).toEqual(['expression', 'expression', 'expression', 'blank']);
     expect([...idsIn(node)]).toEqual(['name', 'date', 'shout', 'reason']);
     expect(node.textContent).toBe('Dear [Name][Date][X][Reason]');
+  });
+
+  it('keeps the whole definition of a copied placeholder, as the clipboard carries it through the page', () => {
+    const attrs = {
+      id: 'date',
+      format: { type: 'date', pattern: 'd MMMM yyyy' },
+      expression: 'decisionDate',
+      optional: true,
+      label: 'Date',
+      role: 'case',
+    };
+    const wording = ProsemirrorNode.fromJSON(textContentSchema, {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'field', attrs },
+            { type: 'field', attrs: { id: 'reason', label: 'Reason' } },
+          ],
+        },
+      ],
+    });
+    const page = document.createElement('div');
+    page.appendChild(
+      DOMSerializer.fromSchema(textContentSchema).serializeFragment(wording.content),
+    );
+
+    const pasted = DOMParser.fromSchema(textContentSchema).parse(page);
+
+    const fields: Record<string, unknown>[] = [];
+    pasted.descendants((node) => {
+      if (node.type.name === 'field') fields.push(node.attrs);
+    });
+    expect(fields).toEqual([
+      attrs,
+      { id: 'reason', format: null, expression: null, optional: null, label: 'Reason', role: null },
+    ]);
   });
 
   it('makes an id from a path or label, as the wire schema takes one, numbered when taken', () => {
