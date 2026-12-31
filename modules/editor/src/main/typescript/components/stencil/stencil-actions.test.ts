@@ -420,3 +420,358 @@ describe('parameters from a data type (ADR 0062)', () => {
     expect(savedPayload(callbacks)).toMatchObject({ parameterSchema: own });
   });
 });
+
+const shell = (header = 'Shell header') =>
+  workingCopy('shell', [text('sh', header), container('sbox'), placeholder('sp', 'body')]);
+const signature = () => workingCopy('signature', [text('st', 'Kind regards'), container('box')]);
+/** `page`'s own content holds a `signature`. */
+const page = () => workingCopy('page', [text('pt', 'Page'), storedInstance('sig', 'signature')]);
+
+/** A template with [instances], the callbacks storing what is saved. */
+function template(instances: Parameters<typeof buildDocument>[0]) {
+  const copies = [shell(), signature(), page()];
+  const callbacks = createMockCallbacks(copies);
+  const saved: { key: string; texts: (string | undefined)[] }[] = [];
+  callbacks.saveStencil = async (ref, update) => {
+    const identity = stencilIdentity(ref);
+    saved.push({ key: ref.stencilKey, texts: textsOf(update.content) });
+    callbacks.copies.set(identity, {
+      ...callbacks.copies.get(identity)!,
+      content: update.content,
+    });
+  };
+  const fetched = new Map(copies.map((c) => [stencilIdentity(c.ref), c]));
+  const { document } = expand(buildDocument(instances), CATALOG, resolverOver(fetched));
+  const env = setupEngine(callbacks, document);
+  const ctx = (id: string): actions.StencilActionContext => ({
+    engine: env.engine,
+    callbacks,
+    editing: env.editing,
+    stencilNodeId: id as NodeId,
+  });
+  const type = (slotId: string, value: string) =>
+    insertText(env.engine, env.registry, slotId as SlotId, value);
+  const beforeSave = () => env.registry.get('stencil')!.onBeforeSave!(env.engine);
+  /** The stored text of stencil [key]. */
+  const stored = (key: string) => textsOf(callbacks.copies.get(`${CATALOG}/${key}`)!.content);
+  const failToLoad = (key: string) => {
+    const load = callbacks.getStencil;
+    callbacks.getStencil = async (ref) => {
+      if (ref.stencilKey === key) throw new Error('Failed to load the stencil');
+      return load(ref);
+    };
+  };
+  return { ...env, callbacks, ctx, type, beforeSave, stored, saved, failToLoad };
+}
+
+const textsOf = (doc: TemplateDocument) =>
+  Object.keys(doc.nodes)
+    .map((id) => textOf(doc, id))
+    .filter((t) => t !== undefined)
+    .toSorted();
+
+describe('refreshing an instance around a stencil being edited (#1637)', () => {
+  const signatureInFill = () => [
+    storedInstance('S', 'shell', { body: [storedInstance('T', 'signature')] }),
+  ];
+
+  it('keeps a stencil edited in its fill when the stencil around it starts being edited', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('T'));
+    t.type('T:s:box:children', 'typed');
+
+    await actions.startEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('keeps a stencil edited in its fill when the stencil around it stops being edited', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('S'));
+    await actions.startEditing(t.ctx('T'));
+    t.type('T:s:box:children', 'typed');
+
+    await actions.stopEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('keeps a stencil edited in the fill of another instance that a save refreshes', async () => {
+    const t = template([storedInstance('S1', 'shell'), ...signatureInFill()]);
+    await actions.startEditing(t.ctx('S1'));
+    await actions.startEditing(t.ctx('T'));
+    t.type('S1:s:sbox:children', 'Shared change');
+
+    await t.beforeSave();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards']);
+    // The other instance was refreshed around the fill.
+    expect(childrenOf(t.engine, 'S:sbox', 'children').map((id) => textOf(t.engine, id))).toEqual([
+      'Shared change',
+    ]);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('keeps what is in a fill when its stencil cannot be loaded during the refresh', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('T'));
+    t.failToLoad('signature');
+
+    await actions.startEditing(t.ctx('S'));
+    await t.beforeSave();
+
+    expect(t.saved).toEqual([]);
+    expect(textOf(t.engine, 'T:st')).toBe('Kind regards');
+  });
+
+  it('leaves the other instances alone when the stencil cannot be loaded after a save', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    t.failToLoad('page');
+
+    await actions.saveStencil(t.ctx('P1'));
+
+    expect(textOf(t.engine, 'P2:pt')).toBe('Page');
+  });
+
+  it('does not save a stencil edited in the content of an instance whose refresh cannot load it', async () => {
+    const t = template([storedInstance('P1', 'page'), storedInstance('P2', 'page')]);
+    await actions.startEditing(t.ctx('P1'));
+    await actions.startEditing(t.ctx('P2:sig'));
+    t.failToLoad('signature');
+
+    await actions.saveStencil(t.ctx('P1'));
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards']);
+  });
+
+  it('says so rather than replace a stencil being edited in the content it would show anew', async () => {
+    const t = template([storedInstance('P', 'page')]);
+    await actions.startEditing(t.ctx('P'));
+    await actions.startEditing(t.ctx('P:sig'));
+    t.type('P:sig:s:box:children', 'typed');
+
+    await expect(actions.stopEditing(t.ctx('P'))).rejects.toThrow("'signature'");
+    await t.beforeSave();
+
+    expect(t.editing.isEditing('P')).toBe(true);
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('keeps editing when the saved stencil cannot be loaded to show it again', async () => {
+    const t = template(signatureInFill());
+    await actions.startEditing(t.ctx('S'));
+    t.type('S:s:sbox:children', 'typed');
+    t.failToLoad('shell');
+
+    await expect(actions.stopEditing(t.ctx('S'))).rejects.toThrow('could not be loaded');
+
+    expect(t.editing.isEditing('S')).toBe(true);
+    await t.beforeSave();
+    expect(t.stored('shell')).toEqual(['Shell header', 'typed']);
+  });
+});
+
+describe('two instances of one stencil (#1638)', () => {
+  const two = () => template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+
+  it('stores everything that could be typed in either', async () => {
+    const t = two();
+    const typed: string[] = [];
+    for (const id of ['A', 'B']) {
+      // Refused with a message is fine; typing that is accepted and then lost is not.
+      await actions.startEditing(t.ctx(id)).catch(() => undefined);
+    }
+    for (const id of ['A', 'B'].filter((i) => t.editing.isEditing(i))) {
+      t.type(`${id}:s:box:children`, `from ${id}`);
+      typed.push(`from ${id}`);
+    }
+
+    await t.beforeSave();
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', ...typed].toSorted());
+    expect(typed).not.toEqual([]);
+  });
+
+  it('refuses to edit the second while the first is, and allows it after', async () => {
+    const t = two();
+    await actions.startEditing(t.ctx('A'));
+
+    await expect(actions.startEditing(t.ctx('B'))).rejects.toThrow('already being edited');
+    expect(t.editing.editedInstances()).toEqual(['A']);
+
+    await actions.stopEditing(t.ctx('A'));
+    await actions.startEditing(t.ctx('B'));
+    expect(t.editing.editedInstances()).toEqual(['B']);
+  });
+
+  it('edits only the second after the first was removed', async () => {
+    const t = two();
+    await actions.startEditing(t.ctx('A'));
+    t.engine.dispatch({ type: 'RemoveNode', nodeId: 'A' as NodeId });
+
+    await actions.startEditing(t.ctx('B'));
+
+    expect(t.editing.editedInstances()).toEqual(['B']);
+  });
+
+  it('still edits two different stencils at once', async () => {
+    const t = template([storedInstance('A', 'signature'), storedInstance('S', 'shell')]);
+    await actions.startEditing(t.ctx('A'));
+    await actions.startEditing(t.ctx('S'));
+
+    expect(t.editing.editedInstances()).toEqual(['A', 'S']);
+  });
+});
+
+describe('undo after a stencil was refreshed (#1640)', () => {
+  const twoShells = () => template([storedInstance('S1', 'shell'), storedInstance('S2', 'shell')]);
+
+  it('undoes the last change, not the refresh of another instance by a save', async () => {
+    const t = twoShells();
+    await actions.startEditing(t.ctx('S1'));
+    const typed = t.type('S1:s:sbox:children', 'typed');
+    await t.beforeSave();
+    expect(childrenOf(t.engine, 'S2:sbox', 'children')).toHaveLength(1);
+
+    expect(t.engine.undo()).toBe(true);
+
+    expect(t.engine.doc.nodes['S2' as NodeId]).toBeDefined();
+    expect(t.engine.doc.nodes[typed]).toBeUndefined();
+  });
+
+  it('can still redo what was undone before the save', async () => {
+    const t = twoShells();
+    await actions.startEditing(t.ctx('S1'));
+    t.type('S1:s:sbox:children', 'first');
+    const second = t.type('S1:s:sbox:children', 'second');
+    t.engine.undo();
+    await t.beforeSave();
+
+    expect(t.engine.redo()).toBe(true);
+    expect(t.engine.doc.nodes[second]).toBeDefined();
+  });
+
+  it('does not remove the instance when undoing right after editing starts or stops', async () => {
+    const t = twoShells();
+    const before = t.type(t.rootSlotId, 'In the template');
+    await actions.startEditing(t.ctx('S1'));
+    await actions.stopEditing(t.ctx('S1'));
+
+    expect(t.engine.undo()).toBe(true);
+
+    expect(t.engine.doc.nodes['S1' as NodeId]).toBeDefined();
+    expect(t.engine.doc.nodes[before]).toBeUndefined();
+  });
+
+  it('keeps an instance that cannot show the changed stencil where it stands', async () => {
+    const t = template([
+      storedInstance('S1', 'shell'),
+      { id: 'footer', type: 'pagefooter', slots: { children: [storedInstance('S2', 'shell')] } },
+    ]);
+    await actions.startEditing(t.ctx('S1'));
+    const { node, slots } = t.registry.createNode('pageheader');
+    const inserted = t.engine.dispatch({
+      type: 'InsertNode',
+      node,
+      slots,
+      targetSlotId: 'S1:s:sbox:children' as SlotId,
+      index: -1,
+    });
+    expect(inserted.ok).toBe(true);
+
+    await t.beforeSave();
+
+    expect(t.engine.doc.nodes['S2' as NodeId]).toBeDefined();
+    expect(textOf(t.engine, 'S2:sh')).toBe('Shell header');
+  });
+});
+
+describe('the revision a save of a stencil is based on (#1642)', () => {
+  /** A host that refuses a save naming another revision than the stored one, as the server does. */
+  function withRevisions() {
+    const t = template([storedInstance('A', 'signature'), storedInstance('B', 'signature')]);
+    let revision = 1;
+    let hostLastRead: number | undefined;
+    const load = t.callbacks.getStencil;
+    t.callbacks.getStencil = async (ref) => {
+      const copy = await load(ref);
+      if (!copy) return null;
+      hostLastRead = revision;
+      return { ...copy, revision };
+    };
+    const store = t.callbacks.saveStencil!;
+    t.callbacks.saveStencil = async (ref, update) => {
+      const expected = update.expectedRevision ?? hostLastRead;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (expected !== revision) throw new Error('Someone else saved this stencil');
+      await store(ref, update);
+      return ++revision;
+    };
+    /** A colleague saves the stencil while it is being edited here. */
+    const savedElsewhere = () => revision++;
+    return { ...t, savedElsewhere };
+  }
+
+  it('is right for a save that starts while another is under way', async () => {
+    const t = withRevisions();
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+
+    await Promise.all([actions.saveStencil(t.ctx('A')), t.beforeSave()]);
+    t.type('A:s:box:children', 'more');
+    await Promise.all([t.beforeSave(), actions.saveStencil(t.ctx('A'))]);
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'more', 'typed']);
+  });
+
+  it('stays the one editing started from when the stencil is read again', async () => {
+    const t = withRevisions();
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    t.savedElsewhere();
+    // As the inspector of another instance does, or inserting the stencil once more.
+    await t.callbacks.getStencil({ stencilKey: 'signature', catalogKey: CATALOG });
+
+    await expect(actions.saveStencil(t.ctx('A'))).rejects.toThrow('Someone else saved');
+    expect(t.stored('signature')).toEqual(['Kind regards']);
+  });
+
+  it('lets the next save through after one failed', async () => {
+    const t = withRevisions();
+    await actions.startEditing(t.ctx('A'));
+    t.type('A:s:box:children', 'typed');
+    const save = t.callbacks.saveStencil!;
+    t.callbacks.saveStencil = async () => {
+      throw new Error('Offline');
+    };
+    await expect(actions.saveStencil(t.ctx('A'))).rejects.toThrow('Offline');
+    t.callbacks.saveStencil = save;
+
+    await t.beforeSave();
+
+    expect(t.stored('signature')).toEqual(['Kind regards', 'typed']);
+  });
+
+  it('is not needed for a stencil no longer being edited when its turn to be saved comes', async () => {
+    const t = template([storedInstance('S', 'shell'), storedInstance('A', 'signature')]);
+    await actions.startEditing(t.ctx('S'));
+    await actions.startEditing(t.ctx('A'));
+    t.type('S:s:sbox:children', 'typed');
+    const save = t.callbacks.saveStencil!;
+    t.callbacks.saveStencil = async (ref, update) => {
+      if (ref.stencilKey === 'shell') await actions.stopEditing(t.ctx('A'));
+      return save(ref, update);
+    };
+
+    await t.beforeSave();
+
+    expect(t.saved.map((s) => s.key)).toEqual(['shell']);
+  });
+});

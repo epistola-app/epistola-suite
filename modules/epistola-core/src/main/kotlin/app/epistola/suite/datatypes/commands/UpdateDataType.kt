@@ -14,6 +14,7 @@ import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.datatypes.DataType
 import app.epistola.suite.datatypes.DataTypeChecks
+import app.epistola.suite.datatypes.DataTypeExampleUse
 import app.epistola.suite.datatypes.DataTypeFields
 import app.epistola.suite.datatypes.DataTypeStore
 import app.epistola.suite.mediator.Command
@@ -27,7 +28,8 @@ import org.springframework.stereotype.Component
 /**
  * Changes what a data type of a catalog's draft says, checked as saving one is ([DataTypeChecks]);
  * null when the draft holds no such data type. A member left null keeps what is stored when the
- * change is made, so two changes to different members both stay. Its metadata is kept.
+ * change is made, so two changes to different members both stay. Its metadata is kept. An example
+ * another resource of the draft takes a value from is not removed ([DataTypeExampleUse]).
  */
 data class UpdateDataType(
     val id: DataTypeId,
@@ -57,6 +59,7 @@ class UpdateDataTypeHandler(
     private val jdbi: Jdbi,
     private val dataTypes: DataTypeStore,
     private val checks: DataTypeChecks,
+    private val examples: DataTypeExampleUse,
 ) : CommandHandler<UpdateDataType, DataType?> {
     override fun handle(command: UpdateDataType): DataType? {
         requireCatalogEditable(command.id.catalogId)
@@ -68,6 +71,7 @@ class UpdateDataTypeHandler(
             val current = checkNotNull(dataTypes.get(handle, at, command.id)) { "Data type ${command.id.key.value} is locked, so it is there" }
             val fields = command.applyTo(current)
             checks.requireValid(handle, at, command.id.key.value, fields)
+            examples.requireKept(handle, at, command.id, fields.dataExamples.map { it.key }.toSet())
             dataTypes.save(handle, at, command.id, fields, currentUserIdOrNull()?.value)
         }
     }

@@ -434,12 +434,19 @@ export interface ExpandedInstance {
   descendants: Node[];
   /** Every slot below the instance, without the instance's own children slot. */
   descendantSlots: Slot[];
+  /** The nodes of the fills taken over from [source] unchanged, a fill's stencils included. */
+  keptNodeIds: ReadonlySet<string>;
   findings: InstanceFinding[];
 }
 
+/** Stands in for a node of a fill while the instance around it is expanded. */
+const KEPT_TYPE = '__kept__';
+
 /**
- * Expand a single instance [instance] whose subtree is in [source] (its stored
- * or expanded form), written in [contextCatalog], lexically inside [outerPath].
+ * Expand a single instance [instance] whose subtree is in [source], written in
+ * [contextCatalog], lexically inside [outerPath]. Its fills are not the
+ * stencil's: they are taken over from [source] as they are, so [resolver] needs
+ * no stencil used in one, and what is being edited in one stays (#1637).
  */
 export function expandInstance(
   instance: Node,
@@ -483,6 +490,9 @@ export function expandInstance(
       children: [],
     };
   }
+  const fills = fillsByName(slots[nodes[instance.id].slots[0]].children, nodes, slots);
+  const kept = new Set([...fills.values()].flatMap((fill) => fill.children));
+  for (const id of kept) nodes[id] = { id: id as NodeId, type: KEPT_TYPE, slots: [] };
   const doc: TemplateDocument = {
     modelVersion: 1,
     root: rootId as NodeId,
@@ -497,26 +507,39 @@ export function expandInstance(
   const childrenSlot = outSlots[node.slots[0]];
   const descendants: Node[] = [];
   const descendantSlots: Slot[] = [];
-  const gather = (nodeId: string): void => {
-    const n = outNodes[nodeId];
+  const keptNodeIds = new Set<string>();
+  const gather = (nodeId: string, inFill: boolean): void => {
+    const keep = inFill || kept.has(nodeId);
+    const n = keep ? source.nodes[nodeId] : outNodes[nodeId];
     if (!n) return;
     descendants.push(n);
+    if (keep) keptNodeIds.add(nodeId);
     for (const s of n.slots) {
-      const slot = outSlots[s];
+      const slot = keep ? source.slots[s] : outSlots[s];
       if (!slot) continue;
       descendantSlots.push(slot);
-      slot.children.forEach(gather);
+      slot.children.forEach((c) => gather(c, keep));
     }
   };
-  childrenSlot.children.forEach(gather);
-  return { node, childrenSlot, descendants, descendantSlots, findings: result.findings };
+  childrenSlot.children.forEach((c) => gather(c, false));
+  return {
+    node,
+    childrenSlot,
+    descendants,
+    descendantSlots,
+    keptNodeIds,
+    findings: result.findings,
+  };
 }
 
 // ---------------------------------------------------------------------------
 // Fetching what an instance needs
 // ---------------------------------------------------------------------------
 
-/** Stencils fetched for expanding, by {@link stencilIdentity}; null when there is no such stencil. */
+/**
+ * Stencils fetched for expanding, by {@link stencilIdentity}; null when there is no such stencil.
+ * One that could not be loaded is absent.
+ */
 export type FetchedStencils = Map<string, StencilWorkingCopy | null>;
 
 /**
@@ -532,8 +555,11 @@ export async function fetchStencilTree(
   for (let depth = 0; depth <= MAX_STENCIL_NESTING_DEPTH && level.length > 0; depth++) {
     const pending = level.filter((ref) => !fetched.has(stencilIdentity(ref)));
     const unique = [...new Map(pending.map((r) => [stencilIdentity(r), r])).values()];
-    const copies = await Promise.all(unique.map((ref) => getStencil(ref).catch(() => null)));
-    unique.forEach((ref, i) => fetched.set(stencilIdentity(ref), copies[i] ?? null));
+    const copies = await Promise.all(unique.map((ref) => getStencil(ref).catch(() => undefined)));
+    unique.forEach((ref, i) => {
+      const copy = copies[i];
+      if (copy !== undefined) fetched.set(stencilIdentity(ref), copy);
+    });
     level = unique.flatMap((ref) => {
       const copy = fetched.get(stencilIdentity(ref));
       return copy ? referencedStencils(copy.content, ref.catalogKey) : [];

@@ -22,6 +22,10 @@
  * Schema mapping all come from `schema-editor/field-types.ts`, so the stencil
  * and schema editors stay in lockstep. The canonical storage stays JSON
  * Schema, so v2 can lift restrictions without a migration.
+ *
+ * A parameter this subset cannot express (an object, a list of objects, a data
+ * type, a choice, a length limit; set over the API or by an import) is kept as
+ * it is: only its name, description and required flag are edited here (#1639).
  */
 
 import { LitElement, html, nothing } from 'lit';
@@ -34,6 +38,7 @@ import {
   STENCIL_PARAM_TYPES,
   type ScalarFieldType,
 } from '../../schema-editor/field-types.js';
+import { isObject } from '../../json-schema/schema-node.js';
 
 interface ParamRow {
   /** Stable identifier so list selection survives renames. */
@@ -44,6 +49,8 @@ interface ParamRow {
   required: boolean;
   description: string;
   defaultText: string;
+  /** The parameter as it was, when the dialog cannot express it: everything but its description is kept. */
+  kept?: JsonSchemaProperty;
 }
 
 const NAME_RE = /^[a-z][a-zA-Z0-9_]{0,63}$/;
@@ -156,7 +163,7 @@ export class StencilParameterDefinitionsPanel extends LitElement {
   private _renderListItem(row: ParamRow) {
     const isSelected = row.id === this._selectedId;
     const hasError = row.id in this._errors;
-    const typeLabel = row.isList ? `${fieldTypeLabel(row.type)}[]` : fieldTypeLabel(row.type);
+    const typeLabel = typeLabelOf(row);
     return html`
       <div
         @click=${() => this._select(row.id)}
@@ -232,32 +239,14 @@ export class StencilParameterDefinitionsPanel extends LitElement {
             placeholder="recipientName"
           />`,
         )}
-        ${this._renderDetailRow(
-          'Type',
-          html`<select
-            class="ep-input"
-            style="width: 100%;"
-            .value=${row.type}
-            @change=${(e: Event) =>
-              this._updateRow(row.id, {
-                type: (e.target as HTMLSelectElement).value as ParamRow['type'],
-              })}
-          >
-            ${TYPE_OPTIONS.map(
-              (opt) =>
-                html`<option value=${opt.value} ?selected=${row.type === opt.value}>
-                  ${opt.label}
-                </option>`,
-            )}
-          </select>`,
-        )}
-        ${this._renderInlineToggle(
-          row.id,
-          'List of values',
-          row.isList,
-          (checked) => this._updateRow(row.id, { isList: checked }),
-          'Wrap as `array<type>` so the parameter accepts a list',
-        )}
+        ${
+          row.kept
+            ? html`<div class="stencil-hint" data-testid="parameter-type-kept">
+                This parameter is a ${typeLabelOf(row)} with settings that cannot be changed in this
+                dialog. They are kept as they are.
+              </div>`
+            : this._renderType(row)
+        }
         ${this._renderInlineToggle(
           row.id,
           'Required',
@@ -276,18 +265,7 @@ export class StencilParameterDefinitionsPanel extends LitElement {
             placeholder="What this parameter is for"
           ></textarea>`,
         )}
-        ${this._renderDetailRow(
-          row.isList ? 'Default (comma-separated)' : 'Default',
-          html`<input
-            type="text"
-            class="ep-input"
-            style="width: 100%;"
-            .value=${row.defaultText}
-            @input=${(e: Event) =>
-              this._updateRow(row.id, { defaultText: (e.target as HTMLInputElement).value })}
-            placeholder=${defaultPlaceholder(row)}
-          />`,
-        )}
+        ${row.kept ? nothing : this._renderDefault(row)}
         ${
           error
             ? html`<div
@@ -299,6 +277,50 @@ export class StencilParameterDefinitionsPanel extends LitElement {
         }
       </div>
     `;
+  }
+
+  private _renderType(row: ParamRow) {
+    return html`${this._renderDetailRow(
+      'Type',
+      html`<select
+        class="ep-input"
+        style="width: 100%;"
+        .value=${row.type}
+        @change=${(e: Event) =>
+          this._updateRow(row.id, {
+            type: (e.target as HTMLSelectElement).value as ParamRow['type'],
+          })}
+      >
+        ${TYPE_OPTIONS.map(
+          (opt) =>
+            html`<option value=${opt.value} ?selected=${row.type === opt.value}>
+              ${opt.label}
+            </option>`,
+        )}
+      </select>`,
+    )}
+    ${this._renderInlineToggle(
+      row.id,
+      'List of values',
+      row.isList,
+      (checked) => this._updateRow(row.id, { isList: checked }),
+      'Wrap as `array<type>` so the parameter accepts a list',
+    )}`;
+  }
+
+  private _renderDefault(row: ParamRow) {
+    return this._renderDetailRow(
+      row.isList ? 'Default (comma-separated)' : 'Default',
+      html`<input
+        type="text"
+        class="ep-input"
+        style="width: 100%;"
+        .value=${row.defaultText}
+        @input=${(e: Event) =>
+          this._updateRow(row.id, { defaultText: (e.target as HTMLInputElement).value })}
+        placeholder=${defaultPlaceholder(row)}
+      />`,
+    );
   }
 
   private _renderDetailRow(label: string, control: unknown) {
@@ -389,7 +411,7 @@ export class StencilParameterDefinitionsPanel extends LitElement {
         continue;
       }
       seenNames.add(row.name);
-      const defaultError = invalidDefault(row);
+      const defaultError = row.kept ? null : invalidDefault(row);
       if (defaultError) errors[row.id] = defaultError;
     }
     this._errors = errors;
@@ -401,7 +423,7 @@ export class StencilParameterDefinitionsPanel extends LitElement {
       return;
     }
 
-    const schema = rowsToSchema(this._rows);
+    const schema = rowsToSchema(this._rows, this.schema);
     this.dispatchEvent(
       new CustomEvent('parameter-schema-change', {
         detail: { schema, valid: true },
@@ -428,14 +450,14 @@ function paramRowFromProp(name: string, prop: JsonSchemaProperty, isRequired: bo
   const isList = (Array.isArray(prop.type) ? prop.type[0] : prop.type) === 'array';
   const inner: JsonSchemaProperty | undefined = isList ? prop.items : prop;
   const innerType = (Array.isArray(inner?.type) ? inner?.type[0] : inner?.type) ?? 'string';
-  // Resolve to a scalar type via the shared registry; anything non-scalar
-  // (object, ref, …) isn't expressible as a stencil parameter, so fall to text.
+  // Resolve to a scalar type via the shared registry; what the dialog cannot
+  // express falls to text and is kept as it is (below).
   const type: ScalarFieldType = scalarFromJsonSchema(innerType, inner?.format) ?? 'string';
 
   const defaultRaw = (prop as JsonSchemaProperty & { default?: unknown }).default;
   const defaultText = stringifyDefault(defaultRaw, isList);
 
-  return {
+  const row: ParamRow = {
     id: makeRowId(),
     name,
     type,
@@ -444,21 +466,55 @@ function paramRowFromProp(name: string, prop: JsonSchemaProperty, isRequired: bo
     description: prop.description ?? '',
     defaultText,
   };
+  return sameSchema(rowToProperty(row), prop) ? row : { ...row, kept: prop };
 }
 
-function rowsToSchema(rows: ParamRow[]): JsonSchema {
+/** Whether two schemas say the same, whatever the order of their keywords. */
+function sameSchema(left: unknown, right: unknown): boolean {
+  const ordered = (value: unknown): string =>
+    JSON.stringify(value, (_key, v: unknown) =>
+      isObject(v)
+        ? Object.fromEntries(Object.entries(v).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+        : v,
+    );
+  return ordered(left) === ordered(right);
+}
+
+/** What the list calls a row's type; for one kept as it is, what its schema says. */
+function typeLabelOf(row: ParamRow): string {
+  if (!row.kept) return row.isList ? `${fieldTypeLabel(row.type)}[]` : fieldTypeLabel(row.type);
+  const label = (prop: JsonSchemaProperty | undefined): string => {
+    if (prop?.$ref) return prop.$ref.split('/').at(-1)!;
+    const types = [prop?.type ?? 'value'].flat().filter((t) => t !== 'null');
+    if (types.includes('array')) return `${label(prop?.items)}[]`;
+    return types.join(' or ');
+  };
+  return label(row.kept);
+}
+
+/** The schema [rows] describe, beside whatever else [base] holds (`$defs`, a data type at its root). */
+function rowsToSchema(rows: ParamRow[], base: JsonSchema | undefined): JsonSchema {
   const properties: Record<string, JsonSchemaProperty> = {};
-  const required: string[] = [];
+  // A data type at the root brings parameters too; which of those are required is not edited here.
+  const required = (base?.required ?? []).filter((name) => !(name in (base?.properties ?? {})));
   for (const row of rows) {
     properties[row.name] = rowToProperty(row);
     if (row.required) required.push(row.name);
   }
-  const schema: JsonSchema = { type: 'object', properties };
+  const schema: JsonSchema = { ...base, type: 'object', properties };
+  delete schema.required;
   if (required.length > 0) schema.required = required;
   return schema;
 }
 
 function rowToProperty(row: ParamRow): JsonSchemaProperty {
+  if (row.kept) {
+    if (row.description === (row.kept.description ?? '')) return row.kept;
+    const property = { ...row.kept };
+    if (row.description) property.description = row.description;
+    else delete property.description;
+    return property;
+  }
   const inner = innerProp(row);
   const base: JsonSchemaProperty = row.isList ? { type: 'array', items: inner } : inner;
   if (row.description) base.description = row.description;
