@@ -556,4 +556,43 @@ describe('applySchemaDefaults', () => {
       address: { city: 'Utrecht', country: 'NL' },
     });
   });
+
+  describe('for a schema that refers to itself', () => {
+    const person = (relatives: string[]) =>
+      ({
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        $defs: {
+          person: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              ...Object.fromEntries(relatives.map((r) => [r, { $ref: '#/$defs/person' }])),
+            },
+          },
+        },
+      }) as unknown as JsonSchema;
+
+    it('generates data the schema accepts', () => {
+      const schema = person(['partner']);
+      expect(validateDataAgainstSchema(complete(schema, {}), schema).valid).toBe(true);
+    });
+
+    it('generates a small example, however many fields refer to it', () => {
+      let generated = 0;
+      const counting = {
+        string: () => {
+          // Stops the test where the editor would hang.
+          if (++generated > 1000) throw new Error('More than 1000 values generated');
+          return 'Ada';
+        },
+        number: () => undefined,
+        boolean: () => undefined,
+        arrayLength: () => undefined,
+      };
+      expect(() =>
+        completeExampleFromSchema(person(['mother', 'father', 'child']), {}, counting),
+      ).not.toThrow();
+    });
+  });
 });

@@ -288,3 +288,18 @@ describe('the dialect where data types are involved (contract ADR 0009 part 2)',
     expect(editor.contractState!.schema!.$schema).toBe(DRAFT_2020_12);
   });
 });
+
+describe('renaming a field of a contract based on a data type', () => {
+  it("refuses the name of one of the data type's fields, keeping both example values", async () => {
+    const data = { reference: 'A-1', city: 'Utrecht' };
+    const editor = await mount(based, [{ id: 'e1', name: 'Example', data }]);
+    const name = editor.querySelector<HTMLInputElement>('[data-schema-field-name]')!;
+    name.value = 'city';
+    name.dispatchEvent(new Event('change'));
+    await editor.updateComplete;
+
+    expect(editor.contractState?.dataExamples[0].data).toEqual(data);
+    expect(editor.contractState?.schema).toEqual(based);
+    expect(name.value).toBe('reference');
+  });
+});

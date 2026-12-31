@@ -53,6 +53,12 @@ export class SnapshotHistory<T> {
     return this.redoStack.pop()!;
   }
 
+  /** Replaces every snapshot by what [change] makes of it, for a change undo is not to take back. */
+  map(change: (snapshot: T) => T): void {
+    this.undoStack = this.undoStack.map(change);
+    this.redoStack = this.redoStack.map(change);
+  }
+
   /**
    * Clear all history. Call on save or context switch.
    */

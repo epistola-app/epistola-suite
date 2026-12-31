@@ -102,3 +102,30 @@ describe('undoing an import', () => {
     expect(editor.textContent).toContain('are shown inlined');
   });
 });
+
+describe('undo while typing in the import dialog', () => {
+  for (const [what, schema] of [
+    ['read-only', readOnly],
+    ['visual', simple],
+  ] as const) {
+    it(`is the text's own for a ${what} contract, and leaves the contract alone`, async () => {
+      const other: Json = { type: 'object', properties: { city: { type: 'string' } } };
+      const editor = await mount(other);
+      await importSchema(editor, schema);
+      editor.querySelector<HTMLButtonElement>('button[title="Import a JSON Schema"]')!.click();
+      await editor.updateComplete;
+
+      const undo = new KeyboardEvent('keydown', {
+        key: 'z',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      editor.querySelector('#dc-import-textarea')!.dispatchEvent(undo);
+      await editor.updateComplete;
+
+      expect(undo.defaultPrevented).toBe(false);
+      expect(editor.contractState?.schemaToSave).toEqual(schema);
+    });
+  }
+});

@@ -78,4 +78,43 @@ describe('the example form of a schema that refers to itself', () => {
     };
     expect(paths(schema)).toEqual(['home-city', 'work-city']);
   });
+
+  it('shows each field once for a definition that refers to itself in several fields', () => {
+    const relatives = ['partner', 'mother', 'father', 'child', 'friend'];
+    const schema = {
+      type: 'object',
+      properties: { person: { $ref: '#/$defs/person' } },
+      $defs: {
+        person: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            ...Object.fromEntries(relatives.map((r) => [r, { $ref: '#/$defs/person' }])),
+          },
+        },
+      },
+    };
+    expect(paths(schema)).toEqual(['person-name', ...relatives.map((r) => `person-${r}-name`)]);
+  });
+});
+
+describe('adding an item whose schema refers to itself', () => {
+  it('gives it its fields up to where they repeat', () => {
+    const schema = {
+      type: 'object',
+      properties: { people: { type: 'array', items: { $ref: '#/$defs/person' } } },
+      $defs: person.$defs,
+    };
+    const changes: unknown[] = [];
+    const container = document.createElement('div');
+    render(
+      renderExampleForm(schema as unknown as JsonSchema, { people: [] }, (path, value) =>
+        changes.push([path, value]),
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-label^="Add item to"]')!.click();
+
+    expect(changes).toEqual([['people', [{ name: '' }]]]);
+  });
 });

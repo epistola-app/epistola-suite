@@ -8,7 +8,9 @@
  * Renaming a field moves its example values to the new name, and removing a field takes its values
  * out (#1519). The schema history keeps schema snapshots only, so undo must reverse those changes to
  * the examples separately. It reverses the change itself, not a snapshot of the examples, because
- * the examples may have been edited between the command and its undo, and those edits stay.
+ * the examples may have been edited between the command and its undo, and those edits stay. The
+ * snapshots each example keeps for its own undo follow the same changes, so taking back an edit does
+ * not take back the schema's.
  */
 
 import type { JsonObject } from '../types.js';
@@ -22,6 +24,8 @@ export type ExampleDataEffect =
       name: string;
       /** Each example's data just before the removal, by example id: where undo finds the values. */
       before: Record<string, JsonObject>;
+      /** The snapshots of the examples' own undo the removal changed, by what it made of them. */
+      snapshots?: WeakMap<JsonObject, JsonObject>;
     };
 
 /** Apply [effect] to one example's data (the command, or its redo). */
@@ -40,6 +44,25 @@ export function revertExampleEffect(
   if (effect.type === 'rename') return renameExampleKey(data, effect.path, effect.to, effect.from);
   const before = effect.before[exampleId];
   return before ? restoreExampleKey(data, before, effect.path, effect.name) : data;
+}
+
+/** Apply [effect] to a snapshot of an example's own undo. */
+export function applyToSnapshot(snapshot: JsonObject, effect: ExampleDataEffect): JsonObject {
+  const changed = applyExampleEffect(snapshot, effect);
+  if (effect.type === 'remove') (effect.snapshots ??= new WeakMap()).set(changed, snapshot);
+  return changed;
+}
+
+/** Take [effect] back from a snapshot of the undo of example [exampleId]. */
+export function revertInSnapshot(
+  snapshot: JsonObject,
+  exampleId: string,
+  effect: ExampleDataEffect,
+): JsonObject {
+  const before = effect.type === 'remove' ? effect.snapshots?.get(snapshot) : undefined;
+  return before && effect.type === 'remove'
+    ? restoreExampleKey(snapshot, before, effect.path, effect.name)
+    : revertExampleEffect(snapshot, exampleId, effect);
 }
 
 /**

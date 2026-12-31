@@ -192,6 +192,11 @@ export class DataTypeResolver {
     );
   }
 
+  /** The names of the fields an object data type [ref] names has; none when it is not reached. */
+  fieldNames(ref: string): string[] {
+    return Object.keys((this.viewOf(ref)?.properties as JsonObject | undefined) ?? {});
+  }
+
   /** Whether [ref] names a data type that rejects the fields it does not name. */
   isClosed(ref: string): boolean {
     return this.viewOf(ref)?.additionalProperties === false;

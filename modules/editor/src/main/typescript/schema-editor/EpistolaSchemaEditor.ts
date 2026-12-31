@@ -86,6 +86,8 @@ import {
   ExampleEffectHistory,
   revertExampleEffect,
   type ExampleDataEffect,
+  applyToSnapshot,
+  revertInSnapshot,
 } from './schema/example-effects.js';
 import {
   detectMigrations,
@@ -1091,10 +1093,16 @@ export class EpistolaSchemaEditor extends LitElement {
 
   private _applyExampleEffect(effect: ExampleDataEffect): void {
     this._updateAllExampleData((example) => applyExampleEffect(example.data, effect));
+    for (const history of this._exampleHistories.values()) {
+      history.map((snapshot) => applyToSnapshot(snapshot, effect));
+    }
   }
 
   private _revertExampleEffect(effect: ExampleDataEffect): void {
     this._updateAllExampleData((example) => revertExampleEffect(example.data, example.id, effect));
+    for (const [id, history] of this._exampleHistories) {
+      history.map((snapshot) => revertInSnapshot(snapshot, id, effect));
+    }
   }
 
   private _updateAllExampleData(change: (example: DataExample) => JsonObject): void {
@@ -1757,6 +1765,9 @@ export class EpistolaSchemaEditor extends LitElement {
       }
       return;
     }
+
+    // The import dialog changes nothing until it imports: undo there is its text's own.
+    if ((e.target as Element)?.closest?.('.dc-import-dialog')) return;
 
     // Undo/redo: dispatch based on focus context
     const isInExamples = !!(e.target as Element)?.closest?.('.dc-examples-section');

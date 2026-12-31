@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { ignoresRefSiblings, isAlikeBesideRef } from './ref-siblings.js';
 import {
   isObject,
   schemaArray,
@@ -44,7 +45,7 @@ function resolveVariants(
     if (target) {
       const nextRefs = new Set(resolvingRefs);
       nextRefs.add(reference);
-      const { $ref: _ref, ...siblings } = schema;
+      const siblings = rulesBesideRef(schema, rootSchema);
       return resolveVariants(target, rootSchema, nextRefs).flatMap((variant) =>
         expandCompositions(
           mergeSchemas(variant.schema, siblings),
@@ -56,6 +57,13 @@ function resolveVariants(
   }
 
   return expandCompositions(schema, rootSchema, resolvingRefs);
+}
+
+/** What [schema] says beside its `$ref`, without the rules its dialect ignores there. */
+function rulesBesideRef(schema: JsonSchemaNode, rootSchema: JsonSchemaNode): JsonSchemaNode {
+  const { $ref: _ref, ...siblings } = schema;
+  if (!ignoresRefSiblings(rootSchema)) return siblings;
+  return Object.fromEntries(Object.entries(siblings).filter(([name]) => isAlikeBesideRef(name)));
 }
 
 function expandCompositions(

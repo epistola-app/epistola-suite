@@ -203,7 +203,7 @@ function detectExampleMigrations(
   }
 
   // Check for unknown fields (keys in data that aren't in schema)
-  for (const key of Object.keys(data)) {
+  for (const key of describesOtherFields(schema) ? [] : Object.keys(data)) {
     if (!schema.properties[key]) {
       const path = `${basePath}.${key}`;
       migrations.push({
@@ -220,6 +220,21 @@ function detectExampleMigrations(
   }
 
   return migrations;
+}
+
+/**
+ * Whether [schema] says what fields it does not name hold, so having one is no mistake. Which names
+ * `patternProperties` covers is left to the server, which matches patterns with a work budget.
+ */
+function describesOtherFields(schema: JsonSchema): boolean {
+  const { additionalProperties, patternProperties } = schema as {
+    additionalProperties?: unknown;
+    patternProperties?: unknown;
+  };
+  return (
+    (typeof additionalProperties === 'object' && additionalProperties !== null) ||
+    (typeof patternProperties === 'object' && patternProperties !== null)
+  );
 }
 
 /**

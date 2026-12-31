@@ -1226,4 +1226,22 @@ describe('detectMigrations for a field with several types, or none', () => {
       { issue: 'TYPE_MISMATCH', expectedType: 'integer', suggestedValue: 12, autoMigratable: true },
     ]);
   });
+
+  describe('fields a schema accepts without naming them', () => {
+    const examples = [{ id: 'e1', name: 'Example', data: { id: 'a', nl: 'Beste', en: 'Dear' } }];
+    const base = { type: 'object', properties: { id: { type: 'string' } } };
+
+    it('are not unknown when additionalProperties describes them', () => {
+      const schema = { ...base, additionalProperties: { type: 'string' } } as unknown as JsonSchema;
+      expect(detectMigrations(schema, examples).migrations).toEqual([]);
+    });
+
+    it('are not unknown when patternProperties describes them', () => {
+      const schema = {
+        ...base,
+        patternProperties: { '^[a-z]{2}$': { type: 'string' } },
+      } as unknown as JsonSchema;
+      expect(detectMigrations(schema, examples).migrations).toEqual([]);
+    });
+  });
 });

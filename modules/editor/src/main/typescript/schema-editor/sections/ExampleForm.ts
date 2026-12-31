@@ -29,7 +29,10 @@ import {
 } from '../types.js';
 import { findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { scalarFromJsonSchema } from '../field-types.js';
-import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
+import {
+  resolveSchemaForValue,
+  resolveVariantForValue,
+} from '../../json-schema/schema-resolution.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
 import { schemaAllowsNull } from '../schema/validation.js';
@@ -51,11 +54,25 @@ let activeReferences: ExampleReferences | null = null;
 
 /**
  * The object fields being rendered that the example has no value for, outermost first in the same
- * synchronous render. A schema that refers to itself would nest these without end; one met again is
- * where it repeats, so there the form stops until the example has a value one level up. Levels that
- * do have a value end by themselves.
+ * synchronous render, each with the references it was reached by. A schema that refers to itself
+ * would nest these without end; one met again is where it repeats, so there the form stops until the
+ * example has a value one level up. Levels that do have a value end by themselves.
  */
-const openWithoutValue = new Set<JsonSchemaProperty>();
+const openWithoutValue: { schema: JsonSchemaProperty; references: ReadonlySet<string> }[] = [];
+
+/**
+ * Whether [propSchema] repeats what is open: the same field, or, for a definition with several fields
+ * that refer to it, that definition for the third time. Each field shows it once, not every path
+ * through them all.
+ */
+function repeatsOpen(propSchema: JsonSchemaProperty, references: ReadonlySet<string>): boolean {
+  return (
+    openWithoutValue.some((open) => open.schema === propSchema) ||
+    [...references].some(
+      (reference) => openWithoutValue.filter((open) => open.references.has(reference)).length > 1,
+    )
+  );
+}
 
 /** Resolve a JSON Schema property to a simple type label, including ref types. */
 function resolvePropertyType(
@@ -1008,7 +1025,8 @@ function renderOwnValue(
 
     case 'object': {
       const hasValue = value !== undefined && value !== null;
-      if (!hasValue && openWithoutValue.has(propSchema)) {
+      const { resolvingRefs } = resolveVariantForValue(propSchema, rootSchema, value);
+      if (!hasValue && repeatsOpen(propSchema, resolvingRefs)) {
         return html`
           <div class="dc-tree-row">
             <span class="dc-tree-label">${name}</span>
@@ -1016,7 +1034,7 @@ function renderOwnValue(
           </div>
         `;
       }
-      if (!hasValue) openWithoutValue.add(propSchema);
+      if (!hasValue) openWithoutValue.push({ schema: propSchema, references: resolvingRefs });
       try {
         return renderObjectField(
           name,
@@ -1031,7 +1049,7 @@ function renderOwnValue(
           readOnly,
         );
       } finally {
-        if (!hasValue) openWithoutValue.delete(propSchema);
+        if (!hasValue) openWithoutValue.pop();
       }
     }
 
@@ -1159,13 +1177,19 @@ function renderArrayField(
   const currentValue = getNestedValue(rootData, path);
   const items: JsonValue[] = Array.isArray(currentValue) ? currentValue : [];
   const itemSchema = propSchema.items;
-  const effectiveItemSchema = itemSchema
-    ? resolveSchemaForValue(itemSchema, rootSchema, items[0])
+  const itemVariant = itemSchema
+    ? resolveVariantForValue(itemSchema, rootSchema, items[0])
     : undefined;
+  const effectiveItemSchema = itemVariant?.schema;
   const itemType = resolvePropertyType(effectiveItemSchema, rootSchema, items[0]);
 
   const addItem = () => {
-    const defaultValue = getDefaultValueForType(itemType, effectiveItemSchema, rootSchema);
+    const defaultValue = getDefaultValueForType(
+      itemType,
+      effectiveItemSchema,
+      rootSchema,
+      itemVariant?.resolvingRefs,
+    );
     const newItems = [...items, defaultValue];
     onChange(path, newItems);
   };
@@ -1679,12 +1703,14 @@ function renderPrimitiveInput(
 }
 
 /**
- * Get a sensible default value for a given JSON Schema type.
+ * Get a sensible default value for a given JSON Schema type. [openRefs] are the references followed
+ * to reach [schema].
  */
 function getDefaultValueForType(
   type: string,
   schema?: JsonSchemaProperty | null,
   rootSchema?: JsonSchema,
+  openRefs: ReadonlySet<string> = new Set(),
 ): JsonValue {
   // A value from the allowed ones is valid from the start.
   const choices = CHOOSABLE_TYPES.has(type) ? allowedChoices(schema) : null;
@@ -1705,13 +1731,16 @@ function getDefaultValueForType(
       if (!schema?.properties) return {};
       const obj: Record<string, JsonValue> = {};
       for (const [key, propSchema] of Object.entries(schema.properties)) {
-        const effectiveProperty = rootSchema
-          ? resolveSchemaForValue(propSchema, rootSchema)
-          : propSchema;
+        const property = rootSchema
+          ? resolveVariantForValue(propSchema, rootSchema)
+          : { schema: propSchema, resolvingRefs: new Set<string>() };
+        // Where the schema repeats, the field stays out: it would nest without end.
+        if ([...property.resolvingRefs].some((reference) => openRefs.has(reference))) continue;
         obj[key] = getDefaultValueForType(
-          resolvePropertyType(effectiveProperty, rootSchema),
-          effectiveProperty,
+          resolvePropertyType(property.schema, rootSchema),
+          property.schema,
           rootSchema,
+          new Set([...openRefs, ...property.resolvingRefs]),
         );
       }
       return obj;
