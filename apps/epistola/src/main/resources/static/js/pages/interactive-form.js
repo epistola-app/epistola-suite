@@ -26,6 +26,7 @@ if (page) {
     failed: page.dataset.textFailed,
     unrenderable: page.dataset.textUnrenderable,
     tooMany: page.dataset.textTooMany,
+    tooLarge: page.dataset.textTooLarge,
     gone: page.dataset.textGone,
   };
   const definition = JSON.parse(document.getElementById('form-definition').textContent);
@@ -48,7 +49,8 @@ if (page) {
   /**
    * Why the data as it is now cannot be submitted, as its preview found: `wrong` when it has values
    * the contract refuses, `missing` when it lacks something, also what the fields cannot tell (a rule
-   * across fields), `unrenderable` when no document can be made from it. Null once it changes, and when
+   * across fields), `unrenderable` when no document can be made from it, `tooLarge` when there is more
+   * of it than the form takes back. Null once it changes, and when
    * a preview could not be had: then the server decides on submit.
    */
   let refused = null;
@@ -57,7 +59,8 @@ if (page) {
     const left = form.missing().length;
     progress.toggleAttribute('data-done', left === 0 && !refused);
     // What is left to fill in says more than a preview of data that is not whole yet.
-    if (refused && (left === 0 || refused === 'wrong')) progress.textContent = text[refused];
+    if (refused && (left === 0 || refused === 'wrong' || refused === 'tooLarge'))
+      progress.textContent = text[refused];
     else if (left === 0) progress.textContent = text.done;
     else progress.textContent = left === 1 ? text.one : text.many.replace('{0}', String(left));
   };
@@ -124,6 +127,13 @@ if (page) {
       const seconds = Number(response.headers.get('Retry-After')) || 10;
       clearTimeout(timer);
       timer = setTimeout(preview, seconds * 1000);
+      return;
+    }
+    if (response.status === 413 && current() === body) {
+      refused = 'tooLarge';
+      frame.hidden = true;
+      message.textContent = text.tooLarge;
+      showProgress();
       return;
     }
     if (response.status !== 200 && response.status !== 422) {

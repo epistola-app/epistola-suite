@@ -289,6 +289,28 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `submitting data over the size limit shows the form again, saying why`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val refused = post("/forms/${request.id.value}/submit", session, "guard" to guard, "data" to wrongData(OVER_LIMIT))
+
+        assertThat(refused.body()).isNotBlank().contains("data-testid=\"form-title\"", "data-testid=\"form-problems\"")
+    }
+
+    @Test
+    fun `a form that was made for the caller's data can be submitted with it`() {
+        val request = waitingRequest(data = objectMapper.createObjectNode().put("name", "a".repeat(OVER_LIMIT)))
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val submitted = post("/forms/${request.id.value}/submit", session, "guard" to guard, "data" to """{"name":"${"a".repeat(OVER_LIMIT)}","motivation":"Because."}""")
+
+        assertThat(submitted.statusCode()).isEqualTo(303)
+    }
+
+    @Test
     fun `a preview that ran out of time is a preview that could not be had, not data to correct`() {
         val request = waitingRequest(model = SLOW)
         val session = open(request)
