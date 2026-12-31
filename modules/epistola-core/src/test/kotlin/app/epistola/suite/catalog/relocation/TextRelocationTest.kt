@@ -24,6 +24,7 @@ import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
+import app.epistola.suite.testing.declares
 import app.epistola.suite.testing.testAddress
 import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.texts.queries.GetText
@@ -52,8 +53,11 @@ class TextRelocationTest : RelocationTestSupport() {
         testAddress(tenant, CatalogResourceType.TEXT, catalog.value, key)
     }
 
-    /** A template of [catalog] whose `decision` field offers [tags] and the texts [listed] by key, with an example naming each of [texts] in it. */
-    private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList(), listed: List<String> = emptyList()): ResourceAddress = withMediator {
+    /**
+     * A template of [catalog] whose `decision` field offers [tags] and the texts [listed] by key, with an
+     * example naming each of [texts] in it; all of the catalog of alias [from] when given.
+     */
+    private fun offering(tenant: TenantKey, catalog: CatalogKey, texts: List<String>, tags: List<String> = emptyList(), listed: List<String> = emptyList(), from: String? = null): ResourceAddress = withMediator {
         val templateId = TemplateId(TemplateKey.of("decision-letter"), catalogId(tenant, catalog))
         CreateDocumentTemplate(templateId, "Decision letter", catalogVersion = null).execute()
         val contract = json.readTree(
@@ -64,6 +68,7 @@ class TextRelocationTest : RelocationTestSupport() {
                 mapOf(
                     "sources" to listOf(
                         buildMap {
+                            if (from != null) put("catalog", from)
                             if (tags.isNotEmpty()) put("tags", tags)
                             if (listed.isNotEmpty()) put("texts", listed)
                         },
@@ -74,7 +79,7 @@ class TextRelocationTest : RelocationTestSupport() {
             """.trimIndent(),
         ) as ObjectNode
         // A value of each text names it, as the reference index reads an example.
-        val values = texts.map { mapOf("type" to "value", "attrs" to mapOf("text" to it, "id" to "reason", "label" to "Reason")) }
+        val values = texts.map { mapOf("type" to "value", "attrs" to listOfNotNull("text" to it, from?.let { alias -> "catalog" to alias }, "id" to "reason", "label" to "Reason").toMap()) }
         val example = json.valueToTree<ObjectNode>(mapOf("decision" to mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to values)))))
         UpdateDataContract(templateId, dataModel = contract, dataExamples = listOf(DataExample("e1", "Named", example)), catalogVersion = null).execute()
         testAddress(tenant, CatalogResourceType.TEMPLATE, catalog.value, "decision-letter")
@@ -119,6 +124,20 @@ class TextRelocationTest : RelocationTestSupport() {
         move(tenant, granted.renamedTo("upheld"))
 
         assertThat(offerSources(tenant, letters)).isEqualTo("""[{"tags":["decision"],"texts":["refused","upheld"]}]""")
+    }
+
+    @Test
+    fun `renaming a text another catalog's template names renames it there, and the reference stays across catalogs`() {
+        val tenant = tenantWith("Text rename shared")
+        val granted = text(tenant, shared, "granted")
+        withMediator { declares(catalogId(tenant, letters), catalogId(tenant, shared)) }
+        offering(tenant, letters, texts = listOf("granted"), from = "shared")
+        assertThat(offeredKeys(tenant, letters)).containsExactly("shared/granted")
+
+        assertThat(preview(tenant, granted.renamedTo("upheld")).blockers).isEmpty()
+        move(tenant, granted.renamedTo("upheld"))
+
+        assertThat(offeredKeys(tenant, letters)).containsExactly("shared/upheld")
     }
 
     @Test

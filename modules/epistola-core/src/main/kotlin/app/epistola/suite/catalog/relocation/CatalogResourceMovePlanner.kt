@@ -182,9 +182,9 @@ class CatalogResourceMovePlanner(
 
     /**
      * A template names a text in a data example (ADR 0059), and its field takes texts only from its own
-     * catalog and the catalogs its offer lists, which a move cannot add to. So a text and a template
-     * naming it must be in one catalog after the move too: each such pair the batch would part is a
-     * blocker, on the member that moves.
+     * catalog and the catalogs its offer lists, which a move cannot add to. So a move may leave a text
+     * and a template naming it in the catalogs they are in (a rename), or put them in one catalog;
+     * each pair the batch would put in other catalogs than that is a blocker, on the member that moves.
      */
     private fun textsPartedFromTemplates(graph: app.epistola.suite.catalog.graph.TenantResourceGraph, relocations: List<ResourceRelocation>): List<ResourceMoveBlocker> {
         val destinations = relocations.associate { it.source to it.target }
@@ -195,6 +195,8 @@ class CatalogResourceMovePlanner(
             val templateLands = (destinations[template] ?: template).catalogAddress
             val textLands = (destinations[text] ?: text).catalogAddress
             if (templateLands == textLands) return@mapNotNull null
+            // Renamed where they are: the alias the template names the text's catalog by still holds.
+            if (templateLands == template.catalogAddress && textLands == text.catalogAddress) return@mapNotNull null
             blocker(
                 "text-leaves-its-template",
                 "Template '${template.key}' names text '${text.key}' in a data example, and a move cannot add a catalog to the texts its field takes: " +
