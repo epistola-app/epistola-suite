@@ -167,6 +167,9 @@ If authentik is reachable at a different URL from inside the cluster than from t
 reads the provider's real endpoints from its discovery document and routes only the server-to-server
 calls (token, userinfo, JWKS) through the internal host, keeping browser-facing endpoints external.
 
+It also makes the REST API accept authentik's bearer tokens: set `oidc.audiences` along with it
+([step 4](#4-configure-epistola)).
+
 ## 6. Verify
 
 1. Sign in via the SSO button and decode the issued token (e.g. <https://jwt.io>). Confirm a

@@ -434,12 +434,12 @@ Disable this to require manual user creation before login.
 
 ## Configuration Properties
 
-| Property                                  | Default            | Description                                                       |
-| ----------------------------------------- | ------------------ | ----------------------------------------------------------------- |
-| `epistola.auth.auto-provision`            | `true`             | Auto-provision OAuth2 users on first login                        |
-| `epistola.auth.oidc.sso-button-label`     | `Sign in with SSO` | Label on the SSO login button (e.g. `Sign in with authentik`)     |
-| `epistola.auth.oidc.silent-login`         | `true`             | Try a silent SSO sign-in before showing the login page            |
-| `epistola.auth.oidc.backchannel-base-url` | _(none)_           | Internal base URL for server-to-server OIDC calls (split-horizon) |
+| Property                                  | Default            | Description                                                                                                                |
+| ----------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `epistola.auth.auto-provision`            | `true`             | Auto-provision OAuth2 users on first login                                                                                 |
+| `epistola.auth.oidc.sso-button-label`     | `Sign in with SSO` | Label on the SSO login button (e.g. `Sign in with authentik`)                                                              |
+| `epistola.auth.oidc.silent-login`         | `true`             | Try a silent SSO sign-in before showing the login page                                                                     |
+| `epistola.auth.oidc.backchannel-base-url` | _(none)_           | Internal base URL for server-to-server OIDC calls (split-horizon). Setting it also makes the REST API accept bearer tokens |
 
 ## The interactive generation form (no sign-in)
 

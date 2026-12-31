@@ -36,4 +36,8 @@ FROM stored WHERE resource_type = 'template' AND resource ->> 'checkFormats' IS 
 UNION ALL
 SELECT tenant_key, 'caller context', NULL, NULL, 'generation request', COUNT(*) || ' requests'
 FROM document_generation_requests WHERE context IS NOT NULL GROUP BY tenant_key
+UNION ALL
+-- Kept apart from the requests, for a time of its own: these are still to be collected, or can be again.
+SELECT tenant_key, 'caller context', NULL, NULL, 'generation result', COUNT(*) || ' results'
+FROM generation_results WHERE jsonb_typeof(context) <> 'null' GROUP BY tenant_key
 ORDER BY 1, 2, 3, 4, 5, 6;

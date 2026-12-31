@@ -18,12 +18,15 @@ import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.datatypes.commands.CreateDataType
 import app.epistola.suite.documents.commands.GenerateDocument
+import app.epistola.suite.generation.collect.commands.EmitGenerationResult
+import app.epistola.suite.generation.collect.domain.ResultStatus
 import app.epistola.suite.templates.contracts.commands.UpdateDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.TestTemplateBuilder
 import app.epistola.suite.testing.default
 import app.epistola.suite.themes.commands.CreateTheme
+import app.epistola.suite.time.EpistolaClock
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
@@ -109,6 +112,28 @@ class RollbackTo22CheckTest : IntegrationTestBase() {
                     Found("caller context", null, "generation request", "1 requests"),
             )
         }
+    }
+
+    @Test
+    fun `it lists a result with a context when its request is no longer kept`(): Unit = scenario {
+        given {
+            val tenant = tenant("Rollback check result")
+            val catalog = CatalogId.default(TenantId(tenant.id))
+            val templateId = TemplateId(template(tenant.id, "Letter").id, catalog)
+            val variant = VariantId(variant(templateId, "Default").id, templateId)
+            released(variant, TestTemplateBuilder.buildMinimal(name = "Letter"))
+            Triple(tenant, templateId, variant)
+        }.whenever { (tenant, templateId, variant) ->
+            fun request(context: Map<String, String>?) = execute(
+                GenerateDocument(catalog = CatalogId.default(TenantId(tenant.id)), templateId = templateId.key, variantId = variant.key, data = json("{}"), filename = "letter.pdf", context = context),
+            )
+            for (request in listOf(request(mapOf("caseId" to "42")), request(context = null))) {
+                execute(EmitGenerationResult(request, ResultStatus.FAILED, documentId = null, sizeBytes = null, contentType = null, error = "No paper", completedAt = EpistolaClock.offsetDateTime()))
+            }
+            // Raw SQL because no command does this: requests go with their month's partition.
+            jdbi.useHandle<Exception> { it.createUpdate("DELETE FROM document_generation_requests WHERE tenant_key = :t").bind("t", tenant.id).execute() }
+            tenant
+        }.then { (tenant), _ -> assertThat(check(tenant.id)).containsExactly(Found("caller context", null, "generation result", "1 results")) }
     }
 
     @Test
