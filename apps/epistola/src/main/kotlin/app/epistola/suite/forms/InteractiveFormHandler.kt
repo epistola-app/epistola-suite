@@ -18,6 +18,7 @@ import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.documents.interactive.Origins
 import app.epistola.suite.documents.queries.FormPreviewOutcome
 import app.epistola.suite.documents.queries.GetInteractiveForm
+import app.epistola.suite.documents.queries.GetInteractiveFormSize
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
 import app.epistola.suite.embedding.EmbeddingProperties
@@ -91,9 +92,12 @@ class InteractiveFormHandler(
         val submitted = request.param("data").orElse("").toByteArray()
         val data = readData(submitted) ?: return unreadable()
         if (submitted.size > properties.maxDataSize.toBytes()) {
-            val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
-            // Shown again with what the person typed, so they can shorten it.
-            if (submitted.size > sizeLimit(view)) return open(request, view, HttpStatus.CONTENT_TOO_LARGE, data, analysis = null)
+            val form = GetInteractiveFormSize(requestId, session).query() ?: return gone()
+            if (form.open && submitted.size > sizeLimit(form.bytes)) {
+                // Shown again with what the person typed, so they can shorten it.
+                val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
+                return open(request, view, HttpStatus.CONTENT_TOO_LARGE, data, analysis = null)
+            }
         }
         return when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
             null -> gone()
@@ -129,8 +133,8 @@ class InteractiveFormHandler(
         val input = request.servletRequest().inputStream
         var body = input.readNBytes(limit + 1)
         if (body.size > limit) {
-            val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
-            val extended = sizeLimit(view)
+            val form = GetInteractiveFormSize(requestId, session).query()?.takeIf { it.open } ?: return gone()
+            val extended = sizeLimit(form.bytes)
             body += input.readNBytes(extended + 1 - body.size)
             if (body.size > extended) return ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).headers(::privatePage).build()
         }
@@ -163,10 +167,10 @@ class InteractiveFormHandler(
     private fun stillMissing(paths: List<String>): List<Map<String, String>> = paths.map { mapOf("path" to it, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") }
 
     /**
-     * The most bytes of data the page may send back for [view]: the caller's own data does not count,
-     * since the person cannot make that any smaller.
+     * The most bytes of data the page may send back for a form opened with [callerBytes] of it: the
+     * caller's own data does not count, since the person cannot make that any smaller.
      */
-    private fun sizeLimit(view: InteractiveFormView.Open): Int = properties.maxDataSize.toBytes().toInt() + objectMapper.writeValueAsBytes(view.data).size
+    private fun sizeLimit(callerBytes: Int): Int = properties.maxDataSize.toBytes().toInt() + callerBytes
 
     /** The page with [data] and what [analysis] says of it; without one, the data is too large to look at. */
     private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis?): ServerResponse {
@@ -187,6 +191,7 @@ class InteractiveFormHandler(
             "problems" to scriptJson(analysis?.let(::problems).orEmpty()),
             "hasProblems" to (analysis != null && !analysis.valid && status != HttpStatus.OK),
             "tooLarge" to (analysis == null),
+            "maxBytes" to sizeLimit(objectMapper.writeValueAsBytes(view.data).size),
         )
         return ServerResponse.status(status)
             .header(HttpHeaders.SET_COOKIE, sessionCookie(view.requestId, view.session).toString())

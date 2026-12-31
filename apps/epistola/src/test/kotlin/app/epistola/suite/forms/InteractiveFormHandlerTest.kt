@@ -37,8 +37,10 @@ import app.epistola.suite.time.EpistolaClock
 import app.epistola.template.model.Node
 import app.epistola.template.model.Slot
 import app.epistola.template.model.TemplateDocument
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -60,6 +62,9 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
 
     @LocalServerPort
     private var port: Int = 0
+
+    @Autowired
+    private lateinit var meters: MeterRegistry
 
     private val objectMapper = ObjectMapper()
 
@@ -311,6 +316,48 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `a form already submitted leads to its end, whatever the size of what is sent again`() {
+        val request = waitingRequest(data = objectMapper.createObjectNode().put("name", "a".repeat(OVER_LIMIT)))
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val fields = arrayOf("guard" to guard, "data" to """{"name":"${"a".repeat(OVER_LIMIT)}","motivation":"Because."}""")
+        assertThat(post("/forms/${request.id.value}/submit", session, *fields).statusCode()).isEqualTo(303)
+
+        val again = post("/forms/${request.id.value}/submit", session, *fields)
+
+        assertThat(again.statusCode()).isEqualTo(303)
+        assertThat(again.headers().firstValue("Location")).hasValue("/forms/${request.id.value}")
+    }
+
+    @Test
+    fun `a preview over the size limit does not have the form's own data checked for it`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        fun opened() = meters.find("epistola.mediator.query.duration").tag("query", "GetInteractiveForm").timers().sumOf { it.count() }
+        val before = opened()
+
+        assertThat(postJson("/forms/${request.id.value}/preview", session, guard, wrongData(OVER_LIMIT)).statusCode()).isEqualTo(413)
+
+        assertThat(opened()).`as`("times the form was opened, which checks its data, outside the limits").isEqualTo(before)
+    }
+
+    @Test
+    fun `the page's own way to submit takes any text up to the limit, however much its characters need`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val page = get("/forms/${request.id.value}", session).body()
+        assertThat(page).contains("enctype=\"multipart/form-data\"")
+
+        // Encoded as an ordinary form each of these takes three bytes, past what the web server takes.
+        val data = """{"name":"Zoë","motivation":"${"%".repeat(UNDER_LIMIT)}"}"""
+        val submitted = postMultipart("/forms/${request.id.value}/submit", session, "guard" to guardOf(page), "data" to data)
+
+        assertThat(submitted.statusCode()).isEqualTo(303)
+        assertThat(withMediator { GetGenerationJob(request.tenantKey, request.id).query()!!.request.data }).isEqualTo(json(data))
+    }
+
+    @Test
     fun `a preview that ran out of time is a preview that could not be had, not data to correct`() {
         val request = waitingRequest(model = SLOW)
         val session = open(request)
@@ -368,6 +415,16 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             .header("Cookie", cookie)
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(fields.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, Charsets.UTF_8)}" }))
+            .build(),
+        HttpResponse.BodyHandlers.ofString(),
+    )
+
+    /** Posts [fields] as a form with `enctype="multipart/form-data"` does. */
+    private fun postMultipart(path: String, cookie: String, vararg fields: Pair<String, String>): HttpResponse<String> = http.send(
+        HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+            .header("Cookie", cookie)
+            .header("Content-Type", "multipart/form-data; boundary=form-boundary")
+            .POST(HttpRequest.BodyPublishers.ofString(fields.joinToString("") { (k, v) -> "--form-boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n" } + "--form-boundary--\r\n"))
             .build(),
         HttpResponse.BodyHandlers.ofString(),
     )

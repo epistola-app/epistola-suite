@@ -13,6 +13,7 @@ const page = document.querySelector('[data-interactive-form]');
 if (page) {
   const { mountDataForm } = await import('/editor/data-form.js');
   const requestId = page.dataset.requestId;
+  const maxBytes = Number(page.dataset.maxBytes);
   /** The words the page says, written by the server in the person's language. */
   const text = {
     done: page.dataset.textDone,
@@ -66,6 +67,14 @@ if (page) {
   };
 
   const current = () => JSON.stringify(form.data());
+
+  /** Holds the data back when there is more of it than the form takes; the server says the same (413). */
+  const refuseTooLarge = () => {
+    refused = 'tooLarge';
+    frame.hidden = true;
+    message.textContent = text.tooLarge;
+    showProgress();
+  };
 
   /** Renders the data as it is now; asked for while one renders, the next follows it. */
   const preview = async () => {
@@ -130,10 +139,7 @@ if (page) {
       return;
     }
     if (response.status === 413 && current() === body) {
-      refused = 'tooLarge';
-      frame.hidden = true;
-      message.textContent = text.tooLarge;
-      showProgress();
+      refuseTooLarge();
       return;
     }
     if (response.status !== 200 && response.status !== 422) {
@@ -192,6 +198,8 @@ if (page) {
   // What the preview would not render is not submitted either, and required fields left are marked
   // here, rather than a round trip to say so. The server refuses missing and wrong data by itself.
   page.querySelector('[data-form-submit]').addEventListener('submit', (event) => {
+    // Far too much is not even read by the web server, and what was typed would be gone.
+    if (new Blob([current()]).size > maxBytes) refuseTooLarge();
     if (refused || form.missing().length > 0) {
       event.preventDefault();
       form.revealProblems();
