@@ -10,6 +10,8 @@ import java.time.Duration
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * What one expression may cost. A template's expressions run inside the suite (an editor preview
@@ -55,6 +57,17 @@ class JsonataLimitsTest {
         val expression = "(\$f := function(\$n) { \$n = 0 ? 0 : 1 + \$f(\$n - 1) }; \$f(10000))"
         val error = assertFailsWith<IllegalArgumentException> { eval(expression) }
         assertContains(error.message!!, "\$f(10000)")
+    }
+
+    @Test
+    fun `only an expression that ran out of time says so, for that depends on the machine`() {
+        // Many short steps: the time budget is checked between them.
+        val slow = "\$sum(\$map([1..10000], function(\$i) { \$sum(\$map([1..10000], function(\$j) { \$i * \$j })) }))"
+        val tooDeep = "(\$f := function(\$n) { \$n = 0 ? 0 : 1 + \$f(\$n - 1) }; \$f(10000))"
+
+        assertTrue(assertFailsWith<ExpressionLimitException> { eval(slow) }.timedOut)
+        assertFalse(assertFailsWith<ExpressionLimitException> { eval(tooDeep) }.timedOut)
+        assertFalse(assertFailsWith<ExpressionLimitException> { eval("\$pad('x', 101)") }.timedOut)
     }
 
     @Test
