@@ -227,4 +227,28 @@ class DataContractFormatChecksTest : IntegrationTestBase() {
         slots = mapOf("children" to Slot(id = "children", nodeId = "root", name = "children", children = listOf("text"))),
         themeRef = ThemeRef.Inherit,
     )
+
+    @Test
+    fun `checking formats breaks nothing for a contract with only date-times, which are always checked`() {
+        val catalog = catalog("formats-date-time")
+        val dates = json(mapOf("\$schema" to draft2020, "type" to "object", "properties" to mapOf("at" to mapOf("type" to "string", "format" to "date-time"))))
+        val variant = VariantId(VariantKey.INITIAL, template(catalog))
+        withMediator {
+            CreateDocumentTemplate(
+                template(catalog),
+                "Letter",
+                catalogVersion = null,
+                dataModel = dates,
+                dataExamples = listOf(DataExample(id = "first", name = "First", data = json(mapOf("at" to "2026-12-30T12:00:00Z")))),
+                checkFormats = false,
+            ).execute()
+            UpdateVariantContent(variant, model(), catalogVersion = null).execute()
+            MarkVariantReady(variant, catalogVersion = null).execute()
+            MarkCatalogReady(catalog, catalogVersion = null).execute()
+            ReleaseCatalogDraft(catalog = catalog, version = "1.0.0", catalogVersion = null).execute()
+        }
+        assertThat(accepts(catalog, mapOf("at" to "tomorrow"))).`as`("refused though formats are not checked").isFalse()
+
+        assertThat(withMediator { CheckDataContractChange(template(catalog), dates, checkFormats = true).query() }.breakingChanges).isEmpty()
+    }
 }

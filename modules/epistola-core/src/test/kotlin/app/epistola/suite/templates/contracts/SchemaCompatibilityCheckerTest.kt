@@ -730,4 +730,48 @@ class SchemaCompatibilityCheckerTest {
             assertThat(result.compatible).isTrue()
         }
     }
+
+    /** What the review of #1709 found. */
+    @Nested
+    inner class ReviewFindings {
+        private fun changes(old: String, new: String) = checker.checkCompatibility(schema(old), schema(new)).breakingChanges.map { "${it.path}: ${it.description}" }
+
+        @Test
+        fun `a new optional field that no old pattern matches breaks nothing`() {
+            val pattern = """"patternProperties":{"^x-":{"type":"integer"}}"""
+
+            assertThat(changes("""{"type":"object",$pattern}""", """{"type":"object",$pattern,"properties":{"name":{"type":"string"}}}""")).isEmpty()
+        }
+
+        @Test
+        fun `a new field that an old pattern matches is compared with it`() {
+            val pattern = """"patternProperties":{"^x-":{"type":"integer"}}"""
+
+            assertThat(changes("""{"type":"object",$pattern}""", """{"type":"object",$pattern,"properties":{"x-a":{"type":"string"}}}""")).isNotEmpty()
+        }
+
+        @Test
+        fun `a definition reached by its dynamic anchor is compared`() {
+            fun contract(type: String) = """{"type":"object","properties":{"f":{"@ref":"#text"}},"@defs":{"t":{"@dynamicAnchor":"text","type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("string"), contract("integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a definition that changed behind a dynamic reference counts as breaking`() {
+            fun contract(keyword: String, type: String) = """{"type":"object","properties":{"f":{"@$keyword":"#/@defs/t"}},"@defs":{"t":{"type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("dynamicRef", "string"), contract("dynamicRef", "integer"))).isNotEmpty()
+            assertThat(changes(contract("recursiveRef", "string"), contract("recursiveRef", "integer"))).isNotEmpty()
+        }
+
+        @Test
+        fun `a default that excuses a field in one place does not excuse it in a list`() {
+            // The two rules cannot be joined into one schema, so the allOf stays.
+            fun entry(required: String) = """{"type":"object","properties":{"a":{"type":"string","default":"x"}}$required,"allOf":[{"maxProperties":4},{"maxProperties":5}]}"""
+            fun contract(required: String) = entry(required).let { """{"type":"object","properties":{"one":$it,"many":{"type":"array","items":$it}}}""" }
+
+            assertThat(changes(contract(""), contract(""","required":["a"]"""))).anySatisfy { assertThat(it).startsWith("many[].a: ") }
+        }
+    }
 }

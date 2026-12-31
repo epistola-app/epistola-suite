@@ -7,6 +7,7 @@ package app.epistola.suite.datatypes
 import app.epistola.suite.catalog.commands.CreateCatalog
 import app.epistola.suite.catalog.releases.AssessDraftNumber
 import app.epistola.suite.catalog.releases.ChangeKind
+import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.DataTypeId
@@ -29,6 +30,7 @@ import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.testing.withoutSystemCatalog
 import org.assertj.core.api.Assertions.assertThat
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
@@ -41,6 +43,10 @@ import tools.jackson.databind.node.ObjectNode
  */
 class ContractChangeJudgmentTest : IntegrationTestBase() {
     @Autowired private lateinit var mapper: ObjectMapper
+
+    @Autowired private lateinit var jdbi: Jdbi
+
+    @Autowired private lateinit var contracts: DataContractResolver
 
     private val letters = CatalogKey.of("letters")
 
@@ -186,5 +192,43 @@ class ContractChangeJudgmentTest : IntegrationTestBase() {
 
         assertThat(check(released, contract(mapOf("\$ref" to "epistola:dataType/email"))).breakingChanges.map { it.description })
             .containsExactly("its data contract's formats are checked now, which rejects values that do not match them")
+    }
+
+    @Test
+    fun `a narrowed data type breaks the template that includes it as one of several options, or by the name of a field`() {
+        val address = mapOf("\$ref" to "epistola:dataType/address")
+        val uses = mapOf(
+            "any-of" to mapOf("anyOf" to listOf(address, mapOf("type" to "null"))),
+            "one-of" to mapOf("oneOf" to listOf(address, mapOf("type" to "null"))),
+            "pattern" to mapOf("type" to "object", "patternProperties" to mapOf("^to-" to address)),
+        )
+        val unreported = uses.filter { (name, use) ->
+            val released = releasedWith("contract-judged-in-$name", use)
+            changeDataType(released, this.address + ("required" to listOf("street")))
+            templateReasons(released).none { "data contract" in it }
+        }
+
+        assertThat(unreported.keys).isEmpty()
+    }
+
+    @Test
+    fun `a contract that grows out of proportion is not built to be compared`() {
+        val levels = 16
+        fun twice(level: Int) = mapOf("type" to "object", "properties" to listOf("left", "right").associateWith { mapOf("\$ref" to "#/\$defs/level$level") })
+        val doubling = mapOf(
+            "type" to "object",
+            "properties" to mapOf("root" to mapOf("\$ref" to "#/\$defs/level0")),
+            "\$defs" to (0 until levels).associate { "level$it" to twice(it + 1) } + ("level$levels" to mapOf("\$ref" to "epistola:dataType/address")),
+        )
+        val released = released("contract-judged-doubling")
+
+        val fields = jdbi.withHandle<Map<String, Any?>?, Exception> { contracts.fieldsOf(it, ContentVersion.next(it, released.catalog), doubling) }
+
+        fun size(value: Any?): Int = 1 + when (value) {
+            is Map<*, *> -> value.values.sumOf(::size)
+            is List<*> -> value.sumOf(::size)
+            else -> 0
+        }
+        assertThat(size(fields)).isLessThan(20_000)
     }
 }
