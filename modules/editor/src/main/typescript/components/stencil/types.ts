@@ -63,6 +63,8 @@ export interface StencilWorkingCopy {
   dataTypes?: ReachableDataTypes | null;
   /** The stencil's content also sees the using template's data (ADR 0006 part 5). */
   readsTemplateData: boolean;
+  /** The revision this copy was read at, which a save of a change to it names (`expectedRevision`). */
+  revision?: number;
 }
 
 /** What saving a stencil's working copy writes. */
@@ -71,6 +73,11 @@ export interface StencilContentUpdate {
   content: TemplateDocument;
   /** The stencil's parameters; null when it takes none (clears a stored schema). */
   parameterSchema: JsonSchema | null;
+  /**
+   * The revision the change was made to: the one editing started from, or the last one saved here.
+   * Absent when the editor does not know it (a stencil just created in place).
+   */
+  expectedRevision?: number;
 }
 
 /** Search/browse available stencils. */
@@ -82,8 +89,11 @@ export type GetStencilFn = (ref: StencilRef) => Promise<StencilWorkingCopy | nul
 /** Create a new stencil with an empty working copy, in the document's catalog. */
 export type CreateStencilFn = (stencilKey: string, name: string) => Promise<StencilRef>;
 
-/** Save a stencil's working copy. */
-export type SaveStencilFn = (ref: StencilRef, update: StencilContentUpdate) => Promise<void>;
+/** Save a stencil's working copy; resolves with its new revision when the host knows it. */
+export type SaveStencilFn = (
+  ref: StencilRef,
+  update: StencilContentUpdate,
+) => Promise<number | void>;
 
 /**
  * Mark a stencil's working copy ready, so the next catalog release captures

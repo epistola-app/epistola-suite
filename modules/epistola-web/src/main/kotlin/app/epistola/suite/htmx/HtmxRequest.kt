@@ -355,6 +355,13 @@ fun ServerRequest.dataTypeId(tenantId: TenantId): DataTypeId? {
     return DataTypeId(key, catalog)
 }
 
+/** The standard text the path names (`{textId}`) in the catalog it is under; null when the key is malformed. */
+fun ServerRequest.textId(tenantId: TenantId): app.epistola.suite.common.ids.TextId? {
+    val catalog = catalog(tenantId)
+    val key = runCatching { app.epistola.suite.common.ids.TextKey.of(pathVariable("textId")) }.getOrNull() ?: return null
+    return app.epistola.suite.common.ids.TextId(key, catalog)
+}
+
 /**
  * Extract and validate a [CodeListId] from the `codeListId` and `catalogId` path variables.
  * Returns null if the slug is invalid.

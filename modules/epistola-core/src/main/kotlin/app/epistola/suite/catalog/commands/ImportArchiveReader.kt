@@ -16,6 +16,7 @@ import app.epistola.suite.catalog.CATALOG_SCHEMA_VERSION
 import app.epistola.suite.catalog.CatalogImportSchemaAction
 import app.epistola.suite.catalog.CatalogMigrationConfirmationRequiredException
 import app.epistola.suite.catalog.CatalogSizeLimits
+import app.epistola.suite.catalog.ResourceExpansion
 import app.epistola.suite.catalog.dependencies.DependencyAliases
 import app.epistola.suite.catalog.migrations.CatalogSchemaMigrator
 import app.epistola.suite.catalog.migrations.CatalogSchemaTooOldException
@@ -124,6 +125,11 @@ class ImportArchiveReader(
         var readDeclarations: List<app.epistola.catalog.protocol.CatalogDependency>? = null
         val entries = archive.use { safeArchive ->
             readDeclarations = safeArchive.manifest.catalogDependencies
+            // Before the validator, which follows a contract's references without a limit.
+            val oversized = ResourceExpansion.findings(safeArchive)
+            if (oversized.isNotEmpty()) {
+                throw CatalogImportValidationException(oversized.map { CatalogImportValidationFinding(it.code, it.severity, it.path, it.message) })
+            }
             val validation = CatalogValidator.validate(
                 safeArchive,
                 CatalogValidationPolicy(verifyFingerprint = true, migration = migration),

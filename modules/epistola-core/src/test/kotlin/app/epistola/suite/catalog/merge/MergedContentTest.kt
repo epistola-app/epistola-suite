@@ -348,6 +348,24 @@ class MergedContentTest : IntegrationTestBase() {
         }
     }
 
+    @Test
+    fun `a merged contract that grows out of proportion when its references are followed is refused`() {
+        val tenant = bothRetitled("Merge Merged Expansion")
+        // 16 definitions, each with two properties of the next.
+        val definitions = (0 until 16).associate { level ->
+            val next = mapOf("\$ref" to "#/\$defs/level${level + 1}")
+            "level$level" to mapOf("type" to "object", "properties" to mapOf("left" to next, "right" to next))
+        }
+        val contract = mapOf("type" to "object", "properties" to mapOf("root" to mapOf("\$ref" to "#/\$defs/level0")), "\$defs" to definitions + ("level16" to mapOf("type" to "string")))
+        withMediator {
+            val sides = GetDraftMergeSides(testCatalog(tenant, letters), "1.1.0", "template/invoice", catalogVersion = null).query()
+
+            assertThatThrownBy {
+                MergeReleaseIntoDraft(testCatalog(tenant, letters), "1.1.0", mergedContent = mapOf("template/invoice" to combined(sides) + ("dataModel" to contract)), catalogVersion = null).execute()
+            }.isInstanceOfSatisfying(ValidationException::class.java) { assertThat(it.field).isEqualTo("mergedContent.template/invoice/dataModel") }
+        }
+    }
+
     /** [model] (a template document) with a stencil insertion of [stencilKey] added to its root. */
     @Suppress("UNCHECKED_CAST")
     private fun withStencil(model: Any?, stencilKey: String): Map<String, Any?> {

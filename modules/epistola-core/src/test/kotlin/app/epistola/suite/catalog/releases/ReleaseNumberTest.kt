@@ -194,6 +194,25 @@ class ReleaseNumberTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a contract that cannot be compared counts as breaking and never keeps a catalog from being released`() {
+        val tenant = released("change-kind-contract-incomparable")
+
+        // A step of 0 is accepted when saved, and nothing can be divided by it.
+        fun contract(step: String) = withMediator {
+            UpdateDataContract(invoice(tenant), dataModel = schema("""{"type":"object","properties":{"count":{"type":"integer"$step}}}"""), catalogVersion = null).execute()
+        }
+        contract("")
+        withMediator { mediator.releaseNext(catalogId(tenant)) }
+
+        contract(""","multipleOf":0""")
+        assertThat(assess(tenant).reasons).containsExactly("template 'invoice': data contract: The schema could not be compared, so it may reject data accepted before, counted to be safe")
+
+        val base = assess(tenant).base!!
+        val released = withMediator { mediator.releaseNext(catalogId(tenant)) }
+        assertThat(released.substringBefore('.').toInt()).isEqualTo(base.substringBefore('.').toInt() + 1)
+    }
+
+    @Test
     fun `a stencil that lost a placeholder, or whose parameter changed type, is breaking`() {
         val tenant = released("change-kind-stencil")
         withMediator {

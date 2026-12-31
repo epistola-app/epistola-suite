@@ -15,6 +15,9 @@ import { html, nothing } from 'lit';
 import type {
   JsonObject,
   JsonValue,
+  BindingCandidate,
+  OfferableText,
+  TextCatalog,
   PrimitiveField,
   SchemaField,
   SchemaFieldType,
@@ -59,6 +62,14 @@ export interface SchemaUiState {
   subject?: string;
   /** The data types the schema can name and that its references are read in (ADR 0061 section 5). */
   dataTypes?: DataTypeResolver;
+  /** Whether rich text with fields (standard texts, alpha) is offered as a field type. */
+  textFields?: boolean;
+  /** The catalog's standard texts, for choosing what a rich-text field offers; absent, that is typed. */
+  texts?: OfferableText[];
+  /** The catalogs a source can name, the template's own first; given with {@link texts}. */
+  textCatalogs?: TextCatalog[];
+  /** Where a field's roles may be bound: the objects of a data type it can reach, by field id. */
+  bindingCandidates?: (fieldId: string) => BindingCandidate[];
 }
 
 /** A type select's value for a data type: the prefix, then its reference. */
@@ -506,7 +517,9 @@ function renderDetailPanel(
               emitUpdate(updates);
             }}
           >
-            ${FIELD_TYPES.map(
+            ${FIELD_TYPES.filter(
+              (t) => t !== 'richTextFields' || uiState.textFields || field.type === t,
+            ).map(
               (t) =>
                 html`<option value=${t} ?selected=${field.type === t}>
                   ${FIELD_TYPE_LABELS[t]}

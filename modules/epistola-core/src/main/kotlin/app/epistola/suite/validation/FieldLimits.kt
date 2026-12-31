@@ -97,6 +97,11 @@ object FieldLimits {
     const val MAX_DATA_TYPE_TAGS = 20
     const val MAX_DATA_TYPE_TAG_LENGTH = 50
 
+    // Standard texts: the same limits as a data type's.
+    const val MAX_TEXT_DESCRIPTION_LENGTH = 1000
+    const val MAX_TEXT_TAGS = 20
+    const val MAX_TEXT_TAG_LENGTH = 50
+
     /** Block style presets of a theme. */
     const val MAX_BLOCK_STYLE_PRESETS = 100
 

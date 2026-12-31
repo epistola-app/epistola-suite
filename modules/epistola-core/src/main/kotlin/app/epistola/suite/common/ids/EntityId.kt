@@ -158,6 +158,17 @@ class DataTypeId(
     val catalogKey get() = catalogId.key
 }
 
+/** A standard text of a catalog (rich text a template offers for one of its fields). */
+class TextId(
+    key: TextKey,
+    val catalogId: CatalogId,
+) : EntityId<TextKey, String, CatalogId>(key, catalogId) {
+    override val type = "text"
+    val tenantId get() = catalogId.tenantId
+    val tenantKey get() = catalogId.tenantKey
+    val catalogKey get() = catalogId.key
+}
+
 class EnvironmentId(key: EnvironmentKey, tenantId: TenantId) : EntityId<EnvironmentKey, String, TenantId>(key, tenantId) {
     override val type = "environment"
     val tenantKey = tenantId.key

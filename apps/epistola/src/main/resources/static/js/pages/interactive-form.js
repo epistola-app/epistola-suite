@@ -155,6 +155,22 @@ if (page) {
     data: JSON.parse(dataField.value || '{}'),
     problems,
     submitted: page.dataset.submitted === 'true',
+    // The standard texts a rich-text field offers, filled in from the data, from this form's own route;
+    // anything but an answer offers no choice.
+    textOptions: async (field, data) => {
+      const response = await fetch(`/forms/${requestId}/text-options`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Form-Guard': guard },
+        body: JSON.stringify({ field, data }),
+      });
+      return response.ok ? response.json() : null;
+    },
+    textLabels: {
+      chooseText: page.dataset.textChooseText,
+      loadingTexts: page.dataset.textLoadingTexts,
+      missing: page.dataset.textPlaceholderMissing,
+    },
     onChange: (data) => {
       dataField.value = JSON.stringify(data);
       refused = null;

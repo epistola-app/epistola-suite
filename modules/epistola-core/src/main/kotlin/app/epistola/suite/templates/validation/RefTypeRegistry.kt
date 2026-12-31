@@ -42,6 +42,12 @@ object RefTypeRegistry {
             label = "Rich text (block)",
             schemaResourcePath = "/META-INF/epistola-catalog/schemas/richtext-block-v1.json",
         ),
+        RefType(
+            id = "richTextFields",
+            url = "https://epistola.app/schemas/richtext-block-v2.json",
+            label = "Rich text with fields",
+            schemaResourcePath = "/META-INF/epistola-catalog/schemas/richtext-block-v2.json",
+        ),
     )
 
     /** Lookup by canonical URL. Returns null for unknown / null URLs. */

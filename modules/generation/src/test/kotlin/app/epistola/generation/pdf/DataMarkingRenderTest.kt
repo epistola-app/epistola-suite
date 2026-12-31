@@ -376,6 +376,16 @@ class DataMarkingRenderTest {
     }
 
     @Test
+    fun `rich text supplied as data is printed as written in a marked preview too, and marked as data`() {
+        // #1564: braces a client typed in the value must not read the document's data, whatever the render.
+        val body = mapOf("type" to "doc", "content" to listOf(mapOf("type" to "paragraph", "content" to listOf(mapOf("type" to "text", "text" to "Hi {{secret}}")))))
+        val result = render(mapOf("secret" to "S3CRET", "body" to body), used) { listOf(node("richTextVariable", mapOf("binding" to "body"))) }
+        assertContains(result.text, "Hi {{secret}}")
+        assertFalse("S3CRET" in result.text, "the value's braces read the data: ${result.text}")
+        assertContains(result.on(MarkStyle.PRESENTED), "Hi {{secret}}")
+    }
+
+    @Test
     fun `a choice between fixed texts is marked as depending on data`() {
         val result = render(mapOf("vip" to true, "partner" to mapOf("name" to "Bo")), used) { listOf(text("{{vip ? 'Friend' : 'Sir'}} and {{vip ? partner.name : 'none'}}")) }
         assertEquals("Friend", result.on(MarkStyle.EVALUATED))

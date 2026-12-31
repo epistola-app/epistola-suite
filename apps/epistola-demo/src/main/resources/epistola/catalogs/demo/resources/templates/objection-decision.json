@@ -4,43 +4,16 @@
     "type": "template",
     "key": "objection-decision",
     "name": "Objection Decision",
-    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name.",
+    "description": "An objection decision for interactive generation (alpha, the 'interactive-generation' feature). Generate it with a form: with 'Always' a person reviews and edits the letter's data, with a preview, before it renders; a caller that sends the data without the motivation and the decision date gets a form asking for exactly those. Its data contract uses titles, descriptions, a date, a choice, a yes/no field, a list and a nested group, and the rules the visual contract editor edits: fields that may be null, a pattern, lengths, a list whose items must be unique and a group that rejects fields the contract does not name. Its case is a field of the shared data type 'objection-case', and its explanation is rich text with placeholders (alpha, the 'standard-texts' feature): the form offers the standard texts tagged 'decision' and one more named by key, in the letter's language. Those texts read a role, the objection case, which the field binds to its case; their values (the case's reference, applicant and date received) are filled in when the letter is sent in, and a blank is left for the person writing to fill in.",
     "pdfaEnabled": false,
     "themeKey": "decisions",
     "dataModel": {
       "type": "object",
       "properties": {
-        "caseReference": {
-          "type": "string",
-          "title": "Case reference",
-          "description": "The reference the applicant quotes in letters about this case",
-          "maxLength": 40
-        },
-        "applicant": {
-          "type": "object",
-          "title": "Applicant",
-          "description": "The person who lodged the objection",
-          "properties": {
-            "name": {
-              "type": "string",
-              "title": "Full name",
-              "maxLength": 120
-            },
-            "email": {
-              "type": "string",
-              "format": "email",
-              "title": "Email address",
-              "maxLength": 200
-            }
-          },
-          "required": [
-            "name"
-          ]
-        },
-        "objectionReceivedOn": {
-          "type": "string",
-          "format": "date",
-          "title": "Objection received on"
+        "case": {
+          "$ref": "epistola:dataType/objection-case",
+          "title": "Case",
+          "description": "The objection this decision answers"
         },
         "decision": {
           "type": "string",
@@ -130,12 +103,32 @@
           },
           "maxItems": 5,
           "uniqueItems": true
+        },
+        "explanation": {
+          "$ref": "https://epistola.app/schemas/richtext-block-v2.json",
+          "title": "Explanation",
+          "description": "Standard texts the letter explains the decision with, from this catalog: those tagged 'decision', and the hearing text by its key, offered in the letter's language. The texts read the objection case, which this field binds to its case. A chosen text becomes the letter's own words; its values are filled in from the case when the letter is sent in, and its blanks are written by the person.",
+          "x-epistola-texts": {
+            "sources": [
+              {
+                "tags": [
+                  "decision"
+                ]
+              },
+              {
+                "texts": [
+                  "objection-hearing"
+                ]
+              }
+            ],
+            "roles": {
+              "case": "case"
+            }
+          }
         }
       },
       "required": [
-        "caseReference",
-        "applicant",
-        "objectionReceivedOn",
+        "case",
         "decision",
         "motivation",
         "decisionDate"
@@ -146,12 +139,14 @@
         "key": "default",
         "name": "Decision written",
         "data": {
-          "caseReference": "BZ-2026-0142",
-          "applicant": {
-            "name": "Jane Jansen",
-            "email": "jane@example.com"
+          "case": {
+            "reference": "BZ-2026-0142",
+            "applicant": {
+              "name": "Jane Jansen",
+              "email": "jane@example.com"
+            },
+            "receivedOn": "2026-10-02"
           },
-          "objectionReceivedOn": "2026-10-02",
           "decision": "partly upheld",
           "grounds": [
             "The assessment used the wrong floor area",
@@ -170,6 +165,128 @@
             "Measurement report",
             "Original assessment"
           ]
+        }
+      },
+      {
+        "key": "standard-text",
+        "name": "With standard texts",
+        "data": {
+          "case": {
+            "reference": "BZ-2026-0142",
+            "applicant": {
+              "name": "Jane Jansen",
+              "email": "jane@example.com"
+            },
+            "receivedOn": "2026-10-02"
+          },
+          "decision": "rejected",
+          "grounds": [
+            "The assessment used the wrong floor area",
+            "The notice arrived after the deadline"
+          ],
+          "motivation": "The floor area was measured again and found to be 12 square metres smaller, so the assessment is lowered. The notice was sent on time, so that ground does not change the decision.",
+          "decisionDate": "2026-11-20",
+          "appealPossible": true,
+          "previousCaseReference": null,
+          "hearingHeldOn": "2026-11-04",
+          "committee": {
+            "chair": "R. de Vries",
+            "secretary": "M. Bakker"
+          },
+          "enclosures": [
+            "Measurement report",
+            "Original assessment"
+          ],
+          "explanation": {
+            "type": "doc",
+            "attrs": {
+              "texts": [
+                {
+                  "text": "objection-rejected"
+                },
+                {
+                  "text": "objection-hearing"
+                }
+              ]
+            },
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "We received your objection on "
+                  },
+                  {
+                    "type": "value",
+                    "attrs": {
+                      "text": "objection-rejected",
+                      "id": "received-on",
+                      "label": "Received on"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": ". Having considered it, we keep the assessment of case "
+                  },
+                  {
+                    "type": "value",
+                    "attrs": {
+                      "text": "objection-rejected",
+                      "id": "reference",
+                      "label": "Case reference"
+                    }
+                  },
+                  {
+                    "type": "text",
+                    "text": " as it is."
+                  }
+                ]
+              },
+              {
+                "type": "bullet_list",
+                "content": [
+                  {
+                    "type": "list_item",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "The floor area was measured again and found correct."
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "list_item",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "The notice was sent before the deadline."
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "You told your objection to the committee at a hearing. What you said there is part of this decision."
+                  }
+                ]
+              }
+            ]
+          }
         }
       }
     ],
@@ -229,7 +346,7 @@
                     {
                       "type": "expression",
                       "attrs": {
-                        "expression": "caseReference"
+                        "expression": "case.reference"
                       }
                     }
                   ]
@@ -257,7 +374,7 @@
                     {
                       "type": "expression",
                       "attrs": {
-                        "expression": "applicant.name"
+                        "expression": "case.applicant.name"
                       }
                     },
                     {
@@ -288,7 +405,7 @@
                     {
                       "type": "expression",
                       "attrs": {
-                        "expression": "$formatDate(objectionReceivedOn, 'd MMMM yyyy')"
+                        "expression": "$formatDate(case.receivedOn, 'd MMMM yyyy')"
                       }
                     },
                     {
@@ -495,6 +612,17 @@
             }
           },
           "stylePreset": "muted"
+        },
+        "n-explanation": {
+          "id": "n-explanation",
+          "type": "richTextVariable",
+          "slots": [],
+          "styles": {
+            "marginTop": "1sp"
+          },
+          "props": {
+            "binding": "explanation"
+          }
         }
       },
       "slots": {
@@ -534,6 +662,7 @@
             "n-grounds",
             "n-motivation-heading",
             "n-motivation",
+            "n-explanation",
             "n-appeal",
             "n-date"
           ]

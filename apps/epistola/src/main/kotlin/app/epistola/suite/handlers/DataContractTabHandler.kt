@@ -4,9 +4,13 @@
 
 package app.epistola.suite.templates
 
+import app.epistola.catalog.schema.SchemaReferences
 import app.epistola.suite.api.v1.toUiValidationProblemBody
+import app.epistola.suite.catalog.queries.ListCatalogs
 import app.epistola.suite.common.ResourceModifiedException
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.queries.ResolveAvailableFeatures
 import app.epistola.suite.handlers.AuthContext
 import app.epistola.suite.handlers.EditorDataTypes
 import app.epistola.suite.htmx.catalogVersion
@@ -22,6 +26,8 @@ import app.epistola.suite.templates.contracts.queries.GetDataContract
 import app.epistola.suite.templates.model.DataExample
 import app.epistola.suite.templates.queries.variants.GetVariantSummaries
 import app.epistola.suite.templates.validation.DataModelValidationException
+import app.epistola.suite.texts.queries.ListOfferableTexts
+import app.epistola.suite.texts.queries.ListTextDataTypes
 import app.epistola.suite.validation.ValidationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -63,6 +69,11 @@ class DataContractTabHandler(
             null
         }
 
+        val textFields = ResolveAvailableFeatures(TenantKey.of(ctx.tenantId)).query()[KnownFeatures.STANDARD_TEXTS] == true
+        // The standard texts of the catalog and of those it declares, to choose a rich-text field's
+        // sources from: for someone who may see them.
+        val texts = if (editMode && textFields && auth.has(Permission.REFERENCE_VIEW)) contractTexts(ctx) else null
+
         return detailHelper.renderDetailPage(
             ctx,
             "data-contract",
@@ -75,6 +86,9 @@ class DataContractTabHandler(
                 "contractCheckFormats" to contract?.checkFormats,
                 // The data types the contract's references resolve in, for the editor (ADR 0061 section 5).
                 "contractDataTypes" to if (editMode) EditorDataTypes.of(TenantKey.of(ctx.tenantId), ctx.templateId.catalogId, ctx.catalogVersion, ctx.catalogSegment) else null,
+                // Whether the editor offers rich text with fields: standard texts are an alpha feature.
+                "contractTextFields" to textFields,
+                "contractTexts" to texts,
                 "schemaFields" to schemaFields,
                 "startWithData" to startWithData,
                 "editorHref" to editorHref,
@@ -168,6 +182,59 @@ class DataContractTabHandler(
             .body(objectMapper.writeValueAsString(mapOf("base" to result.base, "breakingChanges" to changes)))
     }
 }
+
+/**
+ * The texts the contract editor chooses a rich-text field's sources from: of the template's catalog
+ * and of each it declares, each with its roles. A text of another catalog names a role's data type
+ * as that catalog does; it is given as the template's catalog reaches it, through the declaration's
+ * alias, so the editor can suggest a binding to a field of that type (ADR 0059, rule 2).
+ */
+private fun contractTexts(ctx: TemplateDetailContext): ContractTexts {
+    val offerable = ListOfferableTexts(ctx.templateId.catalogId, ctx.catalogVersion).query()
+    val typeNames = ListTextDataTypes(ctx.templateId.catalogId, ctx.catalogVersion).query().associate { Pair(it.reference, it.name) }
+    val names = ListCatalogs(ctx.templateId.tenantKey).query().associate { it.catalogId to it.name }
+    return ContractTexts(
+        catalogs = offerable.catalogs.map { ContractTextCatalog(it.alias, names[it.catalog] ?: it.catalog.key.value) },
+        texts = offerable.texts.map { (alias, text) ->
+            val roles = text.roles.map { (name, role) ->
+                val type = if (alias == null) role.type.ref else throughAlias(role.type.ref, alias)
+                ContractTextRole(name, role.label, type, typeNames[type])
+            }
+            ContractText(text.key.value, alias, text.name, text.resource.tags, roles, text.alternatives.mapNotNull { it.language }.distinct())
+        },
+    )
+}
+
+/**
+ * [reference], a data type reference as the catalog [alias] names writes it, as the template's own
+ * catalog reaches it: that catalog's own data type through [alias]. One of a catalog it declares in
+ * turn is out of the template's reach, so it is given as written.
+ */
+internal fun throughAlias(reference: String, alias: String): String {
+    val key = reference.removePrefix(SchemaReferences.DATA_TYPE_PREFIX)
+    return if (key == reference || '/' in key) reference else "${SchemaReferences.DATA_TYPE_PREFIX}$alias/$key"
+}
+
+/** What the contract editor chooses a field's sources from: the catalogs a source can name, and their texts. */
+data class ContractTexts(val catalogs: List<ContractTextCatalog>, val texts: List<ContractText>)
+
+/** A catalog a source can name, by [alias] (null for the template's own), with its [name]. */
+data class ContractTextCatalog(val alias: String?, val name: String)
+
+/** A standard text, as the contract editor offers it for a rich-text field. */
+data class ContractText(
+    val key: String,
+    /** The alias of the catalog it is in; null for the template's own. */
+    val catalog: String?,
+    val name: String,
+    val tags: List<String>,
+    /** The objects its values are read from, which the field binds. */
+    val roles: List<ContractTextRole>,
+    val languages: List<String>,
+)
+
+/** A role of a text: its [name], [label], and its data type as a [type] reference, with that type's [typeName] when the catalog has it. */
+data class ContractTextRole(val name: String, val label: String, val type: String, val typeName: String?)
 
 private data class CompatibilityRequest(
     val next: ObjectNode? = null,
