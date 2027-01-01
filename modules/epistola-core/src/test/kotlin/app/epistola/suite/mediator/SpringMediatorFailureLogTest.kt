@@ -31,10 +31,15 @@ class SpringMediatorFailureLogTest {
         SpringMediator(context, context, SimpleMeterRegistry(), emptyList(), emptyList(), null)
     }
 
-    /** The log lines of the mediator while [failure] fails a command. */
+    /** What the mediator logs of [failure] failing a command: on this thread, as other tests log through it at the same time. */
     private fun loggedFor(failure: Exception): List<String> {
         val logger = LoggerFactory.getLogger(SpringMediator::class.java) as Logger
-        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        val test = Thread.currentThread()
+        val appender = object : ListAppender<ILoggingEvent>() {
+            override fun append(event: ILoggingEvent) {
+                if (Thread.currentThread() === test) super.append(event)
+            }
+        }.apply { start() }
         logger.addAppender(appender)
         try {
             assertThat(runCatching { mediator.send(Fail(failure)) }.exceptionOrNull()).isSameAs(failure)
@@ -56,5 +61,18 @@ class SpringMediatorFailureLogTest {
         for (failure in listOf(quoting, IllegalStateException("failed: ${quoting.message}", RuntimeException(quoting)))) {
             assertThat(loggedFor(failure)).singleElement().asString().contains("22P05").doesNotContain("Jansen")
         }
+    }
+
+    @Test
+    fun `a command that fails elsewhere at the same time is not among them`() {
+        val elsewhere = object : RuntimeException() {
+            override val message: String get() {
+                // Logged while this failure is: another test's command, on a thread of its own.
+                Thread { runCatching { mediator.send(Fail(IllegalStateException("another test's"))) } }.apply { start() }.join()
+                return "this test's"
+            }
+        }
+
+        assertThat(loggedFor(elsewhere)).singleElement().asString().contains("this test's")
     }
 }
