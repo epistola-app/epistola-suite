@@ -66,6 +66,8 @@ rendered for the person filling them in (`modules/editor/.../data-form/responden
   invalid. It does not render on submit, so a document that cannot be rendered is only stopped here
   when its preview was tried. A preview that could not be had (the server busy or unreachable) says
   nothing about the data and stops nothing; one over the limit follows by itself;
+- Submit and Preview work once the fields are there. Until then the page says it is loading, and only
+  Cancel works;
 - the actions stay at the bottom of the screen, with a count of the required fields left, and the
   form's expiry is shown in the reader's own time.
 

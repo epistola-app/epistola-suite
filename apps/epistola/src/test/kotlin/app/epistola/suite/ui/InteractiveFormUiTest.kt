@@ -239,6 +239,29 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
     }
 
     @Test
+    fun `the form cannot be submitted or previewed before its fields are there`() {
+        val request = waitingRequest()
+        // A slow connection: the page is there, the script that builds the fields is still on its way.
+        var held: Route? = null
+        page.route("**/editor/data-form.js") { held = it }
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        page.waitForCondition { held != null }
+        assertThat(page.getByTestId("form-submit")).isDisabled()
+        assertThat(page.getByTestId("form-preview")).isDisabled()
+        assertThat(page.getByTestId("form-preview-refresh")).isDisabled()
+        assertThat(page.getByTestId("form-cancel")).isEnabled()
+        assertThat(page.locator("[data-form-progress]")).hasText("Loading...")
+
+        held!!.resume()
+        assertThat(page.locator("[data-form-progress]")).hasText("1 required field left")
+        assertThat(page.getByTestId("form-preview")).isEnabled()
+        assertThat(page.getByTestId("form-preview-refresh")).isEnabled()
+        submitStaysHere(request)
+        assertThat(page.locator("#field-motivation-error")).hasText("Fill this in.")
+    }
+
+    @Test
     fun `a person adds standard texts filled in from the data, writes over a blank, and submits`() {
         val request = waitingTextRequest()
 
