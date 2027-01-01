@@ -156,6 +156,7 @@ class CatalogResourceMovePlanner(
                         "which would leave no order to release them in",
                 )
             }
+            blockers += textsPartedFromTemplates(graph, relocations)
             if (blockers.isEmpty()) impact = releaseImpact(handle, tenantKey, graph, relocations, ref)
         }
         if (blockers.isEmpty()) warnings += readyAgain(repoint)
@@ -177,6 +178,32 @@ class CatalogResourceMovePlanner(
             preview = CatalogResourceMovePreview(plans, blockers.distinct(), warnings.distinct(), fingerprint, impact.releases, impact.order),
             repoint = repoint,
         )
+    }
+
+    /**
+     * A template names a text in a data example (ADR 0059), and its field takes texts only from its own
+     * catalog and the catalogs its offer lists, which a move cannot add to. So a move may leave a text
+     * and a template naming it in the catalogs they are in (a rename), or put them in one catalog;
+     * each pair the batch would put in other catalogs than that is a blocker, on the member that moves.
+     */
+    private fun textsPartedFromTemplates(graph: app.epistola.suite.catalog.graph.TenantResourceGraph, relocations: List<ResourceRelocation>): List<ResourceMoveBlocker> {
+        val destinations = relocations.associate { it.source to it.target }
+        return graph.edges.mapNotNull { edge ->
+            val text = edge.target?.takeIf { it.type == CatalogResourceType.TEXT } ?: return@mapNotNull null
+            val template = edge.source.takeIf { it.type == CatalogResourceType.TEMPLATE } ?: return@mapNotNull null
+            if (template !in destinations && text !in destinations) return@mapNotNull null
+            val templateLands = (destinations[template] ?: template).catalogAddress
+            val textLands = (destinations[text] ?: text).catalogAddress
+            if (templateLands == textLands) return@mapNotNull null
+            // Renamed where they are: the alias the template names the text's catalog by still holds.
+            if (templateLands == template.catalogAddress && textLands == text.catalogAddress) return@mapNotNull null
+            blocker(
+                "text-leaves-its-template",
+                "Template '${template.key}' names text '${text.key}' in a data example, and a move cannot add a catalog to the texts its field takes: " +
+                    "move both to the same catalog, or take the text out of the template's data examples first",
+                if (text in destinations) text else template,
+            )
+        }
     }
 
     private data class ReleaseImpact(val releases: List<ReleaseConsequence> = emptyList(), val order: List<String> = emptyList())

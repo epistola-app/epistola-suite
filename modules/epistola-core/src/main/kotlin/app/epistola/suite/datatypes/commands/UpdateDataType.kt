@@ -14,6 +14,7 @@ import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.DataTypeId
 import app.epistola.suite.datatypes.DataType
 import app.epistola.suite.datatypes.DataTypeChecks
+import app.epistola.suite.datatypes.DataTypeExampleUse
 import app.epistola.suite.datatypes.DataTypeFields
 import app.epistola.suite.datatypes.DataTypeStore
 import app.epistola.suite.mediator.Command
@@ -26,7 +27,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Replaces what a data type of a catalog's draft says, checked as saving one is ([DataTypeChecks]);
- * null when the draft holds no such data type. Its metadata is kept.
+ * null when the draft holds no such data type. Its metadata is kept. An example another resource of
+ * the draft takes a value from is not removed ([DataTypeExampleUse]).
  */
 data class UpdateDataType(
     val id: DataTypeId,
@@ -55,6 +57,7 @@ class UpdateDataTypeHandler(
     private val jdbi: Jdbi,
     private val dataTypes: DataTypeStore,
     private val checks: DataTypeChecks,
+    private val examples: DataTypeExampleUse,
 ) : CommandHandler<UpdateDataType, DataType?> {
     override fun handle(command: UpdateDataType): DataType? {
         requireCatalogEditable(command.id.catalogId)
@@ -65,6 +68,7 @@ class UpdateDataTypeHandler(
             Revisions.refuse("Data type '${command.id.key.value}'", command.expectedRevision, revision)
             val fields = DataTypeFields(command.name, command.description, command.tags, command.schema, command.dataExamples)
             checks.requireValid(handle, at, command.id.key.value, fields)
+            examples.requireKept(handle, at, command.id, fields.dataExamples.map { it.key }.toSet())
             dataTypes.save(handle, at, command.id, fields, currentUserIdOrNull()?.value)
         }
     }

@@ -137,11 +137,12 @@ object CatalogNav {
 
     /**
      * The catalog nav for [bar], with the item for [path] marked active; [may] says whether the viewer
-     * holds a permission, [qualityAvailable] whether the quality feature is on. Content pages carry the page's segment, so side work stays side work as
+     * holds a permission, [qualityAvailable] whether the quality feature is on, [textsAvailable] whether
+     * standard texts are. Content pages carry the page's segment, so side work stays side work as
      * someone moves around; versions and where it is live are the same for every version and carry
      * the catalog's plain key.
      */
-    fun sections(bar: CatalogDraftBar, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false): List<List<NavLink>> {
+    fun sections(bar: CatalogDraftBar, path: String, may: (Permission) -> Boolean, qualityAvailable: Boolean = false, textsAvailable: Boolean = false): List<List<NavLink>> {
         val tenant = "/tenants/${bar.tenantKey.value}"
         val segment = bar.segmentValue
 
@@ -160,6 +161,8 @@ object CatalogNav {
         val parts = buildList {
             if (may(Permission.TEMPLATE_VIEW)) add(link("templates", UiText("ep.app.catalog-nav.templates"), "$tenant/catalogs/$segment/templates", "file-text"))
             addAll(PARTS.filter { may(it.permission) }.map { link(it.key, it.text, "$tenant/catalogs/$segment/${it.area}", it.icon) })
+            // Standard texts a template offers for its rich-text fields (alpha, behind its feature).
+            if (textsAvailable && may(Permission.REFERENCE_VIEW)) add(link("texts", UiText("ep.app.catalog-nav.texts"), "$tenant/catalogs/$segment/texts", "message-square"))
         }
         val catalog = listOf(
             link("versions", UiText("ep.app.catalog-nav.releases"), "$tenant/catalogs/$address/releases", "history"),
@@ -213,6 +216,8 @@ object CatalogNav {
 
             // Lists and resource pages are the catalog's: `/catalogs/{catalog}/templates/…`.
             "templates" -> "templates"
+
+            "texts" -> "texts"
 
             in PARTS.map { it.area } -> PARTS.first { it.area == page }.key
 

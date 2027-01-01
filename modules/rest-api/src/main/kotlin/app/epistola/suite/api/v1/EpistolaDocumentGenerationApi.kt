@@ -15,6 +15,8 @@ import app.epistola.api.model.GenerationJobItemListResponse
 import app.epistola.api.model.GenerationJobListResponse
 import app.epistola.api.model.GenerationJobResponse
 import app.epistola.api.model.PreviewDocumentRequest
+import app.epistola.api.model.TextOptionsRequest
+import app.epistola.api.model.TextOptionsResponse
 import app.epistola.suite.api.v1.shared.Pagination
 import app.epistola.suite.api.v1.shared.acceptedAsJob
 import app.epistola.suite.api.v1.shared.catalogAt
@@ -48,7 +50,9 @@ import app.epistola.suite.generation.collect.commands.CollectGenerationResults
 import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
+import app.epistola.suite.security.Permission
 import app.epistola.suite.security.TenantAccessDeniedException
+import app.epistola.suite.security.authorizedOperation
 import app.epistola.suite.storage.ContentKey
 import app.epistola.suite.storage.DocumentContentStore
 import app.epistola.suite.validation.ValidationException
@@ -109,6 +113,17 @@ class EpistolaDocumentGenerationApi(
         val request = command.execute()
 
         return request.toJobResponse().let { acceptedAsJob(it.requestId.toString(), it) }
+    }
+
+    // ================== Standard texts ==================
+
+    override fun getTextOptions(
+        tenantKey: String,
+        textOptionsRequest: TextOptionsRequest,
+    ): ResponseEntity<TextOptionsResponse> = authorizedOperation(TenantKey.of(tenantKey), Permission.DOCUMENT_GENERATE) {
+        @Suppress("UNCHECKED_CAST")
+        val data = textOptionsRequest.data?.let { objectMapper.convertValue(it, Map::class.java) as Map<String, Any?> }
+        ResponseEntity.ok(textOptionsRequest.toQuery(catalogsOf(tenantKey), data).query().toDto(objectMapper))
     }
 
     // ================== Job Management ==================

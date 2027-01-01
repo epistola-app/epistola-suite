@@ -51,20 +51,22 @@ class DataTypeResourceType(private val objectMapper: ObjectMapper) : ResourceTyp
      * rejects data it accepted before is breaking, one that accepts more additive. Its examples by
      * key: another catalog's examples take values from them, so one removed is breaking, one added
      * additive; its data is illustration, not a promise, so changing it is a fix. Its schema is
-     * judged as stored: a data type it includes that changed is judged where that one is released.
+     * judged as each side resolves it (ADR 0061 section 7), so a data type it includes that changed
+     * reaches it: a catalog using only this one is told too.
      */
     override fun changes(old: DataTypeResource, new: DataTypeResource, context: ChangeContext): List<ResourceChange> = buildList {
         fun reason(kind: ChangeKind, text: String) = add(ResourceChange(kind, text))
-        val oldSchema = objectMapper.valueToTree<ObjectNode>(old.schema)
-        val newSchema = objectMapper.valueToTree<ObjectNode>(new.schema)
+        val oldSchema = objectMapper.valueToTree<ObjectNode>(context.before(old.schema))
+        val newSchema = objectMapper.valueToTree<ObjectNode>(context.after(new.schema))
+        val through = DataTypeReferences.through(old.schema, new.schema)
         if (oldSchema != newSchema) {
             val result = schemas.checkCompatibility(oldSchema, newSchema)
             if (result.compatible) {
-                reason(ChangeKind.ADDITIVE, "its schema accepts more data")
+                reason(ChangeKind.ADDITIVE, "its schema accepts more data$through")
             } else {
                 result.breakingChanges.forEach { change ->
                     val path = change.path.takeIf { it.isNotEmpty() && !change.description.contains(it) }?.let { " ($it)" } ?: ""
-                    reason(ChangeKind.BREAKING, "schema: " + change.description + path + if (change.certain) "" else ", counted to be safe")
+                    reason(ChangeKind.BREAKING, "schema: " + change.description + path + (if (change.certain) "" else ", counted to be safe") + through)
                 }
             }
         }

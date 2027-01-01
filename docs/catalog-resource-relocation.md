@@ -13,7 +13,7 @@ Previewing a move needs catalog view; applying one needs catalog management. A r
 preview is told so on the page instead of being offered Move.
 
 Every resource type can be moved: templates, stencils, themes, fonts,
-images, code lists and variant attributes. Every one of them is keyed by its stable `resource_id`
+images, code lists, variant attributes, data types and standard texts. Every one of them is keyed by its stable `resource_id`
 rather than by its address, so a move is a single-row update and nothing cascades — see
 [`catalog-resource-identity-migration.md`](catalog-resource-identity-migration.md). An image is the
 one type that cannot be renamed: its key is a generated identifier, and an unqualified image
@@ -134,8 +134,10 @@ written before it existed resolve through their recorded address instead.
 
 ## Initial boundaries
 
-- Every catalog resource type: stencils, variant attributes, templates, code lists, images, fonts
-  and themes. A type added to `CatalogResourceType` without a `MovableResource` entry produces an
+- Every catalog resource type: stencils, variant attributes, templates, code lists, images, fonts,
+  themes, data types and standard texts. A template offers only texts of its own catalog, so a text
+  and a template naming it by key move to another catalog together or not at all
+  (`text-leaves-its-template`). A type added to `CatalogResourceType` without a `MovableResource` entry produces an
   `unsupported-resource-type` blocker. Supported types are declared in `MovableResource`; adding an
   entry is the last step of making a type movable, not the first.
 - Source and destination must be different catalogs in the same tenant, both changeable here: not

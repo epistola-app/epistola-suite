@@ -19,7 +19,7 @@ class ResourceInstallOrderTest {
 
     @Test
     fun `every resource type has an explicit ordering`() {
-        val types = setOf("dataType", "image", "codeList", "font", "attribute", "theme", "stencil", "template")
+        val types = setOf("dataType", "image", "codeList", "font", "attribute", "theme", "stencil", "text", "template")
         assertThat(RESOURCE_INSTALL_ORDER.keys).containsExactlyInAnyOrderElementsOf(types)
     }
 

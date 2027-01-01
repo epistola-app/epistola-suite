@@ -184,6 +184,57 @@ internal fun app.epistola.api.model.BatchGenerationItem.toBatchItem(
     )
 }
 
+/** A text options request as the query it asks; [data] is the request's `data` as a map. */
+internal fun app.epistola.api.model.TextOptionsRequest.toQuery(
+    catalogAt: (registry: String?, namespace: String, catalogKey: String) -> Catalog,
+    data: Map<String, Any?>?,
+): app.epistola.suite.texts.queries.GetTextOptions {
+    require(variantKey == null || attributes == null) {
+        "Cannot specify both variantKey and attributes"
+    }
+    val catalog = catalogAt(registry, namespace, catalogKey)
+    return app.epistola.suite.texts.queries.GetTextOptions(
+        catalog = catalog.catalogId,
+        templateKey = TemplateKey.of(templateKey),
+        field = field,
+        variantKey = variantKey?.let { VariantKey.of(it) },
+        criteria = attributes?.toSelectionCriteria(catalog),
+        versionRange = versionRange,
+        environmentKey = environmentKey?.let { EnvironmentKey.of(it) },
+        data = data,
+        tags = tags.orEmpty(),
+        query = query,
+        limit = limit ?: app.epistola.suite.texts.queries.GetTextOptions.DEFAULT_LIMIT,
+    )
+}
+
+internal fun app.epistola.suite.texts.queries.TextOptions.toDto(objectMapper: ObjectMapper) = app.epistola.api.model.TextOptionsResponse(
+    variant = variantKey.value,
+    language = language,
+    total = total,
+    texts = texts.map {
+        app.epistola.api.model.TextOption(
+            key = it.key,
+            name = it.name,
+            tags = it.tags,
+            content = it.content.map { node -> objectMapper.valueToTree<tools.jackson.databind.node.ObjectNode>(node) },
+            placeholders = it.placeholders.map { placeholder ->
+                app.epistola.api.model.TextOptionPlaceholder(
+                    id = placeholder.id,
+                    label = placeholder.label,
+                    status = app.epistola.api.model.TextOptionPlaceholder.Status.forValue(placeholder.status.wire),
+                    value = placeholder.value,
+                )
+            },
+            summary = app.epistola.api.model.TextOptionSummary(found = it.summary.found, missing = it.summary.missing, blanks = it.summary.blanks),
+            reference = app.epistola.api.model.TextReference(text = it.key, catalog = it.catalog),
+            catalog = it.catalog,
+            description = it.description,
+        )
+    },
+    release = release,
+)
+
 private fun List<VariantSelectionAttribute>.toSelectionCriteria(template: Catalog): VariantSelectionCriteria {
     val required = mutableMapOf<String, String>()
     val optional = mutableMapOf<String, String>()

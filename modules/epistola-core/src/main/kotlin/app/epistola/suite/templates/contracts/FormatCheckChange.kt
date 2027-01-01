@@ -5,6 +5,7 @@
 package app.epistola.suite.templates.contracts
 
 import app.epistola.catalog.schema.DataContracts
+import app.epistola.suite.validation.SchemaKeywords
 
 /**
  * Whether a template's contract checks its formats differently after a change (contract ADR 0009
@@ -18,32 +19,39 @@ enum class FormatCheckChange(val description: String) {
     TURNED_OFF("its data contract's formats are no longer checked, so values need not match them"),
     ;
 
+    /**
+     * A contract as [stored], which with [checkFormats] decides whether its formats are checked (they
+     * are where it includes a data type), and its [fields] as it resolves, where its formats are: one
+     * may be in a data type it includes.
+     */
+    data class Contract(val stored: Map<String, Any?>, val fields: Map<String, Any?>, val checkFormats: Boolean?) {
+        internal val checked get() = DataContracts.checksFormats(checkFormats, stored)
+    }
+
     companion object {
-        /** How checking formats changes from [old] (checked as [oldCheck] says) to [new]; null when it does not. */
-        fun of(old: Map<String, Any?>?, oldCheck: Boolean?, new: Map<String, Any?>?, newCheck: Boolean?): FormatCheckChange? {
+        /** How checking formats changes from [old] to [new]; null when it does not. */
+        fun of(old: Contract?, new: Contract?): FormatCheckChange? {
             if (old == null || new == null) return null
-            val before = DataContracts.checksFormats(oldCheck, old)
-            val after = DataContracts.checksFormats(newCheck, new)
             return when {
-                !before && after && hasFormat(new) -> TURNED_ON
-                before && !after && hasFormat(old) -> TURNED_OFF
+                // A format on a field that had none is the field's own change, which the schemas' comparison judges.
+                !old.checked && new.checked && hasFormat(old.fields) && hasFormat(new.fields) -> TURNED_ON
+
+                old.checked && !new.checked && hasFormat(old.fields) -> TURNED_OFF
+
                 else -> null
             }
         }
 
-        /** Keywords whose members are names, each naming a schema. */
-        private val NAMED_SCHEMAS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas")
+        /** The one format always checked, whatever a contract's formats are ([app.epistola.suite.templates.validation.JsonSchemaValidator]). */
+        private const val ALWAYS_CHECKED = "date-time"
 
-        /** Keywords whose value is data, not a schema. */
-        private val DATA = setOf("enum", "const", "default", "examples")
-
-        /** Whether [node], a schema, has a `format` anywhere. */
+        /** Whether [node], a schema, has a `format` anywhere that is checked only when its formats are. */
         private fun hasFormat(node: Any?): Boolean = when (node) {
             is Map<*, *> -> node.entries.any { (key, value) ->
                 when (key) {
-                    "format" -> value is String
-                    in DATA -> false
-                    in NAMED_SCHEMAS -> (value as? Map<*, *>)?.values?.any(::hasFormat) ?: false
+                    "format" -> value is String && value != ALWAYS_CHECKED
+                    in SchemaKeywords.DATA -> false
+                    in SchemaKeywords.NAMED_SCHEMAS -> (value as? Map<*, *>)?.values?.any(::hasFormat) ?: false
                     else -> hasFormat(value)
                 }
             }

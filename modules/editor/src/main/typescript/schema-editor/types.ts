@@ -46,6 +46,7 @@ export type SchemaFieldType =
   | 'datetime'
   | 'richTextInline'
   | 'richTextBlock'
+  | 'richTextFields'
   | 'array'
   | 'object'
   | 'dataType';
@@ -59,13 +60,85 @@ export type PrimitiveFieldType =
   | 'date'
   | 'datetime'
   | 'richTextInline'
-  | 'richTextBlock';
+  | 'richTextBlock'
+  | 'richTextFields';
 
 /** Canonical $ref URL for inline rich text (single paragraph, no lists). */
 export const RICH_TEXT_INLINE_SCHEMA_REF = 'https://epistola.app/schemas/richtext-inline-v1.json';
 
 /** Canonical $ref URL for block rich text (paragraphs, lists, marks). */
 export const RICH_TEXT_BLOCK_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v1.json';
+
+/** Canonical $ref URL for rich text that may name standard texts (richtext-block-v2, ADR 0059). */
+export const RICH_TEXT_FIELDS_SCHEMA_REF = 'https://epistola.app/schemas/richtext-block-v2.json';
+
+/**
+ * The keyword of a rich-text field that offers standard texts (ADR 0059, rule 2): `{sources}`, a
+ * union of sources, each a catalog with the texts it lists by key and the tags it takes
+ * (`text-offer-v1.json`).
+ */
+export const TEXT_OFFERS_KEYWORD = 'x-epistola-texts';
+
+/** The catalog of a source that stands for the template's own and every catalog it declares. */
+export const ANY_TEXT_CATALOG = '*';
+
+/**
+ * One source of a field's offer: [catalog] is a declared alias, {@link ANY_TEXT_CATALOG}, or absent
+ * for the template's own catalog. It takes the texts it lists in [texts] and those carrying one of
+ * [tags]; with neither, every text of its catalogs. An empty list is never written.
+ */
+export interface TextSource {
+  catalog?: string;
+  texts?: string[];
+  tags?: string[];
+}
+
+/**
+ * What a rich-text field offers: the union of its sources (the own catalog only when one names it),
+ * and where each role its texts read is in the data (ADR 0059): a JSONata expression by role name,
+ * read from the object that holds the field, `$$` being the whole of the data.
+ */
+export interface TextOffer {
+  sources: TextSource[];
+  roles?: Record<string, string>;
+}
+
+/** A role a text reads: its name, what a person calls it, and its data type with that type's name. */
+export interface OfferableTextRole {
+  name: string;
+  label: string;
+  /** The reference of its data type, as the template's catalog reaches it. */
+  type: string;
+  /** That data type's name; null when it is not found. */
+  typeName: string | null;
+}
+
+/** Where a field's role may be bound: a binding that reads an object of the data type [ref]. */
+export interface BindingCandidate {
+  ref: string;
+  binding: string;
+}
+
+/** A catalog a source can name: by [alias], null for the template's own, with its [name]. */
+export interface TextCatalog {
+  alias: string | null;
+  name: string;
+}
+
+/**
+ * A standard text a rich-text field can offer, of the template's catalog or one it declares, as the
+ * contract editor shows it: what it is called, its tags, the roles it reads and the languages it has
+ * wording in.
+ */
+export interface OfferableText {
+  key: string;
+  /** The alias of the catalog it is in; null for the template's own. */
+  catalog: string | null;
+  name: string;
+  tags: string[];
+  roles: OfferableTextRole[];
+  languages: string[];
+}
 
 // =============================================================================
 // Schema Fields (Discriminated Union)
@@ -199,6 +272,8 @@ export interface SchemaFieldUpdate {
   ref?: string;
   /** The data type each item of a list of `dataType` is. */
   itemRef?: string;
+  /** The standard texts a `richTextFields` field offers (`x-epistola-texts`); null removes it. */
+  textOffer?: TextOffer | null | undefined;
 }
 
 // =============================================================================
