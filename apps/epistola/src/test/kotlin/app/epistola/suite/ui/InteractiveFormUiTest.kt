@@ -243,7 +243,8 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
         val request = waitingRequest()
         // A slow connection: the page is there, the script that builds the fields is still on its way.
         var held: Route? = null
-        page.route("**/editor/data-form.js") { held = it }
+        // The page names it with its version: `data-form-<hash>.js`.
+        page.route("**/editor/data-form-*.js") { held = it }
 
         gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
         page.waitForCondition { held != null }

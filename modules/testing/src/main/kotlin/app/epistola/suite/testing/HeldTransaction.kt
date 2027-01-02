@@ -13,10 +13,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Two writers that really overlap: runs [hold] in a transaction on this thread, starts [contend] on
  * another, and commits only once the database reports [contend] waiting for a lock that transaction
- * holds. So [contend] read what was there before [hold], and writes after it. Returns what [contend]
+ * holds, after doing [then] in it. So [contend] read what was there before [hold], and writes after it. Returns what [contend]
  * did; needs no sleep, and fails when the two never meet.
  */
-internal fun <T> whileHeldOpen(jdbi: Jdbi, transactionManager: PlatformTransactionManager, hold: () -> Unit, contend: () -> T): T {
+internal fun <T> whileHeldOpen(jdbi: Jdbi, transactionManager: PlatformTransactionManager, hold: () -> Unit, then: () -> Unit = {}, contend: () -> T): T {
     lateinit var contender: CompletableFuture<T>
     TransactionTemplate(transactionManager).executeWithoutResult {
         hold()
@@ -24,6 +24,7 @@ internal fun <T> whileHeldOpen(jdbi: Jdbi, transactionManager: PlatformTransacti
         contender = CompletableFuture.supplyAsync(contend) { Thread(it, "contender").start() }
         // Asked from a thread outside this transaction, on a connection of its own.
         CompletableFuture.runAsync({ awaitBlockedBehind(jdbi, holder, contender) }) { Thread(it, "lock-watcher").start() }.join()
+        then()
     }
     return contender.get(HOLD_SECONDS, TimeUnit.SECONDS)
 }

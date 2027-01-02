@@ -119,7 +119,7 @@ abstract class IntegrationTestBase {
     private var transactionManager: org.springframework.transaction.PlatformTransactionManager? = null
 
     /** Makes two writers really overlap: see [app.epistola.suite.testing.whileHeldOpen]. */
-    protected fun <T> whileHeldOpen(hold: () -> Unit, contend: () -> T): T = whileHeldOpen(catalogLookupJdbi, checkNotNull(transactionManager), { withMediator(hold) }, contend)
+    protected fun <T> whileHeldOpen(hold: () -> Unit, then: () -> Unit = {}, contend: () -> T): T = whileHeldOpen(catalogLookupJdbi, checkNotNull(transactionManager), { withMediator(hold) }, { withMediator(then) }, contend)
 
     /** Lets [testCatalog] find the namespace a fixture tenant's catalog is named in, wherever it is called. */
     @BeforeEach

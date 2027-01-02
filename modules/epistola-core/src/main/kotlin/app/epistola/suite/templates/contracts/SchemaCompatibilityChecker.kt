@@ -5,6 +5,7 @@
 package app.epistola.suite.templates.contracts
 
 import app.epistola.catalog.protocol.TextFields
+import app.epistola.suite.templates.validation.BoundedRegularExpressionFactory
 import app.epistola.suite.validation.SchemaKeywords
 import org.slf4j.LoggerFactory
 import tools.jackson.databind.JsonNode
@@ -16,7 +17,6 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.net.URLDecoder
 import java.util.IdentityHashMap
-import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 
 /**
@@ -72,8 +72,11 @@ class SchemaCompatibilityChecker {
     /**
      * Null stands for no data contract, which accepts any input, as a release reads it
      * (`TemplateResourceType`): adding a contract is breaking, removing one is not.
+     *
+     * [data]: the schemas are of a letter's data as a whole, which is always an object, so what they
+     * say of any other value is no promise. False for a schema a value of any kind may have, a data type.
      */
-    fun checkCompatibility(oldSchema: ObjectNode?, newSchema: ObjectNode?): CompatibilityResult {
+    fun checkCompatibility(oldSchema: ObjectNode?, newSchema: ObjectNode?, data: Boolean = true): CompatibilityResult {
         if (newSchema == null) {
             return CompatibilityResult(compatible = true, breakingChanges = emptyList())
         }
@@ -86,7 +89,7 @@ class SchemaCompatibilityChecker {
 
         val changes = mutableListOf<BreakingChange>()
         try {
-            Comparison(oldSchema, newSchema, changes).compare(oldSchema, newSchema, At(path = "", subject = DATA, data = true))
+            Comparison(oldSchema, newSchema, changes).compare(oldSchema, newSchema, At(path = "", subject = if (data) DATA else VALUE, data = data))
         } catch (_: TooComplexException) {
             changes.clear()
             changes += BreakingChange(BreakingChangeType.CONSTRAINT_NARROWED, "", "The schema is too complex to compare, so it may reject data accepted before", certain = false)
@@ -125,7 +128,7 @@ class SchemaCompatibilityChecker {
 
         fun others() = At(
             path,
-            if (data) "a field the contract does not name" else "a field of $subject the contract does not name",
+            if (subject == DATA) "a field the contract does not name" else "a field of $subject the contract does not name",
             oldDefaults = false,
             newDefaults = false,
             uncertain = uncertain,
@@ -398,13 +401,13 @@ class SchemaCompatibilityChecker {
                 if (name in newRequired && name !in oldRequired && !(newDirect && hasDefault(newField))) {
                     changes += BreakingChange(BreakingChangeType.REQUIRED_ADDED, at.field(name, false, false).path, "\"$name\" added as required", certain)
                 }
-                // Data could hold the field before, but the contract promised something about it
-                // only if it said what fields it did not name may hold.
-                if (oldOthers != null && !(oldOthers.isBoolean && oldOthers.asBoolean())) compare(oldOthers, newField, at.field(name, false, newDirect))
                 // An old pattern that matches its name promised something about it.
-                (o.get("patternProperties") as? ObjectNode)?.properties()?.forEach { (pattern, promised) ->
-                    if (matches(pattern, name)) compare(promised, newField, at.field(name, false, newDirect))
-                }
+                val patterns = (o.get("patternProperties") as? ObjectNode)?.properties()?.map { (pattern, promised) -> matches(pattern, name) to promised }.orEmpty()
+                for ((matched, promised) in patterns) if (matched != false) compare(promised, newField, at.field(name, false, newDirect))
+                // Data could hold the field before, but the contract promised something about it
+                // only if it said what fields it did not name may hold: neither by name nor by pattern.
+                val named = patterns.any { (matched, _) -> matched == true }
+                if (!named && oldOthers != null && !(oldOthers.isBoolean && oldOthers.asBoolean())) compare(oldOthers, newField, at.field(name, false, newDirect))
             }
 
             for (name in newRequired - oldRequired - oldNames - newNames) {
@@ -418,12 +421,12 @@ class SchemaCompatibilityChecker {
             }
         }
 
-        /** Whether [pattern] matches somewhere in [name]; a pattern this cannot read may, to be safe. Every character it looks at is a step. */
-        private fun matches(pattern: String, name: String): Boolean {
+        /** Whether [pattern] matches somewhere in [name], read as the validator reads it; null when it cannot be read. Every character it looks at is a step. */
+        private fun matches(pattern: String, name: String): Boolean? {
             val regex = try {
-                Pattern.compile(pattern)
+                BoundedRegularExpressionFactory.compile(pattern)
             } catch (_: PatternSyntaxException) {
-                return true
+                return null
             }
             return regex.matcher(object : CharSequence by name {
                 override fun get(index: Int): Char {
@@ -614,6 +617,7 @@ class SchemaCompatibilityChecker {
     private companion object {
         val log = LoggerFactory.getLogger(SchemaCompatibilityChecker::class.java)
         const val DATA = "The data"
+        const val VALUE = "The value"
         const val MAX_DEPTH = 32
 
         /** Steps one comparison may take, a schema read or a keyword copied: far more than any contract written by hand needs. */
