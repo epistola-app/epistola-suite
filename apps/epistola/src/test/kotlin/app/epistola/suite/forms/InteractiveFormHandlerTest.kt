@@ -39,8 +39,13 @@ import app.epistola.suite.testing.releaseNext
 import app.epistola.suite.testing.testCatalog
 import app.epistola.suite.texts.commands.CreateText
 import app.epistola.suite.time.EpistolaClock
+import app.epistola.template.model.Node
+import app.epistola.template.model.Slot
+import app.epistola.template.model.TemplateDocument
+import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -62,6 +67,9 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
 
     @LocalServerPort
     private var port: Int = 0
+
+    @Autowired
+    private lateinit var meters: MeterRegistry
 
     private val objectMapper = ObjectMapper()
 
@@ -270,6 +278,126 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         assertThat(unguarded.statusCode()).isEqualTo(404)
     }
 
+    @Test
+    fun `a preview of data over the size limit is refused, also when the body does not say how long it is`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val preview = "/forms/${request.id.value}/preview"
+
+        val refused = postJson(preview, session, guard, wrongData(OVER_LIMIT))
+        assertThat(refused.statusCode()).isEqualTo(413)
+        assertPrivateBytes(refused)
+        val chunked = HttpRequest.BodyPublishers.fromPublisher(HttpRequest.BodyPublishers.ofString(wrongData(OVER_LIMIT)))
+        assertThat(postJson(preview, session, guard, chunked).statusCode()).isEqualTo(413)
+        assertThat(postJson(preview, session, guard, wrongData(UNDER_LIMIT)).statusCode()).isEqualTo(422)
+    }
+
+    @Test
+    fun `submitting data over the size limit is refused, and the form stays open`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val submit = "/forms/${request.id.value}/submit"
+
+        val refused = post(submit, session, "guard" to guard, "data" to wrongData(OVER_LIMIT))
+        assertThat(refused.statusCode()).isEqualTo(413)
+        assertPrivate(refused)
+        assertThat(post(submit, session, "guard" to guard, "data" to wrongData(UNDER_LIMIT)).statusCode()).isEqualTo(422)
+        assertThat(status(request)).isEqualTo(RequestStatus.AWAITING_INPUT)
+    }
+
+    @Test
+    fun `submitting data over the size limit shows the form again, saying why`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val refused = post("/forms/${request.id.value}/submit", session, "guard" to guard, "data" to wrongData(OVER_LIMIT))
+
+        assertThat(refused.body()).isNotBlank().contains("data-testid=\"form-title\"", "data-testid=\"form-problems\"")
+    }
+
+    @Test
+    fun `a form that was made for the caller's data can be submitted with it`() {
+        val request = waitingRequest(data = objectMapper.createObjectNode().put("name", "a".repeat(OVER_LIMIT)))
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val submitted = post("/forms/${request.id.value}/submit", session, "guard" to guard, "data" to """{"name":"${"a".repeat(OVER_LIMIT)}","motivation":"Because."}""")
+
+        assertThat(submitted.statusCode()).isEqualTo(303)
+    }
+
+    @Test
+    fun `a form already submitted leads to its end, whatever the size of what is sent again`() {
+        val request = waitingRequest(data = objectMapper.createObjectNode().put("name", "a".repeat(OVER_LIMIT)))
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        val fields = arrayOf("guard" to guard, "data" to """{"name":"${"a".repeat(OVER_LIMIT)}","motivation":"Because."}""")
+        assertThat(post("/forms/${request.id.value}/submit", session, *fields).statusCode()).isEqualTo(303)
+
+        val again = post("/forms/${request.id.value}/submit", session, *fields)
+
+        assertThat(again.statusCode()).isEqualTo(303)
+        assertThat(again.headers().firstValue("Location")).hasValue("/forms/${request.id.value}")
+    }
+
+    @Test
+    fun `a preview over the size limit does not have the form's own data checked for it`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        fun opened() = meters.find("epistola.mediator.query.duration").tag("query", "GetInteractiveForm").timers().sumOf { it.count() }
+        val before = opened()
+
+        assertThat(postJson("/forms/${request.id.value}/preview", session, guard, wrongData(OVER_LIMIT)).statusCode()).isEqualTo(413)
+
+        assertThat(opened()).`as`("times the form was opened, which checks its data, outside the limits").isEqualTo(before)
+    }
+
+    @Test
+    fun `asking for a field's texts takes no more data than a preview does`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+        fun ask(size: Int) = postJson("/forms/${request.id.value}/text-options", session, guard, """{"field":"motivation","data":{"motivation":"${"a".repeat(size)}"}}""").statusCode()
+
+        assertThat(ask(OVER_LIMIT)).isEqualTo(413)
+        assertThat(ask(10)).`as`("a field without texts").isEqualTo(404)
+    }
+
+    @Test
+    fun `the page's own way to submit takes any text up to the limit, however much its characters need`() {
+        val request = waitingRequest()
+        val session = open(request)
+        val page = get("/forms/${request.id.value}", session).body()
+        assertThat(page).contains("enctype=\"multipart/form-data\"")
+
+        // Encoded as an ordinary form each of these takes three bytes, past what the web server takes.
+        val data = """{"name":"Zoë","motivation":"${"%".repeat(UNDER_LIMIT)}"}"""
+        val submitted = postMultipart("/forms/${request.id.value}/submit", session, "guard" to guardOf(page), "data" to data)
+
+        assertThat(submitted.statusCode()).isEqualTo(303)
+        assertThat(withMediator { GetGenerationJob(request.tenantKey, request.id).query()!!.request.data }).isEqualTo(json(data))
+    }
+
+    @Test
+    fun `a preview that ran out of time is a preview that could not be had, not data to correct`() {
+        val request = waitingRequest(model = SLOW)
+        val session = open(request)
+        val guard = guardOf(get("/forms/${request.id.value}", session).body())
+
+        val response = postJson("/forms/${request.id.value}/preview", session, guard, """{"name":"Jane","motivation":"Because."}""")
+
+        // The page holds only what a 200 or a 422 says against the data (interactive-form.js).
+        assertThat(response.statusCode()).isEqualTo(503)
+        assertPrivateBytes(response)
+    }
+
+    /** Data of about [size] bytes that the contract refuses, so its size decides only which refusal it gets. */
+    private fun wrongData(size: Int): String = """{"name":5,"motivation":"${"a".repeat(size)}"}"""
+
     // ---------------------------------------------------------------------------------------------
 
     private fun assertPrivate(response: HttpResponse<String>) {
@@ -316,12 +444,24 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         HttpResponse.BodyHandlers.ofString(),
     )
 
-    private fun postJson(path: String, cookie: String, guard: String, body: String): HttpResponse<ByteArray> = http.send(
+    /** Posts [fields] as a form with `enctype="multipart/form-data"` does. */
+    private fun postMultipart(path: String, cookie: String, vararg fields: Pair<String, String>): HttpResponse<String> = http.send(
+        HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
+            .header("Cookie", cookie)
+            .header("Content-Type", "multipart/form-data; boundary=form-boundary")
+            .POST(HttpRequest.BodyPublishers.ofString(fields.joinToString("") { (k, v) -> "--form-boundary\r\nContent-Disposition: form-data; name=\"$k\"\r\n\r\n$v\r\n" } + "--form-boundary--\r\n"))
+            .build(),
+        HttpResponse.BodyHandlers.ofString(),
+    )
+
+    private fun postJson(path: String, cookie: String, guard: String, body: String): HttpResponse<ByteArray> = postJson(path, cookie, guard, HttpRequest.BodyPublishers.ofString(body))
+
+    private fun postJson(path: String, cookie: String, guard: String, body: HttpRequest.BodyPublisher): HttpResponse<ByteArray> = http.send(
         HttpRequest.newBuilder(URI.create("http://localhost:$port$path"))
             .header("Cookie", cookie)
             .header("Content-Type", "application/json")
             .header("X-Form-Guard", guard)
-            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .POST(body)
             .build(),
         HttpResponse.BodyHandlers.ofByteArray(),
     )
@@ -387,6 +527,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
         dataModel: ObjectNode = json("""{"type": "object", "properties": {"name": {"type": "string"}, "motivation": {"type": "string"}}, "required": ["name", "motivation"]}"""),
         data: ObjectNode = json("""{"name": "Jane"}"""),
         locale: String? = null,
+        model: TemplateDocument = TestTemplateBuilder.buildMinimal(name = "Letter"),
         beforeContract: (TenantKey) -> Unit = {},
     ): DocumentGenerationRequest = withMediator {
         val tenant = TenantKey.of("interactiveformhandlert-${UUID.randomUUID().toString().take(8)}")
@@ -400,7 +541,7 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             dataExamples = listOf(DataExample("example-1", "Example 1", json("""{"name": "Ada", "motivation": "An example."}"""))),
             catalogVersion = null,
         ).execute()
-        UpdateVariantContent(variant, TestTemplateBuilder.buildMinimal(name = "Letter"), catalogVersion = null).execute()
+        UpdateVariantContent(variant, model, catalogVersion = null).execute()
         mediator.publishAndRelease(variant)
         mediator.releaseNext(variant.templateId.catalogId)
         SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute()
@@ -418,5 +559,24 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
             filename = "letter.pdf",
             interactive = InteractiveGeneration(InteractiveTrigger.INCOMPLETE, returnUrl = returnUrl, title = title, instructions = instructions, locale = locale),
         ).execute()
+    }
+
+    private companion object {
+        /** Either side of the default `epistola.generation.interactive.max-data-size`, 1 MB. */
+        const val OVER_LIMIT = 1_100_000
+        const val UNDER_LIMIT = 900_000
+
+        /** A condition of a hundred million steps: past the time one expression gets on any machine. */
+        val SLOW = TemplateDocument(
+            root = "root",
+            nodes = mapOf(
+                "root" to Node(id = "root", type = "root", slots = listOf("s-root")),
+                "c" to Node(id = "c", type = "conditional", slots = listOf("s-c"), props = mapOf("condition" to mapOf("raw" to "\$sum(\$map([1..10000], function(\$i) { \$sum(\$map([1..10000], function(\$j) { \$i * \$j })) })) > 0", "language" to "jsonata"))),
+            ),
+            slots = mapOf(
+                "s-root" to Slot(id = "s-root", nodeId = "root", name = "children", children = listOf("c")),
+                "s-c" to Slot(id = "s-c", nodeId = "c", name = "body", children = emptyList()),
+            ),
+        )
     }
 }

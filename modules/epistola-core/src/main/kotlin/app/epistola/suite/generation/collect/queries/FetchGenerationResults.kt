@@ -117,6 +117,10 @@ class FetchGenerationResultsHandler(
             val upTo = EmitsInFlight.highestIssued(handle)
             if (upTo <= (cursorList.minOrNull() ?: 0L)) return@inTransaction emptyList()
             if (!awaitEmitsInFlight(handle, query.tenantId, query.inFlightWait)) return@inTransaction null
+            // The line carries its request's context, JSON null for none. SQL NULL is a line emitted by a
+            // node of 2.2.2 or earlier, during a rolling upgrade: only for those is the request looked up,
+            // and only for the lines of this page. By id alone, as the primary key: with the tenant beside it
+            // PostgreSQL may read all of the tenant's requests for every line.
             handle.createQuery(
                 """
                 WITH cursors(p, cur) AS (
@@ -126,7 +130,8 @@ class FetchGenerationResultsHandler(
                        r.tenant_key, r.routing_key, r.status, r.document_id,
                        r.correlation_id, r.template_id, r.variant_id, r.version_id, r.release_version, r.draft_id, r.draft_label,
                        r.registry, r.namespace, r.catalog_key, r.catalog_version_id, r.filename, r.content_type, r.size_bytes, r.error, r.completed_at,
-                       r.cancel_reason, r.data, r.edited_fields, r.context
+                       r.cancel_reason, r.data, r.edited_fields,
+                       COALESCE(r.context, (SELECT q.context FROM document_generation_requests q WHERE q.id = r.request_id)) AS context
                 FROM generation_results r
                 JOIN cursors c ON r.partition = c.p
                 WHERE r.tenant_key = :tenantKey

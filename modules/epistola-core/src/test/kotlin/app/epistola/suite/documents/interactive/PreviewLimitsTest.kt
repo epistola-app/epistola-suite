@@ -17,7 +17,7 @@ class PreviewLimitsTest {
 
     @Test
     fun `previews of different forms beyond the node's concurrency are refused, and admitted again once one ends`() {
-        val limits = PreviewLimits(perMinute = 20, nodeConcurrency = 2)
+        val limits = PreviewLimits(perMinute = 20, checksPerMinute = 60, nodeConcurrency = 2)
         val a = GenerationRequestKey.generate()
         val b = GenerationRequestKey.generate()
         val c = GenerationRequestKey.generate()
@@ -33,7 +33,7 @@ class PreviewLimitsTest {
 
     @Test
     fun `a form renders one preview at a time`() {
-        val limits = PreviewLimits(perMinute = 20, nodeConcurrency = 8)
+        val limits = PreviewLimits(perMinute = 20, checksPerMinute = 60, nodeConcurrency = 8)
 
         val nested = limits.withinLimits(form) { limits.withinLimits(form) { "second" } ?: "second refused" }
 
@@ -43,7 +43,7 @@ class PreviewLimitsTest {
     @Test
     fun `a form gets a limited number of previews a minute, and more the next minute`() {
         val now = AtomicLong()
-        val limits = PreviewLimits(perMinute = 3, nodeConcurrency = 8, ticker = Ticker { now.get() })
+        val limits = PreviewLimits(perMinute = 3, checksPerMinute = 60, nodeConcurrency = 8, ticker = Ticker { now.get() })
 
         val outcomes = (1..4).map { limits.withinLimits(form) { "ok" } }
         now.addAndGet(Duration.ofSeconds(61).toNanos())
@@ -54,10 +54,33 @@ class PreviewLimitsTest {
 
     @Test
     fun `a failing render frees its slots`() {
-        val limits = PreviewLimits(perMinute = 20, nodeConcurrency = 1)
+        val limits = PreviewLimits(perMinute = 20, checksPerMinute = 60, nodeConcurrency = 1)
 
         runCatching { limits.withinLimits(form) { error("render failed") } }
 
         assertThat(limits.withinLimits(GenerationRequestKey.generate()) { "ok" }).isEqualTo("ok")
+    }
+
+    @Test
+    fun `checks have an allowance of their own, and neither count nor wait as renders`() {
+        val now = AtomicLong()
+        val limits = PreviewLimits(perMinute = 1, checksPerMinute = 3, nodeConcurrency = 1, ticker = Ticker { now.get() })
+        val busy = GenerationRequestKey.generate()
+
+        val checks = limits.withinLimits(busy) { (1..4).map { limits.withinCheckLimits(form) { "checked" } } }
+
+        assertThat(checks).`as`("the node renders another form").containsExactly("checked", "checked", "checked", null)
+        assertThat(limits.withinLimits(form) { "ok" }).`as`("no render was counted").isEqualTo("ok")
+        now.addAndGet(Duration.ofSeconds(61).toNanos())
+        assertThat(limits.withinCheckLimits(form) { "checked" }).isEqualTo("checked")
+    }
+
+    @Test
+    fun `a form has its data checked one at a time`() {
+        val limits = PreviewLimits(perMinute = 20, checksPerMinute = 60, nodeConcurrency = 8)
+
+        val nested = limits.withinCheckLimits(form) { limits.withinCheckLimits(form) { "second" } ?: "second refused" }
+
+        assertThat(nested).isEqualTo("second refused")
     }
 }

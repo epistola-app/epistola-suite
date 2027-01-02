@@ -10,6 +10,7 @@ import app.epistola.suite.templates.analysis.TemplatePathExtractor
 import app.epistola.suite.templates.validation.ResolvedContract
 import app.epistola.suite.templates.validation.TemplateDataAnalysis
 import app.epistola.suite.templates.validation.TemplateDataAnalyzer
+import app.epistola.suite.templates.validation.TemplateDataAnalyzer.Companion.pointerAndAncestors
 import app.epistola.suite.templates.validation.TemplateDataFaults
 import app.epistola.suite.templates.validation.TemplateDataInvalidException
 import app.epistola.template.model.TemplateDocument
@@ -64,11 +65,22 @@ class PreviewDataMarker(
         if (!handling.markMissing && !handling.markInvalid) return this
         val missing = if (handling.markMissing) emptyList() else missingFields
         val named = missing.mapTo(mutableSetOf()) { it.path }
-        val invalid = refused.map { it.pointer }.filterNot { it in named }.flatMapTo(mutableSetOf()) { pointer ->
-            // The analysis reports a choice between options, or a member that is not allowed, at the value around it.
-            invalidFields.filter { it.path == pointer || it.path.startsWith("$pointer/") }
-                .ifEmpty { listOfNotNull(invalidFields.filter { pointer.startsWith("${it.path}/") }.maxByOrNull { it.path.length }) }
+        // Looked up by path, never compared one by one: the data decides how many of either there are.
+        val pointers = refused.map { it.pointer }.filterNotTo(mutableSetOf()) { it in named }
+        val withoutField = pointers.toMutableSet()
+        val solves = BooleanArray(invalidFields.size)
+        val firstAt = HashMap<String, Int>()
+        invalidFields.forEachIndexed { index, field ->
+            firstAt.putIfAbsent(field.path, index)
+            pointerAndAncestors(field.path).filter { it in pointers }.forEach { pointer ->
+                solves[index] = true
+                withoutField -= pointer
+            }
         }
-        return copy(missingFields = missing, invalidFields = invalidFields.filter { it in invalid })
+        // The analysis reports a choice between options, or a member that is not allowed, at the value around it.
+        for (pointer in withoutField) {
+            pointerAndAncestors(pointer).firstNotNullOfOrNull(firstAt::get)?.let { solves[it] = true }
+        }
+        return copy(missingFields = missing, invalidFields = invalidFields.filterIndexed { index, _ -> solves[index] })
     }
 }

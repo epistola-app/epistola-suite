@@ -123,7 +123,7 @@ class SpringMediator(
             result
         } catch (e: Exception) {
             outcome = "failure"
-            log.warn("Command failed command={} reason=\"{}\"", commandName, e.message)
+            CommandFailureLog.log(log, commandName, e)
             notifyCommandListeners(command, DispatchOutcome.FAILURE, e)
             throw e
         } finally {

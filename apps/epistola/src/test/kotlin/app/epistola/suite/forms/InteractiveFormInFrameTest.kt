@@ -150,10 +150,24 @@ class InteractiveFormInFrameTest : FormInFrameTestBase() {
         // Valid for the contract, and a character the database refuses to store.
         val failed = post("${request.path()}/submit", session, "guard" to guard, "data" to "{\"name\": \"Jane\", \"motivation\": \"a\\u0000b\"}", inFrame = true)
 
-        assertThat(failed.statusCode()).isEqualTo(500)
+        assertThat(failed.statusCode()).isEqualTo(400)
         assertFramedBy(failed, ALLOWED)
-        assertThat(failed.body()).contains("data-testid=\"form-failed\"", "href=\"${request.path()}\"", "lang=\"nl\"", "Opnieuw proberen")
+        assertThat(failed.body()).contains("data-testid=\"form-failed\"", "href=\"${request.path()}\"", "lang=\"nl\"", "Opnieuw proberen", "een teken dat niet kan worden opgeslagen")
         assertThat(get(request.path(), session, inFrame = true).message()).`as`("trying again").containsEntry("type", "opened")
+    }
+
+    @Test
+    fun `a form with too much text is shown again in the frame, and the page around it hears that it is open`() {
+        val request = forms(ALLOWED).ask()
+        val session = get(request.link(), inFrame = true).session()
+        val guard = guardOf(get(request.path(), session, inFrame = true))
+
+        val refused = post("${request.path()}/submit", session, "guard" to guard, "data" to "{\"name\": \"Jane\", \"motivation\": \"${"a".repeat(1_100_000)}\"}", inFrame = true)
+
+        assertThat(refused.statusCode()).isEqualTo(413)
+        assertFramedBy(refused, ALLOWED)
+        assertThat(refused.message()).containsEntry("type", "opened")
+        assertThat(status(request)).isEqualTo(RequestStatus.AWAITING_INPUT)
     }
 
     @Test

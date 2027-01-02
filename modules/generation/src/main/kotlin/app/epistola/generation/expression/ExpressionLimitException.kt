@@ -11,15 +11,19 @@ package app.epistola.generation.expression
  * the editor preview shows it to the author, and a document's generation fails with it.
  *
  * An [IllegalArgumentException], so the preview answers it as a refused request, not a server error.
+ *
+ * @property timedOut Whether it ran past its time budget. That depends on how busy the machine is, so the
+ *   same expression may finish the next time; one past another limit never will.
  */
 class ExpressionLimitException(
     val reason: String,
     val expression: String? = null,
+    val timedOut: Boolean = false,
 ) : IllegalArgumentException(
     if (expression == null) reason else "The expression `${expression.abbreviated()}` is refused: $reason.",
 ) {
     /** This refusal, naming [expression]; the innermost name is kept when it already has one. */
-    fun forExpression(expression: String): ExpressionLimitException = if (this.expression != null) this else ExpressionLimitException(reason, expression)
+    fun forExpression(expression: String): ExpressionLimitException = if (this.expression != null) this else ExpressionLimitException(reason, expression, timedOut)
 
     private companion object {
         const val SHOWN = 120

@@ -348,6 +348,10 @@ spec:
             - name: EPISTOLA_GENERATION_INTERACTIVE_PREVIEWCONCURRENCY
               value: {{ .previewConcurrency | quote }}
             {{- end }}
+            {{- with .maxDataSize }}
+            - name: EPISTOLA_GENERATION_INTERACTIVE_MAXDATASIZE
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .allowedOrigins }}
             - name: EPISTOLA_GENERATION_INTERACTIVE_ALLOWEDORIGINS
               value: {{ join "," . | quote }}

@@ -5,9 +5,14 @@
 package app.epistola.suite.documents.interactive
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.util.unit.DataSize
 
-/** Where a form may be in a frame (#1746): over https, and on this computer only when the installation says so. */
+/**
+ * What the settings refuse: where a form may be in a frame (#1746), over https and on this computer only
+ * when the installation says so; and how much a form sends back, as it is read into memory.
+ */
 class InteractiveGenerationPropertiesTest {
     private val production = InteractiveGenerationProperties(publicBaseUrl = "https://suite.example.org")
     private val development = InteractiveGenerationProperties(publicBaseUrl = "http://localhost:4000", allowHttpLocalhost = true)
@@ -29,6 +34,19 @@ class InteractiveGenerationPropertiesTest {
         assertThat(development.copy(allowHttpLocalhost = false).formsMayBeFramed).isFalse
         assertThat(development.copy(publicBaseUrl = "http://suite.example.org").formsMayBeFramed).isFalse
         assertThat(InteractiveGenerationProperties().formsMayBeFramed).isFalse
+    }
+
+    @Test
+    fun `the most data a form takes back is 1 MB, and can be set from 64 KB to 16 MB`() {
+        assertThat(InteractiveGenerationProperties().maxDataSize).isEqualTo(DataSize.ofMegabytes(1))
+
+        for (size in listOf(DataSize.ofKilobytes(64), DataSize.ofMegabytes(16))) {
+            assertThat(InteractiveGenerationProperties(maxDataSize = size).maxDataSize).isEqualTo(size)
+        }
+        for (size in listOf(DataSize.ofBytes(64 * 1024 - 1), DataSize.ofBytes(16 * 1024 * 1024 + 1), DataSize.ofBytes(-1))) {
+            assertThatThrownBy { InteractiveGenerationProperties(maxDataSize = size) }
+                .`as`("$size").isInstanceOf(IllegalArgumentException::class.java).hasMessageContaining("max-data-size")
+        }
     }
 
     private companion object {
