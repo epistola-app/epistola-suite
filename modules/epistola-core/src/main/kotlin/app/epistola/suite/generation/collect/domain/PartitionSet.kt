@@ -19,10 +19,6 @@ value class PartitionSet(val bits: Long) {
     fun toList(): List<Int> = (0 until Long.SIZE_BITS).filter { it in this }
 
     companion object {
-        init {
-            check(Partition.TOTAL_PARTITIONS <= Long.SIZE_BITS) { "A PartitionSet holds ${Long.SIZE_BITS} partitions, not ${Partition.TOTAL_PARTITIONS}" }
-        }
-
         fun of(partitions: Iterable<Int>): PartitionSet = PartitionSet(partitions.fold(0L) { bits, partition -> bits or (1L shl partition) })
 
         fun of(vararg partitions: Int): PartitionSet = of(partitions.asIterable())

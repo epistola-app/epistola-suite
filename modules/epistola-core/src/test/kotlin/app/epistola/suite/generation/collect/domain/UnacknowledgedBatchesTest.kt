@@ -16,6 +16,12 @@ class UnacknowledgedBatchesTest {
     private fun UnacknowledgedBatches.covers(sequence: Long, partition: Int) = acknowledge(sequence, partition).partitions.toList()
 
     @Test
+    fun `a set holds every partition there is`() {
+        val all = (0 until Partition.TOTAL_PARTITIONS).toList()
+        assertThat(PartitionSet.of(all).toList()).isEqualTo(all)
+    }
+
+    @Test
     fun `an ack covers the partitions of the batch it is about`() {
         val given = none.delivered(PartitionSet.of(0, 7, 63), upTo = 10)
 
