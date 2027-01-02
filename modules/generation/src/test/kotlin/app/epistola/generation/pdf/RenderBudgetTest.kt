@@ -15,6 +15,7 @@ import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -31,6 +32,7 @@ class RenderBudgetTest {
             assertTimeoutPreemptively(Duration.ofSeconds(30)) { render(nestedLoops(300), emptyMap(), RenderLimits.DEFAULT) }
         }
         assertTrue(error.message!!.contains("20000"), error.message)
+        assertFalse(error.timedOut, "it never fits, however long it may take")
     }
 
     @Test
@@ -47,6 +49,7 @@ class RenderBudgetTest {
             assertTimeoutPreemptively(Duration.ofSeconds(30)) { render(dataLoop(), mapOf("items" to List(40_000) { "x$it" }), limits) }
         }
         assertTrue(error.message!!.contains("2 seconds"), error.message)
+        assertTrue(error.timedOut)
     }
 
     @Test

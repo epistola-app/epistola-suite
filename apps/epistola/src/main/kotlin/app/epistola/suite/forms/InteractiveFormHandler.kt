@@ -20,6 +20,7 @@ import app.epistola.suite.documents.queries.FormPreviewOutcome
 import app.epistola.suite.documents.queries.FormTextOptionsOutcome
 import app.epistola.suite.documents.queries.GetFormTextOptions
 import app.epistola.suite.documents.queries.GetInteractiveForm
+import app.epistola.suite.documents.queries.GetInteractiveFormSize
 import app.epistola.suite.documents.queries.InteractiveFormView
 import app.epistola.suite.documents.queries.PreviewInteractiveForm
 import app.epistola.suite.embedding.EmbeddingProperties
@@ -91,7 +92,16 @@ class InteractiveFormHandler(
 
     fun submit(request: ServerRequest): ServerResponse {
         val (requestId, session) = request.guardedSession() ?: return gone()
-        val data = request.formData() ?: return ServerResponse.badRequest().headers(::privatePage).build()
+        val submitted = request.param("data").orElse("").toByteArray()
+        val data = readData(submitted) ?: return unreadable()
+        if (submitted.size > properties.maxDataSize.toBytes()) {
+            val form = GetInteractiveFormSize(requestId, session).query() ?: return gone()
+            if (form.open && submitted.size > sizeLimit(form.bytes)) {
+                // Shown again with what the person typed, so they can shorten it.
+                val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
+                return open(request, view, HttpStatus.CONTENT_TOO_LARGE, data, analysis = null)
+            }
+        }
         return when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
             null -> gone()
 
@@ -121,8 +131,8 @@ class InteractiveFormHandler(
         val session = request.session(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
-        val data = runCatching { objectMapper.readValue(request.body(String::class.java), ObjectNode::class.java) }.getOrNull()
-            ?: return ServerResponse.badRequest().headers(::privatePage).build()
+        val body = readBody(request, requestId, session) { return it }
+        val data = readData(body) ?: return unreadable()
         return when (val outcome = PreviewInteractiveForm(requestId, session, data).query()) {
             null, is FormPreviewOutcome.Closed -> gone()
 
@@ -131,6 +141,9 @@ class InteractiveFormHandler(
             is FormPreviewOutcome.Invalid -> previewAnswer(HttpStatus.UNPROCESSABLE_CONTENT, "wrong", problems(outcome.wrong) + stillMissing(outcome.missing), true)
 
             FormPreviewOutcome.Unrenderable -> previewAnswer(HttpStatus.UNPROCESSABLE_CONTENT, "unrenderable")
+
+            // The page says the preview could not be had, and holds nothing against the data.
+            FormPreviewOutcome.TimedOut -> ServerResponse.status(HttpStatus.SERVICE_UNAVAILABLE).headers(::privatePage).build()
 
             FormPreviewOutcome.Limited -> ServerResponse.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, "10")
@@ -151,7 +164,8 @@ class InteractiveFormHandler(
         val session = request.session(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
-        val body = runCatching { objectMapper.readValue(request.body(String::class.java), ObjectNode::class.java) }.getOrNull()
+        val read = readBody(request, requestId, session) { return it }
+        val body = runCatching { objectMapper.readValue(read, ObjectNode::class.java) }.getOrNull()
         val field = body?.get("field")?.takeIf { it.isString }?.asString()
         val data = body?.get("data")?.takeIf { it.isObject }
         if (field == null || data == null) return ServerResponse.badRequest().headers(::privatePage).build()
@@ -197,7 +211,31 @@ class InteractiveFormHandler(
 
     private fun stillMissing(paths: List<String>): List<Map<String, String>> = paths.map { mapOf("path" to it, "message" to translator.t("ep.app.form.fill-this-in"), "kind" to "missing") }
 
-    private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
+    /**
+     * The body of [request], read no further than what [requestId]'s form takes back; [refuse]d when
+     * there is more, or when a form that took more than the limit is no longer there or open.
+     */
+    private inline fun readBody(request: ServerRequest, requestId: GenerationRequestKey, session: String, refuse: (ServerResponse) -> Nothing): ByteArray {
+        // One byte past the limit is enough to know, whether or not the body says how long it is.
+        val limit = properties.maxDataSize.toBytes().toInt()
+        val input = request.servletRequest().inputStream
+        val body = input.readNBytes(limit + 1)
+        if (body.size <= limit) return body
+        val form = GetInteractiveFormSize(requestId, session).query()?.takeIf { it.open } ?: refuse(gone())
+        val extended = sizeLimit(form.bytes)
+        val whole = body + input.readNBytes(extended + 1 - body.size)
+        if (whole.size > extended) refuse(ServerResponse.status(HttpStatus.CONTENT_TOO_LARGE).headers(::privatePage).build())
+        return whole
+    }
+
+    /**
+     * The most bytes of data the page may send back for a form opened with [callerBytes] of it: the
+     * caller's own data does not count, since the person cannot make that any smaller.
+     */
+    private fun sizeLimit(callerBytes: Int): Int = properties.maxDataSize.toBytes().toInt() + callerBytes
+
+    /** The page with [data] and what [analysis] says of it; without one, the data is too large to look at. */
+    private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis?): ServerResponse {
         // The page speaks the form's own language, else the tenant's default, matched by language to one the interface offers (ADR 0057); the person
         // arrives from another application with no session of ours, so nothing else says what they read.
         request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(view.pageLocale))
@@ -212,8 +250,10 @@ class InteractiveFormHandler(
             "guard" to links.formGuard(view.requestId),
             "definition" to scriptJson(definitionJson(view.definition)),
             "data" to objectMapper.writeValueAsString(data),
-            "problems" to scriptJson(problems(analysis)),
-            "hasProblems" to (!analysis.valid && status != HttpStatus.OK),
+            "problems" to scriptJson(analysis?.let(::problems).orEmpty()),
+            "hasProblems" to (analysis != null && !analysis.valid && status != HttpStatus.OK),
+            "tooLarge" to (analysis == null),
+            "maxBytes" to sizeLimit(objectMapper.writeValueAsBytes(view.data).size),
         )
         return ServerResponse.status(status)
             .header(HttpHeaders.SET_COOKIE, sessionCookie(view.requestId, view.session).toString())
@@ -283,7 +323,9 @@ class InteractiveFormHandler(
         return if (links.isFormGuard(requestId, guard)) requestId to session else null
     }
 
-    private fun ServerRequest.formData(): ObjectNode? = param("data").orElse(null)?.let { runCatching { objectMapper.readValue(it, ObjectNode::class.java) }.getOrNull() }
+    private fun readData(json: ByteArray): ObjectNode? = runCatching { objectMapper.readValue(json, ObjectNode::class.java) }.getOrNull()
+
+    private fun unreadable(): ServerResponse = ServerResponse.badRequest().headers(::privatePage).build()
 
     companion object {
         const val SESSION_COOKIE = "epistola_form"

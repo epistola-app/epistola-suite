@@ -5,6 +5,7 @@
 package app.epistola.suite.templates.validation
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -12,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
+import java.time.Duration
 
 class TemplateDataAnalyzerTest {
 
@@ -342,6 +344,21 @@ class TemplateDataAnalyzerTest {
         // Under `then` the requirement is conditional, so it surfaces as an invalid `required` keyword.
         assertThat(analysis.invalidFields.map { it.path to it.keyword }).containsExactly("" to "required")
     }
+
+    @Test
+    fun `a long list lacking a required value in every item reports each once, in time that grows with the list`() {
+        val items = 60_000
+        val contract = json("""{"type": "object", "properties": {"l": {"type": "array", "items": {"type": "object", "properties": {"n": {"type": "string"}}, "required": ["n"]}}}}""")
+        val data = objectMapper.createObjectNode().also { root -> root.putArray("l").let { list -> repeat(items) { list.addObject() } } }
+
+        val analysis = bounded { analyzer.analyze(contract, data, emptySet()) }
+
+        assertThat(analysis.missingFields).hasSize(items)
+        assertThat(analysis.missingFields.first().path).isEqualTo("/l/0/n")
+        assertThat(analysis.invalidFields).isEmpty()
+    }
+
+    private fun <T> bounded(block: () -> T): T = assertTimeoutPreemptively(Duration.ofSeconds(10), block)
 
     @Test
     fun `pointer tokens are escaped`() {

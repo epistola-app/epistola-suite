@@ -30,9 +30,15 @@ import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.default
 import app.epistola.suite.testing.publishAndRelease
 import app.epistola.suite.testing.releaseNext
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.classic.spi.ThrowableProxyUtil
+import ch.qos.logback.core.read.ListAppender
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.SoftAssertions
 import org.junit.jupiter.api.Test
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
@@ -173,6 +179,48 @@ class CallerContextApiIT : IntegrationTestBase() {
         assertThat(JsonPath.read<String>(refused.body!!, "$.errors[0].code")).isEqualTo("pattern")
     }
 
+    @Test
+    fun `a NUL character in a context value or in the data is refused as the caller's, and what they sent is not logged`() {
+        val caller = caller()
+        val nul = "\\u0000"
+        val context = """{"caseId": "$SENT$nul"}"""
+        val item = """{"namespace":"${caller.namespace}","catalogKey":"default","templateKey":"letter","variantKey":"${VariantKey.INITIAL.value}""""
+        val batch = "/api/tenants/${caller.tenant.value}/documents/generate/batch"
+        val single = "/api/tenants/${caller.tenant.value}/documents/generate"
+        val bodies = listOf(
+            single to """$item,"data":{},"context":$context}""",
+            batch to """{"items":[$item,"data":{},"context":$context}]}""",
+            single to """$item,"data":{"name":"$SENT$nul"}}""",
+            batch to """{"items":[$item,"data":{"name":"$SENT$nul"}}]}""",
+        )
+
+        val (answers, logged) = loggedDuring { bodies.map { (path, body) -> exchange(HttpMethod.POST, path, caller.key, body) } }
+
+        val soft = SoftAssertions()
+        soft.assertThat(answers.map { it.statusCode.value() }).containsExactly(400, 400, 400, 400)
+        soft.assertThat(logged.filter { SENT in it }).`as`("log events that repeat what the caller sent").isEmpty()
+        soft.assertAll()
+        assertThat(JsonPath.read<String>(answers[0].body!!, "$.errors[0].field")).isEqualTo("context.caseId")
+        assertThat(JsonPath.read<String>(answers[1].body!!, "$.errors[0].field")).isEqualTo("items[0].context.caseId")
+        assertThat(answers).allSatisfy { assertThat(it.body).doesNotContain(SENT) }
+    }
+
+    /** What [block] returns, and every event logged meanwhile, with its stack trace. */
+    private fun <T> loggedDuring(block: () -> T): Pair<T, List<String>> {
+        val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as ch.qos.logback.classic.Logger
+        val appender = ListAppender<ILoggingEvent>().apply {
+            this.context = root.loggerContext
+            start()
+        }
+        root.addAppender(appender)
+        val result = try {
+            block()
+        } finally {
+            root.detachAppender(appender)
+        }
+        return result to appender.list.toList().map { it.formattedMessage + it.throwableProxy?.let(ThrowableProxyUtil::asString).orEmpty() }
+    }
+
     private val expectedContext = mapOf("caseId" to "ZAAK-2026-0042", "notify.reference" to "6f1c2a90", "omschrijving" to "Besluit op bezwaar – ëë")
 
     private fun json(map: Map<String, String>): String = map.entries.joinToString(",", "{", "}") { (k, v) -> "\"$k\":\"$v\"" }
@@ -222,5 +270,10 @@ class CallerContextApiIT : IntegrationTestBase() {
         set(HttpHeaders.USER_AGENT, "epistola-contract/2.2.0 context-it")
         set("X-EP-Node-Id", "node-${UUID.randomUUID()}")
         set("Authorization", "ApiKey $apiKey")
+    }
+
+    private companion object {
+        /** Stands for what a caller sends, and is found nowhere else. */
+        const val SENT = "Ada-Lovelace-0042"
     }
 }

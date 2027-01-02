@@ -140,6 +140,21 @@ class UiExceptionFilterTest {
     }
 
     @Test
+    fun `a NUL character in JSON (SQLSTATE 22P05) maps to a 400, not the opaque 500`() {
+        // What pgjdbc raises when `\\u0000` reaches a jsonb column, with the data it was in.
+        val nul = RuntimeException(
+            "Unable to execute statement",
+            SQLException("ERROR: unsupported Unicode escape sequence\n  Detail: \\u0000 cannot be converted to text.\n  Where: JSON data, line 1: {\"name\":...", "22P05"),
+        )
+        val response = runWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE, isHtmx = false, nul)
+
+        assertThat(response.status).isEqualTo(400)
+        val parsed = objectMapper.readTree(response.contentAsString)
+        assertThat(parsed.get("type").asString()).isEqualTo("https://epistola.app/errors/bad-request")
+        assertThat(parsed.get("detail").asString()).contains("cannot be stored")
+    }
+
+    @Test
     fun `wantsProblemDetail is true for JSON or HTMX, false for HTML navigations`() {
         fun req(accept: String?, htmx: Boolean = false) = MockHttpServletRequest().apply {
             if (accept != null) addHeader("Accept", accept)

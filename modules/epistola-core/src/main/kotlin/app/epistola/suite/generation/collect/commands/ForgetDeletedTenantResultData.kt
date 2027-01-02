@@ -20,7 +20,8 @@ import org.springframework.stereotype.Component
  * foreign key to their tenant, so collectors can still read them after it is deleted; interactive
  * generation copies the submitted `data` and `editedFields` into them, and that personal data must
  * not outlive the tenant. The caller's `context` goes too: meant for references, it may hold personal
- * data all the same. The rest of each result stays.
+ * data all the same; JSON null means there was none (`EmitGenerationResult`). The rest of each
+ * result stays.
  *
  * SystemInternal: dispatched by [ForgetDeletedTenantResultDataOnDelete] inside [DeleteTenant], which
  * its caller was already authorized for.
@@ -33,7 +34,7 @@ data class ForgetDeletedTenantResultData(val tenantKey: TenantKey) :
 class ForgetDeletedTenantResultDataHandler(private val jdbi: Jdbi) : CommandHandler<ForgetDeletedTenantResultData, Int> {
     override fun handle(command: ForgetDeletedTenantResultData): Int = jdbi.withHandle<Int, Exception> { handle ->
         handle.createUpdate(
-            "UPDATE generation_results SET data = NULL, edited_fields = NULL, context = NULL WHERE tenant_key = :tenantKey AND (data IS NOT NULL OR edited_fields IS NOT NULL OR context IS NOT NULL)",
+            "UPDATE generation_results SET data = NULL, edited_fields = NULL, context = NULL WHERE tenant_key = :tenantKey AND (data IS NOT NULL OR edited_fields IS NOT NULL OR context <> 'null'::jsonb)",
         )
             .bind("tenantKey", command.tenantKey)
             .execute()

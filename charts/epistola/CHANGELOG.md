@@ -4,6 +4,11 @@
 
 ### Added
 
+- **`generation.interactive.maxDataSize` sets the most data the interactive form takes back** from
+  the page, on a preview and on submit (default 1MB; more is refused with 413). Needs the Epistola
+  release after 2.2.2; an earlier one ignores it. Nothing to do on upgrade unless your callers
+  prefill forms with more data than that. See `docs/interactive-generation.md`.
+
 - **`features.standardTexts` sets the installation default of the standard texts toggle** (alpha):
   texts in a catalog that a template offers for its rich-text fields. Empty keeps the application
   default, off.

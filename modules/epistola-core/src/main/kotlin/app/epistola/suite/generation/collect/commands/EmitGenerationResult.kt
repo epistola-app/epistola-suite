@@ -83,6 +83,8 @@ class EmitGenerationResultHandler(
             EmitsInFlight.enter(handle, req.tenantKey)
             // The request is read once. Its form row is read only for a request that has one: looked up
             // by request id alone it would probe every partition, for every document emitted.
+            // A request without a context gets JSON null, not SQL NULL: that is what a node of 2.2.2 or
+            // earlier leaves, which does not know the column, and collect then looks at the request.
             handle.createQuery(
                 """
                 WITH q AS (
@@ -109,7 +111,7 @@ class EmitGenerationResultHandler(
                     CASE WHEN (SELECT is_interactive FROM q) AND :status <> 'CANCELLED' THEN
                         (SELECT i.edited_fields FROM q JOIN generation_request_interactions i ON i.request_id = :requestId AND i.created_at = q.created_at)
                     END,
-                    (SELECT context FROM q)
+                    COALESCE((SELECT context FROM q), 'null'::jsonb)
                 )
                 RETURNING sequence, partition, created_at, request_id, batch_id, tenant_key,
                           routing_key, status, document_id, correlation_id, template_id,

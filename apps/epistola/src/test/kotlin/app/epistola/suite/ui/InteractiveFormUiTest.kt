@@ -170,6 +170,39 @@ class InteractiveFormUiTest : BasePlaywrightTest() {
     }
 
     @Test
+    fun `more text than the form takes back is said to be too much, and can be shortened`() {
+        val request = waitingRequest()
+
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        // Over the default `max-data-size`, 1 MB.
+        page.locator("#field-motivation").fill("a".repeat(1_100_000))
+        assertThat(page.locator("[data-form-preview-message]")).hasText("There is more text here than this form can take. Shorten it to continue.")
+        submitStaysHere(request)
+
+        page.locator("#field-motivation").fill("Because.")
+        assertThat(page.locator("[data-form-preview-message]")).hasText("")
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
+    fun `text far over what the form takes back stays in the form, also without a preview`() {
+        val request = waitingRequest()
+        // Narrow: nothing previews by itself, so nothing has said yet that it is too much.
+        page.setViewportSize(400, 800)
+        gotoAndReady(request.interactive!!.url!!.substringAfter("https://suite.test"))
+        // More than the web server reads of a form at all.
+        page.locator("#field-motivation").fill("a".repeat(3_000_000))
+
+        submitStaysHere(request)
+        assertThat(page.locator("[data-form-progress]")).hasText("There is more text here than this form can take. Shorten it to continue.")
+
+        page.locator("#field-motivation").fill("Because.")
+        page.getByTestId("form-submit").click()
+        assertThat(page.getByTestId("form-closed")).hasAttribute("data-outcome", "SUBMITTED")
+    }
+
+    @Test
     fun `a preview the server fails to answer does not keep valid data from being submitted`() {
         val request = waitingRequest()
         page.route("**/preview") { it.fulfill(Route.FulfillOptions().setStatus(502)) }

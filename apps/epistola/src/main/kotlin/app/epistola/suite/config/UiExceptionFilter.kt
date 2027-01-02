@@ -110,6 +110,12 @@ class UiExceptionFilter(
             log.warn("Input the database cannot store rejected (SQLSTATE 22021) reason=\"{}\"", encoding.message)
             return UiError(400, ApiProblemTypes.BAD_REQUEST, translator.t(locale, "ep.app.error.value-not-storable"))
         }
+        // The same in JSON, such as a form's data: jsonb takes no `\u0000` (SQLSTATE 22P05). This error
+        // quotes the JSON it was in, so its message is not logged.
+        findSqlState(ex, "22P05")?.let {
+            log.warn("JSON the database cannot store rejected (SQLSTATE 22P05)")
+            return UiError(400, ApiProblemTypes.BAD_REQUEST, translator.t(locale, "ep.app.error.value-not-storable"))
+        }
         val cause = unwrap(ex)
         return when (cause::class.simpleName) {
             "TenantAccessDeniedException" -> {
@@ -171,7 +177,7 @@ class UiExceptionFilter(
 
     /**
      * The PostgreSQL error with [sqlState] in the failure chain, or null if there is none: 22001
-     * for an over-length value that reached a `VARCHAR(n)` column, 22021 for a NUL in a string.
+     * for an over-length value that reached a `VARCHAR(n)` column, 22021 for a NUL in a string, 22P05 for one in JSON.
      */
     private fun findSqlState(ex: Throwable, sqlState: String): SQLException? {
         var c: Throwable? = ex
