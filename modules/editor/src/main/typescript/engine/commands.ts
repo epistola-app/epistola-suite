@@ -255,6 +255,19 @@ function checkLock(
   return null;
 }
 
+/** Whether [command] would change content that is locked now; a component's own command is judged by its node. */
+export function changesLockedContent(
+  doc: TemplateDocument,
+  indexes: DocumentIndexes,
+  command: AnyCommand,
+  registry: ComponentRegistry,
+): boolean {
+  if (isBuiltinCommand(command)) return checkLock(doc, indexes, command, registry) !== null;
+  const nodeId = (command as { nodeId?: NodeId }).nodeId;
+  const slotId = nodeId ? indexes.parentSlotByNodeId.get(nodeId) : undefined;
+  return slotId !== undefined && isSlotLocked(doc, slotId, indexes, registry);
+}
+
 /**
  * Slot IDs whose locks gate this command. Empty for document-level commands.
  * For node mutations, returns the node's parent slot. For inserts/moves,

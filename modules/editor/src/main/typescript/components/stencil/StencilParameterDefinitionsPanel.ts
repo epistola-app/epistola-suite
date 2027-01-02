@@ -499,7 +499,8 @@ function rowsToSchema(rows: ParamRow[], base: JsonSchema | undefined): JsonSchem
   const required = (base?.required ?? []).filter((name) => !(name in (base?.properties ?? {})));
   for (const row of rows) {
     properties[row.name] = rowToProperty(row);
-    if (row.required) required.push(row.name);
+    // The data type at the root may require a parameter of this name too.
+    if (row.required && !required.includes(row.name)) required.push(row.name);
   }
   const schema: JsonSchema = { ...base, type: 'object', properties };
   delete schema.required;

@@ -30,6 +30,8 @@ import { collapseEditorSelection } from './selection.js';
 export interface ExpressionNodeViewOptions {
   getFieldPaths: () => FieldPath[];
   getExampleData?: () => Record<string, unknown> | undefined;
+  /** The example data with a placeholder for each value that is missing: what to show when an expression finds nothing. */
+  getPlaceholderData?: () => Record<string, unknown> | undefined;
   /**
    * Returns the BCP-47 locale the editor session resolved (variant attribute
    * → tenant default → app default). Read on every `evaluateExpression` call
@@ -38,6 +40,13 @@ export interface ExpressionNodeViewOptions {
    */
   getLocale?: () => string;
 }
+
+/**
+ * An expression that is only a path, such as `params.address.street`. Only of one of these is a
+ * placeholder what the reader misses: any other makes something of its values, and would make
+ * something else of a placeholder than the document does of nothing.
+ */
+const READS_ONE_VALUE = /^\s*(?:\w+|`[^`]+`)(?:\[\d+\])*(?:\.(?:\w+|`[^`]+`)(?:\[\d+\])*)*\s*$/;
 
 export class ExpressionNodeView implements NodeView {
   /** All live instances, for bulk refresh when data example changes. */
@@ -60,6 +69,7 @@ export class ExpressionNodeView implements NodeView {
   private _dialogOpen = false;
   private _getFieldPaths: () => FieldPath[];
   private _getExampleData: (() => Record<string, unknown> | undefined) | undefined;
+  private _getPlaceholderData: (() => Record<string, unknown> | undefined) | undefined;
   private _getLocale: (() => string) | undefined;
 
   /** Monotonic counter to discard stale async resolution results. */
@@ -76,6 +86,7 @@ export class ExpressionNodeView implements NodeView {
     this._getPos = getPos;
     this._getFieldPaths = options.getFieldPaths;
     this._getExampleData = options.getExampleData;
+    this._getPlaceholderData = options.getPlaceholderData;
     this._getLocale = options.getLocale;
 
     // Create the chip element
@@ -167,7 +178,13 @@ export class ExpressionNodeView implements NodeView {
     const generation = ++this._displayGeneration;
     const locale = this._getLocale?.() ?? DEFAULT_LOCALE;
 
-    evaluateExpression(expr, data, locale).then((result) => {
+    const placeholders = this._getPlaceholderData?.();
+    const evaluated = evaluateExpression(expr, data, locale).then((result) =>
+      result === undefined && placeholders && READS_ONE_VALUE.test(expr)
+        ? evaluateExpression(expr, placeholders, locale)
+        : result,
+    );
+    evaluated.then((result) => {
       // Discard stale result (example switched or node destroyed since we started)
       if (generation !== this._displayGeneration) return;
 

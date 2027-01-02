@@ -23,7 +23,12 @@ import type { JsonObject, JsonSchema } from '../schema-editor/types.js';
 import { SYSTEM_PARAMETER_PATHS, SYSTEM_PARAM_MOCK_DATA } from './system-params.js';
 import type { StyleRegistry } from '@epistola.app/epistola-catalog';
 import { type DocumentIndexes, buildIndexes } from './indexes.js';
-import { type AnyCommand, type CommandResult, applyCommand } from './commands.js';
+import {
+  type AnyCommand,
+  type CommandResult,
+  applyCommand,
+  changesLockedContent,
+} from './commands.js';
 import { UndoStack } from './undo.js';
 import { type MarginTree, collapseMargins } from './margin-collapse.js';
 import type { Change, ChangeContext } from './change.js';
@@ -148,14 +153,13 @@ export class EditorEngine {
         this.dispatch({ type: 'UpdateNodeProps', nodeId, props: { content } }, { skipUndo: true });
       },
       applySnapshot: (nodeId: NodeId, content: unknown) => {
-        this.dispatch(
-          {
-            type: 'UpdateNodeProps',
-            nodeId,
-            props: { content: content != null ? structuredClone(content) : null },
-          },
-          { skipUndo: true },
-        );
+        const command: AnyCommand = {
+          type: 'UpdateNodeProps',
+          nodeId,
+          props: { content: content != null ? structuredClone(content) : null },
+        };
+        if (this._doc.nodes[nodeId]) this.dispatch(command, { skipUndo: true });
+        else this._applyToKept(command);
       },
       undo: () => this.undo(),
       redo: () => this.redo(),
@@ -308,6 +312,14 @@ export class EditorEngine {
     return this._collectAncestorScopeState(nodeId, this.getExampleData()).evaluationContext ?? {};
   }
 
+  /**
+   * [getEvaluationContextAt], with a placeholder (`<name>`) for each parameter that has no value there.
+   * For what shows a value and finds none; a condition or a loop would take a placeholder for a value.
+   */
+  getPlaceholderContextAt(nodeId: NodeId): Record<string, unknown> {
+    return this._collectAncestorScopeState(nodeId, this.getExampleData()).placeholderContext ?? {};
+  }
+
   /** Materialize a node's declarative scope against the real ancestor environment. */
   getScopeDeclarationAt(nodeId: NodeId, nodeOverride?: Node): ScopeDeclaration | null {
     const node = nodeOverride ?? this._doc.nodes[nodeId];
@@ -346,22 +358,30 @@ export class EditorEngine {
     fields: FieldPath[];
     environment: SchemaScopeEnvironment;
     evaluationContext?: Record<string, unknown>;
+    placeholderContext?: Record<string, unknown>;
     isolated: boolean;
   } {
     interface ScopeState {
       fields: FieldPath[];
       environment: SchemaScopeEnvironment;
       data?: Record<string, unknown>;
+      /** [data], with a placeholder for each value that is missing. */
+      shown?: Record<string, unknown>;
       isolated: boolean;
     }
     let state: ScopeState = {
       fields: [],
       environment: { dataRoot: this._dataSchemaRoot, bindings: {} },
       data: evaluationContext,
+      shown: evaluationContext,
       isolated: false,
     };
     /** Per open lexical scope: what was in scope where it opened, and the data it added. */
-    const opened: Array<{ outer: ScopeState; own?: Record<string, unknown> }> = [];
+    const opened: Array<{
+      outer: ScopeState;
+      own?: Record<string, unknown>;
+      ownShown?: Record<string, unknown>;
+    }> = [];
 
     const path = this._getAncestorsRootToNode(nodeId);
     path.forEach((ancestorId, i) => {
@@ -370,14 +390,18 @@ export class EditorEngine {
       const def = this.registry.get(node.type);
       const scope = def?.scopeProvider?.(node, { evaluationContext: state.data });
       if (scope) {
+        const own = scope.evaluationData;
+        const ownShown = scope.placeholderData ?? own;
         if (scope.lexical) {
-          opened.push({ outer: state, own: scope.evaluationData });
+          opened.push({ outer: state, own, ownShown });
           if (scope.lexical.isolated) {
             const sys = state.data?.sys;
+            const kept = state.data === undefined ? undefined : sys === undefined ? {} : { sys };
             state = {
               fields: [],
               environment: { dataRoot: undefined, bindings: {} },
-              data: state.data === undefined ? undefined : sys === undefined ? {} : { sys },
+              data: kept,
+              shown: kept,
               isolated: true,
             };
           }
@@ -386,7 +410,8 @@ export class EditorEngine {
         state = {
           fields: [...state.fields, ...materialized.variables],
           environment: materialized.environment,
-          data: scope.evaluationData ? { ...state.data, ...scope.evaluationData } : state.data,
+          data: own ? { ...state.data, ...own } : state.data,
+          shown: ownShown ? { ...state.shown, ...ownShown } : state.shown,
           isolated: state.isolated,
         };
       }
@@ -397,11 +422,16 @@ export class EditorEngine {
         if (slotId && this._doc.slots[slotId]?.name === restore.slot) {
           const enclosing = opened.pop()!;
           const passAs = restore.passAs?.(node);
-          const passed = passAs ? Object.values(enclosing.own ?? {})[0] : undefined;
+          const { outer, own, ownShown } = enclosing;
+          const passed = passAs ? Object.values(own ?? {})[0] : undefined;
           state =
             passAs && passed !== undefined
-              ? { ...enclosing.outer, data: { ...enclosing.outer.data, [passAs]: passed } }
-              : enclosing.outer;
+              ? {
+                  ...outer,
+                  data: { ...outer.data, [passAs]: passed },
+                  shown: { ...outer.shown, [passAs]: Object.values(ownShown ?? {})[0] },
+                }
+              : outer;
         }
       }
     });
@@ -409,6 +439,7 @@ export class EditorEngine {
       fields: state.fields,
       environment: state.environment,
       evaluationContext: state.data,
+      placeholderContext: state.shown,
       isolated: state.isolated,
     };
   }
@@ -609,7 +640,8 @@ export class EditorEngine {
    *
    * Lock checks are bypassed: the original command that produced this
    * inverse was already validated (or was itself a deliberate bypass),
-   * so replaying it must also be allowed.
+   * so replaying it must also be allowed. A change to content that was
+   * locked since is not replayed at all: {@link undo} passes over it.
    */
   private _dispatchSilent(command: AnyCommand): CommandResult {
     const result = applyCommand(this._doc, this._indexes, command, this.registry, {
@@ -623,33 +655,76 @@ export class EditorEngine {
       }
       this._recomputeStyles();
       this._notify(result.structureChanged, command.type, command);
+      return result;
     }
 
-    return result;
+    return this._applyToKept(command) ?? result;
+  }
+
+  /** Applies [command] to content a block keeps out of the document, see `applyToKept`; null when none does. */
+  private _applyToKept(command: AnyCommand): CommandResult | null {
+    for (const definition of this.registry.all()) {
+      const result = definition.applyToKept?.(command, (doc, c) =>
+        applyCommand(doc, buildIndexes(doc), c, this.registry, { bypassLock: true }),
+      );
+      if (result) return result;
+    }
+    return null;
   }
 
   // -----------------------------------------------------------------------
   // Undo / redo
   // -----------------------------------------------------------------------
 
+  /**
+   * Take back the last change. One made to content that is locked now is no longer this document's
+   * to take back (a stencil edited in place, stored since): it is dropped, and the one before it is
+   * taken back instead.
+   */
   undo(): boolean {
-    const change = this._undoStack.peekUndo();
+    let change = this._undoStack.peekUndo();
+    while (change && this._changesLocked(change)) {
+      this._undoStack.popUndo();
+      change = this._undoStack.peekUndo();
+    }
     if (!change) return false;
     return change.undoStep(this._changeCtx);
   }
 
+  /** Make the last change taken back again, passing over locked content as {@link undo} does. */
   redo(): boolean {
-    const change = this._undoStack.peekRedo();
+    let change = this._undoStack.peekRedo();
+    while (change && this._changesLocked(change)) {
+      this._undoStack.popRedo();
+      change = this._undoStack.peekRedo();
+    }
     if (!change) return false;
     return change.redoStep(this._changeCtx);
   }
 
   get canUndo(): boolean {
-    return this._undoStack.canUndo;
+    return this._undoStack.canUndo && this._anyUnlocked(this._undoStack.undoEntries());
   }
 
   get canRedo(): boolean {
-    return this._undoStack.canRedo;
+    return this._undoStack.canRedo && this._anyUnlocked(this._undoStack.redoEntries());
+  }
+
+  private _anyUnlocked(changes: Iterable<Change>): boolean {
+    for (const change of changes) if (!this._changesLocked(change)) return true;
+    return false;
+  }
+
+  private _changesLocked(change: Change): boolean {
+    const command: AnyCommand | null =
+      change instanceof CommandChange
+        ? change.command
+        : change instanceof TextChange
+          ? { type: 'UpdateNodeProps', nodeId: change.nodeId, props: {} }
+          : null;
+    return (
+      command !== null && changesLockedContent(this._doc, this._indexes, command, this.registry)
+    );
   }
 
   // -----------------------------------------------------------------------

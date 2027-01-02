@@ -4,16 +4,18 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_STENCIL_NESTING_DEPTH } from '@epistola.app/epistola-catalog';
-import type { NodeId, SlotId } from '../../types/index.js';
+import type { Node, NodeId, SlotId } from '../../types/index.js';
 import { buildIndexes } from '../../engine/indexes.js';
 import {
   checkStencilNesting,
   collapse,
+  detachedFill,
   expand,
   fetchStencilTree,
   lexicalOwnerOf,
   lexicalScopeAt,
   resolverOver,
+  withFills,
   type FetchedStencils,
 } from './instances.js';
 import {
@@ -174,6 +176,31 @@ describe('expand (port of StencilInstances.expand)', () => {
 
     expect(findings.map((f) => f.problem)).toEqual(['STENCIL_NOT_FOUND']);
     expect(document.nodes['kept' as NodeId]).toBeDefined();
+  });
+});
+
+describe('withFills', () => {
+  it('adds a fill to an empty placeholder, and leaves one that is filled as it is', () => {
+    const doc = buildDocument([
+      storedInstance('inst', 'letter', { body: [text('mine', 'Mine')] }),
+      storedInstance('from', 'letter', { body: [text('a')], footer: [text('b', 'Kept')] }),
+    ]);
+    const kept = new Map(
+      ['body', 'footer'].map((name) => [
+        name,
+        detachedFill(doc.nodes['from' as NodeId] as Node, doc, name)!,
+      ]),
+    );
+
+    const { nodes, slots } = withFills(doc.nodes['inst' as NodeId] as Node, doc, kept);
+
+    expect(slots['inst:children' as SlotId].children).toEqual([
+      'inst:fill:body',
+      'inst:fill:footer',
+    ]);
+    expect(slots['inst:fill:body:fill' as SlotId].children).toEqual(['mine']);
+    expect(slots['inst:fill:footer:fill' as SlotId].children).toEqual(['b']);
+    expect(nodes['inst:fill:footer' as NodeId].props).toEqual({ name: 'footer' });
   });
 });
 

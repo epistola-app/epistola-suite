@@ -86,8 +86,11 @@ export type SearchStencilsFn = (query: string) => Promise<StencilSummary[]>;
 /** Read a stencil's working copy; null when there is no such stencil. */
 export type GetStencilFn = (ref: StencilRef) => Promise<StencilWorkingCopy | null>;
 
+/** A stencil made here, and the [revision] of its empty working copy when the host knows it. */
+export type CreatedStencil = StencilRef & { revision?: number };
+
 /** Create a new stencil with an empty working copy, in the document's catalog. */
-export type CreateStencilFn = (stencilKey: string, name: string) => Promise<StencilRef>;
+export type CreateStencilFn = (stencilKey: string, name: string) => Promise<CreatedStencil>;
 
 /** Save a stencil's working copy; resolves with its new revision when the host knows it. */
 export type SaveStencilFn = (

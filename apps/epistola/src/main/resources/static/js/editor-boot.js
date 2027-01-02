@@ -232,7 +232,11 @@ async function mount(container) {
             throw new Error(await errorMessage(resp, 'Stencil key already exists or is invalid'));
           }
           const data = await resp.json();
-          return { stencilKey: data.stencilId, catalogKey: data.catalogKey };
+          return {
+            stencilKey: data.stencilId,
+            catalogKey: data.catalogKey,
+            revision: typeof data.revision === 'number' ? data.revision : undefined,
+          };
         },
         saveStencil: async function saveStencil(ref, update, overwrite = false) {
           const url = stencilUrl(ref);

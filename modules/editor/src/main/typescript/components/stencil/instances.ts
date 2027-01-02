@@ -439,6 +439,85 @@ export interface ExpandedInstance {
   findings: InstanceFinding[];
 }
 
+/** What a document wrote into one placeholder of an instance, apart from the instance. */
+export interface DetachedFill extends Fill {
+  /** The slot that held it. */
+  slotId: SlotId;
+  nodes: Nodes;
+  slots: Slots;
+}
+
+/** The fill of placeholder [name] of [instance], whose subtree is in [source]; undefined when it is empty. */
+export function detachedFill(
+  instance: Node,
+  source: { nodes: Nodes; slots: Slots },
+  name: string,
+): DetachedFill | undefined {
+  const roots = slotsOf(instance, source.slots).flatMap((s) => s.children);
+  const fill = fillsByName(roots, source.nodes, source.slots).get(name);
+  if (!fill) return undefined;
+  const nodes: Nodes = {};
+  const slots: Slots = {};
+  const collect = (nodeId: string): void => {
+    const node = source.nodes[nodeId];
+    if (!node) return;
+    nodes[nodeId] = node;
+    for (const slot of slotsOf(node, source.slots)) {
+      slots[slot.id] = slot;
+      slot.children.forEach(collect);
+    }
+  };
+  fill.children.forEach(collect);
+  const placeholder = topLevelPlaceholders(roots, source.nodes, source.slots).get(name)!;
+  const slotId = slotsOf(placeholder, source.slots).find(
+    (s) => s.name === PLACEHOLDER_SLOT_FILL,
+  )!.id;
+  return { ...fill, slotId, nodes, slots };
+}
+
+/**
+ * [instance] and [source] with [fills] added as fills the instance carries, for
+ * {@link expandInstance}. A placeholder the instance fills already keeps what it has.
+ */
+export function withFills(
+  instance: Node,
+  source: { nodes: Nodes; slots: Slots },
+  fills: ReadonlyMap<string, DetachedFill>,
+): { nodes: Nodes; slots: Slots } {
+  const childrenSlot = slotsOf(instance, source.slots).find(
+    (s) => s.name === STENCIL_SLOT_CHILDREN,
+  );
+  if (!childrenSlot || fills.size === 0) return source;
+  const nodes: Nodes = { ...source.nodes };
+  const slots: Slots = { ...source.slots };
+  const carriers: NodeId[] = [];
+  for (const [name, fill] of fills) {
+    const carrierId = `${instance.id}:fill:${name}` as NodeId;
+    const slotId = `${carrierId}:${PLACEHOLDER_SLOT_FILL}` as SlotId;
+    if (nodes[carrierId]) continue;
+    Object.assign(nodes, fill.nodes);
+    Object.assign(slots, fill.slots);
+    nodes[carrierId] = {
+      id: carrierId,
+      type: PLACEHOLDER_TYPE,
+      slots: [slotId],
+      props: {
+        [PLACEHOLDER_PROP_NAME]: name,
+        ...(fill.parametersAs ? { [PLACEHOLDER_PROP_PARAMETERS_AS]: fill.parametersAs } : {}),
+      },
+    };
+    slots[slotId] = {
+      id: slotId,
+      nodeId: carrierId,
+      name: PLACEHOLDER_SLOT_FILL,
+      children: fill.children as NodeId[],
+    };
+    carriers.push(carrierId);
+  }
+  slots[childrenSlot.id] = { ...childrenSlot, children: [...childrenSlot.children, ...carriers] };
+  return { nodes, slots };
+}
+
 /** Stands in for a node of a fill while the instance around it is expanded. */
 const KEPT_TYPE = '__kept__';
 
@@ -566,6 +645,23 @@ export async function fetchStencilTree(
     });
   }
   return fetched;
+}
+
+/**
+ * A stencil that [root] is made of but that could not be loaded; null when all were, or do not exist.
+ * Expanding without it would show nothing where its content is.
+ */
+export function notLoadedIn(fetched: FetchedStencils, root: StencilRef): StencilRef | null {
+  let level: StencilRef[] = [root];
+  for (let depth = 0; depth <= MAX_STENCIL_NESTING_DEPTH && level.length > 0; depth++) {
+    const missing = level.find((ref) => !fetched.has(stencilIdentity(ref)));
+    if (missing) return missing;
+    level = level.flatMap((ref) => {
+      const copy = fetched.get(stencilIdentity(ref));
+      return copy ? referencedStencils(copy.content, ref.catalogKey) : [];
+    });
+  }
+  return null;
 }
 
 /** A resolver over stencils fetched with {@link fetchStencilTree}. */

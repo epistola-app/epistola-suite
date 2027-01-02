@@ -4,7 +4,7 @@
 
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeId } from '../../types/index.js';
 import './StencilInspector.js';
 import type { StencilInspector } from './StencilInspector.js';
@@ -47,5 +47,44 @@ describe('the inspector of a stencil edited in another place of the template (#1
 
     expect(control('stencil-start-editing')).toBeNull();
     expect(control('stencil-edited-elsewhere')?.textContent).toContain('another place');
+  });
+});
+
+describe('the inspector after saving a stencil', () => {
+  it('says why another place in the template does not show it yet', async () => {
+    const page = workingCopy('page', [text('pt'), storedInstance('sig', 'signature')]);
+    const callbacks = createMockCallbacks([page, workingCopy('signature', [text('st')])]);
+    const { engine, editing } = setupEngine(
+      callbacks,
+      buildDocument([storedInstance('A', 'page'), storedInstance('B', 'page')]),
+    );
+    await startEditing({ engine, callbacks, editing, stencilNodeId: 'A' as NodeId });
+    const load = callbacks.getStencil;
+    callbacks.getStencil = async (ref) => {
+      if (ref.stencilKey === 'signature') throw new Error('Failed to load the stencil');
+      return load(ref);
+    };
+    const inspector = document.createElement('stencil-inspector') as StencilInspector;
+    Object.assign(inspector, {
+      engine,
+      callbacks,
+      editing,
+      node: engine.doc.nodes['A' as NodeId],
+    });
+    document.body.appendChild(inspector);
+    await inspector.updateComplete;
+
+    const save = await vi.waitFor(() => {
+      const button = inspector.querySelector<HTMLButtonElement>('[data-testid="stencil-save"]');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    save.click();
+
+    await vi.waitFor(() =>
+      expect(inspector.querySelector('.callout')?.textContent).toContain(
+        "does not show it yet: Stencil 'signature' could not be loaded.",
+      ),
+    );
   });
 });

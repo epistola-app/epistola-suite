@@ -19,18 +19,17 @@
  *
  * Resolution order per parameter (per call):
  *   1. Cached value from the async-eval cache (real JSONata, same library
- *      the PDF renderer uses). Cache hit → return it, or `<paramName>`
- *      when the binding found nothing.
+ *      the PDF renderer uses). Cache hit → what the binding found, or no
+ *      value when it found nothing.
  *   2. Cache miss → schedule async evaluation (cache populates + canvas
  *      refreshes when ready). Meanwhile fall through to:
  *   3. Schema default.
- *   4. Synthetic placeholder (`<paramName>`) — so authors editing a stencil
- *      draft (where no bindings exist yet) see something useful in the canvas
- *      instead of a literal `{{params.foo}}`.
  *
- * The params namespace is *always* populated when the schema declares
- * properties, so `params.foo` never falls through to `undefined` and never
- * renders as raw text in the editor.
+ * A parameter without a value is absent from the evaluation data, as it is in
+ * the document, so `$exists(params.foo)` says the same here. For the canvas it
+ * has a placeholder (`<foo>`) apart from that data: what shows a value and
+ * finds none shows it, so an author editing a stencil (where no bindings exist
+ * yet) does not read a literal `{{params.foo}}`.
  */
 import type { JsonSchema, JsonSchemaProperty } from '../schema-editor/types.js';
 import type { JsonSchemaNode } from '../json-schema/schema-node.js';
@@ -49,9 +48,12 @@ export function buildParameterScope(
   const bindings = (props.parameterBindings ?? {}) as Record<string, string>;
 
   const params: Record<string, unknown> = {};
+  const placeholders: Record<string, unknown> = {};
   const outer = ctx.evaluationContext;
   for (const [name, propSchema] of Object.entries(schema.properties)) {
-    params[name] = resolveValue(node.id, alias, name, bindings[name], propSchema, outer);
+    const value = resolveValue(node.id, alias, name, bindings[name], propSchema, outer);
+    if (value === undefined) placeholders[name] = `<${name}>`;
+    else params[name] = value;
   }
 
   return {
@@ -65,6 +67,7 @@ export function buildParameterScope(
       },
     ],
     evaluationData: { [alias]: params },
+    placeholderData: { [alias]: { ...params, ...placeholders } },
   };
 }
 
@@ -80,22 +83,13 @@ function resolveValue(
   if (trimmed && outer) {
     const cached = getCachedParamValue(nodeId, alias, name, trimmed, outer);
     // A binding that finds nothing (it reads what is not in scope here, or the example lacks it)
-    // shows the parameter unbound, rather than an empty value the author cannot tell from a blank.
-    // Not its default: the document leaves such a parameter out, and uses the default only for one
-    // that is not bound (#1641).
-    if (cached.found) return cached.value !== undefined ? cached.value : `<${name}>`;
+    // gives no value. Not its default either: the document leaves such a parameter out, and uses the
+    // default only for one that is not bound (#1641).
+    if (cached.found) return cached.value;
     // Kick off the async eval; the result populates the cache and triggers
     // ExpressionNodeView.refreshAll, which re-renders chips against the
     // updated scope. While pending we fall through to defaults below.
     evaluateParamAsync(nodeId, alias, name, trimmed, outer);
   }
-  return fallback(name, propSchema);
-}
-
-function fallback(name: string, propSchema: JsonSchemaProperty | undefined): unknown {
-  const def = (propSchema as (JsonSchemaProperty & { default?: unknown }) | undefined)?.default;
-  if (def !== undefined) return def;
-  // Synthetic placeholder so authors see something while editing a draft
-  // (no bindings yet) and consumers see an obvious flag for unbound params.
-  return `<${name}>`;
+  return (propSchema as (JsonSchemaProperty & { default?: unknown }) | undefined)?.default;
 }

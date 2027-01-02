@@ -236,13 +236,15 @@ export class EpistolaTextEditor extends LitElement {
           : engine.getExampleData()
         : undefined;
     };
+    const getPlaceholderData = () =>
+      this.engine && this.nodeId ? this.engine.getPlaceholderContextAt(this.nodeId) : undefined;
     // Effective BCP-47 locale the host resolved (variant attribute → tenant
     // default → app default). Read fresh per call so a future locale change
     // mid-session would re-format on the next refresh.
     const getLocale = () => this.engine?.locale ?? DEFAULT_LOCALE;
 
     const plugins = createPlugins(epistolaSchema, {
-      expressionNodeViewOptions: { getFieldPaths, getExampleData, getLocale },
+      expressionNodeViewOptions: { getFieldPaths, getExampleData, getPlaceholderData, getLocale },
     });
 
     // Check for cached PM state (preserved across delete/undo cycles)
@@ -278,7 +280,12 @@ export class EpistolaTextEditor extends LitElement {
           : ({} as Record<string, string>),
       nodeViews: {
         expression: (node, view, getPos) =>
-          new ExpressionNodeView(node, view, getPos, { getFieldPaths, getExampleData, getLocale }),
+          new ExpressionNodeView(node, view, getPos, {
+            getFieldPaths,
+            getExampleData,
+            getPlaceholderData,
+            getLocale,
+          }),
       },
       dispatchTransaction: (tr) => {
         if (!this._pmView) return;

@@ -13,7 +13,7 @@ import { createConditionalDefinition } from '../components/conditional/condition
 import { PAGE_HEADER_TYPE, PAGE_FOOTER_TYPE, pageBandHint } from './page-bands.js';
 import type { TemplateDocument, NodeId, SlotId, Node, Slot } from '../types/index.js';
 import type { DocumentIndexes } from './indexes.js';
-import type { CommandResult } from './commands.js';
+import type { AnyCommand, CommandResult } from './commands.js';
 import type { FieldPath } from './schema-paths.js';
 import type { JsonSchemaNode } from '../json-schema/schema-node.js';
 import { componentRegistry as contractComponentRegistry } from '@epistola.app/epistola-catalog/registry';
@@ -207,6 +207,11 @@ export interface ScopeDeclaration {
   /** Preview data to inject into the evaluation context (e.g., first array item). */
   evaluationData?: Record<string, unknown>;
   /**
+   * [evaluationData] with a text standing in for each value that is missing, for what shows a value and
+   * finds none. Never evaluated otherwise: a stand-in is not a value.
+   */
+  placeholderData?: Record<string, unknown>;
+  /**
    * The component opens a lexical scope, as a stencil instance does: its content is written apart
    * from where the instance sits. `isolated` content sees only what this declaration adds, plus
    * `sys`: not the template's data, loop variables or an outer scope, as the renderer evaluates it.
@@ -369,6 +374,15 @@ export interface ComponentDefinition {
    * save does.
    */
   onBeforeSave?: (engine: unknown) => Promise<void>;
+
+  /**
+   * Applies [command], an undo or redo the document refuses, to content this block keeps out of the
+   * document for now, by [apply]; null when it keeps none the command is about.
+   */
+  applyToKept?: (
+    command: AnyCommand,
+    apply: (doc: TemplateDocument, command: AnyCommand) => CommandResult,
+  ) => CommandResult | null;
 
   /** Command type strings handled by this component's commandHandler. */
   commandTypes?: string[];
