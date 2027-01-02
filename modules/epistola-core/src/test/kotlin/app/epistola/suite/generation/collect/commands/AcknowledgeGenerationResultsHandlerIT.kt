@@ -15,8 +15,12 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.statement.SqlLogger
+import org.jdbi.v3.core.statement.SqlStatements
+import org.jdbi.v3.core.statement.StatementContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.sql.SQLException
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -181,6 +185,58 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
 
         assertThat(inOther).isLessThan(acknowledged)
         assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to acknowledged, 1 to 0L))
+    }
+
+    /**
+     * Two nodes send the same acknowledgement, of a batch the other was given. The other's is applied,
+     * and its batch gone, between the two things this one reads once it has its node's lock.
+     */
+    @Test
+    fun `an ack another node sends at the same moment does not widen this one`() {
+        val t = tenant()
+        val c = consumerId()
+        val inOther = emit(t, partition = 1)
+        val acknowledged = emit(t, partition = 0)
+        delivered(t, c, "node-2", setOf(0), upTo = acknowledged)
+        // Its response was lost; nobody handled the result in partition 1.
+        delivered(t, c, NODE, setOf(0, 1), upTo = emit(t, partition = 0))
+
+        Executors.newSingleThreadExecutor().use { pool ->
+            betweenTheReadsUnderLock({ pool.submit { acknowledge(t, c, "node-2", acknowledged) }.get(30, TimeUnit.SECONDS) }) {
+                acknowledge(t, c, NODE, acknowledged)
+            }
+        }
+
+        assertThat(inOther).isLessThan(acknowledged)
+        assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to acknowledged, 1 to 0L))
+    }
+
+    /** Run [block], and [meanwhile] before the second statement this thread executes after it locked a node. */
+    private fun betweenTheReadsUnderLock(meanwhile: () -> Unit, block: () -> Unit) {
+        val config = jdbi.getConfig(SqlStatements::class.java)
+        val original = config.sqlLogger
+        val thread = Thread.currentThread()
+        var sinceLock = -1
+        config.sqlLogger = object : SqlLogger {
+            override fun logBeforeExecution(context: StatementContext) {
+                if (Thread.currentThread() == thread) {
+                    if (sinceLock >= 0) sinceLock++
+                    if ("FOR UPDATE" in context.renderedSql) sinceLock = 0
+                    if (sinceLock == 2) meanwhile()
+                }
+                original.logBeforeExecution(context)
+            }
+
+            override fun logAfterExecution(context: StatementContext) = original.logAfterExecution(context)
+
+            override fun logException(context: StatementContext, ex: SQLException) = original.logException(context, ex)
+        }
+        try {
+            block()
+        } finally {
+            config.sqlLogger = original
+        }
+        assertThat(sinceLock).`as`("statements after the lock").isGreaterThanOrEqualTo(2)
     }
 
     /** Wait until [sessions] sessions wait for [holding]'s locks, directly or behind one another. */
