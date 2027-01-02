@@ -77,10 +77,11 @@ class CollectRandomOrderIT : IntegrationTestBase() {
                 underway.clear()
                 // Everyone is back, and no handler fails: they get what is left.
                 peace = true
-                // One partition at a time for what waited through the upgrade, so more rounds then.
-                repeat(if (upgrades) 4 + Partition.TOTAL_PARTITIONS else 4) {
+                // At most so many rounds: what waited through the upgrade comes one partition at a time.
+                var rounds = 4 + if (upgrades) Partition.TOTAL_PARTITIONS else 0
+                do {
                     processes.drop(1).forEach { Poll(it).run { generateSequence { advance() }.first { done -> done } } }
-                }
+                } while (--rounds > 0 && processes.drop(1).any { Poll(it).fetched().rows.isNotEmpty() })
                 assertThat(emitted - handled).`as`("never handled").isEmpty()
                 assertThat(processes.drop(1).flatMap { Poll(it).fetched().rows }).`as`("all acknowledged").isEmpty()
             } catch (e: AssertionError) {

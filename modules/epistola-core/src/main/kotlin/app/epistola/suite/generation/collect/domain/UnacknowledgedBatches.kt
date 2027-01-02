@@ -29,8 +29,7 @@ package app.epistola.suite.generation.collect.domain
  *
  * At most [MAX_BATCHES] are kept. Of the ones dropped only the highest sequence is remembered
  * ([forgottenUpTo]): an acknowledgement up to there may be about one of those, and covers its own
- * partition only. Results up to there are given one partition at a time ([givenFrom]), so that this is
- * all such a batch needs.
+ * partition only.
  */
 data class UnacknowledgedBatches(
     val batches: List<Batch> = emptyList(),
