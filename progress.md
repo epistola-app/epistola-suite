@@ -4059,3 +4059,12 @@ branch was rebased onto that main.
   Enter in the format or expression inputs submitted the form and saved; a late reply said Saved
   over later edits (made `TextPageUiTest` flaky, 1 of 2 runs). ✅ vitest (fails without), 3/3 runs.
   A text about several data types stays out of scope (ADR 0059, Later).
+
+## Form submitted before its fields loaded (1 January 2027)
+
+- `InteractiveFormUiTest` failed now and then in CI ("submitting with a required field empty marks
+  it"): Submit worked before the page's script had loaded, so the browser sent the form by itself.
+  Submit, Preview and Refresh now start disabled and the script enables them once the fields are
+  there. ✅ `InteractiveFormUiTest` (holds the script back; fails without the fix).
+- Noticed, not touched: when the script never loads, the page keeps saying it is loading. It showed no
+  fields before either, but data that was already complete could be submitted then.
