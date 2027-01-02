@@ -75,6 +75,10 @@
     <script type="application/json" id="form-definition" th:utext="${definition}"></script>
     <script type="application/json" id="form-problems" th:utext="${problems}"></script>
     <input type="hidden" id="form-guard" th:value="${guard}">
+    <th:block th:if="${embed != null}">
+        <script type="application/json" id="form-embed" th:utext="${embed}"></script>
+        <script type="module" th:src="@{/js/pages/interactive-form-embed.js}"></script>
+    </th:block>
 </main>
 </body>
 </html>

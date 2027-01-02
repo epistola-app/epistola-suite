@@ -32,7 +32,8 @@ The form is the only Suite page reachable without signing in. How it is secured 
    (`cancelReason: expired`).
 5. **Back to the caller:** with a `returnUrl`, the browser goes there with `epistolaRequestId` and
    `epistolaRequestStatus` (`pending` or `cancelled`) added. Without one, the page says the document
-   is on its way, or that it was cancelled.
+   is on its way, or that it was cancelled. A form shown inside the caller's page tells that page
+   instead (see [below](#inside-another-applications-page)).
 
 The job's items and collect lines carry the `data` the document rendered with and `editedFields`,
 the JSON Pointers of the fields the person changed. A job with a form gets a `cancelled` line on the
@@ -76,6 +77,60 @@ To make a good form, give the data contract's properties a `title` and a `descri
 The fields appear in the order the stored schema has them, which is not the order the contract was
 written in (it is stored as PostgreSQL `jsonb`). A form designer will set the order, labels and
 grouping; until then the form is generated.
+
+## Inside another application's page
+
+A form opens as a page of its own, unless the application that asks for it may show it in a frame on
+its own pages. An administrator allows that per application, on its page under **Form embedding
+addresses** (`applications.allowed_embed_origins`): the origins its pages are on, such as
+`https://cases.example.org`. Without any, nothing may show its forms. It is about the forms only; the
+signed-in UI follows `epistola.embedding.*` ([embedding](embedding.md)).
+
+An application can ask before anybody needs a form: `ping` with its API key lists those origins in
+`details.formEmbedOrigins`. Empty means that its address still has to be allowed here, or that this
+installation is not reached over https; absent, that the server is too old to say. Its form then opens
+as a page of its own.
+
+The application puts a fresh link in an `<iframe>`, as it would send the browser there. 1024 pixels
+or wider shows the preview beside the fields. The form then tells the page around it how it goes, with
+`postMessage`:
+
+```jsonc
+{ "source": "epistola-form", "type": "opened", "requestId": "…" }
+{ "source": "epistola-form", "type": "closed", "requestId": "…", "outcome": "submitted" }
+```
+
+- **`opened`**: the form is shown. It comes again when the page in the frame loads again, as after
+  data the server refused, or when the application's own page does: the link in the frame is used by
+  then, but the person's session still opens the form. An application that hears nothing within a few
+  seconds should offer the form as a page of its own, with a fresh link: its address is not on the
+  list, its own content security policy (`frame-src`) blocks the frame, or the link had expired.
+- **`closed`**: the person is done with the form, and the frame can go. `outcome` is `submitted`,
+  `cancelled`, `expired`, or `session-ended` when the person was away for too long: the form is still
+  open then, and a fresh link opens it again. The form tells it when the person does something, so an
+  application that wants to know of an expiry at once follows the job.
+
+Check that a message's `origin` is this installation's. It says what the person did, not that the
+document exists: ask `getGenerationJobStatus`, as after a return to `returnUrl`. The form does not go to
+`returnUrl` in a frame, as that would load the application inside itself; only the closing page links to
+it, for the whole window, in case nothing closes the frame.
+
+Both addresses must be https: the application's on the list, and this installation's public base URL.
+Without the second the list does nothing, and its forms open as a page of their own.
+
+To develop an application against, `epistola.generation.interactive.allow-http-localhost` also lets
+both be `http://localhost` or `http://127.0.0.1`, with any port. It is on in the `local` profile and
+off everywhere else. Use the same of the two for the application and for an installation that runs
+there too: between them a browser does not send the form's cookie.
+
+When something fails on the server while the person submits or cancels, the frame says so and offers to
+try again; the page around it is told nothing until the form has ended.
+
+When the application is on the internet and this installation only on the organization's own network,
+Chrome and Edge ask the person for permission to open something on the local network before they show
+the frame ([Local Network Access](https://learn.microsoft.com/en-us/deployedge/ms-edge-local-network-access)).
+An organization can allow an application beforehand with the browser policy
+`LocalNetworkAccessAllowedForUrls`.
 
 ## Knowing whether a server has it
 
@@ -152,6 +207,7 @@ refused without `generation.interactive.publicBaseUrl`:
 | `link-lifetime`        | 15m     | How long a link can be opened. Between 1 minute and 1 hour.                                                                                                                                                                                                                                                                                                                                 |
 | `session-idle-timeout` | 60m     | How long a person's session on the form lasts without a request; never past the job's wait.                                                                                                                                                                                                                                                                                                 |
 | `allowed-origins`      | none    | Origins a caller **without** an application (a bearer token, the demo secret) may use as `returnUrl` or in `links`.                                                                                                                                                                                                                                                                         |
+| `allow-http-localhost` | false   | Whether a form may be in a frame on `http://localhost` and `http://127.0.0.1` too, to develop against. On in the `local` profile.                                                                                                                                                                                                                                                           |
 | `preview-concurrency`  | 4       | Previews this node renders at once, over all forms. Each form also gets one preview at a time and 20 a minute, and has its data checked at most 60 times a minute, which counts the previews refused for a wrong value too. Beyond that the form gets 429.                                                                                                                                  |
 | `max-data-size`        | 1MB     | The most data the form takes back from the page, on a preview and on submit, on top of the size of what the caller filled in; more is refused with 413, and a submit shows the form again to shorten it. Between 64KB and 16MB. A submit is also bounded by the web server (`server.tomcat.max-http-form-post-size`, 2MB of encoded form): raise that when callers prefill forms with more. |
 
@@ -192,6 +248,7 @@ used the feature cannot go back to an earlier release.
 | Accepting, waiting, expiring | `modules/epistola-core/.../documents/interactive/`, `GenerateDocument`, `ExpireInteractiveForms`      |
 | Links, sessions, guard       | `InteractiveFormLinks` (one HMAC key per installation, a purpose per kind of token)                   |
 | The public routes            | `apps/epistola/.../forms/InteractiveFormHandler.kt`, `InteractiveFormSecurityConfig`                  |
+| The form in a frame          | `GetFormEmbedOrigins`, `GetEndedForm`, `static/js/pages/interactive-form-embed.js`                    |
 | The form's fields            | `modules/editor/src/main/typescript/data-form/`, the `data-form` bundle                               |
 | The page                     | `templates/forms/form.html`, `static/js/pages/interactive-form.js`, `static/css/interactive-form.css` |
 | Generating from the UI       | `apps/epistola/.../handlers/TemplateGenerationHandler.kt`, `GenerationJobTokens`                      |

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!--/*
+    Whose pages may show an application's interactive generation forms in a frame (ApplicationHandler):
+      - `dialog` — swapped into #dialog-mount by the application page's "Edit addresses";
+      - `embed-origins-form` — re-rendered in place on errors (dialogFieldErrors).
+    On success the browser reloads the application's page.
+
+    Model: `tenantId`, `app`; on error `formData`/`errors`.
+    */-->
+    <th:block th:fragment="dialog">
+        <div th:replace="~{epistola-web/dialog :: dialog-shell(
+            dialogId='embed-origins-dialog',
+            title=#{ep.app.applications.embed.title},
+            closeUrl=@{/tenants/{t}/applications/{a}(t=${tenantId},a=${app.id})},
+            content=~{::embed-origins-form})}"></div>
+    </th:block>
+
+    <form th:fragment="embed-origins-form" id="embed-origins-form"
+          method="post" th:action="@{/tenants/{t}/applications/{a}/embed-origins(t=${tenantId},a=${app.id})}"
+          th:hx-post="@{/tenants/{t}/applications/{a}/embed-origins(t=${tenantId},a=${app.id})}"
+          hx-swap="none">
+        <div th:replace="~{epistola-web/form-error :: form-error(id='embed-origins-error')}"></div>
+        <div class="ep-dialog-body">
+            <div class="form-group" th:classappend="${errors?.containsKey('origins')} ? 'error' : ''">
+                <label class="ep-label" for="embed-origins" th:text="#{ep.app.applications.addresses-one-per-line}">Addresses, one per line</label>
+                <textarea id="embed-origins" name="origins" class="ep-textarea" rows="6" maxlength="6020"
+                          spellcheck="false" style="font-family: var(--ep-font-mono);"
+                          placeholder="https://cases.example.org" th:placeholder="#{ep.app.applications.https-cases-example-org}"
+                          data-testid="embed-origins-input"
+                          th:text="${formData != null ? formData.origins : #strings.listJoin(app.allowedEmbedOrigins, '&#10;')}"></textarea>
+                <span class="form-hint" th:text="#{ep.app.applications.embed.hint}">The https address of the application's own pages: host and port, without a path. At most 20.</span>
+                <span class="form-error" th:if="${errors?.containsKey('origins')}" th:text="${#text.of(errors.origins)}" data-testid="embed-origins-error-text"></span>
+            </div>
+        </div>
+        <div class="ep-dialog-footer">
+            <button type="button" class="ep-btn ep-btn-ghost" data-close-dialog="embed-origins-dialog" th:text="#{ep.common.cancel}">Cancel</button>
+            <button type="submit" class="ep-btn ep-btn-primary" data-testid="embed-origins-save" th:text="#{ep.common.save}">Save</button>
+        </div>
+    </form>
+</body>
+</html>

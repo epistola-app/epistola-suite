@@ -23,6 +23,8 @@ class ApplicationRoutes(private val handler: ApplicationHandler) {
             POST("/{applicationId}/edit", handler::edit)
             GET("/{applicationId}/return-urls", handler::returnUrlsForm)
             POST("/{applicationId}/return-urls", handler::saveReturnUrls)
+            GET("/{applicationId}/embed-origins", handler::embedOriginsForm)
+            POST("/{applicationId}/embed-origins", handler::saveEmbedOrigins)
             POST("/{applicationId}/documents", handler::updateDocuments)
             POST("/{applicationId}/unattributed-documents", handler::updateUnattributedDocuments)
             POST("/{applicationId}/delete", handler::delete)

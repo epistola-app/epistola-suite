@@ -11,13 +11,14 @@ import app.epistola.suite.documents.commands.RedeemFormLink
 import app.epistola.suite.documents.commands.SubmitFormOutcome
 import app.epistola.suite.documents.commands.SubmitInteractiveForm
 import app.epistola.suite.documents.interactive.FormDefinition
-import app.epistola.suite.documents.interactive.FormOutcome
 import app.epistola.suite.documents.interactive.FormSession
 import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.documents.interactive.Origins
 import app.epistola.suite.documents.queries.FormPreviewOutcome
 import app.epistola.suite.documents.queries.FormTextOptionsOutcome
+import app.epistola.suite.documents.queries.GetEndedForm
+import app.epistola.suite.documents.queries.GetFormEmbedOrigins
 import app.epistola.suite.documents.queries.GetFormTextOptions
 import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.GetInteractiveFormSize
@@ -43,6 +44,7 @@ import org.springframework.web.servlet.function.ServerResponse
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 import java.net.URI
+import java.sql.SQLException
 import java.time.Duration
 import java.util.Base64
 import java.util.Locale
@@ -57,6 +59,10 @@ import java.util.UUID
  * - `GET /forms/{id}` shows the form, or how it ended, on that session, and renews it.
  * - `POST …/submit`, `…/cancel` and `…/preview` act on the session, each carrying the form guard the
  *   page rendered, so a post another site makes cannot act for the person.
+ *
+ * **In a frame** (#1746): the pages its application allows may show the form inside themselves
+ * ([FormFrame]). Its cookie is then one the browser sends there, and where the form would send the
+ * browser back to the caller, it tells the page around it instead (`interactive-form-embed.js`).
  *
  * The core commands check the session themselves; this handler only moves it between the cookie and
  * them. Anything that is not a live session on an existing form gets one neutral page, so the page
@@ -75,60 +81,74 @@ class InteractiveFormHandler(
     fun page(request: ServerRequest): ServerResponse {
         val requestId = request.requestIdOrNull() ?: return gone()
         request.param(AUTH_CODE).orElse(null)?.let { code ->
-            val session = RedeemFormLink(requestId, code).execute() ?: return gone()
+            // A page around the form that loads again asks for the same link, used by then: the person's session still opens it.
+            val session = RedeemFormLink(requestId, code).execute()
+                ?: return if (request.session(requestId) != null) seeOther("/forms/${requestId.value}") else gone()
+            val frame = request.frame(requestId, session.token)
             return ServerResponse.status(HttpStatus.SEE_OTHER)
                 .location(URI.create("/forms/${requestId.value}"))
-                .header(HttpHeaders.SET_COOKIE, sessionCookie(requestId, session).toString())
+                .header(HttpHeaders.SET_COOKIE, sessionCookie(requestId, session, frame).toString())
+                .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
                 .headers(::privatePage)
                 .build()
         }
         val session = request.session(requestId) ?: return gone()
         return when (val view = GetInteractiveForm(requestId, session).query()) {
             null -> gone()
-            is InteractiveFormView.Closed -> closed(view.outcome, view.returnUrl)
+            is InteractiveFormView.Closed -> closed(request, view, request.frame(requestId, session))
             is InteractiveFormView.Open -> open(request, view, HttpStatus.OK, view.data, view.analysis)
         }
     }
 
     fun submit(request: ServerRequest): ServerResponse {
-        val (requestId, session) = request.guardedSession() ?: return gone()
+        val (requestId, session) = request.guardedSession() ?: return goneFromPage(request)
         val submitted = request.param("data").orElse("").toByteArray()
         val data = readData(submitted) ?: return unreadable()
-        if (submitted.size > properties.maxDataSize.toBytes()) {
-            val form = GetInteractiveFormSize(requestId, session).query() ?: return gone()
-            if (form.open && submitted.size > sizeLimit(form.bytes)) {
-                // Shown again with what the person typed, so they can shorten it.
-                val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
-                return open(request, view, HttpStatus.CONTENT_TOO_LARGE, data, analysis = null)
-            }
-        }
-        return when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
-            null -> gone()
+        val frame = request.frame(requestId, session)
+        return answering(request, frame, requestId, session) {
+            tooLarge(request, requestId, session, submitted.size, data) ?: when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
+                null -> gone()
 
-            is SubmitFormOutcome.Submitted -> seeOther(outcome.redirectUrl ?: "/forms/${requestId.value}")
+                is SubmitFormOutcome.Submitted -> leave(frame, requestId, outcome.redirectUrl)
 
-            is SubmitFormOutcome.Closed -> seeOther("/forms/${requestId.value}")
+                is SubmitFormOutcome.Closed -> seeOther("/forms/${requestId.value}")
 
-            is SubmitFormOutcome.Invalid -> {
-                // Shown again with what the person typed and why it was refused; nothing was stored.
-                val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
-                open(request, view, HttpStatus.UNPROCESSABLE_CONTENT, data, outcome.analysis)
+                is SubmitFormOutcome.Invalid -> {
+                    // Shown again with what the person typed and why it was refused; nothing was stored.
+                    val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open
+                    if (view == null) gone() else open(request, view, HttpStatus.UNPROCESSABLE_CONTENT, data, outcome.analysis)
+                }
             }
         }
     }
 
+    /**
+     * What a submit of [size] bytes gets when that is more than [requestId]'s form takes back: the form
+     * again with what the person typed, so they can shorten it. Null when it is not.
+     */
+    private fun tooLarge(request: ServerRequest, requestId: GenerationRequestKey, session: String, size: Int, data: ObjectNode): ServerResponse? {
+        if (size <= properties.maxDataSize.toBytes()) return null
+        val form = GetInteractiveFormSize(requestId, session).query() ?: return gone()
+        if (!form.open || size <= sizeLimit(form.bytes)) return null
+        val view = GetInteractiveForm(requestId, session).query() as? InteractiveFormView.Open ?: return gone()
+        return open(request, view, HttpStatus.CONTENT_TOO_LARGE, data, analysis = null)
+    }
+
     fun cancel(request: ServerRequest): ServerResponse {
-        val (requestId, session) = request.guardedSession() ?: return gone()
-        return when (val outcome = CancelInteractiveForm(requestId, session).execute()) {
-            null -> gone()
-            is CancelFormOutcome.Cancelled -> seeOther(outcome.redirectUrl ?: "/forms/${requestId.value}")
-            is CancelFormOutcome.Closed -> seeOther("/forms/${requestId.value}")
+        val (requestId, session) = request.guardedSession() ?: return goneFromPage(request)
+        val frame = request.frame(requestId, session)
+        return answering(request, frame, requestId, session) {
+            when (val outcome = CancelInteractiveForm(requestId, session).execute()) {
+                null -> gone()
+                is CancelFormOutcome.Cancelled -> leave(frame, requestId, outcome.redirectUrl)
+                is CancelFormOutcome.Closed -> seeOther("/forms/${requestId.value}")
+            }
         }
     }
 
     fun preview(request: ServerRequest): ServerResponse {
         val requestId = request.requestIdOrNull() ?: return gone()
-        val session = request.session(requestId) ?: return gone()
+        val session = request.postSession(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
         val body = readBody(request, requestId, session) { return it }
@@ -161,7 +181,7 @@ class InteractiveFormHandler(
      */
     fun textOptions(request: ServerRequest): ServerResponse {
         val requestId = request.requestIdOrNull() ?: return gone()
-        val session = request.session(requestId) ?: return gone()
+        val session = request.postSession(requestId) ?: return gone()
         val guard = request.headers().firstHeader(GUARD_HEADER)
         if (guard == null || !links.isFormGuard(requestId, guard)) return gone()
         val read = readBody(request, requestId, session) { return it }
@@ -238,7 +258,8 @@ class InteractiveFormHandler(
     private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis?): ServerResponse {
         // The page speaks the form's own language, else the tenant's default, matched by language to one the interface offers (ADR 0057); the person
         // arrives from another application with no session of ours, so nothing else says what they read.
-        request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(view.pageLocale))
+        request.answerIn(view.pageLocale)
+        val frame = request.frame(view.requestId, view.session.token)
         val model = mapOf(
             "requestId" to view.requestId.value.toString(),
             "title" to view.title,
@@ -254,22 +275,123 @@ class InteractiveFormHandler(
             "hasProblems" to (analysis != null && !analysis.valid && status != HttpStatus.OK),
             "tooLarge" to (analysis == null),
             "maxBytes" to sizeLimit(objectMapper.writeValueAsBytes(view.data).size),
+            "embed" to frame.says(view.requestId, "type" to "opened"),
         )
         return ServerResponse.status(status)
-            .header(HttpHeaders.SET_COOKIE, sessionCookie(view.requestId, view.session).toString())
-            .header(CONTENT_SECURITY_POLICY, formsContentSecurityPolicy(embeddingProperties, view.returnUrl?.let(Origins::of)))
+            .header(HttpHeaders.SET_COOKIE, sessionCookie(view.requestId, view.session, frame).toString())
+            .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy(view.returnUrl?.let(Origins::of)))
             .headers(::privatePage)
             .render("forms/form", model)
     }
 
-    private fun closed(outcome: FormOutcome, returnUrl: String?): ServerResponse = ServerResponse.ok()
-        .headers(::privatePage)
-        .render("forms/closed", mapOf("outcome" to outcome.name, "returnUrl" to returnUrl))
+    private fun closed(request: ServerRequest, view: InteractiveFormView.Closed, frame: FormFrame): ServerResponse {
+        request.answerIn(view.pageLocale)
+        return ServerResponse.ok()
+            .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
+            .headers(::privatePage)
+            .render(
+                "forms/closed",
+                mapOf(
+                    "outcome" to view.outcome.name,
+                    "returnUrl" to view.returnUrl,
+                    "backInWholeWindow" to (frame.framed && !frame.mayLoad(view.returnUrl)),
+                    "embed" to frame.says(view.requestId, "type" to "closed", "outcome" to view.outcome.name.lowercase()),
+                ),
+            )
+    }
 
     /** One page for every way a link or session can fail, so nothing tells which forms exist. */
     private fun gone(): ServerResponse {
         log.debug("Interactive form request refused: no live session on an existing form")
         return ServerResponse.status(HttpStatus.NOT_FOUND).headers(::privatePage).render("forms/gone", emptyMap<String, Any>())
+    }
+
+    /**
+     * [gone], for a post from the form's own page: the guard proves the person had it open, so the page
+     * around it may still show the answer and is told, where a browser would otherwise show an empty
+     * frame. The form expired, or ended elsewhere; else the session ran out while the person was away,
+     * and a fresh link opens the form again.
+     */
+    private fun goneFromPage(request: ServerRequest): ServerResponse {
+        val requestId = request.requestIdOrNull() ?: return gone()
+        val frame = request.frame(requestId, request.param("guard").orElse(""))
+        if (!frame.framed) return gone()
+        GetEndedForm(requestId, request.param("guard").orElse("")).query()?.let { return closed(request, it, frame) }
+        return ServerResponse.status(HttpStatus.NOT_FOUND)
+            .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
+            .headers(::privatePage)
+            .render("forms/gone", mapOf("embed" to frame.says(requestId, "type" to "closed", "outcome" to SESSION_ENDED)))
+    }
+
+    /**
+     * After submitting or cancelling: back to the caller, or to the page that says how the form ended.
+     * In a frame always the latter, which tells the page around it: the caller's own page would
+     * otherwise load inside itself. Except for this installation's own UI, when that is what the form
+     * was opened from in the frame ([FormFrame.mayLoad]).
+     */
+    private fun leave(frame: FormFrame, requestId: GenerationRequestKey, redirectUrl: String?): ServerResponse {
+        val target = redirectUrl?.takeIf { !frame.framed || frame.mayLoad(it) }
+        return seeOther(target ?: "/forms/${requestId.value}")
+    }
+
+    /**
+     * What [answer] gives; in a frame, a page that says so when it fails. The error page every other
+     * failure ends on is not one the page around the form may show, so the person would be left with an
+     * empty frame. Trying again shows the form, or how it ended after all. In the form's language, unless
+     * reading that fails too.
+     */
+    private fun answering(request: ServerRequest, frame: FormFrame, requestId: GenerationRequestKey, session: String, answer: () -> ServerResponse): ServerResponse = try {
+        answer()
+    } catch (e: RuntimeException) {
+        if (!frame.framed) throw e
+        // The input is wrong then, not the server. PostgreSQL quotes the JSON it refuses, which is what the
+        // person typed, so that error is not logged (as in UiExceptionFilter).
+        val notStorable = generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == "22P05" }
+        if (notStorable) {
+            log.warn("Interactive form refused in a frame request={} reason=\"JSON the database cannot store (SQLSTATE 22P05)\"", requestId)
+        } else {
+            log.error("Interactive form could not be answered in a frame request={} exception={}", requestId, e::class.simpleName, e)
+        }
+        runCatching { GetInteractiveForm(requestId, session).query() }.getOrNull()?.let { request.answerIn(it.pageLocale) }
+        ServerResponse.status(if (notStorable) HttpStatus.BAD_REQUEST else HttpStatus.INTERNAL_SERVER_ERROR)
+            .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
+            .headers(::privatePage)
+            .render("forms/failed", mapOf("requestId" to requestId.value.toString(), "notStorable" to notStorable))
+    }
+
+    /**
+     * Who may show [requestId]'s form in a frame, and whether this request is for one. [proof] is the
+     * person's session, or the guard of the form's page. The installation's own embedding setting
+     * (ADR 0015, for the demo) opens the form along with the rest of the UI.
+     */
+    private fun ServerRequest.frame(requestId: GenerationRequestKey, proof: String): FormFrame {
+        val installation = if (embeddingProperties.enabled) embeddingProperties.allowedParentOrigins else emptyList()
+        val application = GetFormEmbedOrigins(requestId, proof).query()
+        val origins = (installation + application).distinct()
+        return FormFrame(
+            origins,
+            framed = origins.isNotEmpty() && headers().firstHeader("Sec-Fetch-Dest") in FRAMES,
+            uiToo = installation.mapNotNull(Origins::normalise).containsAll(application),
+        )
+    }
+
+    /**
+     * Whether the form is shown in a frame: one of [origins]' pages may, and the browser says it is
+     * ([framed]). [uiToo]: each of them may show the signed-in UI as well. A browser does not say
+     * which of them is around the form, so one that may not is enough to keep the UI out of the frame.
+     */
+    private inner class FormFrame(val origins: List<String>, val framed: Boolean, private val uiToo: Boolean) {
+        /** Whether [returnUrl] can load in the frame: a page of this installation's own UI, when that may be framed as a whole (ADR 0015). */
+        fun mayLoad(returnUrl: String?): Boolean = uiToo && returnUrl != null && Origins.of(returnUrl) == properties.ownOrigin
+
+        fun contentSecurityPolicy(returnOrigin: String? = null): String = formsContentSecurityPolicy(embeddingProperties, returnOrigin, origins)
+
+        /** What the page tells the page around it, and whom it may tell; null when it is not in a frame. */
+        fun says(requestId: GenerationRequestKey, vararg message: Pair<String, String>): String? = if (!framed) {
+            null
+        } else {
+            scriptJson(mapOf("origins" to origins.mapNotNull(Origins::normalise), "message" to mapOf("source" to "epistola-form", *message, "requestId" to requestId.value.toString())))
+        }
     }
 
     private fun seeOther(location: String): ServerResponse = ServerResponse.status(HttpStatus.SEE_OTHER)
@@ -301,26 +423,46 @@ class InteractiveFormHandler(
     private fun problems(analysis: TemplateDataAnalysis): List<Map<String, String>> = analysis.missingFields.filter { it.required }.map { it.path }.let(::stillMissing) +
         analysis.invalidFields.map { mapOf("path" to it.path, "message" to it.message, "kind" to "invalid") }
 
-    private fun sessionCookie(requestId: GenerationRequestKey, session: FormSession): ResponseCookie = ResponseCookie.from(SESSION_COOKIE, session.token)
-        .path("/forms/${requestId.value}")
-        .httpOnly(true)
-        .secure(properties.publicBaseUrl?.startsWith("https://") == true)
-        // Lax: sent when the person arrives from the caller's page (a top-level GET), never on a
-        // post another site makes.
-        .sameSite("Lax")
-        .maxAge(Duration.between(EpistolaClock.offsetDateTime(), session.expiresAt).coerceAtLeast(Duration.ZERO))
-        .build()
+    private fun sessionCookie(requestId: GenerationRequestKey, session: FormSession, frame: FormFrame): ResponseCookie {
+        // In a frame on another site a browser sends only a cookie that says None, and keeps it at all
+        // only when it is Secure. Partitioned: one for each site around the form, also where other
+        // third-party cookies are blocked. On http://localhost the form works in a frame on localhost.
+        val https = properties.publicBaseUrl?.startsWith("https://") == true
+        val acrossSites = frame.framed && https
+        return ResponseCookie.from(SESSION_COOKIE, session.token)
+            .path("/forms/${requestId.value}")
+            .httpOnly(true)
+            .secure(https)
+            // Lax: sent when the person arrives from the caller's page (a top-level GET), never on a
+            // post another site makes.
+            .sameSite(if (acrossSites) "None" else "Lax")
+            .partitioned(acrossSites)
+            .maxAge(Duration.between(EpistolaClock.offsetDateTime(), session.expiresAt).coerceAtLeast(Duration.ZERO))
+            .build()
+    }
 
     private fun ServerRequest.requestIdOrNull(): GenerationRequestKey? = runCatching { GenerationRequestKey.of(UUID.fromString(pathVariable("requestId"))) }.getOrNull()
 
-    private fun ServerRequest.session(requestId: GenerationRequestKey): String? = cookies()[SESSION_COOKIE]?.firstOrNull()?.value?.takeIf { links.isSession(requestId, it) }
+    /** The live session among the form's cookies: a form opened both as a page and in a frame has two. */
+    private fun ServerRequest.session(requestId: GenerationRequestKey): String? = cookies()[SESSION_COOKIE]?.map { it.value }?.firstOrNull { links.isSession(requestId, it) }
+
+    /**
+     * The session of a post, unless the browser says another site or host made it: the form's own page
+     * is always the same origin. What `SameSite=Lax` does for a form that is a page of its own.
+     */
+    private fun ServerRequest.postSession(requestId: GenerationRequestKey): String? = session(requestId).takeUnless { headers().firstHeader("Sec-Fetch-Site") in ELSEWHERE }
 
     /** The request id and session of a form post, when it carries the guard the page rendered. */
     private fun ServerRequest.guardedSession(): Pair<GenerationRequestKey, String>? {
         val requestId = requestIdOrNull() ?: return null
-        val session = session(requestId) ?: return null
+        val session = postSession(requestId) ?: return null
         val guard = param("guard").orElse(null) ?: return null
         return if (links.isFormGuard(requestId, guard)) requestId to session else null
+    }
+
+    /** The page answering this request speaks [pageLocale], the form's language, whatever the browser asks for. */
+    private fun ServerRequest.answerIn(pageLocale: String) {
+        servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(pageLocale))
     }
 
     private fun readData(json: ByteArray): ObjectNode? = runCatching { objectMapper.readValue(json, ObjectNode::class.java) }.getOrNull()
@@ -331,6 +473,11 @@ class InteractiveFormHandler(
         const val SESSION_COOKIE = "epistola_form"
         const val AUTH_CODE = "authCode"
         const val GUARD_HEADER = "X-Form-Guard"
+
+        /** The outcome a page around the form is told when the person's session is over, and the form may still be open. */
+        const val SESSION_ENDED = "session-ended"
+        val FRAMES = setOf("iframe", "frame")
+        val ELSEWHERE = setOf("cross-site", "same-site")
 
         /** No referrer leaves the page (links on it must not learn its URL), and nothing of it is cached. */
         private const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"

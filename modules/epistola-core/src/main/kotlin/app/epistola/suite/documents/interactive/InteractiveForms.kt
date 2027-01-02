@@ -9,6 +9,7 @@ import app.epistola.suite.documents.model.CancelReason
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.model.GENERATION_REQUEST_COLUMNS
 import app.epistola.suite.documents.model.RequestStatus
+import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.templates.validation.MissingDataField
 import app.epistola.suite.time.EpistolaClock
 import org.jdbi.v3.core.Handle
@@ -68,7 +69,7 @@ data class FoundForm(
  * URL is a capability"): no tenant, no principal.
  */
 @Component
-class InteractiveForms {
+class InteractiveForms(private val tenantLocales: TenantLocaleResolver) {
 
     /** The form of [requestId], or null when it has none. [forUpdate] locks the request row for a state change. */
     fun find(handle: Handle, requestId: GenerationRequestKey, forUpdate: Boolean = false): FoundForm? {
@@ -114,6 +115,11 @@ class InteractiveForms {
             callerData = row.callerData,
         )
     }
+
+    /** The language [form]'s pages speak: the form's own, else the tenant's default (ADR 0057). Read directly, since the person has no principal. */
+    fun pageLocale(handle: Handle, form: FoundForm): String = form.locale ?: tenantLocales.resolve(
+        handle.createQuery("SELECT default_locale FROM tenants WHERE id = :id").bind("id", form.request.tenantKey).mapTo(String::class.java).findOne().orElse(null),
+    )
 
     internal data class FormRow(
         val requestId: GenerationRequestKey,

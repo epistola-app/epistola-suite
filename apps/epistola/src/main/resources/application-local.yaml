@@ -42,6 +42,8 @@ epistola:
   generation:
     interactive:
       public-base-url: http://localhost:4000
+      # An application on http://localhost may show a form in a frame, to develop against; elsewhere only https.
+      allow-http-localhost: true
   # Local runs must not call epistola.app: they would be counted as real installations. Turn these
   # on to try the version check or the support badge against the live endpoints.
   version-check:

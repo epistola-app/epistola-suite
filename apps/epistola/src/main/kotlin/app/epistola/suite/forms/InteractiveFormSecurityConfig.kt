@@ -21,10 +21,12 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  * - **No login, no server session.** The person has no Epistola account. The authority is the form
  *   session a redeemed link starts, a signed cookie the core commands check; Spring Security does not
  *   create or read an HTTP session here, and never redirects to the login page.
- * - **No Spring CSRF token.** The session cookie is `SameSite=Lax`, so another site's post never
- *   carries it, and every post must also carry the form guard the page rendered.
+ * - **No Spring CSRF token.** Every post must carry the form guard the page rendered, and a browser
+ *   must not say that another site made it. The session cookie is `SameSite=Lax` as well, so another
+ *   site's post never carries it, unless the form is shown in a frame (#1746).
  * - The UI's content security policy with `form-action 'self'` ([formsContentSecurityPolicy]),
- *   `Referrer-Policy: no-referrer`, and no framing unless embedding is enabled.
+ *   `Referrer-Policy: no-referrer`, and no framing, except by the pages the form's application allows
+ *   ([InteractiveFormHandler] says which) and when embedding is enabled for the whole installation.
  */
 @Configuration(proxyBeanMethods = false)
 class InteractiveFormSecurityConfig(private val embeddingProperties: EmbeddingProperties) {
@@ -43,9 +45,19 @@ class InteractiveFormSecurityConfig(private val embeddingProperties: EmbeddingPr
             .headers { headers ->
                 headers.contentSecurityPolicy { it.policyDirectives(formsContentSecurityPolicy(embeddingProperties)) }
                 headers.referrerPolicy { it.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER) }
-                if (embeddingProperties.disableXFrameOptions) headers.frameOptions { it.disable() }
+                // Denied as by default, unless the answer's own policy names who may frame it: this header cannot.
+                headers.frameOptions { it.disable() }
+                headers.addHeaderWriter { _, response ->
+                    val policy = response.getHeader(CONTENT_SECURITY_POLICY) ?: formsContentSecurityPolicy(embeddingProperties)
+                    if (NO_FRAME_ANCESTORS in policy) response.setHeader("X-Frame-Options", "DENY")
+                }
             }
         return http.build()
+    }
+
+    private companion object {
+        const val CONTENT_SECURITY_POLICY = "Content-Security-Policy"
+        const val NO_FRAME_ANCESTORS = "frame-ancestors 'none'"
     }
 }
 
@@ -54,6 +66,10 @@ class InteractiveFormSecurityConfig(private val embeddingProperties: EmbeddingPr
  * installation, so markup that ever got onto a page cannot send what the person types elsewhere. A
  * browser holds the redirect after a post to it as well (Chrome does), so the form page adds the
  * origin of its own return address ([returnOrigin]), where submitting and cancelling send the person.
- * The form page sets it itself; the chain sets it without one on every other response.
+ * [embedOrigins] are the pages that may show the form in a frame. The form page sets it itself; the
+ * chain sets it without either on every other response.
  */
-internal fun formsContentSecurityPolicy(embedding: EmbeddingProperties, returnOrigin: String? = null): String = contentSecurityPolicy(embedding) + "; form-action 'self'" + (returnOrigin?.let { " $it" } ?: "")
+internal fun formsContentSecurityPolicy(embedding: EmbeddingProperties, returnOrigin: String? = null, embedOrigins: List<String> = emptyList()): String {
+    val frameAncestors = if (embedOrigins.isEmpty()) embedding.cspFrameAncestors else embedOrigins.joinToString(" ")
+    return contentSecurityPolicy(embedding, frameAncestors) + "; form-action 'self'" + (returnOrigin?.let { " $it" } ?: "")
+}

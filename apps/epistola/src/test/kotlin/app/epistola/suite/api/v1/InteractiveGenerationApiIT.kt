@@ -7,7 +7,9 @@ package app.epistola.suite.api.v1
 import app.epistola.suite.EpistolaSuiteApplication
 import app.epistola.suite.apikeys.commands.CreateApiKey
 import app.epistola.suite.applications.commands.CreateApplication
+import app.epistola.suite.applications.commands.SetApplicationEmbedOrigins
 import app.epistola.suite.applications.commands.SetApplicationReturnUrls
+import app.epistola.suite.applications.queries.ListApplications
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.GenerationRequestKey
 import app.epistola.suite.common.ids.TemplateId
@@ -21,6 +23,7 @@ import app.epistola.suite.documents.commands.SubmitInteractiveForm
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
 import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.security.TenantRole
 import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.templates.commands.variants.UpdateVariantContent
@@ -265,6 +268,26 @@ class InteractiveGenerationApiIT : IntegrationTestBase() {
         SetApplicationReturnUrls(tenant, application.id, listOf("https://cases.example.org")).execute()
         Caller(tenant, CreateApiKey(tenant, "case", applicationId = application.id).execute().plaintextKey)
     }
+
+    @Test
+    fun `ping lists whose pages may show the caller's own forms, and none as long as nobody is allowed`() {
+        val caller = caller()
+        assertThat(formEmbedOrigins(caller.key)).`as`("nobody allowed yet").isEmpty()
+
+        val other = withMediator {
+            val own = ListApplications(caller.tenant).query().single { it.name == "Case system" }
+            SetApplicationEmbedOrigins(caller.tenant, own.id, listOf("https://cases.example.org", "https://portal.example.org:8443")).execute()
+            val portal = CreateApplication(caller.tenant, "Portal", roles = setOf(TenantRole.DOCUMENT_GENERATOR)).execute()
+            SetApplicationEmbedOrigins(caller.tenant, portal.id, listOf("https://other.example.org")).execute()
+            CreateApiKey(caller.tenant, "portal", applicationId = portal.id).execute().plaintextKey
+        }
+
+        assertThat(formEmbedOrigins(caller.key)).containsExactlyInAnyOrder("https://cases.example.org", "https://portal.example.org:8443")
+        assertThat(formEmbedOrigins(other)).containsExactly("https://other.example.org")
+    }
+
+    /** What `ping` says; fails when it says nothing, which would mean that this server does not support it. */
+    private fun formEmbedOrigins(key: String): List<String> = JsonPath.read(exchange(HttpMethod.POST, "/api/ping", key).body!!, "$.details.formEmbedOrigins")
 
     private fun exchange(method: HttpMethod, path: String, key: String, body: String? = null, extra: HttpHeaders.() -> Unit = {}) = restTemplate.exchange(path, method, HttpEntity(body, headers(key).apply(extra)), String::class.java)
 

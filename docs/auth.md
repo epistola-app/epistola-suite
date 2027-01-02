@@ -452,13 +452,22 @@ that created the generation request authenticated them and handed them a link.
   opens the form once. `getGenerationJobStatus` hands out a fresh one on every call
   (epistola-contract#134).
 - **Opening it** redeems the code into a form session: a signed cookie `epistola_form`, scoped to
-  `/forms/{requestId}`, `HttpOnly`, `SameSite=Lax`, `Secure` behind an https public base URL. Its
+  `/forms/{requestId}`, `HttpOnly`, `SameSite=Lax`, `Secure` behind an https public base URL (see
+  below for a form in a frame). Its
   expiry slides with every request (`session-idle-timeout`, 60 minutes) and never passes the
   request's wait. The response redirects to the clean URL, so the code never stays in the address
   bar or the history.
 - **Every post** (submit, cancel, preview) carries a guard signed over the request, written only
-  into the form's own page. With the `SameSite=Lax` cookie, that replaces Spring's CSRF token, which
+  into the form's own page, and is refused when the browser says another site or host made it
+  (`Sec-Fetch-Site`). With the `SameSite=Lax` cookie, that replaces Spring's CSRF token, which
   this chain (`InteractiveFormSecurityConfig`) does not use; it creates no HTTP session either.
+- **In a frame.** Only the pages an application's administrator lists (Form embedding addresses) may
+  show its forms: they are the form's `frame-ancestors`, and everyone else gets `'none'`. Opened in
+  such a frame (`Sec-Fetch-Dest`), the cookie is `SameSite=None; Secure; Partitioned`: a browser
+  sends it there, and keeps one for each site around the form. That gives up what `Lax` does against
+  posts from elsewhere, and leaves the guard, `Sec-Fetch-Site` and `frame-ancestors`. The signed-in
+  UI and its cookies do not change. A link that was used opens the form again for who has a live
+  session on it, as the page around the form asks for the same link when it loads again.
 - The core commands check the session themselves, so nothing reaches a form by its request id alone.
   Anything that is not a live session on an existing form gets one neutral page. The page sends
   `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and the UI's content security policy.

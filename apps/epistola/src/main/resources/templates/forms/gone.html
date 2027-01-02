@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--/* One page for every link or session that does not open a form, so nothing tells which forms exist. */-->
-<html lang="en" th:lang="${#locale.toLanguageTag()}">
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -15,6 +15,10 @@
     <h1 th:text="#{ep.app.exchange.link-not-open}">This link does not open a form</h1>
     <p th:text="#{ep.app.exchange.links-form-work}">Links to a form work for a short time and once. Go back to the application that sent you here
         and open the form again from there.</p>
+    <th:block th:if="${embed != null}">
+        <script type="application/json" id="form-embed" th:utext="${embed}"></script>
+        <script type="module" th:src="@{/js/pages/interactive-form-embed.js}"></script>
+    </th:block>
 </main>
 </body>
 </html>

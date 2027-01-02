@@ -27,8 +27,8 @@ class ApplicationsDutchSmokeTest : DutchSmokeSupport() {
         assertNoKeysOrMarkers(list)
 
         val detail = dutchPage("$base/${app.id}", cookie)
-        assertThat(detail).contains("Nieuwe API-sleutel", "Terugkeeradressen van formulieren", "Applicatie verwijderen")
-            .doesNotContain("New API key", "Form return addresses", "Delete application")
+        assertThat(detail).contains("Nieuwe API-sleutel", "Terugkeeradressen van formulieren", "Inbedadressen van formulieren", "Applicatie verwijderen")
+            .doesNotContain("New API key", "Form return addresses", "Form embedding addresses", "Delete application")
         assertNoKeysOrMarkers(detail)
 
         val create = page("$base/new", htmx)
@@ -46,5 +46,14 @@ class ApplicationsDutchSmokeTest : DutchSmokeSupport() {
 
         val urls = page("$base/${app.id}/return-urls", htmx)
         assertNoKeysOrMarkers(urls)
+
+        val origins = page("$base/${app.id}/embed-origins", htmx)
+        assertThat(origins).contains("zonder pad").doesNotContain("without a path")
+        assertNoKeysOrMarkers(origins)
+        val form = htmx + ("Content-Type" to "application/x-www-form-urlencoded")
+        for ((typed, said) in mapOf("https://zaken.example.org/pad" to "https://zaken.example.org/pad is geen adres dat een formulier kan tonen", "https://a.example.org%0A".repeat(21) to "Maximaal 20 adressen")) {
+            val refused = send("POST", "$base/${app.id}/embed-origins", form, "origins=$typed").body()
+            assertThat(refused).contains(said).doesNotContain("is not an address", "At most")
+        }
     }
 }

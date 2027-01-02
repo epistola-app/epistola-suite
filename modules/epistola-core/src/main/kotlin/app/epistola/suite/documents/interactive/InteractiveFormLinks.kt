@@ -79,8 +79,9 @@ class InteractiveFormLinks(
 
     /**
      * The anti-forgery value every post on [requestId]'s form carries. The session cookie is
-     * `SameSite=Lax`, so another site's post never carries it; the guard, signed by this installation
-     * and only ever written into the form's own page, is a second line another site cannot forge. It
+     * `SameSite=Lax`, so another site's post never carries it, except for a form shown in a frame
+     * (#1746); the guard, signed by this installation and only ever written into the form's own page,
+     * is a line of its own that another site cannot forge. It
      * depends on the form, not the session, so a page rendered in one tab still posts after another
      * tab renewed the session.
      */
