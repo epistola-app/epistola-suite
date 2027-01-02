@@ -14,7 +14,6 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantKey
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.model.RequestStatus
-import app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults
 import app.epistola.suite.generation.collect.commands.EmitGenerationResult
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
 import app.epistola.suite.generation.collect.domain.Partition
@@ -25,6 +24,7 @@ import app.epistola.suite.generation.collect.queries.FetchResultsPage
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.acknowledgeDelivered
 import io.micrometer.core.instrument.MeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
@@ -194,7 +194,7 @@ class CollectCommitOrderIT : IntegrationTestBase() {
             delivered += page.rows.map { it.sequence }
             val last = page.lastSequence ?: return delivered
             withMediator {
-                AcknowledgeGenerationResults(tenant, consumer, ALL_PARTITIONS, acknowledgeUpTo = last).execute()
+                acknowledgeDelivered(tenant, consumer, ALL_PARTITIONS, upTo = last)
             }
         }
         return delivered

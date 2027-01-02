@@ -64,9 +64,11 @@ tag — see [Per-tenant tagging](#per-tenant-tagging).
 
 ### Collect
 
-| Meter                            | Type  | Tags                                 |
-| -------------------------------- | ----- | ------------------------------------ |
-| `epistola.collect.inflight.wait` | Timer | `outcome` (`settled` \| `timed_out`) |
+| Meter                               | Type    | Tags                                                          |
+| ----------------------------------- | ------- | ------------------------------------------------------------- |
+| `epistola.collect.inflight.wait`    | Timer   | `outcome` (`settled` \| `timed_out`)                          |
+| `epistola.collect.deliveries`       | Counter | `outcome` (`new` \| `again`)                                  |
+| `epistola.collect.acknowledgements` | Counter | `outcome` (`applied` \| `partial` \| `repeated` \| `unknown`) |
 
 Polls that found results still being emitted and waited for them before delivering: the count is
 how many, the time how long; `timed_out` counts the polls that gave up after two seconds and

@@ -8,6 +8,8 @@ import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.documents.DocumentVisibility
 import app.epistola.suite.generation.collect.domain.EmitsInFlight
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
+import app.epistola.suite.generation.collect.domain.PartitionSet
+import app.epistola.suite.generation.collect.domain.UnacknowledgedBatches
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.Permission
@@ -31,13 +33,9 @@ import java.util.concurrent.TimeUnit
  * ordered by ascending sequence — callers use the largest sequence as
  * `acknowledgeUpTo` on the next poll.
  *
- * The collect endpoint orchestrates the call sequence:
- *   1. [TouchConsumerNode][app.epistola.suite.generation.collect.commands.TouchConsumerNode]
- *      → returns the consumer's current partition assignment.
- *   2. [AcknowledgeGenerationResults][app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults]
- *      (if `acknowledgeUpTo` was sent) → advances cursors.
- *   3. [FetchGenerationResults] → returns the next page using the
- *      now-advanced cursors.
+ * One step of a poll, which
+ * [CollectGenerationResults][app.epistola.suite.generation.collect.commands.CollectGenerationResults]
+ * runs in full.
  */
 data class FetchGenerationResults(
     val tenantId: TenantKey,
@@ -70,11 +68,15 @@ data class FetchGenerationResults(
  *   what fit in this page (caller should poll again immediately).
  * @property lastSequence the largest sequence in [rows], or null when empty.
  *   This is the value to send as `acknowledgeUpTo` on the next poll.
+ * @property partitions the partitions [rows] were read from: those asked for, or one of them while
+ *   results from before the collect history are waiting
+ *   ([UnacknowledgedBatches.givenFrom]).
  */
 data class FetchResultsPage(
     val rows: List<GenerationResultRow>,
     val hasMore: Boolean,
     val lastSequence: Long?,
+    val partitions: Set<Int>,
 )
 
 @Component
@@ -86,7 +88,7 @@ class FetchGenerationResultsHandler(
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun handle(query: FetchGenerationResults): FetchResultsPage {
-        if (query.partitions.isEmpty()) return FetchResultsPage(emptyList(), hasMore = false, lastSequence = null)
+        if (query.partitions.isEmpty()) return FetchResultsPage(emptyList(), hasMore = false, lastSequence = null, query.partitions)
 
         val partitionList = query.partitions.toIntArray()
         // A restricted application drains only its own results (ADR 0054, #749); its cursors still
@@ -94,7 +96,7 @@ class FetchGenerationResultsHandler(
         val visibility = DocumentVisibility.current()
         // Read cursors and fetch rows in one transaction so a concurrent ack
         // doesn't move the cursor between the two reads (would skip rows).
-        val rawRows = jdbi.inTransaction<List<GenerationResultRow>?, Exception> { handle ->
+        val read = jdbi.inTransaction<Read?, Exception> { handle ->
             val cursorMap = handle.createQuery(
                 """
                 SELECT partition, last_acked_sequence
@@ -115,13 +117,15 @@ class FetchGenerationResultsHandler(
             val cursorList = LongArray(partitionList.size) { cursorMap[partitionList[it]] ?: 0L }
             // Nothing handed out past every cursor: an idle poll ends here.
             val upTo = EmitsInFlight.highestIssued(handle)
-            if (upTo <= (cursorList.minOrNull() ?: 0L)) return@inTransaction emptyList()
+            if (upTo <= (cursorList.minOrNull() ?: 0L)) return@inTransaction Read(emptyList(), query.partitions)
             if (!awaitEmitsInFlight(handle, query.tenantId, query.inFlightWait)) return@inTransaction null
+            val from = givenFrom(handle, query, partitionList, cursorList, visibility)
+            val fromList = from.toIntArray()
             // The line carries its request's context, JSON null for none. SQL NULL is a line emitted by a
             // node of 2.2.2 or earlier, during a rolling upgrade: only for those is the request looked up,
             // and only for the lines of this page. By id alone, as the primary key: with the tenant beside it
             // PostgreSQL may read all of the tenant's requests for every line.
-            handle.createQuery(
+            val rows = handle.createQuery(
                 """
                 WITH cursors(p, cur) AS (
                     SELECT unnest(:partitions::int[]), unnest(:cursors::bigint[])
@@ -143,8 +147,8 @@ class FetchGenerationResultsHandler(
                 """,
             )
                 .bind("tenantKey", query.tenantId)
-                .bindArray("partitions", Int::class.javaObjectType, *partitionList.toTypedArray())
-                .bindArray("cursors", Long::class.javaObjectType, *cursorList.toTypedArray())
+                .bindArray("partitions", Int::class.javaObjectType, *fromList.toTypedArray())
+                .bindArray("cursors", Long::class.javaObjectType, *LongArray(fromList.size) { cursorMap[fromList[it]] ?: 0L }.toTypedArray())
                 .bind("upTo", upTo)
                 .let(visibility::bindTo)
                 // Read limit + 1 so we can compute hasMore cheaply: if the over-read
@@ -152,13 +156,52 @@ class FetchGenerationResultsHandler(
                 .bind("limit", query.limit + 1)
                 .mapTo<GenerationResultRow>()
                 .list()
+            Read(rows, from)
         }
             // Emits still in flight after the wait: deliver nothing this time, and say there is more.
-            ?: return FetchResultsPage(emptyList(), hasMore = true, lastSequence = null)
-        val hasMore = rawRows.size > query.limit
-        val rows = if (hasMore) rawRows.dropLast(1) else rawRows
+            ?: return FetchResultsPage(emptyList(), hasMore = true, lastSequence = null, query.partitions)
+        val overRead = read.rows.size > query.limit
+        val rows = if (overRead) read.rows.dropLast(1) else read.rows
+        // From part of its partitions: the others are for the next poll, which need not wait.
+        val hasMore = overRead || read.partitions != query.partitions
         val lastSequence = rows.lastOrNull()?.sequence
-        return FetchResultsPage(rows = rows, hasMore = hasMore, lastSequence = lastSequence)
+        return FetchResultsPage(rows = rows, hasMore = hasMore, lastSequence = lastSequence, read.partitions)
+    }
+
+    private data class Read(val rows: List<GenerationResultRow>, val partitions: Set<Int>)
+
+    /** The partitions this batch is read from ([UnacknowledgedBatches.givenFrom]). */
+    private fun givenFrom(handle: Handle, query: FetchGenerationResults, partitions: IntArray, cursors: LongArray, visibility: DocumentVisibility): Set<Int> {
+        // A consumer that is past it, as all are soon after the upgrade, needs no more than this.
+        val historyStartsAfter = handle.createQuery("SELECT after_sequence FROM collect_history_starts WHERE tenant_key = :tenantKey")
+            .bind("tenantKey", query.tenantId)
+            .mapTo<Long>()
+            .findOne()
+            .orElse(0L)
+        if (cursors.min() >= historyStartsAfter) return query.partitions
+
+        val (oldest, oldestIn) = handle.createQuery(
+            """
+            SELECT r.sequence, r.partition
+            FROM generation_results r
+            JOIN unnest(:partitions::int[], :cursors::bigint[]) AS c(p, cur) ON r.partition = c.p
+            WHERE r.tenant_key = :tenantKey
+              AND r.sequence > c.cur
+              AND r.sequence <= :historyStartsAfter
+              ${visibility.predicate("r.application_id")}
+            ORDER BY r.sequence
+            LIMIT 1
+            """,
+        )
+            .bind("tenantKey", query.tenantId)
+            .bindArray("partitions", Int::class.javaObjectType, *partitions.toTypedArray())
+            .bindArray("cursors", Long::class.javaObjectType, *cursors.toTypedArray())
+            .bind("historyStartsAfter", historyStartsAfter)
+            .let(visibility::bindTo)
+            .map { rs, _ -> rs.getLong("sequence") to rs.getInt("partition") }
+            .findOne()
+            .orElse(null) ?: return query.partitions
+        return UnacknowledgedBatches.givenFrom(PartitionSet.of(query.partitions), oldest, oldestIn, historyStartsAfter).toList().toSet()
     }
 
     /**

@@ -6,12 +6,14 @@ package app.epistola.suite.testing
 
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults
+import app.epistola.suite.generation.collect.commands.CollectGenerationResults
+import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.domain.Partition
 import app.epistola.suite.generation.collect.domain.PartitionAssignment
-import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.generation.collect.queries.FetchResultsPage
 import app.epistola.suite.mediator.Mediator
+import app.epistola.suite.mediator.execute
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -19,11 +21,11 @@ import java.util.UUID
 /**
  * Test-side stand-in for one (consumerId, nodeId) pair on the collect protocol.
  *
- * Wraps the same commands and queries that
- * `EpistolaDocumentGenerationApi.collectGenerationResults` would dispatch in
- * production, just driven via the mediator instead of through HTTP. We're
- * testing the machinery (ring, cursors, partition routing); the controller is
- * trivial pass-through and is covered separately by Step F's smoke.
+ * Dispatches the same [CollectGenerationResults] that
+ * `EpistolaDocumentGenerationApi.collectGenerationResults` does in production,
+ * just driven via the mediator instead of through HTTP. We're testing the
+ * machinery (ring, cursors, partition routing); the controller is trivial
+ * pass-through and is covered over HTTP by its own tests.
  *
  * Construct via [SimulatedConsumerFactory.consumer] inside a scenario test —
  * the factory wires in the suite-side dependencies (mediator + jdbi).
@@ -44,9 +46,9 @@ class SimulatedConsumer internal constructor(
     private var lastAssignment: PartitionAssignment? = null
 
     /**
-     * Touch + (optional) ack + fetch — the same three-step orchestration the
-     * real `/generation/collect` endpoint does. Returns the page of rows the
-     * consumer would have received over the wire.
+     * One poll, through the command the real `/generation/collect` endpoint
+     * dispatches. Returns the page of rows the consumer would have received
+     * over the wire.
      *
      * @param acknowledgeUpTo optional sequence to ack before fetching, mirroring
      *   the wire `acknowledgeUpTo` request body field. Pass `null` on the first
@@ -55,53 +57,34 @@ class SimulatedConsumer internal constructor(
      *   endpoint uses.
      */
     fun poll(acknowledgeUpTo: Long? = null, limit: Int = 100): FetchResultsPage {
-        val assignment = mediator.send(TouchConsumerNode(tenantKey, consumerId, nodeId))
-        lastAssignment = assignment
-
-        if (acknowledgeUpTo != null && acknowledgeUpTo > 0L && assignment.mine.isNotEmpty()) {
-            mediator.send(
-                AcknowledgeGenerationResults(
-                    tenantId = tenantKey,
-                    consumerId = consumerId,
-                    partitions = assignment.mine.toSet(),
-                    acknowledgeUpTo = acknowledgeUpTo,
-                ),
-            )
-        }
-
-        if (assignment.mine.isEmpty()) {
-            return FetchResultsPage(emptyList(), hasMore = false, lastSequence = null)
-        }
-        return mediator.query(
-            FetchGenerationResults(
-                tenantId = tenantKey,
-                consumerId = consumerId,
-                partitions = assignment.mine.toSet(),
-                limit = limit,
-            ),
-        )
+        val collected = mediator.send(CollectGenerationResults(tenantKey, consumerId, nodeId, acknowledgeUpTo, limit))
+        lastAssignment = collected.assignment
+        return collected.page
     }
+
+    /**
+     * An authenticated `/ping`: a heartbeat that returns the assignment and delivers nothing.
+     */
+    fun ping(): PartitionAssignment = mediator.send(TouchConsumerNode(tenantKey, consumerId, nodeId)).also { lastAssignment = it }
 
     /**
      * Send an ack without polling for new results. Useful when a test needs to
      * advance the cursor explicitly between scenario steps.
      */
     fun acknowledge(uptoSequence: Long) {
-        val partitions = (lastAssignment?.mine ?: emptyList()).toSet()
-        if (partitions.isEmpty()) return
-        mediator.send(AcknowledgeGenerationResults(tenantKey, consumerId, partitions, uptoSequence))
+        mediator.send(AcknowledgeGenerationResults(tenantKey, consumerId, nodeId, uptoSequence))
     }
 
     /**
-     * Hard-disconnect this node by deleting its row from
-     * `consumer_node_assignments`. The next time anyone touches, the ring
-     * recomputes without us. Faster than waiting for `idle-timeout-ms`.
+     * This node has not polled for longer than `idle-timeout-ms`: the next time anyone touches, the
+     * ring recomputes without it. What it was given stays known, as it does in production.
      */
     fun goSilent() {
         jdbi.useHandle<Exception> { handle ->
+            // No command ages a heartbeat, and moving the clock would silence the other nodes too.
             handle.createUpdate(
                 """
-                DELETE FROM consumer_node_assignments
+                UPDATE consumer_node_assignments SET last_seen_at = last_seen_at - INTERVAL '1 year'
                 WHERE tenant_key = :tenantKey AND consumer_id = :consumerId AND node_id = :nodeId
                 """,
             )
@@ -140,6 +123,16 @@ class SimulatedConsumer internal constructor(
         }
         return "${mine.first()}:$baseKey"
     }
+}
+
+/**
+ * Acknowledge [upTo] for [partitions] as a node does that was given a batch from them ending there.
+ * For tests that drive one collect step at a time; [SimulatedConsumer] does whole polls.
+ */
+fun acknowledgeDelivered(tenantKey: TenantKey, consumerId: String, partitions: Set<Int>, upTo: Long) {
+    TouchConsumerNode(tenantKey, consumerId, "node").execute()
+    RecordNodeDelivery(tenantKey, consumerId, "node", partitions, upTo).execute()
+    AcknowledgeGenerationResults(tenantKey, consumerId, "node", upTo).execute()
 }
 
 /**

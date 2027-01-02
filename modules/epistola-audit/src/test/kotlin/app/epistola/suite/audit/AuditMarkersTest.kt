@@ -10,6 +10,8 @@ import app.epistola.suite.documents.commands.GenerateDocument
 import app.epistola.suite.documents.commands.GenerateDocumentBatch
 import app.epistola.suite.documents.queries.GetDocument
 import app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults
+import app.epistola.suite.generation.collect.commands.CollectGenerationResults
+import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -33,6 +35,8 @@ class AuditMarkersTest {
     fun `consumer transport housekeeping commands are excluded from audit`() {
         assertThat(NotAudited::class.java.isAssignableFrom(TouchConsumerNode::class.java)).isTrue()
         assertThat(NotAudited::class.java.isAssignableFrom(AcknowledgeGenerationResults::class.java)).isTrue()
+        assertThat(NotAudited::class.java.isAssignableFrom(RecordNodeDelivery::class.java)).isTrue()
+        assertThat(NotAudited::class.java.isAssignableFrom(CollectGenerationResults::class.java)).isTrue()
     }
 
     @Test

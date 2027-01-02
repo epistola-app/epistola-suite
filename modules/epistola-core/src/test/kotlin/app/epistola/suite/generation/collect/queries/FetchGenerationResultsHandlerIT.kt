@@ -5,11 +5,11 @@
 package app.epistola.suite.generation.collect.queries
 
 import app.epistola.suite.common.ids.TenantKey
-import app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults
 import app.epistola.suite.generation.collect.domain.ResultStatus
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.acknowledgeDelivered
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.jdbi.v3.core.Jdbi
@@ -102,7 +102,7 @@ class FetchGenerationResultsHandlerIT : IntegrationTestBase() {
 
         // Ack through `a` for partition 3 — only b and c remain.
         withMediator {
-            AcknowledgeGenerationResults(tenant, consumer, setOf(3), a).execute()
+            acknowledgeDelivered(tenant, consumer, setOf(3), a)
         }
 
         val page = withMediator {
@@ -158,7 +158,7 @@ class FetchGenerationResultsHandlerIT : IntegrationTestBase() {
         assertThat(pageB.rows.map { it.sequence }).containsExactlyElementsOf(emitted)
 
         // ca acks all 3; cb still sees them.
-        withMediator { AcknowledgeGenerationResults(tenant, ca, setOf(0), emitted.last()).execute() }
+        withMediator { acknowledgeDelivered(tenant, ca, setOf(0), emitted.last()) }
         val pageAAfter = withMediator { FetchGenerationResults(tenant, ca, setOf(0), 100).query() }
         val pageBAfter = withMediator { FetchGenerationResults(tenant, cb, setOf(0), 100).query() }
         assertThat(pageAAfter.rows).isEmpty()
@@ -190,7 +190,7 @@ class FetchGenerationResultsHandlerIT : IntegrationTestBase() {
         val consumer = consumerId()
         val emitted = (1..5).map { appendRow(tenant, partition = 0) }
 
-        withMediator { AcknowledgeGenerationResults(tenant, consumer, setOf(0), emitted.last()).execute() }
+        withMediator { acknowledgeDelivered(tenant, consumer, setOf(0), emitted.last()) }
         // Simulate a "restart" by issuing a fresh query with the same arguments.
         val page = withMediator { FetchGenerationResults(tenant, consumer, setOf(0), 100).query() }
 

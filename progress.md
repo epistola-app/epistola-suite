@@ -3989,6 +3989,45 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   with a later timestamp blocks pruning of the earlier ones behind it. In production every statement
   uses system time and samples arrive in order; only tests, with their own clocks, break that.
 
+## Collect acknowledgement across a rebalance (30 December, #1610, fix/collect-ack-takeover)
+
+- An acknowledgement moved the cursors of all partitions a node had at that moment, so it could skip
+  results in a partition it had just taken over, which no node had handled. Every published client was
+  exposed: they repeat their last acknowledgement on every poll. A single collector that came back
+  under a new node id lost results too.
+- Now the server remembers the batches it gave each node that are not acknowledged
+  (`UnacknowledgedBatches`, three columns on
+  `consumer_node_assignments`). An acknowledgement covers
+  the partition of the result it names, and another one only when it is in every batch it can be about
+  ([`docs/collect.md`](docs/collect.md#what-an-acknowledgement-covers)). A poll is one command,
+  `CollectGenerationResults`, which the endpoint and `SimulatedConsumer` share.
+- The first version remembered only the last batch. A review (Codex, 2 January) found it still lost
+  results when polls of one node overlap, and for a batch the server did not know: reproduced, and
+  the reason for the rule above.
+- ✅ `UnacknowledgedBatchesTest` (every order of events in a small world, random ones in a larger; finds
+  the loss in both earlier rules), `CollectRandomOrderIT` (random orders through the database),
+  `AcknowledgeDuringRebalanceIT` (19 scenarios),
+  `CollectRebalanceApiIT` (over HTTP with a real idle
+  timeout), `AcknowledgeGenerationResultsHandlerIT`.
+- A second review (Codex) found two losses around the rule, both reproduced or fixed with a test: the
+  same acknowledgement twice at one moment was applied twice (now checked again under the node's
+  lock), and a node's history vanished with the daily clean-up (kept while its results are) or was
+  empty after the upgrade. A third found that guessing it in the migration loses results too: it is
+  now known to start at the upgrade (`collect_history_starts`), and what waited is given one partition
+  at a time. A fifth: an acknowledgement sent under another node id was compared with that node's
+  batches only; those of all the consumer's nodes count now.
+  ✅ `AcknowledgeGenerationResultsHandlerIT`, `StaleConsumerNodeReaperIT`,
+  `UnacknowledgedBatchesMigrationTest`.
+- Counted: `epistola.collect.deliveries`, `epistola.collect.acknowledgements`.
+- Open (Codex on #1717): the contract's endpoint text says to send the highest `sequence` handled, its
+  schema the last one. A client that sends the highest gets older results again after a takeover, and
+  is stuck when they fill its page. The server cannot tell it from a failed handler. Published
+  clients and the Nextcloud app send the last one.
+- Not explained: `a taken over result is acknowledged by its own, lower, sequence` failed once in a full
+  local run. Both results arrived once, in the wrong order, as if bob did not see alice's node for one
+  poll. Then 990 of 990 repeats passed, 600 of them inside the full core suite. A failure now prints
+  every poll.
+
 ## Standard texts, the marked design (15 December, feat/standard-texts)
 
 ADR 0059 as decided on 13 December: a letter's data names a text in a `standardText` block (with

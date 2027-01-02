@@ -10,8 +10,13 @@ Every rendered document emits one row into `generation_results`
 (`EmitGenerationResult`). Each row gets a `sequence` from one global Postgres sequence and lands in
 one of 64 partitions. A consumer polls (`FetchGenerationResults`): it receives the rows after its
 cursor in each partition it owns, ordered by `sequence`, and acknowledges the highest one it
-received on its next poll (`AcknowledgeGenerationResults`). The acknowledgement moves its cursors
-up to that sequence.
+received on its next poll (`AcknowledgeGenerationResults`). The acknowledgement moves the cursors of
+the partitions that batch came from up to that sequence. One poll is one command,
+`CollectGenerationResults`.
+
+Delivery is **at least once**, for as long as results are kept
+(`epistola.partitions.generation-results-retention-months`): a result can arrive twice, for example when nodes come and
+go, but is never skipped.
 
 ## The problem: numbers are handed out at insert, rows become visible at commit
 
@@ -81,6 +86,82 @@ slower but still correct.
 - **Acknowledging per result**: removes ordering from the problem, but writes once per result and
   changes the collect protocol.
 
+## What an acknowledgement covers
+
+A consumer's partitions are divided over the nodes that poll for it, and move when a node joins or
+stops. Sequences are global, so a partition a node has just taken over can hold results _below_ a
+sequence that node already acknowledged for its other partitions:
+
+```
+alice:  is given 1000 (partition 3), stops before acknowledging it
+bob:    is given 1001 (partition 8), handles it
+bob:    polls with acknowledgeUpTo 1001, and now has partition 3 as well
+```
+
+Applying 1001 to all of bob's partitions would mark 1000 delivered, though no node handled it
+(#1610).
+
+The number does not say which batch it is about, and there can be several it fits: a partition moved,
+a handler failed, a response was lost, a client retried while the server was still working on its
+first poll. So the server remembers the batches a node was given and has not acknowledged
+(`RecordNodeDelivery`, on `consumer_node_assignments`): of each, its partitions and its highest
+sequence. An acknowledgement then moves the cursor of
+
+- **the partition of the result it names**, always. Whoever knows that sequence was given the result,
+  and with it everything before it in that partition;
+- **another partition only when it is in every remembered batch the number can be about.** Whichever
+  batch the client meant, it was given those results. The batches of the consumer's other nodes count
+  too: nodes may keep what to acknowledge in one place, and send each other's.
+
+What is not covered is delivered again. An acknowledgement counts once: the published clients repeat
+theirs on every poll, and keep sending the old one when a handler fails. After bob is given 1000 and
+fails to handle it, he sends 1001 again; that is acknowledged already, and says nothing about 1000.
+When he does handle it he sends 1000, which is lower than what he sent before, and is applied.
+
+The rule is `UnacknowledgedBatches`, and holds for any order of polls, acknowledgements and
+responses, also when two processes use one node id or nodes send
+each other's acknowledgements. `UnacknowledgedBatchesTest` tries every order in a
+small world and random ones in a larger; `CollectRandomOrderIT` does so through the database.
+
+What the server remembers is bounded: eight batches per node, which only adds up while partitions move
+and batches go unacknowledged. An acknowledgement that can be about a forgotten one covers its own
+partition only. A node that is gone is kept until the results it did not acknowledge are
+(`StaleConsumerNodeReaper`), since a paused one may still acknowledge them.
+
+Versions up to 2.2 kept no record, so what they gave may still be acknowledged without the server
+knowing what it was about. For a tenant from before the upgrade, `collect_history_starts` has the last
+sequence of then. For as long as results up to there wait, a batch is read from one partition
+(`UnacknowledgedBatches.givenFrom`), with `hasMore` set. An acknowledgement of something the server has
+no record of covers its own partition, and with such batches it cannot be taken for one that spans more. That ends by itself, when
+the consumer has acknowledged what waited: at least one poll for each partition that has such results,
+more where they do not fit in one batch.
+
+One case is left: while servers of 2.2 or before still run beside this version, or again after a
+rollback to one, they apply an acknowledgement to all of a node's partitions, and keep no record of
+what they give. The guarantee starts when the last of them has stopped.
+
+**A client must acknowledge the last result of the last batch it handled, not the highest sequence
+it has ever seen.** The published clients do. The contract can be read either way: its schema says
+"the last successfully processed result", the endpoint's text "the highest `sequence` you
+successfully handled". A client that does the latter sends 1001 again after handling 1000, which is
+exactly what a client that failed to handle 1000 sends, so the server has to assume the failure. The
+client loses nothing, but
+
+- is given 1000 again on every poll, until a newer result is in its batch;
+- never reaches a newer result when the older ones fill its whole page (`limit`). It is stuck until
+  it forgets its highest sequence, for example by restarting.
+
+### Alternatives considered
+
+- **Only partitions the node already had before this poll**: a `/ping` changes a node's partitions
+  too, without delivering anything, and a repeated acknowledgement after a failed handler would
+  still skip results.
+- **Only the last batch given to the node**: a late or lost response makes the last batch another one
+  than the client's.
+- **An opaque position in the response that the client sends back**: exact, and the only
+  thing that helps a client that sends its highest sequence, but needs a change to the contract and to
+  every client (epistola-contract#171).
+
 ## What to watch
 
 `epistola.collect.inflight.wait` (a timer, tag `outcome`):
@@ -92,3 +173,18 @@ slower but still correct.
   under pressure), and is worth investigating.
 
 A timed-out poll is also logged at WARN.
+
+`epistola.collect.deliveries` (a counter of batches, tag `outcome`):
+
+- `outcome=new`: a batch the node was not given before;
+- `outcome=again`: it ends where a batch the node has not acknowledged ends. Now and then is normal. A
+  steady stream without `new` means a consumer is not getting on: its handler keeps failing, or it
+  acknowledges the highest sequence it ever handled (see above).
+
+`epistola.collect.acknowledgements` (a counter, tag `outcome`):
+
+- `outcome=applied`: it covered the batch it was about;
+- `outcome=repeated`: acknowledged already, which is what most polls send;
+- `outcome=partial`: it was not certain which batch it was about, so it covered one partition and the
+  rest is delivered again. Expect some after an upgrade;
+- `outcome=unknown`: it named no result of the tenant that is still kept.

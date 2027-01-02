@@ -7,6 +7,7 @@ package app.epistola.suite.generation.collect.maintenance
 import app.epistola.suite.cluster.schedules.ClusterScheduledTaskRegistry
 import app.epistola.suite.cluster.schedules.ClusterScheduledTaskScheduler
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.generation.collect.emitResult
 import app.epistola.suite.testing.IntegrationTestBase
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
@@ -108,6 +109,46 @@ class StaleConsumerNodeReaperIT : IntegrationTestBase() {
         }.then { setup, _ ->
             assertThat(countNodes(setup.tenantKey)).isEqualTo(1)
         }
+    }
+
+    @Test
+    fun `keeps a stale node for as long as results it has not acknowledged are kept`() {
+        val tenant = createTenant("Reaper History Test").id
+        val longAgo = OffsetDateTime.now().minusDays(30)
+        val result = withMediator { emitResult(tenant, partition = 0) }
+        for (node in listOf("acknowledged", "unacknowledged", "forgotten", "results-gone")) seedNode(tenant, node, longAgo)
+        given(tenant, "acknowledged", batches = emptyList(), forgottenUpTo = 0)
+        given(tenant, "unacknowledged", batches = listOf(1, result), forgottenUpTo = 0)
+        given(tenant, "forgotten", batches = emptyList(), forgottenUpTo = result)
+        // Below every sequence there is: its results went with their month.
+        given(tenant, "results-gone", batches = listOf(1), forgottenUpTo = 0)
+
+        reaper.deleteStaleNodes()
+
+        assertThat(nodes(tenant)).containsExactlyInAnyOrder("unacknowledged", "forgotten")
+    }
+
+    private fun given(tenant: TenantKey, node: String, batches: List<Long>, forgottenUpTo: Long) = jdbi.useHandle<Exception> { handle ->
+        handle.createUpdate(
+            """
+            UPDATE consumer_node_assignments
+            SET unacknowledged_partitions = array_fill(1::bigint, ARRAY[cardinality(:upTo::bigint[])]),
+                unacknowledged_up_to = :upTo::bigint[], forgotten_up_to = :forgottenUpTo
+            WHERE tenant_key = :tenant AND node_id = :node
+            """,
+        )
+            .bind("tenant", tenant)
+            .bind("node", node)
+            .bindArray("upTo", Long::class.javaObjectType, *batches.toTypedArray())
+            .bind("forgottenUpTo", forgottenUpTo)
+            .execute()
+    }
+
+    private fun nodes(tenant: TenantKey): List<String> = jdbi.withHandle<List<String>, Exception> { handle ->
+        handle.createQuery("SELECT node_id FROM consumer_node_assignments WHERE tenant_key = :tenant")
+            .bind("tenant", tenant)
+            .mapTo(String::class.java)
+            .list()
     }
 
     @Test
