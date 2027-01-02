@@ -143,17 +143,18 @@ class EpistolaDataTypeApi(
     ): ResponseEntity<DataTypeDto> {
         authorizedOperation(TenantKey.of(tenantKey), Permission.REFERENCE_EDIT) {
             val draft = draftAt(tenantKey, registry, namespace, catalogKey, release)
-            val current = workingCopy(draft, dataTypeKey)
+            val id = draft.dataTypeId(dataTypeKey)
+            // A member left out keeps what is stored when the change is made (UpdateDataType).
             val dataType = UpdateDataType(
-                id = current.id,
-                name = updateDataTypeRequest.name ?: current.name,
-                description = updateDataTypeRequest.description.let { if (it == null) current.description else it.ifBlank { null } },
-                tags = updateDataTypeRequest.tags ?: current.resource.tags.orEmpty(),
-                schema = updateDataTypeRequest.schema?.let(::schemaOf) ?: current.schema,
-                dataExamples = updateDataTypeRequest.dataExamples?.map { it.toEntry() } ?: current.dataExamples,
+                id = id,
+                name = updateDataTypeRequest.name,
+                description = updateDataTypeRequest.description,
+                tags = updateDataTypeRequest.tags,
+                schema = updateDataTypeRequest.schema?.let(::schemaOf),
+                dataExamples = updateDataTypeRequest.dataExamples?.map { it.toEntry() },
                 catalogVersion = draft.ref,
                 expectedRevision = ETags.expected(ifMatch),
-            ).execute() ?: throw DataTypeNotFoundException(current.key)
+            ).execute() ?: throw DataTypeNotFoundException(id.key)
             return okWithETag(dataType.revision, dataType.toDto(ResourceStatuses.of(draft).of(DATA_TYPE, dataType.key.value)))
         }
     }
