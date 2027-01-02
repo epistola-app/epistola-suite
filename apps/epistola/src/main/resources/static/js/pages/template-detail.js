@@ -138,7 +138,9 @@
     const dataTypes = parseJsonScript('data-contract-data-types', null);
     // The catalogs a rich-text field's sources can name, and their standard texts; null without them.
     const texts = parseJsonScript('data-contract-texts', null);
-    const { mountSchemaEditor } = await import('/editor/schema-editor.js');
+    const { mountSchemaEditor } = await window.importEditorModule(
+      container.dataset.editorModuleUrl,
+    );
 
     // The template's one data contract, edited in place (PATCH).
     const contractUrl = `/tenants/${tenantId}/catalogs/${catalogId}/templates/${templateId}/contract`;

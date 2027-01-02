@@ -34,7 +34,9 @@
     if (!tenantId || !catalogId || !dataTypeKey) return;
     container.dataset.editorMounted = 'true';
 
-    const { mountSchemaEditor, ANY_ROOT } = await import('/editor/schema-editor.js');
+    const { mountSchemaEditor, ANY_ROOT } = await window.importEditorModule(
+      container.dataset.editorModuleUrl,
+    );
     const saveUrl = `/tenants/${tenantId}/catalogs/${catalogId}/data-types/${dataTypeKey}/schema`;
     // The data type's revision as last read or saved here: every save names it, so a save over
     // someone else's is refused (412) instead of replacing their work.

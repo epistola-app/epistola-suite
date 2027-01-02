@@ -5,11 +5,26 @@
 package app.epistola.suite.config
 
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TemplateId
+import app.epistola.suite.common.ids.TemplateKey
+import app.epistola.suite.common.ids.TenantId
+import app.epistola.suite.datatypes.commands.CreateDataType
+import app.epistola.suite.features.KnownFeatures
+import app.epistola.suite.features.commands.SaveFeatureToggle
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.templates.commands.CreateDocumentTemplate
 import app.epistola.suite.testing.TestHttpClient
+import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.web.servlet.FilterRegistrationBean
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.web.servlet.resource.ResourceUrlEncodingFilter
 
@@ -71,6 +86,42 @@ class CacheBustingIntegrationTest : BaseIntegrationTest() {
         assertThat(cacheControl).isNotNull()
         assertThat(cacheControl).contains("max-age=31536000")
         assertThat(cacheControl).contains("public")
+    }
+
+    @Test
+    fun `the pages that load an editor module name it, and it its chunks, by a versioned address`() {
+        val tenant = createTenant("Module Address Tenant")
+        val catalog = CatalogId.default(TenantId(tenant.id))
+        val template = TemplateId(TemplateKey.of("letter"), catalog)
+        withMediator {
+            SaveFeatureToggle(tenant.id, KnownFeatures.RESOURCE_RELOCATION, enabled = true).execute()
+            CreateDataType(DataTypeId(DataTypeKey.of("address"), catalog), "Address", schema = mapOf("type" to "object"), catalogVersion = null).execute()
+            CreateDocumentTemplate(template, "Letter", catalogVersion = null).execute()
+        }
+        val catalogs = "/tenants/${tenant.id.value}/catalogs"
+        val move = "$catalogs/organise/move?resource=dataType:${catalog.address}/address"
+        val modules = mapOf(
+            "$catalogs/default/data-types/address" to "schema-editor",
+            "$catalogs/default/templates/letter/data-contract?edit=true" to "schema-editor",
+            "$catalogs/organise" to "catalog-organise",
+            move to "catalog-organise",
+        ).map { (page, module) -> assertNamesModule(page, restTemplate.getForEntity(page, String::class.java).body!!, module) } +
+            assertNamesModule("the move dialog", restTemplate.exchange(move, HttpMethod.GET, HttpEntity<Void>(HttpHeaders().apply { set("HX-Request", "true") }), String::class.java).body!!, "catalog-organise")
+
+        for (address in modules.distinct()) {
+            val module = restTemplate.getForEntity(address, String::class.java)
+            assertThat(module.statusCode).`as`(address).isEqualTo(HttpStatus.OK)
+            val chunks = Regex("""(?:from|import\()\s*["'`]\./([\w.-]+\.js)""").findAll(module.body!!).map { it.groupValues[1] }.toSet()
+            assertThat(chunks).`as`("chunks of $address").isNotEmpty().allMatch { Regex("""-[\w-]{8}\.js$""").containsMatchIn(it) }
+            chunks.forEach { assertThat(restTemplate.getForEntity("/editor/$it", String::class.java).statusCode).`as`(it).isEqualTo(HttpStatus.OK) }
+        }
+    }
+
+    /** The address [body] gives for [module], which must carry the file's content hash. */
+    private fun assertNamesModule(page: String, body: String, module: String): String {
+        val address = Regex("""data-editor-module-url="([^"]*)"""").find(body)?.groupValues?.get(1)
+        assertThat(address).`as`("the address of $module on $page").matches("/editor/$module-[0-9a-f]{32}\\.js")
+        return address!!
     }
 
     @Test

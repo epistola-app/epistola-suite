@@ -25,17 +25,19 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 
 /**
- * Replaces what a data type of a catalog's draft says, checked as saving one is ([DataTypeChecks]);
- * null when the draft holds no such data type. Its metadata is kept. An example another resource of
- * the draft takes a value from is not removed ([DataTypeExampleUse]).
+ * Changes what a data type of a catalog's draft says, checked as saving one is ([DataTypeChecks]);
+ * null when the draft holds no such data type. A member left null keeps what is stored when the
+ * change is made, so two changes to different members both stay. Its metadata is kept. An example
+ * another resource of the draft takes a value from is not removed ([DataTypeExampleUse]).
  */
 data class UpdateDataType(
     val id: DataTypeId,
-    val name: String,
+    val name: String? = null,
+    /** The new description; null keeps the current one, blank removes it. */
     val description: String? = null,
-    val tags: List<String> = emptyList(),
-    val schema: Map<String, Any?>,
-    val dataExamples: List<DataTypeExampleEntry> = emptyList(),
+    val tags: List<String>? = null,
+    val schema: Map<String, Any?>? = null,
+    val dataExamples: List<DataTypeExampleEntry>? = null,
     /** The catalog version this addresses; null for its catalog's next version. */
     override val catalogVersion: CatalogReleaseRef?,
     /** The revision the change was made on; null applies it to whatever is there. */
@@ -63,12 +65,22 @@ class UpdateDataTypeHandler(
         return jdbi.withHandle<DataType?, Exception> { handle ->
             val at = handle.versionOf(command.id.catalogId, command)
             // Locked, so the change is applied to what is there, and two writers do not race.
-            val revision = examples.lockWithTaken(handle, at, command.id.key.value, command.dataExamples.map { it.data }) ?: return@withHandle null
+            val revision = examples.lockWithTaken(handle, at, command.id, command.dataExamples) ?: return@withHandle null
             Revisions.refuse("Data type '${command.id.key.value}'", command.expectedRevision, revision)
-            val fields = DataTypeFields(command.name, command.description, command.tags, command.schema, command.dataExamples)
+            val current = checkNotNull(dataTypes.get(handle, at, command.id)) { "Data type ${command.id.key.value} is locked, so it is there" }
+            val fields = command.applyTo(current)
             checks.requireValid(handle, at, command.id.key.value, fields)
             examples.requireKept(handle, at, command.id, fields.dataExamples.map { it.key }.toSet())
             dataTypes.save(handle, at, command.id, fields, currentUserIdOrNull()?.value)
         }
     }
+
+    /** [current] with this update's changes: only the members it names. */
+    private fun UpdateDataType.applyTo(current: DataType) = DataTypeFields(
+        name = name ?: current.name,
+        description = if (description == null) current.description else description.ifBlank { null },
+        tags = tags ?: current.resource.tags.orEmpty(),
+        schema = schema ?: current.schema,
+        dataExamples = dataExamples ?: current.dataExamples,
+    )
 }

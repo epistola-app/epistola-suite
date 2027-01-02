@@ -4,6 +4,7 @@
 
 package app.epistola.suite.datatypes
 
+import app.epistola.catalog.protocol.DataTypeExampleEntry
 import app.epistola.catalog.protocol.DataTypeResource
 import app.epistola.catalog.protocol.TemplateResource
 import app.epistola.catalog.schema.DataContracts
@@ -57,12 +58,14 @@ class DataTypeExampleUse(private val store: DataTypeStore, private val scopes: D
     }
 
     /**
-     * [holdTaken] for saving data type [key], whose own row is locked with them, all in the order of their
-     * keys: two data types that take examples of each other do not each wait for what the other holds. The
-     * revision of [key]; null when the draft has none.
+     * [holdTaken] for saving data type [id] with [examples], null for those it has: its own row is locked
+     * with them, all in the order of their keys, so two data types that take examples of each other do not
+     * each wait for what the other holds. The revision of [id]; null when the draft has none.
      */
-    fun lockWithTaken(handle: Handle, at: ContentVersion, key: String, data: List<Any?>): Long? {
-        val taken = data.flatMap(::takenBy).map { it.key }.distinct() - key
+    fun lockWithTaken(handle: Handle, at: ContentVersion, id: DataTypeId, examples: List<DataTypeExampleEntry>?): Long? {
+        val key = id.key.value
+        val saved = examples ?: store.get(handle, at, id)?.dataExamples.orEmpty()
+        val taken = saved.map { it.data }.flatMap(::takenBy).map { it.key }.distinct() - key
         fun hold(keys: List<String>) {
             if (keys.isNotEmpty()) DraftResources.holdUnchanged(handle, at, DataTypeStore.DATA_TYPE, keys)
         }

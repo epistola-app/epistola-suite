@@ -144,24 +144,36 @@ class DataTypeExampleKeptTest : IntegrationTestBase() {
         }
     }
 
-    @Test
-    fun `two data types that take examples of each other are saved at the same moment`() {
-        val catalog = catalog("example-lock-order")
+    /** Saves the data type `party` by [change], while `address` is being saved: each takes an example of the other. */
+    private fun savingEachOther(key: String, change: (CatalogId) -> UpdateDataType): DataType? {
+        val catalog = catalog(key)
         withMediator {
             createParty(catalog)
             updateAddress(catalog, listOf(utrecht, takes("home", "party#first")))
         }
-
-        val saved = whileHeldOpen(
+        return whileHeldOpen(
             hold = { jdbi.useHandle<Exception> { DraftResources.lockRevision(it, ContentVersion(catalog, ContentVersions.next(it, catalog)), "dataType", "address") } },
-            contend = {
-                withMediator { UpdateDataType(catalog.dataType("party"), "Party renamed", schema = mapOf("\$ref" to "epistola:dataType/address"), dataExamples = listOf(takes("first", "address#utrecht")), catalogVersion = null).execute() }
-            },
+            contend = { withMediator { change(catalog).execute() } },
             // Saving the address needs the party, which the other must not hold while it waits for the address.
             then = { withMediator { updateAddress(catalog, listOf(utrecht, takes("home", "party#first"))) } },
         )
+    }
+
+    @Test
+    fun `two data types that take examples of each other are saved at the same moment`() {
+        val saved = savingEachOther("example-lock-order") { catalog ->
+            UpdateDataType(catalog.dataType("party"), "Party renamed", schema = mapOf("\$ref" to "epistola:dataType/address"), dataExamples = listOf(takes("first", "address#utrecht")), catalogVersion = null)
+        }
 
         assertThat(saved?.name).isEqualTo("Party renamed")
+    }
+
+    @Test
+    fun `they are also saved at the same moment when one change leaves its examples as they are`() {
+        val saved = savingEachOther("example-lock-order-kept") { catalog -> UpdateDataType(catalog.dataType("party"), name = "Party renamed", catalogVersion = null) }
+
+        assertThat(saved?.name).isEqualTo("Party renamed")
+        assertThat(saved?.dataExamples?.map { it.key }).containsExactly("first")
     }
 
     /** A release 2.0.0 of [catalog] that differs from 1.0.0 by [change], which its next version does not have. */
