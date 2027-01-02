@@ -93,6 +93,15 @@ class InteractiveFormHandlerTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the page names its form module by a versioned address`() {
+        val request = waitingRequest()
+
+        val page = get("/forms/${request.id.value}", open(request)).body()
+
+        assertThat(page).containsPattern("data-editor-module-url=\"/editor/data-form-[0-9a-f]{32}\\.js\"")
+    }
+
+    @Test
     fun `the page speaks the form's language, matched by language, whatever the browser says`() {
         val dutch = waitingRequest(locale = "nl")
         val dutchPage = get("/forms/${dutch.id.value}", open(dutch), acceptLanguage = "en").body()

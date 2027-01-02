@@ -86,3 +86,9 @@ dependencies {
     testImplementation(libs.kotest.property)
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
+
+// RollbackTo22CheckTest runs this file: without it as an input, a change to it alone runs no test,
+// neither here with `integrationTest` nor in CI, which runs `test`.
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("docs/upgrades/2.2-rollback-check.sql")).withPathSensitivity(PathSensitivity.RELATIVE)
+}

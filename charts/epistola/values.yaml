@@ -324,6 +324,7 @@ oidc:
   # empty, only the issuer is checked, so a token issued to any of them is accepted (with a warning
   # at startup). Your provider must put one of these in `aud` (Keycloak: an audience mapper; see
   # docs/keycloak-setup.md; authentik puts the provider's client id there).
+  # Only with backchannelBaseUrl: without it the REST API accepts no bearer token at all.
   audiences: []
   # OAuth2 scopes requested at login (comma-separated). `openid` is required for OIDC; keep
   # `profile`/`email` so Epistola receives the name/email claims. Add the scope that emits your

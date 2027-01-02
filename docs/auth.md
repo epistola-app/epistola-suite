@@ -343,6 +343,13 @@ The presence of the registration properties enables OIDC login; the `prod` profi
 production hardening (flyway clean disabled, tuned concurrency). See
 [keycloak-setup.md](keycloak-setup.md) / [authentik-setup.md](authentik-setup.md).
 
+**Systems call the REST API with an API key.** Bearer tokens from the identity provider are accepted
+only on an installation with `epistola.auth.oidc.backchannel-base-url` (Helm:
+`oidc.backchannelBaseUrl`); on any other a token gets a 401, whatever else is set. Such a token
+belongs to no application: it has the roles its claims give and sees every document of the tenant.
+Tokens held to one application are planned
+([#1434](https://github.com/epistola-app/epistola-suite/issues/1434)).
+
 **Hold bearer tokens to Epistola's audience.** With
 `spring.security.oauth2.resourceserver.jwt.audiences` set (Helm: `oidc.audiences`), a token on the
 REST API is accepted only when its `aud` claim names one of them (`JwtAudiencePolicy`). Without it
@@ -427,12 +434,12 @@ Disable this to require manual user creation before login.
 
 ## Configuration Properties
 
-| Property                                  | Default            | Description                                                       |
-| ----------------------------------------- | ------------------ | ----------------------------------------------------------------- |
-| `epistola.auth.auto-provision`            | `true`             | Auto-provision OAuth2 users on first login                        |
-| `epistola.auth.oidc.sso-button-label`     | `Sign in with SSO` | Label on the SSO login button (e.g. `Sign in with authentik`)     |
-| `epistola.auth.oidc.silent-login`         | `true`             | Try a silent SSO sign-in before showing the login page            |
-| `epistola.auth.oidc.backchannel-base-url` | _(none)_           | Internal base URL for server-to-server OIDC calls (split-horizon) |
+| Property                                  | Default            | Description                                                                                                                |
+| ----------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `epistola.auth.auto-provision`            | `true`             | Auto-provision OAuth2 users on first login                                                                                 |
+| `epistola.auth.oidc.sso-button-label`     | `Sign in with SSO` | Label on the SSO login button (e.g. `Sign in with authentik`)                                                              |
+| `epistola.auth.oidc.silent-login`         | `true`             | Try a silent SSO sign-in before showing the login page                                                                     |
+| `epistola.auth.oidc.backchannel-base-url` | _(none)_           | Internal base URL for server-to-server OIDC calls (split-horizon). Setting it also makes the REST API accept bearer tokens |
 
 ## The interactive generation form (no sign-in)
 
