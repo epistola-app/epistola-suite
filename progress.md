@@ -3995,12 +3995,19 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   results in a partition it had just taken over, which no node had handled. Every published client was
   exposed: they repeat their last acknowledgement on every poll. A single collector that came back
   under a new node id lost results too.
-- Now the server remembers the last batch it gave each node (`RecordNodeDelivery`, two columns on
-  `consumer_node_assignments`), and an acknowledgement covers only that batch
+- Now the server remembers the batches it gave each node that are not acknowledged
+  (`UnacknowledgedBatches`, three columns on `consumer_node_assignments`). An acknowledgement covers
+  the partition of the result it names, and another one only when it is in every batch it can be about
   ([`docs/collect.md`](docs/collect.md#what-an-acknowledgement-covers)). A poll is one command,
   `CollectGenerationResults`, which the endpoint and `SimulatedConsumer` share.
-- ✅ `AcknowledgeDuringRebalanceIT` (12 scenarios, 7 failed before), `CollectRebalanceApiIT` (over
-  HTTP with a real idle timeout, failed before), `AcknowledgeGenerationResultsHandlerIT`.
+- The first version remembered only the last batch. A review (Codex, 2 January) found it still lost
+  results when polls of one node overlap, and for a batch the server did not know: reproduced, and
+  the reason for the rule above.
+- ✅ `UnacknowledgedBatchesTest` (every order of events in a small world, random ones in a larger; finds
+  the loss in both earlier rules), `CollectRandomOrderIT` (random orders through the database),
+  `AcknowledgeDuringRebalanceIT` (15 scenarios), `CollectRebalanceApiIT` (over HTTP with a real idle
+  timeout), `AcknowledgeGenerationResultsHandlerIT`.
+- Counted: `epistola.collect.deliveries`, `epistola.collect.acknowledgements`.
 - Open (Codex on #1717): the contract's endpoint text says to send the highest `sequence` handled, its
   schema the last one. A client that sends the highest gets older results again after a takeover, and
   is stuck when they fill its page. The server cannot tell it from a failed handler. Published

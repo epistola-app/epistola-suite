@@ -7,11 +7,11 @@ title: An application no longer misses generation results when one of its collec
 
 When a collector node stopped, or came back under a new `X-EP-Node-Id`, another node took over its
 share of the results. That node's next acknowledgement could then also mark results as delivered
-that no node had received, and nothing reported it. An acknowledgement now only covers the results
-the node was actually given. Right after the upgrade each node may receive its last batch once more,
-as delivery has always been at least once.
+that no node had received, and nothing reported it. An acknowledgement now only covers results the
+node was certainly given; in doubt they are delivered again, as they may be right after the upgrade.
+New counters, `epistola.collect.deliveries` and `epistola.collect.acknowledgements`, show a consumer
+that is given the same results over and over.
 
 The published clients need no change. A client of your own must send the `sequence` of the last
-result it handled, also when that is lower than one it sent before. If it sends the highest sequence
-it ever handled, it can be given the same results again after a node stops, and get stuck on them
-when they fill its `limit`.
+result it handled, also when that is lower than one it sent before. If it always sends its highest,
+it can get stuck on the same results after a node stops.

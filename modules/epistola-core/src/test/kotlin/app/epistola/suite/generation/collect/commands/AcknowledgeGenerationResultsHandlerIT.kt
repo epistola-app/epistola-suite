@@ -4,29 +4,23 @@
 
 package app.epistola.suite.generation.collect.commands
 
-import app.epistola.suite.common.ids.BatchKey
-import app.epistola.suite.common.ids.CatalogKey
-import app.epistola.suite.common.ids.DocumentKey
-import app.epistola.suite.common.ids.EnvironmentKey
-import app.epistola.suite.common.ids.GenerationRequestKey
-import app.epistola.suite.common.ids.TemplateKey
 import app.epistola.suite.common.ids.TenantKey
-import app.epistola.suite.common.ids.VariantKey
-import app.epistola.suite.documents.model.DocumentGenerationRequest
-import app.epistola.suite.documents.model.RequestStatus
-import app.epistola.suite.generation.collect.domain.Partition
-import app.epistola.suite.generation.collect.domain.ResultStatus
+import app.epistola.suite.generation.collect.CollectMetrics
+import app.epistola.suite.generation.collect.domain.UnacknowledgedBatches
+import app.epistola.suite.generation.collect.emitResult
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.IntegrationTestBase
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import tools.jackson.databind.node.JsonNodeFactory
-import java.time.OffsetDateTime
 import java.util.UUID
 
-/** Which cursors an acknowledgement moves: those of the batch it is about, and no others (#1610). */
+/**
+ * Which cursors an acknowledgement moves (#1610). The rule is `UnacknowledgedBatches`, with its own
+ * tests; these are about the result it names, what is stored, and what is counted.
+ */
 class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
 
     @Autowired
@@ -82,48 +76,81 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
     }
 
     @Test
-    fun `an ack above the node's last batch is ignored`() {
+    fun `an ack that can be about two batches covers what is in both`() {
         val t = tenant()
         val c = consumerId()
-        val given = emit(t, partition = 0)
-        val later = emit(t, partition = 0)
-        delivered(t, c, NODE, setOf(0), upTo = given)
+        val last = emit(t, partition = 63)
+        delivered(t, c, NODE, setOf(3, 31, 63), upTo = last)
+        delivered(t, c, NODE, setOf(31, 63), upTo = last)
 
-        acknowledge(t, c, NODE, later)
-        acknowledge(t, c, NODE, Long.MAX_VALUE)
+        acknowledge(t, c, NODE, last)
 
-        assertThat(cursor(t, c, 0)).isEqualTo(0L)
+        assertThat(cursorsFor(t, c, setOf(3, 31, 63))).isEqualTo(mapOf(3 to 0L, 31 to last, 63 to last))
     }
 
     @Test
-    fun `an ack that names no result of the batch is ignored`() {
+    fun `an ack of a batch that is not known covers its own partition`() {
         val t = tenant()
         val c = consumerId()
-        val elsewhere = emit(t, partition = 5)
+        val given = emit(t, partition = 0)
+        val unknown = emit(t, partition = 1)
+        delivered(t, c, NODE, setOf(0, 1), upTo = given)
+        withMediator { TouchConsumerNode(t, c, "just-joined").execute() }
+
+        acknowledge(t, c, NODE, unknown)
+        assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to 0L, 1 to unknown))
+
+        val other = emit(t, partition = 2)
+        acknowledge(t, c, "just-joined", other)
+        assertThat(cursorsFor(t, c, setOf(0, 2))).isEqualTo(mapOf(0 to 0L, 2 to other))
+        val another = emit(t, partition = 3)
+        acknowledge(t, c, "never-seen", another)
+        assertThat(cursorsFor(t, c, setOf(0, 3))).isEqualTo(mapOf(0 to 0L, 3 to another))
+    }
+
+    @Test
+    fun `a batch too many is forgotten, and an ack that can be about it covers its own partition`() {
+        val t = tenant()
+        val c = consumerId()
+        val last = emit(t, partition = 0)
+        repeat(UnacknowledgedBatches.MAX_BATCHES + 1) { delivered(t, c, NODE, setOf(0, 1, 10 + it), upTo = last) }
+
+        acknowledge(t, c, NODE, last)
+
+        assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to last, 1 to 0L))
+    }
+
+    @Test
+    fun `an ack that names no result of the tenant is ignored`() {
+        val t = tenant()
+        val c = consumerId()
         val otherTenants = emit(tenant(), partition = 0)
         val last = emit(t, partition = 0)
         delivered(t, c, NODE, setOf(0), upTo = last)
 
-        acknowledge(t, c, NODE, elsewhere)
-        acknowledge(t, c, NODE, otherTenants)
-        acknowledge(t, c, NODE, 0L)
-        acknowledge(t, c, NODE, -1L)
+        for (none in listOf(otherTenants, 0L, -1L, Long.MAX_VALUE)) acknowledge(t, c, NODE, none)
 
         assertThat(cursor(t, c, 0)).isEqualTo(0L)
     }
 
     @Test
-    fun `an ack of a node that was given nothing is ignored`() {
+    fun `acks and deliveries are counted by what they did`() {
         val t = tenant()
         val c = consumerId()
-        val result = emit(t, partition = 0)
-        delivered(t, c, NODE, setOf(0), upTo = result)
-        withMediator { TouchConsumerNode(t, c, "just-joined").execute() }
+        val first = emit(t, partition = 0)
+        val second = emit(t, partition = 1)
+        withMediator { TouchConsumerNode(t, c, NODE).execute() }
+        // Its own registry: other tests count on the application's at the same time.
+        val meters = SimpleMeterRegistry()
+        val deliver = RecordNodeDeliveryHandler(jdbi, CollectMetrics(meters))
+        val acknowledge = AcknowledgeGenerationResultsHandler(jdbi, CollectMetrics(meters))
 
-        acknowledge(t, c, "just-joined", result)
-        acknowledge(t, c, "never-seen", result)
+        repeat(2) { deliver.handle(RecordNodeDelivery(t, c, NODE, setOf(0), first)) }
+        for (sequence in listOf(first, first, second, Long.MAX_VALUE)) acknowledge.handle(AcknowledgeGenerationResults(t, c, NODE, sequence))
 
-        assertThat(cursor(t, c, 0)).isEqualTo(0L)
+        fun counted(meter: String) = meters.find(meter).counters().associate { it.id.getTag("outcome") to it.count() }
+        assertThat(counted(CollectMetrics.DELIVERIES)).isEqualTo(mapOf("new" to 1.0, "again" to 1.0))
+        assertThat(counted(CollectMetrics.ACKNOWLEDGEMENTS)).isEqualTo(mapOf("applied" to 1.0, "repeated" to 1.0, "partial" to 1.0, "unknown" to 1.0))
     }
 
     @Test
@@ -189,41 +216,7 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
         return partitions.associateWith { rows[it] ?: 0L }
     }
 
-    /** Emit a result into [partition], and return its sequence. */
-    private fun emit(tenant: TenantKey, partition: Int): Long = withMediator {
-        EmitGenerationResult(
-            request = DocumentGenerationRequest(
-                id = GenerationRequestKey.of(UUID.randomUUID()),
-                batchId = BatchKey.of(UUID.randomUUID()),
-                tenantKey = tenant,
-                catalogKey = CatalogKey.DEFAULT,
-                templateKey = TemplateKey.of("invoice"),
-                variantKey = VariantKey.of("default"),
-                versionKey = null,
-                environmentKey = EnvironmentKey.of("production"),
-                releaseVersion = null,
-                data = JsonNodeFactory.instance.objectNode(),
-                filename = "doc.pdf",
-                correlationId = null,
-                routingKey = generateSequence(0) { it + 1 }.map { "key-$it" }.first { Partition.partitionFor(it) == partition },
-                documentKey = null,
-                status = RequestStatus.IN_PROGRESS,
-                claimedBy = "test-instance",
-                claimedAt = OffsetDateTime.now(),
-                errorMessage = null,
-                createdAt = OffsetDateTime.now(),
-                startedAt = OffsetDateTime.now(),
-                completedAt = null,
-                expiresAt = null,
-            ),
-            status = ResultStatus.COMPLETED,
-            documentId = DocumentKey.of(UUID.randomUUID()),
-            sizeBytes = 1L,
-            contentType = "application/pdf",
-            error = null,
-            completedAt = OffsetDateTime.now(),
-        ).execute()
-    }.sequence
+    private fun emit(tenant: TenantKey, partition: Int): Long = withMediator { emitResult(tenant, partition) }
 
     private companion object {
         const val NODE = "node-1"

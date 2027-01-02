@@ -6,7 +6,13 @@ package app.epistola.suite.generation.collect.scenarios
 
 import app.epistola.suite.common.ids.GenerationRequestKey
 import app.epistola.suite.generation.collect.CollectProperties
+import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
+import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
+import app.epistola.suite.generation.collect.domain.Partition
+import app.epistola.suite.generation.collect.queries.FetchGenerationResults
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.DocumentSetup
 import app.epistola.suite.testing.SimulatedConsumer
 import app.epistola.suite.time.EpistolaClock
@@ -195,6 +201,58 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         assertThat(bob.poll(acknowledgeUpTo = page.lastSequence).rows).isEmpty()
     }
 
+    /** The server finishes a poll the client gave up on after the retry was answered. */
+    @Test
+    fun `a poll the client gave up on does not widen the ack of its retry`() = withTwoNodes { setup, alice, bob ->
+        val carolsKey = requireNotNull(routingKeyBefore(alice))
+        alice.goSilent()
+        bob.poll()
+        val forAlice = complete(setup, carolsKey)
+        val forBob = completed(setup, bob, notIn = carolsKey)
+        val abandoned = PartWayPoll(bob)
+        assertThat(abandoned.page.rows.map { it.requestId }).containsExactly(forAlice, forBob)
+
+        // Alice is back before the retry, which so no longer has her result.
+        alice.ping()
+        val retry = bob.poll()
+        assertThat(retry.rows.map { it.requestId }).containsExactly(forBob)
+        abandoned.record()
+
+        bob.poll(acknowledgeUpTo = retry.lastSequence)
+        assertThat(alice.poll().rows.map { it.requestId }).contains(forAlice)
+    }
+
+    /** Two polls overlap, and it is the earlier one whose response arrives. */
+    @Test
+    fun `a response that was lost does not widen the ack of the one before it`() = withTwoNodes { setup, alice, bob ->
+        val forAlice = completed(setup, alice)
+        val forBob = completed(setup, bob)
+        val arrives = PartWayPoll(bob)
+        assertThat(arrives.page.rows.map { it.requestId }).containsExactly(forBob)
+        alice.goSilent()
+        arrives.record()
+        assertThat(bob.poll().rows.map { it.requestId }).`as`("lost").containsExactly(forAlice, forBob)
+
+        assertThat(bob.poll(acknowledgeUpTo = arrives.page.lastSequence).rows.map { it.requestId }).contains(forAlice)
+    }
+
+    /** As after the upgrade to this version, or once the node's row was reaped. */
+    @Test
+    fun `an ack of a batch the server does not remember is not applied to a later one`() = withTwoNodes { setup, alice, bob ->
+        val client = CollectorClient(bob)
+        val forAlice = completed(setup, alice)
+        val forBob = completed(setup, bob)
+        client.collectOnce()
+        bob.goSilent()
+        alice.goSilent()
+
+        client.collectOnce(failOn = forAlice)
+        assertThat(client.handled).containsExactly(forBob)
+
+        repeat(2) { client.collectOnce() }
+        assertThat(client.handled).containsExactly(forBob, forAlice)
+    }
+
     // ---- and an ack must still count -----------------------------------------------------------
 
     @Test
@@ -275,6 +333,14 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
 
     // ---- helpers -------------------------------------------------------------------------------
 
+    /** A poll of [node] that the server has done up to, but without, recording what it delivers. */
+    private class PartWayPoll(private val node: SimulatedConsumer) {
+        private val partitions = TouchConsumerNode(node.tenantKey, node.consumerId, node.nodeId).execute().mine.toSet()
+        val page = FetchGenerationResults(node.tenantKey, node.consumerId, partitions, limit = 100).query()
+
+        fun record() = RecordNodeDelivery(node.tenantKey, node.consumerId, node.nodeId, partitions, page.lastSequence!!).execute()
+    }
+
     /** Every client's polls, added to a failure: which node had which partitions is all that explains one. */
     private val polls = ConcurrentLinkedQueue<String>()
 
@@ -326,7 +392,10 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
     private fun routingKeyBefore(node: SimulatedConsumer): String? = keys[node]
 
     /** A completed result in one of [node]'s partitions. */
-    private fun completed(setup: DocumentSetup, node: SimulatedConsumer): GenerationRequestKey = complete(setup, requireNotNull(node.routingKeyToMe()) { "${node.nodeId} has no partitions" })
+    private fun completed(setup: DocumentSetup, node: SimulatedConsumer, notIn: String? = null): GenerationRequestKey {
+        val keys = generateSequence { requireNotNull(node.routingKeyToMe()) { "${node.nodeId} has no partitions" } }
+        return complete(setup, keys.first { notIn == null || Partition.partitionFor(it) != Partition.partitionFor(notIn) })
+    }
 
     private fun complete(setup: DocumentSetup, routingKey: String): GenerationRequestKey {
         val request = submit(setup, routingKey = routingKey)

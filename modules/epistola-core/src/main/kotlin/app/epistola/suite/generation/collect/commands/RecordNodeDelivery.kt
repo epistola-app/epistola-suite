@@ -6,6 +6,9 @@ package app.epistola.suite.generation.collect.commands
 
 import app.epistola.suite.common.NotAudited
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.generation.collect.CollectMetrics
+import app.epistola.suite.generation.collect.domain.PartitionSet
+import app.epistola.suite.generation.collect.domain.UnacknowledgedBatches
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.Permission
@@ -14,13 +17,13 @@ import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
 
 /**
- * Remember the batch a consumer node is about to receive: the partitions it was read from and its
- * highest sequence. The node's next acknowledgement can only be about this batch
- * ([AcknowledgeGenerationResults]).
+ * Remember the batch a consumer node is about to receive: the [partitions] it was read from and its
+ * highest sequence, [upTo]. An acknowledgement may be about it until it is acknowledged in full
+ * ([UnacknowledgedBatches]). It has to be committed before the batch is sent.
  *
  * Kept apart from the node's current assignment, which a `/ping` changes too without delivering
  * anything. The node is one [TouchConsumerNode] has registered; for another one nothing is stored,
- * and its acknowledgement is then ignored.
+ * and its acknowledgement then covers one partition at a time.
  *
  * Excluded from the audit trail as the other collect housekeeping is ([NotAudited]).
  */
@@ -39,24 +42,17 @@ data class RecordNodeDelivery(
 @Component
 class RecordNodeDeliveryHandler(
     private val jdbi: Jdbi,
+    private val metrics: CollectMetrics,
 ) : CommandHandler<RecordNodeDelivery, Unit> {
 
     override fun handle(command: RecordNodeDelivery) {
-        jdbi.useHandle<Exception> { handle ->
-            handle.createUpdate(
-                """
-                UPDATE consumer_node_assignments
-                SET delivered_partitions = :partitions::int[],
-                    delivered_up_to      = :upTo
-                WHERE tenant_key = :tenantKey AND consumer_id = :consumerId AND node_id = :nodeId
-                """,
-            )
-                .bind("tenantKey", command.tenantKey)
-                .bind("consumerId", command.consumerId)
-                .bind("nodeId", command.nodeId)
-                .bindArray("partitions", Int::class.javaObjectType, *command.partitions.toTypedArray())
-                .bind("upTo", command.upTo)
-                .execute()
+        val again = jdbi.inTransaction<Boolean, Exception> { handle ->
+            val store = UnacknowledgedBatchesStore(handle, command.tenantKey, command.consumerId, command.nodeId)
+            val before = store.lock() ?: return@inTransaction false
+            val after = before.delivered(PartitionSet.of(command.partitions), command.upTo)
+            if (after != before) store.write(after)
+            before.batches.any { it.upTo == command.upTo }
         }
+        metrics.delivered(again)
     }
 }

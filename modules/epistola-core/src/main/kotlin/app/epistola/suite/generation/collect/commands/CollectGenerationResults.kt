@@ -22,15 +22,15 @@ import org.springframework.stereotype.Component
  * One poll of the collect feed by one consumer node:
  *
  *  1. [TouchConsumerNode]: its heartbeat, and the partitions it has now;
- *  2. [AcknowledgeGenerationResults]: what it processed of the batch before this one;
+ *  2. [AcknowledgeGenerationResults]: what it processed of a batch before this one;
  *  3. [FetchGenerationResults]: the next batch from its partitions;
- *  4. [RecordNodeDelivery]: what its next acknowledgement will be about. An empty batch is not
+ *  4. [RecordNodeDelivery]: what an acknowledgement can be about from now on. An empty batch is not
  *     recorded, since nothing in it can be acknowledged.
  *
  * Each step commits on its own ([SelfManagedTransaction]): the fetch can wait seconds for results
  * still being emitted, and one transaction would hold the node's heartbeat back and its cursors
- * locked all that time. Stopping between two steps is safe, because the worst that follows is that
- * the batch is delivered again.
+ * locked all that time. Stopping between two steps is safe, and so are two polls of one node whose
+ * steps mix: the worst that follows is that results are delivered again.
  *
  * Excluded from the audit trail as its steps are ([NotAudited]).
  */
