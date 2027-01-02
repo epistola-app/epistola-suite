@@ -30,6 +30,7 @@ import {
   type FieldLocation,
   fieldTargetLabel,
   findFieldLocation,
+  isSiblingFieldName,
   supportsNestedFields,
 } from '../schema/field-location.js';
 import {
@@ -241,7 +242,7 @@ export function renderSchemaSection(
           ? html`
               <div class="dc-schema-layout">
                 ${renderFieldList(fields, uiState, callbacks, expandedFields)}
-                ${renderDetailPanel(selectedField, fields, uiState, callbacks)}
+                ${renderDetailPanel(selectedField, fields, visualSchema.basedOn, uiState, callbacks)}
               </div>
             `
           : visualSchema.basedOn !== undefined
@@ -404,6 +405,7 @@ const ANY_ITEM = '__any__';
 function renderDetailPanel(
   location: FieldLocation | null,
   fields: readonly SchemaField[],
+  basedOn: string | undefined,
   uiState: SchemaUiState,
   callbacks: SchemaSectionCallbacks,
 ): unknown {
@@ -430,9 +432,20 @@ function renderDetailPanel(
     ? null
     : fieldTargetLabel(fields, location.parentFieldId, subject);
 
+  // An object holds a field once: the data type's and the schema's own would share one value.
+  const inheritedNames =
+    location.parentFieldId === null && basedOn !== undefined
+      ? (uiState.dataTypes?.fieldNames(basedOn) ?? [])
+      : [];
+
   const commitName = (input: HTMLInputElement): void => {
     const value = input.value.trim();
-    if (!value || !isValidFieldName(value)) {
+    if (
+      !value ||
+      !isValidFieldName(value) ||
+      isSiblingFieldName(location, value) ||
+      (value !== field.name && inheritedNames.includes(value))
+    ) {
       input.value = field.name;
       return;
     }
@@ -454,7 +467,7 @@ function renderDetailPanel(
             data-schema-field-name
             .value=${field.name}
             placeholder="Field name"
-            title="Letters, digits, and underscores only. Must start with a letter or underscore."
+            title="Letters, digits, and underscores only. Must start with a letter or underscore, and differ from the other fields here."
             ?disabled=${uiState.readOnly}
             @input=${(e: Event) => {
               const input = e.target as HTMLInputElement;

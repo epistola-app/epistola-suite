@@ -96,6 +96,13 @@ export function nextAvailableFieldName(
   return `field${sequence}`;
 }
 
+/** Whether [name] is that of a field beside the one at [location], which an object can hold once. */
+export function isSiblingFieldName(location: FieldLocation, name: string): boolean {
+  return location.siblings.some(
+    (sibling) => sibling.id !== location.field.id && sibling.name === name,
+  );
+}
+
 /** Keep selection close to its former location when a structural edit removes it. */
 export function reconcileFieldSelection(
   previousFields: readonly SchemaField[],

@@ -15,9 +15,10 @@
  *
  * What does stop it is structure the field tree cannot show, or keywords whose
  * meaning depends on other parts of the schema: compositions with several
- * branches, conditionals, `patternProperties`, tuples, unresolved references.
- * Renaming, adding or deleting a field next to those could silently change what
- * they mean, so such a schema is shown read-only as JSON instead.
+ * branches, conditionals, `patternProperties`, tuples, unresolved references,
+ * and references inside a kept keyword. Renaming, adding or deleting a field
+ * next to those could silently change what they mean, so such a schema is shown
+ * read-only as JSON instead.
  */
 
 import { ownPart } from './based-on.js';
@@ -140,6 +141,63 @@ function checkStructuralKeywords(node: SchemaNode, path: string, issues: Compati
     const reason = STRUCTURAL_KEYWORDS[key];
     if (reason !== undefined) {
       issues.push({ path: `${path}.${key}`, feature: key, description: reason });
+    } else if (!SHOWN_AS_FIELDS.has(key) && !holdsData(key)) {
+      checkKeptReferences(node[key], `${path}.${key}`, false, issues);
+    }
+  }
+}
+
+/** Keywords whose references are judged as those of a field, or replaced by its shape. */
+const SHOWN_AS_FIELDS = new Set(['$ref', 'properties', 'items']);
+
+const REFERENCE_KEYWORDS = new Set(['$ref', '$dynamicRef', '$recursiveRef']);
+
+/** Keywords holding a map of schemas by a free name, so its keys are not keywords. */
+const SCHEMA_MAPS = new Set([
+  'properties',
+  'patternProperties',
+  'dependentSchemas',
+  '$defs',
+  'definitions',
+]);
+
+/** Keywords holding data, or a meaning Epistola does not know: a `$ref` in there is no reference. */
+function holdsData(keyword: string): boolean {
+  return ['default', 'const', 'enum', 'examples'].includes(keyword) || keyword.startsWith('x-');
+}
+
+/**
+ * Check a keyword the visual editor keeps for references to other parts of the schema or to another
+ * document. The editor inlines the references of the fields it shows and drops the definitions, so
+ * a reference it only keeps would name something that is gone (#1657). Rich text and data types
+ * stay: they name no part of the schema.
+ */
+function checkKeptReferences(
+  value: unknown,
+  path: string,
+  isSchemaMap: boolean,
+  issues: CompatibilityIssue[],
+): void {
+  if (Array.isArray(value)) {
+    value.forEach((member, index) =>
+      checkKeptReferences(member, `${path}[${index}]`, false, issues),
+    );
+    return;
+  }
+  if (!isSchemaNode(value)) return;
+
+  for (const [key, member] of Object.entries(value)) {
+    if (isSchemaMap) {
+      checkKeptReferences(member, `${path}.${key}`, false, issues);
+    } else if (REFERENCE_KEYWORDS.has(key) && typeof member === 'string') {
+      if (findRefType(member) !== null || isDataTypeReference(member)) continue;
+      issues.push({
+        path: `${path}.${key}`,
+        feature: key,
+        description: `Reference "${member}" is in a part the visual editor keeps but cannot inline`,
+      });
+    } else if (!holdsData(key)) {
+      checkKeptReferences(member, `${path}.${key}`, SCHEMA_MAPS.has(key), issues);
     }
   }
 }

@@ -69,6 +69,28 @@ describe('null', () => {
     expect(errorsFor({ answer }, { answer: null })).toEqual([]);
   });
 
+  it.each([
+    ['its type', { type: ['string', 'null'] }],
+    ['its allowed values', { type: ['string', 'null'], enum: ['yes', null] }],
+    ['one of its branches', { anyOf: [{ type: 'string' }, { type: 'null' }] }],
+    ['a definition', { $ref: '#/$defs/note' }],
+    ['no type at all', {}],
+  ])('accepts null on a required field that allows it by %s', (_name, note) => {
+    const root = { required: ['note'], $defs: { note: { type: ['string', 'null'] } } };
+    expect(errorsFor({ note }, { note: null }, root)).toEqual([]);
+  });
+
+  it('accepts null on a required field without a schema of its own', () => {
+    expect(errorsFor({}, { note: null }, { required: ['note'] })).toEqual([]);
+  });
+
+  it('still reports a required field that may be null when it is left out', () => {
+    const note = { type: ['string', 'null'] };
+    expect(errorsFor({ note }, {}, { required: ['note'] })).toEqual([
+      { path: '$.note', message: 'is required' },
+    ]);
+  });
+
   it('reports null on a required field once, as missing', () => {
     expect(errorsFor({ note: { type: 'string' } }, { note: null }, { required: ['note'] })).toEqual(
       [{ path: '$.note', message: 'is required' }],
@@ -173,6 +195,20 @@ describe('fields that are not in the contract', () => {
       ),
     ).toEqual([{ path: '$.age', message: 'is not a field of the contract' }]);
   });
+
+  it.each([false, { type: 'integer' }])(
+    'leaves them to the server when a pattern may describe them (additionalProperties %s)',
+    (additionalProperties) => {
+      const patternProperties = { '^[a-z]{2}$': { type: 'string' } };
+      expect(
+        errorsFor(
+          { id: { type: 'string' } },
+          { id: 'a', nl: 'Beste' },
+          { patternProperties, additionalProperties },
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it('checks them against the schema a typed map gives them', () => {
     const labels = { type: 'object', additionalProperties: { type: 'string' } };

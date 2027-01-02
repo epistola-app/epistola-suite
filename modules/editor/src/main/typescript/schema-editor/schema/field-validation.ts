@@ -12,7 +12,7 @@
 
 import type { JsonSchema, PrimitiveField, SchemaField, ValidationError } from '../types.js';
 import { fieldToJsonSchemaProperty } from './conversion.js';
-import { validateProperty } from './validation.js';
+import { validateProperty, type ValidationOptions } from './validation.js';
 
 /**
  * Walk every field (including nested object/array-of-object fields) and
@@ -26,8 +26,14 @@ import { validateProperty } from './validation.js';
  * Errors are keyed by `field.id` (not a name-based path) — this collection
  * never leaves the browser, and the field's id is what the detail-panel
  * renderer already has on hand to look an error up by.
+ *
+ * A default is data, so its format is checked where the contract checks formats
+ * ([options]), as in an example.
  */
-export function validateSchemaFields(fields: readonly SchemaField[]): ValidationError[] {
+export function validateSchemaFields(
+  fields: readonly SchemaField[],
+  options: ValidationOptions = {},
+): ValidationError[] {
   const errors: ValidationError[] = [];
 
   for (const field of fields) {
@@ -55,16 +61,16 @@ export function validateSchemaFields(fields: readonly SchemaField[]): Validation
         });
       }
       if (field.arrayItemType === 'object' && field.nestedFields) {
-        errors.push(...validateSchemaFields(field.nestedFields));
+        errors.push(...validateSchemaFields(field.nestedFields, options));
       }
     } else if (field.type === 'object' && field.nestedFields) {
-      errors.push(...validateSchemaFields(field.nestedFields));
+      errors.push(...validateSchemaFields(field.nestedFields, options));
     } else if (field.type === 'string') {
       errors.push(...validateLengths(field));
     }
 
     if (field.default !== undefined) {
-      errors.push(...validateFieldDefault(field));
+      errors.push(...validateFieldDefault(field, options));
     }
   }
 
@@ -91,10 +97,10 @@ function validateLengths(field: PrimitiveField): ValidationError[] {
 }
 
 /** Check a field's default value against its own type/format/range constraints. */
-function validateFieldDefault(field: SchemaField): ValidationError[] {
+function validateFieldDefault(field: SchemaField, options: ValidationOptions): ValidationError[] {
   const property = fieldToJsonSchemaProperty(field);
   const rootSchema: JsonSchema = { type: 'object', properties: { [field.name]: property } };
-  return validateProperty(field.default!, property, field.id, rootSchema).map((error) => ({
+  return validateProperty(field.default!, property, field.id, rootSchema, options).map((error) => ({
     path: field.id,
     message: `"Default value" ${error.message}`,
   }));

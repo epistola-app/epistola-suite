@@ -116,8 +116,9 @@ through JSON — the visual "Default value" control is scalar-only.
 Only a schema the field tree cannot show requires JSON-only schema mode: type unions other than
 a scalar type with `null`, multi-branch compositions, conditionals and `not`, keywords that name other fields
 (`dependentRequired`, `patternProperties`, `propertyNames`), tuple arrays, arrays directly
-containing arrays, unresolved or external references, fields without a type, and a `required` name
-that has no field. Renaming, adding or deleting a field next to these could silently change what
+containing arrays, unresolved or external references, a reference inside a keyword the editor only
+keeps (such as `additionalProperties` with a `$ref` to a definition), fields without a type, and a
+`required` name that has no field. Renaming, adding or deleting a field next to these could silently change what
 they mean.
 
 JSON-only does not mean that the contract is invalid. It means the schema is shown read-only
@@ -142,8 +143,10 @@ API, Epistola first tries to convert it losslessly to the visual subset. It can:
 
 If fields or constraints conflict, a reference is unresolved or recursive, a union has multiple
 meaningful branches, a member restricts the fields it does not name (`additionalProperties`) while
-another adds fields, or another conversion would discard meaning, Epistola preserves the original
-schema and switches to JSON-only mode.
+another adds fields, a kept keyword refers to a definition, or another conversion would discard
+meaning, Epistola preserves the original schema and switches to JSON-only mode. So does a rule
+beside a `$ref` in Draft 7 or older, such as `maxLength`: those dialects ignore it there, and
+inlining the reference would make it apply. In 2019-09 and 2020-12 it applies already, and is merged.
 
 An opened schema is not rewritten by opening it: it stays stored as it is until the author saves a
 change, which stores the normalized form. A banner says so when normalization applied.
@@ -197,7 +200,10 @@ The form follows the contract's rules as you type: allowed values and a fixed va
 a field that may be null has a null toggle, lengths, exclusive bounds, `multipleOf`, unique items,
 `minProperties`/`maxProperties` and fields an object rejects are reported on the field, and an
 explicit `null` is refused where the field does not allow it (leave the field out instead), as the
-server does. A field's title and description show on its label.
+server does. A required field that may be null accepts it: `required` asks only that it is there. A field's title and description show on its label.
+
+A schema that refers to itself describes fields without end. The form shows an object of it that has
+no value yet, with its fields, and asks to fill that one in before it shows the next level.
 
 Array add actions show where the new item will be inserted. Nested numeric path segments are
 written as item numbers, for example `groups › item 1 › members`, so similarly named arrays remain

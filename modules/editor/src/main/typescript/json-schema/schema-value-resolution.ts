@@ -20,9 +20,17 @@ export function resolveSchemaForValue(
   rootSchema: JsonSchemaNode,
   value?: unknown,
 ): JsonSchemaNode {
+  return resolveVariantForValue(schema, rootSchema, value).schema;
+}
+
+/** As {@link resolveSchemaForValue}, with the references followed to get there. */
+export function resolveVariantForValue(
+  schema: JsonSchemaNode,
+  rootSchema: JsonSchemaNode,
+  value?: unknown,
+): ResolvedSchemaVariant {
   const variants = resolveSchemaVariants(schema, rootSchema);
-  const selected = selectVariant(variants, rootSchema, value);
-  return selected?.schema ?? schema;
+  return selectVariant(variants, rootSchema, value) ?? { schema, resolvingRefs: new Set() };
 }
 
 function selectVariant(

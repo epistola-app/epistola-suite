@@ -61,13 +61,18 @@ import type {
   JsonValue,
   SaveCallbacks,
   BindingCandidate,
+  SchemaEditMode,
   SchemaField,
   SchemaFieldType,
   SchemaFieldUpdate,
   ValidationError,
   VisualSchema,
 } from './types.js';
-import { jsonSchemaToVisualSchema, visualSchemaToJsonSchema } from './schema/conversion.js';
+import {
+  jsonSchemaToVisualSchema,
+  saysNothing,
+  visualSchemaToJsonSchema,
+} from './schema/conversion.js';
 import { validateSchemaFields } from './schema/field-validation.js';
 import type { SchemaCommand } from './schema/commands.js';
 import { SchemaCommandHistory } from './schema/command-history.js';
@@ -125,6 +130,15 @@ function renderUncertain(change: BreakingChange) {
   return change.certain === false
     ? html` <span class="dc-breaking-change-uncertain">(counted to be safe)</span>`
     : nothing;
+}
+
+/** The schema as it would be saved, and how it is shown. */
+interface SchemaDocument {
+  schema: JsonSchema | null;
+  mode: SchemaEditMode;
+  compatibilityIssues: CompatibilityIssue[];
+  normalizationChanges: SchemaNormalizationChange[];
+  normalizationSource: 'import' | 'load';
 }
 
 /** The fields of data types among [fields], outside any list, each by its path from them. */
@@ -226,6 +240,12 @@ export class EpistolaSchemaEditor extends LitElement {
    * example values and a removal takes them out, so undoing the command has to put them back.
    */
   private _exampleEffects = new ExampleEffectHistory();
+  /**
+   * The schema as it would be saved and how it was shown before each schema change, in step with
+   * [_commandHistory]. The visual schema alone cannot bring back a schema shown read-only, or one
+   * stored with the references it is shown without.
+   */
+  private _schemaDocuments = new SnapshotHistory<SchemaDocument>();
 
   // ---------------------------------------------------------------------------
   // UI state (reactive via @state())
@@ -359,6 +379,7 @@ export class EpistolaSchemaEditor extends LitElement {
     if (valueRoot) this._visualSchema.valueRoot = true;
     this._commandHistory.clear();
     this._exampleEffects.clear();
+    this._schemaDocuments.clear();
     this._clearBreakingChanges();
     // What the stored schema already breaks of the host's baseline shows from the start.
     if (this.contractState.canCheckCompatibility) void this._checkBreakingChanges();
@@ -478,8 +499,7 @@ export class EpistolaSchemaEditor extends LitElement {
       this._executeCommand({ type: 'updateField', fieldId: VALUE_FIELD_ID, updates });
       return;
     }
-    this._commandHistory.snapshotForImport(this._visualSchema);
-    this._exampleEffects.push(null);
+    this._snapshotSchema();
     if (type === 'object') {
       this._visualSchema = toObjectRoot(this._visualSchema);
     } else {
@@ -500,8 +520,7 @@ export class EpistolaSchemaEditor extends LitElement {
    */
   private _changeBasedOn(ref: string | null): void {
     if ((this._visualSchema.basedOn ?? null) === ref) return;
-    this._commandHistory.snapshotForImport(this._visualSchema);
-    this._exampleEffects.push(null);
+    this._snapshotSchema();
     const { basedOn: _previous, ...rest } = this._visualSchema;
     this._visualSchema = ref === null ? rest : { ...rest, basedOn: ref };
     this._syncVisualSchemaToState();
@@ -574,8 +593,10 @@ export class EpistolaSchemaEditor extends LitElement {
     return total;
   }
 
+  /** Whether there is an example, where the schema's rules require one. */
   private get _hasRequiredExample(): boolean {
-    return (this.contractState?.dataExamples.length ?? 0) > 0;
+    const state = this.contractState;
+    return state !== undefined && (!state.examplesRequired || state.dataExamples.length > 0);
   }
 
   private get _hasSchemaFieldErrors(): boolean {
@@ -1021,6 +1042,7 @@ export class EpistolaSchemaEditor extends LitElement {
   private _executeCommand(command: SchemaCommand): string | null {
     const prevSchema = this._visualSchema;
     const previousSelection = this._selectedFieldId;
+    this._schemaDocuments.push(this._schemaDocument());
     this._visualSchema = this._commandHistory.execute(command, this._visualSchema);
     const effect = this._exampleEffectOf(command, prevSchema.fields);
     this._exampleEffects.push(effect);
@@ -1144,21 +1166,35 @@ export class EpistolaSchemaEditor extends LitElement {
   }
 
   private _applyExampleEffect(effect: ExampleDataEffect): void {
-    this._updateAllExampleData((example) => applyExampleEffect(example.data, effect));
+    this._changeAllExampleData((data) => applyExampleEffect(data, effect));
   }
 
   private _revertExampleEffect(effect: ExampleDataEffect): void {
-    this._updateAllExampleData((example) => revertExampleEffect(example.data, example.id, effect));
+    this._changeAllExampleData((data, id) => revertExampleEffect(data, id, effect));
   }
 
-  private _updateAllExampleData(change: (example: DataExample) => JsonObject): void {
-    const state = this.contractState!;
-    for (const example of state.dataExamples) {
-      const updated = change(example);
+  /** Changes every example's data and the snapshots of its own undo by [change]. */
+  private _changeAllExampleData(change: (data: JsonObject, id: string) => JsonObject): void {
+    const changeAndFollow = (data: JsonObject, id: string) => {
+      const changed = change(data, id);
+      this._exampleEffects.follow(data, changed);
+      return changed;
+    };
+    for (const example of this.contractState!.dataExamples) {
+      const updated = changeAndFollow(example.data, example.id);
       if (JSON.stringify(updated) !== JSON.stringify(example.data)) {
-        state.updateDraftExample(example.id, { data: updated });
+        this.contractState!.updateDraftExample(example.id, { data: updated });
       }
     }
+    for (const [id, history] of this._exampleHistories) {
+      history.map((snapshot) => changeAndFollow(snapshot, id));
+    }
+  }
+
+  /** Replaces the data of [example] by [data], a change of the author's. */
+  private _replaceExampleData(example: DataExample, data: JsonObject): void {
+    this._exampleEffects.follow(example.data, data);
+    this.contractState!.updateDraftExample(example.id, { data });
   }
 
   private _selectField(fieldId: string): void {
@@ -1194,19 +1230,51 @@ export class EpistolaSchemaEditor extends LitElement {
     return findNew(newFields);
   }
 
+  /** Remembers the schema for undo before it is replaced as a whole, leaving the examples alone. */
+  private _snapshotSchema(): void {
+    this._commandHistory.snapshotForImport(this._visualSchema);
+    this._schemaDocuments.push(this._schemaDocument());
+    this._exampleEffects.push(null);
+  }
+
+  private _schemaDocument(): SchemaDocument {
+    const state = this.contractState!;
+    return {
+      schema: state.schemaToSave,
+      mode: state.schemaEditMode,
+      compatibilityIssues: this._compatibilityIssues,
+      normalizationChanges: this._normalizationChanges,
+      normalizationSource: this._normalizationSource,
+    };
+  }
+
+  private _restoreSchemaDocument(document: SchemaDocument | null): void {
+    if (!document) return;
+    const state = this.contractState!;
+    if (document.mode === 'json-only') {
+      state.setRawJsonSchema(document.schema, 'json-only');
+    } else {
+      state.setRawJsonSchema(null, 'visual');
+      state.setDraftSchema(document.schema);
+    }
+    this._compatibilityIssues = document.compatibilityIssues;
+    this._normalizationChanges = document.normalizationChanges;
+    this._normalizationSource = document.normalizationSource;
+  }
+
   private _undo(): void {
     const current = this._visualSchema;
     const prev = this._commandHistory.undo(current);
     if (prev) {
       const effect = this._exampleEffects.undo();
       if (effect) this._revertExampleEffect(effect);
+      this._restoreSchemaDocument(this._schemaDocuments.undo(this._schemaDocument()));
       this._visualSchema = prev;
       this._selectedFieldId = reconcileFieldSelection(
         current.fields,
         prev.fields,
         this._selectedFieldId,
       );
-      this._syncVisualSchemaToState();
       this._clearSaveStatus();
       this._revalidate();
       this._updateBreakingChanges();
@@ -1220,13 +1288,13 @@ export class EpistolaSchemaEditor extends LitElement {
       const effect = this._exampleEffects.redo();
       if (effect?.type === 'remove') effect.before = this._currentExampleData();
       if (effect) this._applyExampleEffect(effect);
+      this._restoreSchemaDocument(this._schemaDocuments.redo(this._schemaDocument()));
       this._visualSchema = next;
       this._selectedFieldId = reconcileFieldSelection(
         current.fields,
         next.fields,
         this._selectedFieldId,
       );
-      this._syncVisualSchemaToState();
       this._clearSaveStatus();
       this._revalidate();
       this._updateBreakingChanges();
@@ -1241,13 +1309,11 @@ export class EpistolaSchemaEditor extends LitElement {
     const state = this.contractState!;
     if (state.schemaEditMode === 'json-only') return;
 
-    if (this._visualSchema.fields.length > 0 || this._visualSchema.basedOn !== undefined) {
-      state.setDraftSchema(
-        inWrittenDialect(visualSchemaToJsonSchema(this._visualSchema), this._dataType),
-      );
-    } else {
-      state.setDraftSchema(null);
-    }
+    state.setDraftSchema(
+      saysNothing(this._visualSchema)
+        ? null
+        : inWrittenDialect(visualSchemaToJsonSchema(this._visualSchema), this._dataType),
+    );
   }
 
   private _toggleFieldExpand(fieldId: string): void {
@@ -1385,8 +1451,12 @@ export class EpistolaSchemaEditor extends LitElement {
           }
           return;
         }
-        this._commandHistory.clear();
-        this._exampleEffects.clear();
+        // A change made while the save was under way is still unsaved, and can still be undone.
+        if (!state.isSchemaDirty) {
+          this._commandHistory.clear();
+          this._exampleEffects.clear();
+          this._schemaDocuments.clear();
+        }
         // What the saved schema breaks of the baseline stays, now marked as saved: ask again.
         if (schemaDirty && state.canCheckCompatibility) void this._checkBreakingChanges();
         this._revalidate();
@@ -1394,11 +1464,6 @@ export class EpistolaSchemaEditor extends LitElement {
           this._schemaWarnings = Object.values(schemaResult.warnings).flat();
         } else {
           this._schemaWarnings = [];
-        }
-        if (examplesDirty) {
-          // Examples were saved with the schema — clear histories
-          this._exampleHistories.clear();
-          this._syncExampleUndoRedoState();
         }
       }
 
@@ -1413,18 +1478,11 @@ export class EpistolaSchemaEditor extends LitElement {
           }
           return;
         }
-        // Clear all example undo/redo histories on successful save
-        this._exampleHistories.clear();
-        this._syncExampleUndoRedoState();
       }
 
-      // The server addresses examples by key: the one being edited follows its new id.
-      const storedId = this._editingExampleId
-        ? state.storedIds.get(this._editingExampleId)
-        : undefined;
-      if (storedId) this._editingExampleId = storedId;
+      if (examplesDirty) this._followSavedExamples();
 
-      this._saveSuccess = true;
+      this._saveSuccess = !state.isDirty;
       this._scheduleSuccessClear(() => {
         this._saveSuccess = false;
       });
@@ -1434,6 +1492,25 @@ export class EpistolaSchemaEditor extends LitElement {
       this._saving = false;
       this.requestUpdate();
     }
+  }
+
+  /**
+   * After the examples were saved: their undo history goes, unless one was changed while the save
+   * was under way. The server addresses examples by key, so what the editor holds by an example's
+   * id follows its new one.
+   */
+  private _followSavedExamples(): void {
+    const state = this.contractState!;
+    const ids = state.storedIds;
+    if (this._editingExampleId) {
+      this._editingExampleId = ids.get(this._editingExampleId) ?? this._editingExampleId;
+    }
+    this._exampleEffects.renameExamples(ids);
+    this._exampleHistories = state.isExamplesDirty
+      ? new Map([...this._exampleHistories].map(([id, history]) => [ids.get(id) ?? id, history]))
+      : new Map();
+    this._revalidate();
+    this._syncExampleUndoRedoState();
   }
 
   /**
@@ -1506,7 +1583,7 @@ export class EpistolaSchemaEditor extends LitElement {
       const example = state.dataExamples.find((e) => e.id === exampleId);
       if (example) {
         const updatedData = applyAllMigrations(example.data, migrations);
-        state.updateDraftExample(exampleId, { data: updatedData });
+        this._replaceExampleData(example, updatedData);
       }
     }
 
@@ -1609,7 +1686,7 @@ export class EpistolaSchemaEditor extends LitElement {
           ? value
           : example.data
         : setNestedValue(example.data, path, value);
-    state.updateDraftExample(id, { data: updatedData });
+    this._replaceExampleData(example, updatedData);
     this._clearSaveStatus();
     this._revalidate();
     this._syncExampleUndoRedoState();
@@ -1642,7 +1719,7 @@ export class EpistolaSchemaEditor extends LitElement {
       if (JSON.stringify(completedData) === JSON.stringify(example.data)) return;
 
       this._getExampleHistory(id).push(example.data);
-      state.updateDraftExample(id, { data: completedData });
+      this._replaceExampleData(example, completedData);
       this._clearSaveStatus();
       this._revalidate();
       this._syncExampleUndoRedoState();
@@ -1688,7 +1765,9 @@ export class EpistolaSchemaEditor extends LitElement {
   private _getExampleHistory(exampleId: string): SnapshotHistory<JsonObject> {
     let history = this._exampleHistories.get(exampleId);
     if (!history) {
-      history = new SnapshotHistory<JsonObject>();
+      history = new SnapshotHistory<JsonObject>((data, copy) =>
+        this._exampleEffects.follow(data, copy),
+      );
       this._exampleHistories.set(exampleId, history);
     }
     return history;
@@ -1734,7 +1813,11 @@ export class EpistolaSchemaEditor extends LitElement {
     }
 
     this._exampleValidationErrors = newErrors;
-    this._schemaFieldErrors = validateSchemaFields(this._visualSchema.fields);
+    // A schema shown read-only has no fields to mark: what they would mean is not what it says.
+    this._schemaFieldErrors =
+      state.schemaEditMode === 'json-only'
+        ? []
+        : validateSchemaFields(this._visualSchema.fields, { checkFormats: state.checkFormats });
   }
 
   // ---------------------------------------------------------------------------
@@ -1767,6 +1850,9 @@ export class EpistolaSchemaEditor extends LitElement {
       return;
     }
 
+    // The import dialog changes nothing until it imports: undo there is its text's own.
+    if ((e.target as Element)?.closest?.('.dc-import-dialog')) return;
+
     // Undo/redo: dispatch based on focus context
     const isInExamples = !!(e.target as Element)?.closest?.('.dc-examples-section');
 
@@ -1778,7 +1864,7 @@ export class EpistolaSchemaEditor extends LitElement {
         e.preventDefault();
         this._redoExampleData();
       }
-    } else if (this.contractState?.schemaEditMode !== 'json-only') {
+    } else {
       if (e.key === 'z' && !e.shiftKey) {
         e.preventDefault();
         this._undo();
@@ -1845,14 +1931,13 @@ export class EpistolaSchemaEditor extends LitElement {
       return;
     }
 
+    // Snapshot current state for undo before applying import
+    this._snapshotSchema();
+
     const normalization = normalizeSchemaForVisualEditor(schema);
     this._compatibilityIssues = normalization.issues;
     this._normalizationChanges = normalization.schema ? normalization.changes : [];
     this._normalizationSource = 'import';
-
-    // Snapshot current state for undo before applying import
-    this._commandHistory.snapshotForImport(this._visualSchema);
-    this._exampleEffects.push(null);
 
     if (normalization.schema) {
       // Convert the normalized schema to the canonical visual representation.

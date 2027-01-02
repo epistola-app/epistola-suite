@@ -9,6 +9,7 @@ import {
   fieldTargetLabel,
   findFieldLocation,
   findFieldPath,
+  isSiblingFieldName,
   nextAvailableFieldName,
   reconcileFieldSelection,
 } from './field-location.js';
@@ -42,6 +43,14 @@ function makeSchema(): VisualSchema {
 }
 
 describe('field location', () => {
+  it('knows the names taken beside a field, and only those', () => {
+    const location = findFieldLocation(makeSchema().fields, 'recipient-name')!;
+
+    expect(isSiblingFieldName(location, 'field1')).toBe(true);
+    expect(isSiblingFieldName(location, 'name')).toBe(false); // its own, and one at the root
+    expect(isSiblingFieldName(location, 'reference')).toBe(false); // of another object
+  });
+
   it('locates a deeply nested field with its parent and ancestors', () => {
     const location = findFieldLocation(makeSchema().fields, 'recipient-name');
 

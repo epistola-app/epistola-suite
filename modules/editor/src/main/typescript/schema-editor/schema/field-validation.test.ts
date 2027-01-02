@@ -222,4 +222,24 @@ describe('validateSchemaFields', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].path).toBe('zip');
   });
+
+  it('checks the format of a default only where the contract checks formats', () => {
+    const email: SchemaField = {
+      id: 'email',
+      name: 'email',
+      type: 'string',
+      required: false,
+      format: 'email',
+      default: 'n/a',
+    };
+    const fields: SchemaField[] = [
+      email,
+      { id: 'to', name: 'to', type: 'object', required: false, nestedFields: [email] },
+      { id: 'n', name: 'n', type: 'integer', required: false, default: 'x' },
+    ];
+
+    expect(validateSchemaFields(fields).map((e) => e.path)).toEqual(['email', 'email', 'n']);
+    // Whatever the setting, a default still has the field's type.
+    expect(validateSchemaFields(fields, { checkFormats: false }).map((e) => e.path)).toEqual(['n']);
+  });
 });

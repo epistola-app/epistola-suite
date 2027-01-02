@@ -242,6 +242,22 @@ describe('normalizeSchemaForVisualEditor', () => {
     );
   });
 
+  it('rejects a reference it keeps, as the definition it names is removed', () => {
+    const result = normalizeSchemaForVisualEditor({
+      type: 'object',
+      $defs: {
+        price: { type: 'number', minimum: 0 },
+        prices: { type: 'object', additionalProperties: { $ref: '#/$defs/price' } },
+      },
+      properties: { prices: { $ref: '#/$defs/prices' } },
+    });
+
+    expect(result.schema).toBeNull();
+    expect(result.issues.map((issue) => issue.path)).toEqual([
+      '$.properties.prices.additionalProperties.$ref',
+    ]);
+  });
+
   it('rejects conflicting allOf assertions', () => {
     const result = normalizeSchemaForVisualEditor({
       type: 'object',
@@ -326,6 +342,64 @@ describe('normalizeSchemaForVisualEditor', () => {
     expect(result.schema?.properties).toEqual({
       code: { type: 'string', title: 'Postal code', minLength: 4, maxLength: 6 },
       amount: { type: 'number', exclusiveMinimum: 5, exclusiveMaximum: 50 },
+    });
+  });
+
+  describe('keywords beside a reference', () => {
+    const beside = ($schema: string | undefined, siblings: Record<string, unknown>) =>
+      normalizeSchemaForVisualEditor({
+        ...($schema ? { $schema } : {}),
+        type: 'object',
+        definitions: { code: { type: 'string', maxLength: 50 } },
+        properties: { code: { $ref: '#/definitions/code', ...siblings } },
+      });
+
+    it.each([
+      'http://json-schema.org/draft-04/schema#',
+      'http://json-schema.org/draft-06/schema#',
+      'http://json-schema.org/draft-07/schema#',
+    ])('rejects a rule the dialect ignores there: %s', ($schema) => {
+      const result = beside($schema, { maxLength: 5 });
+
+      expect(result.schema).toBeNull();
+      expect(result.issues.map(({ path, feature }) => ({ path, feature }))).toEqual([
+        { path: '$.properties.code.maxLength', feature: 'ref-sibling' },
+      ]);
+    });
+
+    it.each([
+      undefined,
+      'https://json-schema.org/draft/2019-09/schema',
+      'https://json-schema.org/draft/2020-12/schema',
+    ])('applies the rule where the dialect does: %s', ($schema) => {
+      const result = beside($schema, { maxLength: 5 });
+
+      expect(result.issues).toEqual([]);
+      expect(result.schema?.properties?.code).toEqual({ type: 'string', maxLength: 5 });
+    });
+
+    it('keeps annotations and extensions in Draft 7, as they constrain no data', () => {
+      const annotations = { title: 'Code', description: 'A code', default: 'x', 'x-hint': 'y' };
+      const result = beside('http://json-schema.org/draft-07/schema#', annotations);
+
+      expect(result.issues).toEqual([]);
+      expect(result.schema?.properties?.code).toEqual({
+        type: 'string',
+        maxLength: 50,
+        ...annotations,
+      });
+    });
+
+    it('keeps a Draft 7 root that is only a reference with its definitions', () => {
+      const result = normalizeSchemaForVisualEditor({
+        $schema: 'http://json-schema.org/draft-07/schema#',
+        $id: 'https://example.com/letter.json',
+        $ref: '#/definitions/letter',
+        definitions: { letter: { type: 'object', properties: { a: { type: 'string' } } } },
+      });
+
+      expect(result.issues).toEqual([]);
+      expect(result.schema?.properties).toEqual({ a: { type: 'string' } });
     });
   });
 });

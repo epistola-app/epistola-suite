@@ -610,3 +610,24 @@ describe('rich-text inline $ref shape check', () => {
     expect(result.errors[0].message).toMatch(/inline rich-text document/);
   });
 });
+
+describe('rules beside a reference', () => {
+  const withDialect = ($schema: string) =>
+    ({
+      $schema,
+      type: 'object',
+      properties: { code: { $ref: '#/definitions/code', maxLength: 5 } },
+      definitions: { code: { type: 'string', maxLength: 50 } },
+    }) as unknown as JsonSchema;
+  const data = { code: 'ten chars.' };
+
+  it('are ignored in Draft 7, as the server does', () => {
+    const schema = withDialect('http://json-schema.org/draft-07/schema#');
+    expect(validateDataAgainstSchema(data, schema).errors).toEqual([]);
+  });
+
+  it('apply in 2020-12', () => {
+    const schema = withDialect('https://json-schema.org/draft/2020-12/schema');
+    expect(validateDataAgainstSchema(data, schema).valid).toBe(false);
+  });
+});

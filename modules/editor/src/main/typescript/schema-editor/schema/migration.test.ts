@@ -11,7 +11,7 @@ import {
   renameExampleKey,
   type MigrationSuggestion,
 } from './migration.js';
-import type { DataExample, JsonObject, JsonSchema } from '../types.js';
+import type { DataExample, JsonObject, JsonSchema, JsonValue } from '../types.js';
 
 describe('detectMigrations', () => {
   it('returns compatible when schema is null', () => {
@@ -1199,5 +1199,82 @@ describe('rename + detectMigrations integration', () => {
     const result = detectMigrations(schema, examples);
 
     expect(result.migrations.filter((m) => m.issue === 'UNKNOWN_FIELD')).toHaveLength(0);
+  });
+});
+
+describe('detectMigrations for a field with several types, or none', () => {
+  const migrationsFor = (property: object, value: JsonValue) =>
+    detectMigrations({ type: 'object', properties: { a: property } } as unknown as JsonSchema, [
+      { id: '1', name: 'Example', data: { a: value } },
+    ]).migrations;
+
+  it.each([
+    [['string', 'null'], 'text'],
+    [['string', 'null'], null],
+    [['number', 'null'], 1],
+  ])('needs none for %s with %s', (type, value) => {
+    expect(migrationsFor({ type }, value)).toEqual([]);
+    expect(migrationsFor({ type: 'array', items: { type } }, [value])).toEqual([]);
+  });
+
+  it('needs none where the field names no type', () => {
+    expect(migrationsFor({ oneOf: [{ type: 'string' }, { type: 'integer' }] }, 'text')).toEqual([]);
+  });
+
+  describe('beside a $ref', () => {
+    const migrationsWith = ($schema: string) => {
+      const code = { $ref: '#/definitions/code', type: 'integer' };
+      const schema = {
+        $schema,
+        type: 'object',
+        definitions: { code: { type: 'string' } },
+        properties: {
+          code,
+          codes: { type: 'array', items: code },
+          nested: { type: 'object', properties: { code } },
+        },
+      } as unknown as JsonSchema;
+      const data = { code: '123', codes: ['123'], nested: { code: '123' } };
+      return detectMigrations(schema, [{ id: '1', name: 'Example', data }]).migrations;
+    };
+
+    it('needs none for a type that Draft 7 ignores there', () => {
+      expect(migrationsWith('http://json-schema.org/draft-07/schema#')).toEqual([]);
+    });
+
+    it('converts to a type that 2020-12 applies there', () => {
+      expect(
+        migrationsWith('https://json-schema.org/draft/2020-12/schema').map((m) => m.path),
+      ).toEqual(['$.code', '$.codes[0]', '$.nested.code']);
+    });
+  });
+
+  it('converts to the type beside null', () => {
+    expect(migrationsFor({ type: ['null', 'integer'] }, '12')).toMatchObject([
+      { issue: 'TYPE_MISMATCH', expectedType: 'integer', suggestedValue: 12, autoMigratable: true },
+    ]);
+  });
+
+  describe('fields a schema accepts without naming them', () => {
+    const examples = [{ id: 'e1', name: 'Example', data: { id: 'a', nl: 'Beste', en: 'Dear' } }];
+    const base = { type: 'object', properties: { id: { type: 'string' } } };
+
+    it('are not unknown when additionalProperties describes them', () => {
+      const schema = { ...base, additionalProperties: { type: 'string' } } as unknown as JsonSchema;
+      expect(detectMigrations(schema, examples).migrations).toEqual([]);
+    });
+
+    it('are not unknown when additionalProperties is true', () => {
+      const schema = { ...base, additionalProperties: true } as unknown as JsonSchema;
+      expect(detectMigrations(schema, examples).migrations).toEqual([]);
+    });
+
+    it('are not unknown when patternProperties describes them', () => {
+      const schema = {
+        ...base,
+        patternProperties: { '^[a-z]{2}$': { type: 'string' } },
+      } as unknown as JsonSchema;
+      expect(detectMigrations(schema, examples).migrations).toEqual([]);
+    });
   });
 });

@@ -15,4 +15,4 @@ export {
   resolveSchemaVariants,
   type ResolvedSchemaVariant,
 } from './schema-variants.js';
-export { resolveSchemaForValue } from './schema-value-resolution.js';
+export { resolveSchemaForValue, resolveVariantForValue } from './schema-value-resolution.js';

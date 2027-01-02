@@ -77,6 +77,19 @@ export function visualSchemaToJsonSchema(visual: VisualSchema): JsonSchema {
 }
 
 /**
+ * True when the schema says nothing about the data: it has no fields, is not based on a data type,
+ * and its root has only the dialect and an `additionalProperties` that allows any. Such a schema is
+ * stored as none. A root keyword such as `title`, or what the values of a map are, is something.
+ */
+export function saysNothing(visual: VisualSchema): boolean {
+  if (visual.fields.length > 0 || visual.basedOn !== undefined) return false;
+  return Object.entries(visual.rootKeywords ?? {}).every(
+    ([keyword, value]) =>
+      keyword === '$schema' || (keyword === 'additionalProperties' && value === true),
+  );
+}
+
+/**
  * Convert a single field to a JSON Schema property.
  */
 export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaProperty {
@@ -140,7 +153,7 @@ export function fieldToJsonSchemaProperty(field: SchemaField): JsonSchemaPropert
   }
 
   // Numeric constraints
-  if ((field.type === 'number' || field.type === 'integer') && 'minimum' in field) {
+  if (field.type === 'number' || field.type === 'integer') {
     if (field.minimum !== undefined) prop.minimum = field.minimum;
     if (field.maximum !== undefined) prop.maximum = field.maximum;
   }
@@ -563,7 +576,7 @@ export function applyFieldUpdate(field: SchemaField, updates: SchemaFieldUpdate)
     id: field.id,
     name: updates.name ?? field.name,
     required: updates.required ?? field.required,
-    description: updates.description ?? field.description,
+    description: 'description' in updates ? updates.description : field.description,
     default: defaultValue,
     ...(title !== undefined ? { title } : {}),
     ...(extraKeywords ? { extraKeywords } : {}),

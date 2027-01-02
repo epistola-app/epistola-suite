@@ -4,7 +4,12 @@
 
 import { findRefType } from '../ref-types.js';
 import type { JsonArray, JsonObject, JsonSchema, JsonSchemaProperty, JsonValue } from '../types.js';
-import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
+import {
+  resolveSchemaForValue,
+  resolveSchemaVariants,
+  resolveVariantForValue,
+} from '../../json-schema/schema-resolution.js';
+import { schemaAllowsNull } from '../schema/validation.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import type { ExampleField, ExampleValueProvider } from './example-value-provider.js';
 
@@ -24,7 +29,8 @@ const NO_SEMANTIC_VALUES: ExampleValueProvider = {
 
 /**
  * Complete example data from a JSON Schema without replacing authored values.
- * Missing nested properties and array items are filled recursively.
+ * Missing nested properties and array items are filled recursively, up to where a schema that
+ * refers to itself repeats: what is missing from there on stays out.
  */
 export function completeExampleFromSchema(
   schema: JsonSchema | JsonObject,
@@ -38,6 +44,7 @@ export function completeExampleFromSchema(
     semanticValues,
     0,
     [],
+    new Set(),
   );
 }
 
@@ -93,13 +100,14 @@ function completeObject(
   semanticValues: ExampleValueProvider,
   depth: number,
   path: readonly (string | number)[],
+  openRefs: ReadonlySet<string>,
 ): JsonObject {
   if (depth > 20) return structuredClone(existing);
 
   const result = structuredClone(existing);
   for (const [name, propertySchema] of Object.entries(schema.properties ?? {})) {
     const present = Object.prototype.hasOwnProperty.call(existing, name);
-    result[name] = completeValue(
+    const value = completeValue(
       propertySchema as SchemaNode,
       rootSchema,
       existing[name],
@@ -112,11 +120,19 @@ function completeObject(
       },
       semanticValues,
       depth + 1,
+      openRefs,
+      schema.required?.includes(name) ?? false,
     );
+    if (value !== undefined) result[name] = value;
   }
   return result;
 }
 
+/**
+ * The value of one field or item, or `undefined` to leave it out: a missing one whose schema is
+ * already being filled in further up ([openRefs]) would nest without end. One that is [needed] gets
+ * a value from an alternative that does not repeat, when its schema has one.
+ */
 function completeValue(
   originalSchema: SchemaNode,
   rootSchema: JsonObject,
@@ -125,8 +141,10 @@ function completeValue(
   field: ExampleField,
   semanticValues: ExampleValueProvider,
   depth: number,
-): JsonValue {
-  if (depth > 20) return present ? structuredClone(existing as JsonValue) : null;
+  openRefs: ReadonlySet<string>,
+  needed: boolean,
+): JsonValue | undefined {
+  if (depth > 20) return present ? structuredClone(existing as JsonValue) : undefined;
 
   const refType = findRefType(originalSchema.$ref);
   if (refType) {
@@ -138,25 +156,44 @@ function completeValue(
     return hasUsableRefValue ? structuredClone(existing as JsonValue) : refType.defaultValue();
   }
 
-  const schema = resolveSchemaForValue(
-    originalSchema,
-    rootSchema,
-    present ? existing : null,
-  ) as SchemaNode;
+  const allowsNull = () => schemaAllowsNull(originalSchema, rootSchema as unknown as JsonSchema);
+  const repeats = (variant: { resolvingRefs: ReadonlySet<string> }) =>
+    [...variant.resolvingRefs].some((reference) => openRefs.has(reference));
+  let variant = resolveVariantForValue(originalSchema, rootSchema, present ? existing : null);
+  if (!present && repeats(variant)) {
+    if (!needed) return undefined;
+    const alternatives = resolveSchemaVariants(originalSchema, rootSchema);
+    const other =
+      alternatives.find((candidate) => !repeats(candidate)) ??
+      // Or one inside the repeating schema that holds no fields or items of its own.
+      alternatives.find(
+        ({ schema }) => !['object', 'array'].includes(resolveType(schema as SchemaNode)),
+      );
+    if (!other) return allowsNull() ? null : undefined;
+    variant = other;
+  }
+  const schema = variant.schema as SchemaNode;
+  const nextRefs = new Set([...openRefs, ...variant.resolvingRefs]);
   const type = resolveType(schema);
   const hasUsableExistingValue =
     present &&
     existing !== '' &&
-    (existing === null
-      ? schemaAllowsNull(originalSchema, rootSchema, new Set())
-      : valueMatchesSchemaType(existing as JsonValue, type));
+    (existing === null ? allowsNull() : valueMatchesSchemaType(existing as JsonValue, type));
 
   if (hasUsableExistingValue) {
     if (type === 'object' && isJsonObject(existing)) {
-      return completeObject(schema, rootSchema, existing, semanticValues, depth, field.path ?? []);
+      return completeObject(
+        schema,
+        rootSchema,
+        existing,
+        semanticValues,
+        depth,
+        field.path ?? [],
+        nextRefs,
+      );
     }
     if (type === 'array' && Array.isArray(existing)) {
-      return completeArray(schema, rootSchema, existing, field, semanticValues, depth);
+      return completeArray(schema, rootSchema, existing, field, semanticValues, depth, nextRefs);
     }
     return structuredClone(existing as JsonValue);
   }
@@ -172,6 +209,7 @@ function completeValue(
       field,
       semanticValues,
       depth,
+      nextRefs,
     );
   }
   if (schema.enum && schema.enum.length > 0) {
@@ -180,9 +218,17 @@ function completeValue(
 
   switch (type) {
     case 'object':
-      return completeObject(schema, rootSchema, {}, semanticValues, depth, field.path ?? []);
+      return completeObject(
+        schema,
+        rootSchema,
+        {},
+        semanticValues,
+        depth,
+        field.path ?? [],
+        nextRefs,
+      );
     case 'array':
-      return completeArray(schema, rootSchema, [], field, semanticValues, depth);
+      return completeArray(schema, rootSchema, [], field, semanticValues, depth, nextRefs);
     case 'boolean':
       return semanticValues.boolean(field) ?? false;
     case 'integer':
@@ -204,13 +250,22 @@ function completeGeneratedContainer(
   field: ExampleField,
   semanticValues: ExampleValueProvider,
   depth: number,
+  openRefs: ReadonlySet<string>,
 ): JsonValue {
   const type = resolveType(schema);
   if (type === 'object' && isJsonObject(generated)) {
-    return completeObject(schema, rootSchema, generated, semanticValues, depth, field.path ?? []);
+    return completeObject(
+      schema,
+      rootSchema,
+      generated,
+      semanticValues,
+      depth,
+      field.path ?? [],
+      openRefs,
+    );
   }
   if (type === 'array' && Array.isArray(generated)) {
-    return completeArray(schema, rootSchema, generated, field, semanticValues, depth);
+    return completeArray(schema, rootSchema, generated, field, semanticValues, depth, openRefs);
   }
   return structuredClone(generated);
 }
@@ -222,13 +277,14 @@ function completeArray(
   field: ExampleField,
   semanticValues: ExampleValueProvider,
   depth: number,
+  openRefs: ReadonlySet<string>,
 ): JsonArray {
   const result = structuredClone(existing);
   if (!schema.items) return result;
 
   for (let index = 0; index < result.length; index += 1) {
     const itemField = arrayItemField(field, index);
-    result[index] = completeValue(
+    const completed = completeValue(
       schema.items as SchemaNode,
       rootSchema,
       result[index],
@@ -236,7 +292,10 @@ function completeArray(
       itemField,
       semanticValues,
       depth + 1,
+      openRefs,
+      true,
     );
+    if (completed !== undefined) result[index] = completed;
   }
 
   const minimum = Math.max(0, schema.minItems ?? 0);
@@ -260,7 +319,10 @@ function completeArray(
       itemField,
       semanticValues,
       depth + 1,
+      openRefs,
+      result.length < minimum,
     );
+    if (item === undefined) break;
     if (schema.uniqueItems !== true) {
       result.push(item);
       continue;
@@ -450,60 +512,4 @@ function valueMatchesSchemaType(value: JsonValue, type: string): boolean {
     default:
       return typeof value === type;
   }
-}
-
-function schemaAllowsNull(
-  schema: SchemaNode,
-  rootSchema: JsonObject,
-  resolvingRefs: ReadonlySet<string>,
-): boolean {
-  if (Object.prototype.hasOwnProperty.call(schema, 'const')) return schema.const === null;
-  if (schema.enum) return schema.enum.includes(null);
-
-  const types: readonly string[] = Array.isArray(schema.type)
-    ? schema.type
-    : schema.type
-      ? [schema.type]
-      : [];
-  const baseAllowsNull = types.length === 0 || types.includes('null');
-  if (!baseAllowsNull) return false;
-
-  if (schema.$ref) {
-    if (!schema.$ref.startsWith('#/') || resolvingRefs.has(schema.$ref)) return false;
-    const target = resolveNullableLocalReference(rootSchema, schema.$ref);
-    if (!target) return false;
-    const nextRefs = new Set(resolvingRefs);
-    nextRefs.add(schema.$ref);
-    if (!schemaAllowsNull(target, rootSchema, nextRefs)) return false;
-  }
-
-  if (
-    schema.allOf?.some(
-      (member) => !schemaAllowsNull(member as SchemaNode, rootSchema, resolvingRefs),
-    )
-  ) {
-    return false;
-  }
-
-  const alternatives = schema.oneOf ?? schema.anyOf;
-  if (alternatives) {
-    return alternatives.some((member) =>
-      schemaAllowsNull(member as SchemaNode, rootSchema, resolvingRefs),
-    );
-  }
-
-  return true;
-}
-
-function resolveNullableLocalReference(
-  rootSchema: JsonObject,
-  reference: string,
-): SchemaNode | null {
-  let current: unknown = rootSchema;
-  for (const encodedSegment of reference.slice(2).split('/')) {
-    if (!isJsonObject(current)) return null;
-    const segment = encodedSegment.replace(/~1/g, '/').replace(/~0/g, '~');
-    current = current[segment];
-  }
-  return isJsonObject(current) ? (current as SchemaNode) : null;
 }

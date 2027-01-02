@@ -29,10 +29,13 @@ import {
 } from '../types.js';
 import { findRefType, getRefTypeById, type RefTypeId } from '../ref-types.js';
 import { scalarFromJsonSchema } from '../field-types.js';
-import { resolveSchemaForValue } from '../../json-schema/schema-resolution.js';
+import {
+  resolveSchemaForValue,
+  resolveVariantForValue,
+} from '../../json-schema/schema-resolution.js';
 import { sameJson } from '../../json-schema/schema-node.js';
 import { applySchemaDefaults } from '../examples/example-generation.js';
-import { schemaAllowsNull } from '../schema/validation.js';
+import { acceptsOtherFields, schemaAllowsNull } from '../schema/validation.js';
 import { selectValue } from './select-value.js';
 import { fieldIdFromPath, hasChildErrors, pathToErrorId } from '../validation-display.js';
 import './EpistolaRichTextInput.js';
@@ -48,6 +51,28 @@ import { exampleReferenceOf } from '@epistola.app/epistola-catalog';
  * [renderExampleForm] so the recursive field renderers need not each pass it on.
  */
 let activeReferences: ExampleReferences | null = null;
+
+/**
+ * The object fields being rendered that the example has no value for, outermost first in the same
+ * synchronous render, each with the references it was reached by. A schema that refers to itself
+ * would nest these without end; one met again is where it repeats, so there the form stops until the
+ * example has a value one level up. Levels that do have a value end by themselves.
+ */
+const openWithoutValue: { schema: JsonSchemaProperty; references: ReadonlySet<string> }[] = [];
+
+/**
+ * Whether [propSchema] repeats what is open: the same field, or, for a definition with several fields
+ * that refer to it, that definition for the third time. Each field shows it once, not every path
+ * through them all.
+ */
+function repeatsOpen(propSchema: JsonSchemaProperty, references: ReadonlySet<string>): boolean {
+  return (
+    openWithoutValue.some((open) => open.schema === propSchema) ||
+    [...references].some(
+      (reference) => openWithoutValue.filter((open) => open.references.has(reference)).length > 1,
+    )
+  );
+}
 
 /** Resolve a JSON Schema property to a simple type label, including ref types. */
 function resolvePropertyType(
@@ -467,45 +492,47 @@ function renderExampleFormFields(
   `;
 }
 
-/** A value in an example that no field of the contract describes, at its form path. */
+type FieldsSchema = { properties?: Record<string, JsonSchemaProperty> };
+
+/** A value in an example that no field of the contract names, at its form path. */
 export interface UnknownValue {
   path: string;
   value: JsonValue;
+  /** Whether the contract accepts it all the same: it says so of the fields it does not name. */
+  accepted: boolean;
 }
 
 /**
- * The values in [data] that no property of [schema] describes: in nested objects and in the items of
+ * The values in [data] that no property of [schema] names: in nested objects and in the items of
  * arrays of objects too, as far as the schema describes them. Paths are form paths (`lines.0.sku`).
  */
-export function findUnknownValues(
-  data: JsonObject,
-  schema: { properties?: Record<string, JsonSchemaProperty> },
-): UnknownValue[] {
+export function findUnknownValues(data: JsonObject, schema: FieldsSchema): UnknownValue[] {
   const found: UnknownValue[] = [];
-  collectUnknownValues(data, schema.properties ?? {}, '', found);
+  collectUnknownValues(data, schema, '', found);
   return found;
 }
 
 function collectUnknownValues(
   data: JsonObject,
-  properties: Record<string, JsonSchemaProperty>,
+  schema: FieldsSchema,
   prefix: string,
   found: UnknownValue[],
 ): void {
+  const properties = schema.properties ?? {};
   for (const [key, value] of Object.entries(data)) {
     const path = prefix ? `${prefix}.${key}` : key;
     const prop = Object.hasOwn(properties, key) ? properties[key] : undefined;
     if (!prop) {
-      found.push({ path, value });
+      found.push({ path, value, accepted: acceptsOtherFields(schema) });
     } else if (exampleReferenceOf(value) !== null) {
       // A value taken from a data type's example: what it stands for is that example's data.
       continue;
     } else if (prop.type === 'object' && prop.properties && isPlainObject(value)) {
-      collectUnknownValues(value, prop.properties, path, found);
+      collectUnknownValues(value, prop, path, found);
     } else if (prop.items?.type === 'object' && prop.items.properties && Array.isArray(value)) {
-      const itemProperties = prop.items.properties;
+      const itemSchema = prop.items;
       value.forEach((item, i) => {
-        if (isPlainObject(item)) collectUnknownValues(item, itemProperties, `${path}.${i}`, found);
+        if (isPlainObject(item)) collectUnknownValues(item, itemSchema, `${path}.${i}`, found);
       });
     }
   }
@@ -529,23 +556,47 @@ function previewValue(value: JsonValue): string {
 }
 
 /**
- * The example's values that no field describes, each with a Remove button. The form shows only the
+ * The example's values that no field names, each with a Remove button. The form shows only the
  * contract's fields, so a value left by a removed field, an import or the API could not be seen or
- * removed anywhere (#1519).
+ * removed anywhere (#1519). Those the contract accepts all the same are listed apart: nothing is
+ * wrong with them.
  */
 function renderUnknownValues(
   unknown: UnknownValue[],
   onChange: (path: string, value: JsonValue | undefined) => void,
   readOnly: boolean,
 ): unknown {
-  if (unknown.length === 0) return nothing;
   return html`
-    <section class="dc-unknown-values" aria-label="Not in the contract">
-      <div class="dc-unknown-values-title">Not in the contract</div>
-      <p class="dc-tree-hint">
-        No field of the data contract describes these values, so templates cannot use them.
-      </p>
-      ${unknown.map(
+    ${renderValuesWithoutField(
+      'Not in the contract',
+      'No field of the data contract describes these values, so templates cannot use them.',
+      unknown.filter(({ accepted }) => !accepted),
+      onChange,
+      readOnly,
+    )}
+    ${renderValuesWithoutField(
+      'Without a field of their own',
+      'The data contract accepts these values without naming them, so this form has no field for them.',
+      unknown.filter(({ accepted }) => accepted),
+      onChange,
+      readOnly,
+    )}
+  `;
+}
+
+function renderValuesWithoutField(
+  title: string,
+  hint: string,
+  values: UnknownValue[],
+  onChange: (path: string, value: JsonValue | undefined) => void,
+  readOnly: boolean,
+): unknown {
+  if (values.length === 0) return nothing;
+  return html`
+    <section class="dc-unknown-values" aria-label=${title}>
+      <div class="dc-unknown-values-title">${title}</div>
+      <p class="dc-tree-hint">${hint}</p>
+      ${values.map(
         ({ path, value }) => html`
           <div class="dc-tree-row dc-unknown-value-row" data-unknown-path=${path}>
             <span class="dc-tree-label" title=${readablePath(path)}>${readablePath(path)}</span>
@@ -1006,19 +1057,35 @@ function renderOwnValue(
         </div>
       `;
 
-    case 'object':
-      return renderObjectField(
-        name,
-        effectiveSchema,
-        path,
-        rootData,
-        rootSchema,
-        isRequired,
-        onChange,
-        depth,
-        errors,
-        readOnly,
-      );
+    case 'object': {
+      const hasValue = value !== undefined && value !== null;
+      const { resolvingRefs } = resolveVariantForValue(propSchema, rootSchema, value);
+      if (!hasValue && repeatsOpen(propSchema, resolvingRefs)) {
+        return html`
+          <div class="dc-tree-row">
+            <span class="dc-tree-label">${name}</span>
+            <span class="dc-tree-hint">Fill in ${path.split('.').at(-2)} first</span>
+          </div>
+        `;
+      }
+      if (!hasValue) openWithoutValue.push({ schema: propSchema, references: resolvingRefs });
+      try {
+        return renderObjectField(
+          name,
+          effectiveSchema,
+          path,
+          rootData,
+          rootSchema,
+          isRequired,
+          onChange,
+          depth,
+          errors,
+          readOnly,
+        );
+      } finally {
+        if (!hasValue) openWithoutValue.pop();
+      }
+    }
 
     case 'array':
       return renderArrayField(
@@ -1144,13 +1211,19 @@ function renderArrayField(
   const currentValue = getNestedValue(rootData, path);
   const items: JsonValue[] = Array.isArray(currentValue) ? currentValue : [];
   const itemSchema = propSchema.items;
-  const effectiveItemSchema = itemSchema
-    ? resolveSchemaForValue(itemSchema, rootSchema, items[0])
+  const itemVariant = itemSchema
+    ? resolveVariantForValue(itemSchema, rootSchema, items[0])
     : undefined;
+  const effectiveItemSchema = itemVariant?.schema;
   const itemType = resolvePropertyType(effectiveItemSchema, rootSchema, items[0]);
 
   const addItem = () => {
-    const defaultValue = getDefaultValueForType(itemType, effectiveItemSchema, rootSchema);
+    const defaultValue = getDefaultValueForType(
+      itemType,
+      effectiveItemSchema,
+      rootSchema,
+      itemVariant?.resolvingRefs,
+    );
     const newItems = [...items, defaultValue];
     onChange(path, newItems);
   };
@@ -1665,12 +1738,14 @@ function renderPrimitiveInput(
 }
 
 /**
- * Get a sensible default value for a given JSON Schema type.
+ * Get a sensible default value for a given JSON Schema type. [openRefs] are the references followed
+ * to reach [schema].
  */
 function getDefaultValueForType(
   type: string,
   schema?: JsonSchemaProperty | null,
   rootSchema?: JsonSchema,
+  openRefs: ReadonlySet<string> = new Set(),
 ): JsonValue {
   // A value from the allowed ones is valid from the start.
   const choices = CHOOSABLE_TYPES.has(type) ? allowedChoices(schema) : null;
@@ -1691,13 +1766,16 @@ function getDefaultValueForType(
       if (!schema?.properties) return {};
       const obj: Record<string, JsonValue> = {};
       for (const [key, propSchema] of Object.entries(schema.properties)) {
-        const effectiveProperty = rootSchema
-          ? resolveSchemaForValue(propSchema, rootSchema)
-          : propSchema;
+        const property = rootSchema
+          ? resolveVariantForValue(propSchema, rootSchema)
+          : { schema: propSchema, resolvingRefs: new Set<string>() };
+        // Where the schema repeats, the field stays out: it would nest without end.
+        if ([...property.resolvingRefs].some((reference) => openRefs.has(reference))) continue;
         obj[key] = getDefaultValueForType(
-          resolvePropertyType(effectiveProperty, rootSchema),
-          effectiveProperty,
+          resolvePropertyType(property.schema, rootSchema),
+          property.schema,
           rootSchema,
+          new Set([...openRefs, ...property.resolvingRefs]),
         );
       }
       return obj;

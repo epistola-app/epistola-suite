@@ -18,6 +18,26 @@ function complete(schema: JsonSchema, existing: JsonObject) {
 }
 
 describe('completeExampleFromSchema', () => {
+  it('fills in what the items of a list that is a default value lack', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        people: {
+          type: 'array',
+          default: [{ name: 'Ada' }],
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, active: { type: 'boolean' } },
+          },
+        },
+      },
+    } as JsonSchema;
+
+    expect(completeExampleFromSchema(schema, {})).toEqual({
+      people: [{ name: 'Ada', active: false }],
+    });
+  });
+
   it('keeps generic schema completion independent from semantic providers', () => {
     const schema: JsonSchema = {
       type: 'object',
@@ -555,5 +575,111 @@ describe('applySchemaDefaults', () => {
     expect(applySchemaDefaults(schema, { address: { city: 'Utrecht' } })).toEqual({
       address: { city: 'Utrecht', country: 'NL' },
     });
+  });
+
+  describe('for a schema that refers to itself', () => {
+    const person = (relatives: string[]) =>
+      ({
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        $defs: {
+          person: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              ...Object.fromEntries(relatives.map((r) => [r, { $ref: '#/$defs/person' }])),
+            },
+          },
+        },
+      }) as unknown as JsonSchema;
+
+    it('generates data the schema accepts', () => {
+      const schema = person(['partner']);
+      expect(validateDataAgainstSchema(complete(schema, {}), schema).valid).toBe(true);
+    });
+
+    /** A person with `children`, a list of at least [minItems] of [items]. */
+    const family = (minItems: number, items: unknown) =>
+      ({
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        $defs: {
+          person: {
+            type: 'object',
+            properties: { children: { type: 'array', minItems, items } },
+            required: ['children'],
+          },
+        },
+      }) as unknown as JsonSchema;
+
+    it('leaves a list of itself empty when it may be', () => {
+      const schema = family(0, { $ref: '#/$defs/person' });
+      expect(completeExampleFromSchema(schema, {})).toEqual({ person: { children: [] } });
+    });
+
+    it('fills a list that needs an item with an alternative that does not refer to it', () => {
+      const schema = family(1, { anyOf: [{ $ref: '#/$defs/person' }, { type: 'boolean' }] });
+      const example = completeExampleFromSchema(schema, {});
+      expect(example).toEqual({ person: { children: [false] } });
+      expect(validateDataAgainstSchema(example, schema).valid).toBe(true);
+    });
+
+    it.each([
+      ['its type allows null', { type: ['object', 'null'] }],
+      ['an alternative inside it is null', { anyOf: [{ type: 'object' }, { type: 'null' }] }],
+    ])('ends a field it requires of itself with null when %s', (_, { type, anyOf }: any) => {
+      const members = {
+        required: ['partner'],
+        properties: { partner: { $ref: '#/$defs/person' } },
+      };
+      const schema = {
+        type: 'object',
+        properties: { person: { $ref: '#/$defs/person' } },
+        required: ['person'],
+        $defs: {
+          person: anyOf ? { anyOf: [{ ...anyOf[0], ...members }, anyOf[1]] } : { type, ...members },
+        },
+      } as unknown as JsonSchema;
+      const example = completeExampleFromSchema(schema, {});
+      expect(example).toEqual({ person: { partner: null } });
+      expect(validateDataAgainstSchema(example, schema).valid).toBe(true);
+    });
+
+    it('generates a small example, however many fields refer to it', () => {
+      let generated = 0;
+      const counting = {
+        string: () => {
+          // Stops the test where the editor would hang.
+          if (++generated > 1000) throw new Error('More than 1000 values generated');
+          return 'Ada';
+        },
+        number: () => undefined,
+        boolean: () => undefined,
+        arrayLength: () => undefined,
+      };
+      expect(() =>
+        completeExampleFromSchema(person(['mother', 'father', 'child']), {}, counting),
+      ).not.toThrow();
+    });
+  });
+});
+
+describe('a null the author filled in', () => {
+  const schemaIn = ($schema: string) =>
+    ({
+      $schema,
+      type: 'object',
+      definitions: { code: { type: ['string', 'null'] } },
+      properties: { code: { $ref: '#/definitions/code', type: 'string' } },
+    }) as unknown as JsonSchema;
+
+  it('stays when only a rule that Draft 7 ignores beside $ref forbids it', () => {
+    const schema = schemaIn('http://json-schema.org/draft-07/schema#');
+    expect(completeExampleFromSchema(schema, { code: null })).toEqual({ code: null });
+  });
+
+  it('is replaced when 2020-12 applies that rule', () => {
+    const schema = schemaIn('https://json-schema.org/draft/2020-12/schema');
+    expect(completeExampleFromSchema(schema, { code: null }).code).toEqual(expect.any(String));
   });
 });
