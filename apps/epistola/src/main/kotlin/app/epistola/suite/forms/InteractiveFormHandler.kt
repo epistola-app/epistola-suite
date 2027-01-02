@@ -102,7 +102,7 @@ class InteractiveFormHandler(
         val (requestId, session) = request.guardedSession() ?: return goneFromPage(request)
         val data = request.formData() ?: return ServerResponse.badRequest().headers(::privatePage).build()
         val frame = request.frame(requestId, session)
-        return answering(frame, requestId) {
+        return answering(request, frame, requestId, session) {
             when (val outcome = SubmitInteractiveForm(requestId, session, data).execute()) {
                 null -> gone()
 
@@ -122,7 +122,7 @@ class InteractiveFormHandler(
     fun cancel(request: ServerRequest): ServerResponse {
         val (requestId, session) = request.guardedSession() ?: return goneFromPage(request)
         val frame = request.frame(requestId, session)
-        return answering(frame, requestId) {
+        return answering(request, frame, requestId, session) {
             when (val outcome = CancelInteractiveForm(requestId, session).execute()) {
                 null -> gone()
                 is CancelFormOutcome.Cancelled -> leave(frame, requestId, outcome.redirectUrl)
@@ -215,7 +215,7 @@ class InteractiveFormHandler(
     private fun open(request: ServerRequest, view: InteractiveFormView.Open, status: HttpStatus, data: ObjectNode, analysis: TemplateDataAnalysis): ServerResponse {
         // The page speaks the form's own language, else the tenant's default, matched by language to one the interface offers (ADR 0057); the person
         // arrives from another application with no session of ours, so nothing else says what they read.
-        request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(view.pageLocale))
+        request.answerIn(view.pageLocale)
         val frame = request.frame(view.requestId, view.session.token)
         val model = mapOf(
             "requestId" to view.requestId.value.toString(),
@@ -240,8 +240,7 @@ class InteractiveFormHandler(
     }
 
     private fun closed(request: ServerRequest, view: InteractiveFormView.Closed, frame: FormFrame): ServerResponse {
-        // In the form's language, as the form was.
-        request.servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(view.pageLocale))
+        request.answerIn(view.pageLocale)
         return ServerResponse.ok()
             .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
             .headers(::privatePage)
@@ -250,7 +249,7 @@ class InteractiveFormHandler(
                 mapOf(
                     "outcome" to view.outcome.name,
                     "returnUrl" to view.returnUrl,
-                    "backInWholeWindow" to (frame.framed && !returnsToFramedUi(view.returnUrl)),
+                    "backInWholeWindow" to (frame.framed && !frame.mayLoad(view.returnUrl)),
                     "embed" to frame.says(view.requestId, "type" to "closed", "outcome" to view.outcome.name.lowercase()),
                 ),
             )
@@ -282,26 +281,26 @@ class InteractiveFormHandler(
     /**
      * After submitting or cancelling: back to the caller, or to the page that says how the form ended.
      * In a frame always the latter, which tells the page around it: the caller's own page would
-     * otherwise load inside itself.
+     * otherwise load inside itself. Except for this installation's own UI, when that is what the form
+     * was opened from in the frame ([FormFrame.mayLoad]).
      */
     private fun leave(frame: FormFrame, requestId: GenerationRequestKey, redirectUrl: String?): ServerResponse {
-        val target = redirectUrl?.takeIf { !frame.framed || returnsToFramedUi(it) }
+        val target = redirectUrl?.takeIf { !frame.framed || frame.mayLoad(it) }
         return seeOther(target ?: "/forms/${requestId.value}")
     }
-
-    /** Whether [returnUrl] is a page of this installation's own UI while that may be framed as a whole (ADR 0015): then it is what was in the frame before the form. */
-    private fun returnsToFramedUi(returnUrl: String?): Boolean = embeddingProperties.enabled && returnUrl != null && Origins.of(returnUrl) == properties.ownOrigin
 
     /**
      * What [answer] gives; in a frame, a page that says so when it fails. The error page every other
      * failure ends on is not one the page around the form may show, so the person would be left with an
-     * empty frame. Trying again shows the form, or how it ended after all.
+     * empty frame. Trying again shows the form, or how it ended after all. In the form's language, unless
+     * reading that fails too.
      */
-    private fun answering(frame: FormFrame, requestId: GenerationRequestKey, answer: () -> ServerResponse): ServerResponse = try {
+    private fun answering(request: ServerRequest, frame: FormFrame, requestId: GenerationRequestKey, session: String, answer: () -> ServerResponse): ServerResponse = try {
         answer()
     } catch (e: RuntimeException) {
         if (!frame.framed) throw e
         log.error("Interactive form could not be answered in a frame request={} exception={}", requestId, e::class.simpleName, e)
+        runCatching { GetInteractiveForm(requestId, session).query() }.getOrNull()?.let { request.answerIn(it.pageLocale) }
         ServerResponse.status(HttpStatus.INTERNAL_SERVER_ERROR)
             .header(CONTENT_SECURITY_POLICY, frame.contentSecurityPolicy())
             .headers(::privatePage)
@@ -315,12 +314,24 @@ class InteractiveFormHandler(
      */
     private fun ServerRequest.frame(requestId: GenerationRequestKey, proof: String): FormFrame {
         val installation = if (embeddingProperties.enabled) embeddingProperties.allowedParentOrigins else emptyList()
-        val origins = (installation + GetFormEmbedOrigins(requestId, proof).query()).distinct()
-        return FormFrame(origins, framed = origins.isNotEmpty() && headers().firstHeader("Sec-Fetch-Dest") in FRAMES)
+        val application = GetFormEmbedOrigins(requestId, proof).query()
+        val origins = (installation + application).distinct()
+        return FormFrame(
+            origins,
+            framed = origins.isNotEmpty() && headers().firstHeader("Sec-Fetch-Dest") in FRAMES,
+            uiToo = installation.mapNotNull(Origins::normalise).containsAll(application),
+        )
     }
 
-    /** Whether the form is shown in a frame: one of [origins]' pages may, and the browser says it is ([framed]). */
-    private inner class FormFrame(val origins: List<String>, val framed: Boolean) {
+    /**
+     * Whether the form is shown in a frame: one of [origins]' pages may, and the browser says it is
+     * ([framed]). [uiToo]: each of them may show the signed-in UI as well. A browser does not say
+     * which of them is around the form, so one that may not is enough to keep the UI out of the frame.
+     */
+    private inner class FormFrame(val origins: List<String>, val framed: Boolean, private val uiToo: Boolean) {
+        /** Whether [returnUrl] can load in the frame: a page of this installation's own UI, when that may be framed as a whole (ADR 0015). */
+        fun mayLoad(returnUrl: String?): Boolean = uiToo && returnUrl != null && Origins.of(returnUrl) == properties.ownOrigin
+
         fun contentSecurityPolicy(returnOrigin: String? = null): String = formsContentSecurityPolicy(embeddingProperties, returnOrigin, origins)
 
         /** What the page tells the page around it, and whom it may tell; null when it is not in a frame. */
@@ -395,6 +406,11 @@ class InteractiveFormHandler(
         val session = postSession(requestId) ?: return null
         val guard = param("guard").orElse(null) ?: return null
         return if (links.isFormGuard(requestId, guard)) requestId to session else null
+    }
+
+    /** The page answering this request speaks [pageLocale], the form's language, whatever the browser asks for. */
+    private fun ServerRequest.answerIn(pageLocale: String) {
+        servletRequest().setAttribute(UiLocaleResolver.EXPLICIT_ATTRIBUTE, Locale.forLanguageTag(pageLocale))
     }
 
     private fun ServerRequest.formData(): ObjectNode? = param("data").orElse(null)?.let { runCatching { objectMapper.readValue(it, ObjectNode::class.java) }.getOrNull() }

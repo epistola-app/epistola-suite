@@ -31,6 +31,9 @@ sealed interface InteractiveFormView {
     val requestId: GenerationRequestKey
     val tenantKey: TenantKey
 
+    /** The language the page speaks: the form's own, else the tenant's default locale (ADR 0057). */
+    val pageLocale: String
+
     /**
      * A form the person can fill in: the [definition] the page renders (generated from the data
      * contract of the release the request is bound to), the
@@ -47,8 +50,7 @@ sealed interface InteractiveFormView {
         val instructions: String?,
         val links: List<InteractiveLink>,
         val locale: String?,
-        /** The language the page speaks: the form's own [locale], else the tenant's default locale (ADR 0057). */
-        val pageLocale: String,
+        override val pageLocale: String,
         val returnUrl: String?,
         val definition: FormDefinition,
         val data: ObjectNode,
@@ -63,8 +65,7 @@ sealed interface InteractiveFormView {
         override val tenantKey: TenantKey,
         val outcome: FormOutcome,
         val returnUrl: String?,
-        /** The language the page speaks, as for [Open]. */
-        val pageLocale: String,
+        override val pageLocale: String,
     ) : InteractiveFormView
 }
 

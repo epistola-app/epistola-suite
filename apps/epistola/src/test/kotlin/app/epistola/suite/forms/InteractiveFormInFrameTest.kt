@@ -29,13 +29,7 @@ import java.time.Clock
  * sends: who may show it, the cookie it then gets, and what it tells the page around it instead of
  * sending the browser back. What a browser makes of that is in `InteractiveFormInFrameUiTest`.
  */
-class InteractiveFormInFrameTest : BaseIntegrationTest() {
-
-    @LocalServerPort
-    private var port: Int = 0
-
-    private val objectMapper = ObjectMapper()
-    private val http: HttpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+class InteractiveFormInFrameTest : FormInFrameTestBase() {
 
     @Test
     fun `a page the application allows may show the form, whose cookie is then one a browser sends in a frame`() {
@@ -149,7 +143,7 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
 
     @Test
     fun `a failure while submitting is said in the frame, where the error page could not be shown`() {
-        val request = forms(ALLOWED).ask()
+        val request = forms(ALLOWED).ask(locale = "nl-NL")
         val session = get(request.link(), inFrame = true).session()
         val guard = guardOf(get(request.path(), session, inFrame = true))
 
@@ -158,7 +152,7 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
 
         assertThat(failed.statusCode()).isEqualTo(500)
         assertFramedBy(failed, ALLOWED)
-        assertThat(failed.body()).contains("data-testid=\"form-failed\"", "href=\"${request.path()}\"")
+        assertThat(failed.body()).contains("data-testid=\"form-failed\"", "href=\"${request.path()}\"", "lang=\"nl\"", "Opnieuw proberen")
         assertThat(get(request.path(), session, inFrame = true).message()).`as`("trying again").containsEntry("type", "opened")
     }
 
@@ -211,53 +205,4 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
     }
 
     // ---------------------------------------------------------------------------------------------
-
-    private fun assertFramedBy(response: HttpResponse<String>, origins: String) {
-        assertThat(response.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("frame-ancestors $origins;", "script-src 'self'", "form-action 'self'")
-        assertThat(response.headers().firstValue("X-Frame-Options")).isEmpty()
-    }
-
-    private fun assertNotFramed(response: HttpResponse<String>) {
-        assertThat(response.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("frame-ancestors 'none';")
-        assertThat(response.headers().firstValue("X-Frame-Options")).hasValue("DENY")
-    }
-
-    private fun forms(vararg embedOrigins: String) = withMediator { FormsOfAnApplication(mediator, createTenant("Form in a frame").id, RETURN, embedOrigins.toList()) }
-
-    // The server's request threads run on the system clock: the link is issued on it too.
-    private fun FormsOfAnApplication.ask(locale: String? = null): DocumentGenerationRequest = runAs(caller) {
-        EpistolaClock.withClock(Clock.systemUTC()) { request.copy(interactive = request.interactive!!.copy(locale = locale)).execute() }
-    }
-
-    private fun DocumentGenerationRequest.path() = "/forms/${id.value}"
-    private fun DocumentGenerationRequest.link() = interactive!!.url!!.substringAfter("https://suite.test")
-    private fun status(request: DocumentGenerationRequest) = withMediator { GetGenerationJob(request.tenantKey, request.id).query()!!.request.status }
-
-    private fun HttpResponse<String>.cookie(): String = headers().firstValue("Set-Cookie").orElseThrow()
-    private fun HttpResponse<String>.session(): String = cookie().substringBefore(';')
-    private fun HttpResponse<String>.says(): JsonNode = objectMapper.readTree(body().substringAfter("id=\"form-embed\">").substringBefore("</script>"))
-    private fun HttpResponse<String>.message(): Map<String, String> = says().get("message").properties().associate { it.key to it.value.asString() }
-    private fun guardOf(page: HttpResponse<String>): String = Regex("""name="guard" value="([^"]+)"""").find(page.body())!!.groupValues[1]
-
-    private fun get(path: String, cookie: String? = null, inFrame: Boolean = false): HttpResponse<String> = send(path, cookie, inFrame, if (inFrame) "cross-site" else "none") { GET() }
-
-    private fun post(path: String, cookie: String, vararg fields: Pair<String, String>, inFrame: Boolean = false, site: String = "same-origin"): HttpResponse<String> = send(path, cookie, inFrame, site) {
-        header("Content-Type", "application/x-www-form-urlencoded")
-        POST(HttpRequest.BodyPublishers.ofString(fields.joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, Charsets.UTF_8)}" }))
-    }
-
-    private fun send(path: String, cookie: String?, inFrame: Boolean, site: String, method: HttpRequest.Builder.() -> Unit): HttpResponse<String> = http.send(
-        HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).apply(method).apply {
-            cookie?.let { header("Cookie", it) }
-            header("Accept-Language", "en")
-            header("Sec-Fetch-Dest", if (inFrame) "iframe" else "document")
-            header("Sec-Fetch-Site", site)
-        }.build(),
-        HttpResponse.BodyHandlers.ofString(),
-    )
-
-    private companion object {
-        const val ALLOWED = "https://cases.example.org"
-        const val RETURN = "https://cases.example.org/zaken/Z-1"
-    }
 }
