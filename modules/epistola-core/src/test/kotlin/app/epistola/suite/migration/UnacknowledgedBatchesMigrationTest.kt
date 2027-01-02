@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test
 import java.sql.DriverManager
 
 /**
- * The upgrade that starts to remember what collector nodes were given (#1610): what the previous
- * release gave a node is not known, and counts as everything so far from the partitions it has.
+ * The upgrade that starts to remember what collector nodes were given (#1610): for the tenants there
+ * are, what the previous release gave is not known up to the last result so far.
  */
 @Tag("integration")
 class UnacknowledgedBatchesMigrationTest {
 
     @Test
-    fun `a node from before counts as given everything so far from its partitions`() {
+    fun `the history of a tenant from before starts after the last result so far`() {
         val postgres = TestRuntimeLifecycle.postgres()
         val database = "unacknowledged_batches_migration"
         DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { admin ->
@@ -42,24 +42,22 @@ class UnacknowledgedBatchesMigrationTest {
                 it.execute(
                     """
                     SELECT setval('generation_results_sequence_seq', 5000);
-                    INSERT INTO consumer_node_assignments (tenant_key, consumer_id, node_id, partitions, last_seen_at) VALUES
-                        ('acme', 'c', 'has-some', '[0, 5, 63]', NOW()),
-                        ('acme', 'c', 'has-none', '[]', NOW());
+                    INSERT INTO tenants (id, name) VALUES ('from-before', 'From before');
                     """.trimIndent(),
                 )
             }
         }
         migrate(ADDED)
 
-        val nodes = DriverManager.getConnection(url, postgres.username, postgres.password).use { connection ->
+        val starts = DriverManager.getConnection(url, postgres.username, postgres.password).use { connection ->
             connection.createStatement().use { st ->
-                st.executeQuery("SELECT node_id, unacknowledged_partitions::text, unacknowledged_up_to::text FROM consumer_node_assignments").use { rs ->
-                    buildMap { while (rs.next()) put(rs.getString(1), rs.getString(2) to rs.getString(3)) }
+                st.execute("INSERT INTO tenants (id, name) VALUES ('from-after', 'From after')")
+                st.executeQuery("SELECT tenant_key, after_sequence FROM collect_history_starts").use { rs ->
+                    buildMap { while (rs.next()) put(rs.getString(1), rs.getLong(2)) }
                 }
             }
         }
-        val bits = (1L shl 0) or (1L shl 5) or (1L shl 63)
-        assertThat(nodes).isEqualTo(mapOf("has-some" to ("{$bits}" to "{5000}"), "has-none" to (null to null)))
+        assertThat(starts).isEqualTo(mapOf("from-before" to 5000L))
     }
 
     private companion object {

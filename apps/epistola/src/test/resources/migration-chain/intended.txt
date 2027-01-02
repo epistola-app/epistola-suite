@@ -2932,7 +2932,23 @@ new generation_results.context
 + row resource_content_kinds: {"kind":"dataType"}
 
 # Added after the chain: the batches a consumer node was given by collect and has not acknowledged
-# (V20261230160208, #1610). Nullable; a migrated node has none.
+# (V20261230160208, #1610). Nullable; a migrated node has none, and a
+# tenant from before the upgrade keeps up to which result that says nothing.
++ ALTER TABLE ONLY public.collect_history_starts
+    ADD CONSTRAINT collect_history_starts_pkey PRIMARY KEY (tenant_key)
++ ALTER TABLE ONLY public.collect_history_starts
+    ADD CONSTRAINT collect_history_starts_tenant_key_fkey FOREIGN KEY (tenant_key) REFERENCES public.tenants(id) ON DELETE CASCADE
++ CREATE TABLE public.collect_history_starts (
+    after_sequence bigint NOT NULL,
+    tenant_key public.tenant_key NOT NULL
+)
+# Its value follows the clock, as the sequence does.
+column collect_history_starts.after_sequence
++ row collect_history_starts: {"after_sequence":0,"tenant_key":"acme-deps"}
++ row collect_history_starts: {"after_sequence":0,"tenant_key":"acme-env"}
++ row collect_history_starts: {"after_sequence":0,"tenant_key":"acme-sub"}
++ row collect_history_starts: {"after_sequence":0,"tenant_key":"preserve-tenant"}
++ row collect_history_starts: {"after_sequence":0,"tenant_key":"wide"}
 new consumer_node_assignments.forgotten_up_to
 new consumer_node_assignments.unacknowledged_partitions
 new consumer_node_assignments.unacknowledged_up_to

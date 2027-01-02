@@ -10,6 +10,7 @@ import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
 import app.epistola.suite.generation.collect.queries.FetchGenerationResults
+import app.epistola.suite.generation.collect.queries.FetchResultsPage
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.DocumentSetup
@@ -239,20 +240,60 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         assertThat(bob.poll(acknowledgeUpTo = arrives.page.lastSequence).rows.map { it.requestId }).contains(forAlice)
     }
 
-    /** A batch given by a server of the version before this one, which kept no record of it. */
+    /** Bob was given a result before the upgrade, took over alice's partitions, and acknowledges it after. */
     @Test
-    fun `an ack of a batch the server does not remember is not applied to a later one`() = withTwoNodes { setup, alice, bob ->
+    fun `an ack of a batch from before the upgrade covers nothing the node was not given then`() = withTwoNodes { setup, alice, bob ->
         val client = CollectorClient(bob)
         val forAlice = completed(setup, alice)
         val forBob = completed(setup, bob)
         client.collectOnce()
-        jdbi.useHandle<Exception> { it.execute("DELETE FROM consumer_node_assignments WHERE tenant_key = ?", setup.tenant.id) }
-
-        client.collectOnce(failOn = forAlice)
-        assertThat(client.handled).containsExactly(forBob)
+        alice.goSilent()
+        bob.ping()
+        upgrade(setup)
 
         repeat(2) { client.collectOnce() }
         assertThat(client.handled).containsExactly(forBob, forAlice)
+    }
+
+    /** A paused process acknowledges it only after another with the same node id was given a wider batch. */
+    @Test
+    fun `an ack of a batch from before the upgrade does not cover a later batch`() = withTwoNodes { setup, alice, bob ->
+        val forAlice = completed(setup, alice)
+        val forBob = completed(setup, bob)
+        val paused = bob.poll()
+        assertThat(paused.rows.map { it.requestId }).containsExactly(forBob)
+        alice.goSilent()
+        upgrade(setup)
+        bob.poll()
+
+        bob.poll(acknowledgeUpTo = paused.lastSequence)
+        assertThat(alice.poll().rows.map { it.requestId } + bob.poll().rows.map { it.requestId }).contains(forAlice)
+    }
+
+    @Test
+    fun `what waited through the upgrade is given one partition at a time, each result once`() = withTwoNodes { setup, alice, bob ->
+        alice.goSilent()
+        val client = CollectorClient(bob)
+        val waiting = (1..12).map { complete(setup, routingKey = "waiting-$it") }
+        upgrade(setup)
+        val later = (1..12).map { complete(setup, routingKey = "later-$it") }
+
+        do {
+            val page = client.collectOnce()
+            assertThat(page.rows.map { it.partition }.distinct().size == 1 || page.rows.none { it.requestId in waiting }).isTrue()
+        } while (page.hasMore)
+
+        assertThat(client.handled).containsExactlyInAnyOrderElementsOf(waiting + later)
+    }
+
+    /** What the migration does, for this tenant; the release before it stored nothing of what it gave. */
+    private fun upgrade(setup: DocumentSetup) {
+        val migration = requireNotNull(javaClass.getResource("/db/migration/core/V20261230160208__core_collect_unacknowledged_batches.sql")).readText()
+        val startHistory = migration.split(";").single { "FROM tenants t CROSS JOIN" in it }
+        jdbi.useHandle<Exception> {
+            it.execute("UPDATE consumer_node_assignments SET unacknowledged_partitions = NULL, unacknowledged_up_to = NULL, forgotten_up_to = NULL WHERE tenant_key = ?", setup.tenant.id)
+            it.execute("$startHistory WHERE t.id = ?", setup.tenant.id)
+        }
     }
 
     // ---- and an ack must still count -----------------------------------------------------------
@@ -410,15 +451,17 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         val handled = mutableListOf<GenerationRequestKey>()
         private var lastAcknowledged: Long? = null
 
-        fun collectOnce(sendAck: Boolean = true, failOn: GenerationRequestKey? = null, failOnFirst: Boolean = false) {
+        fun collectOnce(sendAck: Boolean = true, failOn: GenerationRequestKey? = null, failOnFirst: Boolean = false): FetchResultsPage {
             val ack = lastAcknowledged.takeIf { sendAck }
-            val rows: List<GenerationResultRow> = node.poll(acknowledgeUpTo = ack).rows
+            val page = node.poll(acknowledgeUpTo = ack)
+            val rows = page.rows
             polls += "${node.nodeId} acks $ack, has ${node.assignment()!!.mine.size} partitions, gets ${rows.map { "${it.requestId} (${it.sequence}, partition ${it.partition})" }}"
             for (row in rows) {
-                if (row.requestId == failOn || failOnFirst) return
+                if (row.requestId == failOn || failOnFirst) return page
                 handled += row.requestId
             }
             rows.lastOrNull()?.let { lastAcknowledged = it.sequence }
+            return page
         }
     }
 

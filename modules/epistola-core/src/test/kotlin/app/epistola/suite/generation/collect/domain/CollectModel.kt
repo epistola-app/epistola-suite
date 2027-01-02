@@ -16,6 +16,9 @@ import kotlin.random.Random
  *
  * Other nodes do two things to this one: they have partitions it does not, so a fetch is from any of
  * them, and they handle and acknowledge results of their own.
+ *
+ * With [historyStartsAfter] a run starts as an upgrade does: each process may hold, and may have
+ * handled part of, a batch from any partitions that the server knows nothing about.
  */
 class CollectModel(
     private val partitionOf: List<Int>,
@@ -25,6 +28,10 @@ class CollectModel(
     private val rule: Rule,
     /** How many batches the server remembers. */
     private val keep: Int = UnacknowledgedBatches.MAX_BATCHES,
+    /** The history starts after this result: batches up to it were given without the server remembering. */
+    private val historyStartsAfter: Int = 0,
+    /** Whether the server knows that. */
+    private val historyKnown: Boolean = true,
 ) {
     /** What acknowledging [sequence] covers, and what the server remembers after it. */
     fun interface Rule {
@@ -68,11 +75,9 @@ class CollectModel(
     private val subsets = (1L until (1L shl partitions)).map(::PartitionSet)
 
     fun search(): Searched {
-        val start = start()
         val seen = Seen()
         val finished = Seen()
-        seen.add(encoded(start))
-        val open = ArrayDeque(listOf(start))
+        val open = ArrayDeque(starts().filter { seen.add(encoded(it)) })
         while (open.isNotEmpty()) {
             val state = open.removeLast()
             if (lost(state)) return Searched(seen.size, lost = state.toString(), stuck = null)
@@ -85,7 +90,7 @@ class CollectModel(
 
     /** One random order of [steps] events, for a world too large to [search]: what went wrong in it, or null. */
     fun walk(random: Random, steps: Int): String? {
-        var state = start()
+        var state = starts().random(random)
         repeat(steps) {
             state = next(state).random(random)()
             if (lost(state)) return "lost: $state"
@@ -93,7 +98,18 @@ class CollectModel(
         return if (finishes(state)) null else "stuck: $state"
     }
 
-    private fun start() = State(List(partitions) { 0 }, UnacknowledgedBatches(), 0, List(processes) { 0 }, emptySet())
+    private fun starts(): List<State> {
+        val known = if (historyKnown) historyStartsAfter.toLong() else 0L
+        val fresh = State(List(partitions) { 0 }, UnacknowledgedBatches(forgottenUpTo = known), 0, List(processes) { 0 }, emptySet())
+        return (0 until processes).fold(listOf(fresh)) { states, process ->
+            states + states.flatMap { state ->
+                subsets.flatMap { from ->
+                    val before = (1..historyStartsAfter).filter { partitionOf[it - 1] in from }
+                    before.indices.map { handled(state, process, before.take(it + 1)) }
+                }
+            }
+        }
+    }
 
     private fun lost(state: State) = (1..partitionOf.size).any { it <= state.cursors[partitionOf[it - 1]] && state.handled and (1 shl it) == 0 }
 
@@ -115,7 +131,7 @@ class CollectModel(
                     add { acknowledged(state, poll.acknowledge, now).copy(underway = others + poll.copy(step = Step.ACKNOWLEDGED, acknowledge = 0)) }
                 }
 
-                Step.ACKNOWLEDGED -> for (from in subsets) {
+                Step.ACKNOWLEDGED -> for (from in subsets.map { givenFrom(state, it) }.distinct()) {
                     val pending = pending(state, from)
                     for (limit in 1..pending.size) {
                         add { state.copy(underway = others + poll.copy(step = Step.FETCHED, from = from, results = pending.take(limit))) }
@@ -141,11 +157,17 @@ class CollectModel(
         var now = state
         repeat(partitionOf.size * 2 + 1) {
             now = acknowledged(now, now.acknowledges[0], all)
-            val results = pending(now, all)
+            val from = givenFrom(now, all)
+            val results = pending(now, from)
             if (results.isEmpty()) return true
-            now = handled(now.copy(memory = recorded(now, all, results)), 0, results)
+            now = handled(now.copy(memory = recorded(now, from, results)), 0, results)
         }
         return false
+    }
+
+    private fun givenFrom(state: State, partitions: PartitionSet): PartitionSet {
+        val oldest = pending(state, partitions).firstOrNull() ?: return partitions
+        return UnacknowledgedBatches.givenFrom(partitions, oldest.toLong(), partitionOf[oldest - 1], state.memory.forgottenUpTo.coerceAtMost(historyStartsAfter.toLong()))
     }
 
     private fun pending(state: State, from: PartitionSet) = (1..partitionOf.size).filter { partitionOf[it - 1] in from && it > state.cursors[partitionOf[it - 1]] }

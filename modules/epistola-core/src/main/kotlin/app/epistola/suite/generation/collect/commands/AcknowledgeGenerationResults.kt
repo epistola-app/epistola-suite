@@ -67,10 +67,10 @@ class AcknowledgeGenerationResultsHandler(
         // been applied, and the batch it was about is then no longer among these.
         val named = named(handle, command)
         ignored(named)?.let { return it }
-        val (covered, remaining) = batches.acknowledge(command.acknowledgeUpTo, named!!.partition)
+        val (covered, remaining, complete) = batches.acknowledge(command.acknowledgeUpTo, named!!.partition)
         advance(handle, command, covered)
         if (remaining != batches) store.write(remaining)
-        return if (batches.knows(command.acknowledgeUpTo, named.partition)) Acknowledgement.APPLIED else Acknowledgement.PARTIAL
+        return if (complete) Acknowledgement.APPLIED else Acknowledgement.PARTIAL
     }
 
     /** Why an acknowledgement of [named] has nothing to do, or null when it has. */

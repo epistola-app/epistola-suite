@@ -3996,7 +3996,8 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   exposed: they repeat their last acknowledgement on every poll. A single collector that came back
   under a new node id lost results too.
 - Now the server remembers the batches it gave each node that are not acknowledged
-  (`UnacknowledgedBatches`, three columns on `consumer_node_assignments`). An acknowledgement covers
+  (`UnacknowledgedBatches`, three columns on
+  `consumer_node_assignments`). An acknowledgement covers
   the partition of the result it names, and another one only when it is in every batch it can be about
   ([`docs/collect.md`](docs/collect.md#what-an-acknowledgement-covers)). A poll is one command,
   `CollectGenerationResults`, which the endpoint and `SimulatedConsumer` share.
@@ -4005,13 +4006,15 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   the reason for the rule above.
 - ✅ `UnacknowledgedBatchesTest` (every order of events in a small world, random ones in a larger; finds
   the loss in both earlier rules), `CollectRandomOrderIT` (random orders through the database),
-  `AcknowledgeDuringRebalanceIT` (15 scenarios),
+  `AcknowledgeDuringRebalanceIT` (17 scenarios),
   `CollectRebalanceApiIT` (over HTTP with a real idle
   timeout), `AcknowledgeGenerationResultsHandlerIT`.
 - A second review (Codex) found two losses around the rule, both reproduced or fixed with a test: the
   same acknowledgement twice at one moment was applied twice (now checked again under the node's
-  lock), and a node's history vanished with the daily clean-up or was empty after the upgrade (kept
-  while its results are; the migration starts it with what the node may have been given).
+  lock), and a node's history vanished with the daily clean-up (kept while its results are) or was
+  empty after the upgrade. A third found that guessing it in the migration loses results too: it is
+  now known to start at the upgrade (`collect_history_starts`), and what waited is given one partition
+  at a time.
   ✅ `AcknowledgeGenerationResultsHandlerIT`, `StaleConsumerNodeReaperIT`,
   `UnacknowledgedBatchesMigrationTest`.
 - Counted: `epistola.collect.deliveries`, `epistola.collect.acknowledgements`.

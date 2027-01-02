@@ -22,12 +22,14 @@ package app.epistola.suite.generation.collect.domain
  * processes use one node id (`UnacknowledgedBatchesTest` tries them all in a small world), as long as
  *
  * - every batch is remembered before it is sent, and stays so until it is acknowledged or its results
- *   are gone: an empty history says that nothing was given;
+ *   are gone: an empty history says that nothing was given. Where that is not so, as for what was given
+ *   before the history started, [forgottenUpTo] says up to where;
  * - a node's acknowledgements are applied one at a time, each only if its result is not acknowledged.
  *
  * At most [MAX_BATCHES] are kept. Of the ones dropped only the highest sequence is remembered
  * ([forgottenUpTo]): an acknowledgement up to there may be about one of those, and covers its own
- * partition only.
+ * partition only. Results up to there are given one partition at a time ([givenFrom]), so that this is
+ * all such a batch needs.
  */
 data class UnacknowledgedBatches(
     val batches: List<Batch> = emptyList(),
@@ -36,8 +38,11 @@ data class UnacknowledgedBatches(
     /** The partitions a batch was read from, as far as they are not acknowledged, and its highest sequence. */
     data class Batch(val partitions: PartitionSet, val upTo: Long)
 
-    /** An acknowledgement's [partitions], and the batches [remaining] after it. */
-    data class Acknowledged(val partitions: PartitionSet, val remaining: UnacknowledgedBatches)
+    /**
+     * An acknowledgement's [partitions], and the batches [remaining] after it. It is [complete] when it
+     * covers all of the batch it was about, whichever that was.
+     */
+    data class Acknowledged(val partitions: PartitionSet, val remaining: UnacknowledgedBatches, val complete: Boolean = true)
 
     /** With a batch read from [partitions] that ends at [upTo]; of them all at most [keep] are kept. */
     fun delivered(partitions: PartitionSet, upTo: Long, keep: Int = MAX_BATCHES): UnacknowledgedBatches {
@@ -50,18 +55,14 @@ data class UnacknowledgedBatches(
     /** What acknowledging [sequence] covers: a result in [partition] that is not acknowledged yet. */
     fun acknowledge(sequence: Long, partition: Int): Acknowledged {
         val own = PartitionSet.of(partition)
-        val covered = if (knows(sequence, partition)) about(sequence, partition).map { it.partitions }.reduce(PartitionSet::intersect) else own
+        val about = batches.filter { partition in it.partitions && it.upTo >= sequence }
+        val covered = if (about.isEmpty() || sequence <= forgottenUpTo) own else about.map { it.partitions }.reduce(PartitionSet::intersect)
         val remaining = batches.mapNotNull { batch ->
             val left = if (batch.upTo <= sequence) batch.partitions - covered else batch.partitions
             if (left.isEmpty()) null else batch.copy(partitions = left)
         }
-        return Acknowledged(covered, copy(batches = longest(remaining)))
+        return Acknowledged(covered, copy(batches = longest(remaining)), complete = about.isNotEmpty() && about.all { it.partitions == covered })
     }
-
-    /** Whether the batch that [sequence], in [partition], was given in is certainly among [batches]. */
-    fun knows(sequence: Long, partition: Int): Boolean = sequence > forgottenUpTo && about(sequence, partition).isNotEmpty()
-
-    private fun about(sequence: Long, partition: Int) = batches.filter { partition in it.partitions && it.upTo >= sequence }
 
     /** Of batches from the same partitions the longest says it all. */
     private fun longest(batches: List<Batch>): List<Batch> = batches.groupBy { it.partitions }.map { (_, same) -> same.maxBy { it.upTo } }
@@ -69,5 +70,12 @@ data class UnacknowledgedBatches(
     companion object {
         /** More than one is kept only while partitions move and batches go unacknowledged. */
         const val MAX_BATCHES: Int = 8
+
+        /**
+         * Which of a node's [partitions] its next batch is read from, when its oldest result waiting is
+         * [oldest], in [oldestIn], and the history starts after [historyStartsAfter]: one partition for
+         * as long as results from before that are waiting, and then all of them.
+         */
+        fun givenFrom(partitions: PartitionSet, oldest: Long, oldestIn: Int, historyStartsAfter: Long): PartitionSet = if (oldest <= historyStartsAfter) PartitionSet.of(oldestIn) else partitions
     }
 }

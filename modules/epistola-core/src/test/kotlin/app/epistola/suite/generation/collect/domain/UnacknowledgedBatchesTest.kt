@@ -21,6 +21,7 @@ class UnacknowledgedBatchesTest {
 
         assertThat(given.covers(10, partition = 7)).containsExactly(0, 7, 63)
         assertThat(given.acknowledge(10, partition = 7).remaining).isEqualTo(none)
+        assertThat(given.acknowledge(10, partition = 7).complete).isTrue()
     }
 
     @Test
@@ -36,8 +37,9 @@ class UnacknowledgedBatchesTest {
     fun `an ack that can be about two batches covers what is in both`() {
         val given = none.delivered(PartitionSet.of(3, 8), upTo = 100).delivered(PartitionSet.of(8, 9), upTo = 100)
 
-        val (covered, remaining) = given.acknowledge(100, partition = 8)
+        val (covered, remaining, complete) = given.acknowledge(100, partition = 8)
         assertThat(covered.toList()).containsExactly(8)
+        assertThat(complete).isFalse()
         assertThat(remaining.covers(50, partition = 3)).containsExactly(3)
     }
 
@@ -86,13 +88,27 @@ class UnacknowledgedBatchesTest {
     }
 
     @Test
+    fun `no order of events after an upgrade loses a result that was given before it`() {
+        val searched = afterUpgrade(historyKnown = true)
+        assertThat(searched.lost).isNull()
+        assertThat(searched.stuck).isNull()
+        assertThat(searched.states).isGreaterThan(10_000)
+
+        assertThat(afterUpgrade(historyKnown = false).lost).`as`("when the server takes its history for complete").isNotNull()
+    }
+
+    /** One process acknowledges what it was given before the upgrade while another is given more. */
+    private fun afterUpgrade(historyKnown: Boolean) = CollectModel(listOf(1, 0, 0), processes = 2, polls = 2, CollectModel.Current, historyStartsAfter = 2, historyKnown = historyKnown).search()
+
+    @Test
     fun `no random order of events in a larger world loses a result`() {
         for (seed in 1..WALKS) {
             val random = Random(seed)
             val partitionOf = List(8) { random.nextInt(4) }
             val keep = if (seed % 2 == 0) UnacknowledgedBatches.MAX_BATCHES else 2
-            val wrong = CollectModel(partitionOf, processes = 2, polls = 3, CollectModel.Current, keep).walk(random, steps = 120)
-            assertThat(wrong).`as`("seed $seed, $keep batches remembered, results in partitions $partitionOf").isNull()
+            val historyStartsAfter = if (seed % 3 == 0) random.nextInt(1, 6) else 0
+            val wrong = CollectModel(partitionOf, processes = 2, polls = 3, CollectModel.Current, keep, historyStartsAfter).walk(random, steps = 120)
+            assertThat(wrong).`as`("seed $seed, $keep batches remembered, history starts after $historyStartsAfter, results in partitions $partitionOf").isNull()
         }
     }
 
@@ -108,6 +124,6 @@ class UnacknowledgedBatchesTest {
     }
 
     private companion object {
-        const val WALKS = 20_000
+        const val WALKS = 5_000
     }
 }

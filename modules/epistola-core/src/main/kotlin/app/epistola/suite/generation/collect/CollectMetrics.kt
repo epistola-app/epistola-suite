@@ -17,10 +17,10 @@ import org.springframework.stereotype.Component
 class CollectMetrics(private val meterRegistry: MeterRegistry) {
 
     enum class Acknowledgement(val outcome: String) {
-        /** It covered the batch it was about. */
+        /** It covered the batch it was about, up to the result it named. */
         APPLIED("applied"),
 
-        /** Which batch it was about was not certain: it covered one partition, the rest is delivered again. */
+        /** Which batch it was about was not certain: it covered what it certainly was, the rest is delivered again. */
         PARTIAL("partial"),
 
         /** Its result was acknowledged already. Clients repeat theirs on every poll. */

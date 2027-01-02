@@ -64,7 +64,7 @@ class CollectGenerationResultsHandler : CommandHandler<CollectGenerationResults,
         acknowledgeUpTo?.let { AcknowledgeGenerationResults(tenantKey, consumerId, nodeId, it).execute() }
 
         val page = FetchGenerationResults(tenantKey, consumerId, partitions, limit).query()
-        page.lastSequence?.let { RecordNodeDelivery(tenantKey, consumerId, nodeId, partitions, it).execute() }
+        page.lastSequence?.let { RecordNodeDelivery(tenantKey, consumerId, nodeId, page.partitions, it).execute() }
 
         CollectedResults(assignment, page)
     }
