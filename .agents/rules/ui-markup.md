@@ -39,8 +39,8 @@ when the principal may act _and_ there is something to act on. It loads alongsid
 
 - Use design-system classes; `DesignSystemClassTest` rejects invented ones
   ([`docs/brandguide.md`](../../docs/brandguide.md)).
-- Icons must exist in the sprite (`IconUsageTest`), via `epistola-web/icon`.
-- Page headers go through `epistola-web/page-header` with valid arguments (`PageHeaderUsageTest`).
+- A static script imports no literal address, only one the server renders with its version: `data-editor-module-url`, `window.importEditorModule` (`StaticScriptImportTest`).
+- Icons come from the sprite via `epistola-web/icon` (`IconUsageTest`), page headers from `epistola-web/page-header` (`PageHeaderUsageTest`).
 - Text inputs carry `maxlength` matching the domain limit (`InputMaxLengthTest`).
 - UI must never call `/api/**` (`UiRestApiSeparationTest`).
 - Page-header actions are filled or outlined, never ghost (`PageHeaderActionStyleTest`).

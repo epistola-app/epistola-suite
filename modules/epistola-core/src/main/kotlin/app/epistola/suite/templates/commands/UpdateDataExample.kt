@@ -91,18 +91,18 @@ class UpdateDataExampleHandler(
                 key = existingExample.key,
             )
 
-            // Validate only the updated example against schema
+            // Only the updated example is validated.
             val warnings = mutableMapOf<String, List<ValidationError>>()
             val schema = draftContract.dataModel
 
-            if (schema != null) {
-                val errors = contracts.resolveExamples(handle, at, listOf(updatedExample), saving = true).validate(jsonSchemaValidator, contracts.resolve(handle, at, schema, draftContract.checkFormats).orThrow())
-                if (errors.isNotEmpty()) {
-                    if (command.forceUpdate) {
-                        warnings.putAll(errors)
-                    } else {
-                        throw DataModelValidationException(errors)
-                    }
+            // Without a contract too: what an example takes from a data type must be there, and stay.
+            val contract = schema?.let { contracts.resolve(handle, at, it, draftContract.checkFormats).orThrow() }
+            val errors = contracts.resolveExamples(handle, at, listOf(updatedExample), saving = true).validate(jsonSchemaValidator, contract)
+            if (errors.isNotEmpty()) {
+                if (command.forceUpdate) {
+                    warnings.putAll(errors)
+                } else {
+                    throw DataModelValidationException(errors)
                 }
             }
 

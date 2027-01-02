@@ -35,7 +35,7 @@
             <!--/* data-type-schema-editor: pages/data-type-detail.js mounts the schema editor on
                    htmx:load (idempotent via data-editor-mounted). */-->
             <div id="data-type-editor" data-type-schema-editor
-                 th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment},data-data-type-key=${dataType.key},data-readonly=${!mayEdit},data-revision=${dataType.revision}"></div>
+                 th:attr="data-tenant-id=${tenantId},data-catalog-id=${catalogSegment},data-data-type-key=${dataType.key},data-readonly=${!mayEdit},data-revision=${dataType.revision},data-editor-module-url=@{/editor/schema-editor.js}"></div>
             <script id="data-type-schema" type="application/json" th:inline="javascript">/*[[${dataTypeSchema}]]*/ null</script>
             <script id="data-type-examples" type="application/json" th:inline="javascript">/*[[${dataTypeExamples}]]*/ []</script>
             <script id="data-type-reach" type="application/json" th:inline="javascript">/*[[${dataTypeReach}]]*/ null</script>

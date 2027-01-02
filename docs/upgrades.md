@@ -40,8 +40,9 @@ what "breaking" means. The release notes say which kind you are getting.
 
 Each migration declares which kind it is, in a
 [`rollback-compatible` header](migrations.md#rollback-compatibility). A release is additive exactly
-when every migration it adds declares `true` — the same property that decides whether you can roll
-back afterwards (see [Rollback](#rollback)).
+when every migration it adds declares `true` — the same property that decides whether the previous
+version still starts afterwards. It is about the schema only: what the newer version has added to the
+content by then is not covered (see [Rollback](#rollback)).
 
 ## Running a breaking upgrade
 
@@ -303,8 +304,12 @@ then start this build again; data written since the backup is lost. To keep that
 build that ships migration 20261203091500 or later instead ...
 ```
 
-So a rollback either works or fails fast; old code never serves from a schema it cannot read. When
-every migration in between is compatible, the older build starts and logs a warning that it is
+So a rollback either starts on a schema it can run on or fails fast. That says nothing of the
+**content**: an older build that starts ignores what a newer one added to it, without an error. Roll
+back shortly after an upgrade, before anyone uses what is new, or not at all. What a rollback to 2.2
+costs once they have is in [Rolling back to 2.2](#rolling-back-to-22).
+
+When every migration in between is compatible, the older build starts and logs a warning that it is
 running on a newer schema. Under Helm, `helm rollback` does not run the `pre-upgrade` migration Job,
 so a refused rollback shows as the rolled-back pods crash-looping on that message while the pods
 still on the newer version keep serving.
@@ -353,10 +358,80 @@ rollback to one of them is not guarded. When a rollback is refused, or the targe
 check, the path is as before: restore the database from the backup taken before the upgrade, then
 deploy the old image. Which is why that backup is not optional.
 
+### Rolling back to 2.2
+
+**Only shortly after the upgrade, before its new features are used.** The version after 2.2 changes
+the schema in ways 2.2.x runs on, so a rollback to 2.2.x starts, with a warning in the log. But 2.2.x
+does not know what the new version adds to the content, and mostly says nothing of it: it leaves it
+out of what it renders and releases, and removes it from what it saves.
+
+| Used in the newer version                                      | What 2.2.x does with it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data types                                                     | **The page of every catalog of the tenant fails** as soon as the next version of one catalog holds one, so little can be done there in the web interface. One only in a parallel draft makes that draft's own pages fail. **A release made there does not contain them**, and nothing says so. A catalog's next version keeps them; a parallel draft that is released there loses them, and then nothing has them. This happens to a catalog whose own contracts and stencils include none, such as one other catalogs take their data types from. Once its latest release holds one (made by the newer version), the catalog cannot show its changes, be marked ready or be released: these fail without naming the cause |
+| A data contract or stencil parameter that includes a data type | Generating and previewing with the contract fails, it cannot be saved, and a catalog holding either cannot be released: the error names the data type as a file not found, or the parameter                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Standard texts (alpha)                                         | The same as data types, in all of it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| A data contract field that offers standard texts               | A letter with a value in that field is refused: the error names the field's type (`richtext-block-v2.json`) as a file not found. That includes requests accepted by the newer version and not generated yet, and an interactive form that is still open                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Theme inheritance                                              | **A document is rendered with the theme's own styles only**, also from a release made before the rollback: no house style, no inherited fonts, margins or presets. Any change to the theme there, also of its name, removes what it inherits from; a release made there has it for no theme                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Presets a theme inherits, in the catalog's list of presets     | The list is kept. A preset the theme only inherits has no style there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Check formats** (`checkFormats`) on a data contract          | Ignored: formats are checked as the contract's JSON Schema version says. Any change there to the template itself removes the setting: its name, theme, contract or examples, which variants it has, their attributes or which is the default. A change of only a variant's title or document does not; a release made there has it for no template                                                                                                                                                                                                                                                                                                                                                                         |
+| Stencil parameters that are an object or a list of objects     | The stencil cannot be saved, and a catalog holding it cannot be released, with an error naming the parameter                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `context` on a generation request                              | A result produced there is collected without it, also after upgrading again. Requests sent there lose theirs. Results already waiting to be collected are handed over there without it. It stays on the request of one accepted by the newer version, as long as requests are kept                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Catalogs exported or published by the newer version (wire v9)  | Refused on import, here and on every other installation still on 2.2.x                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+Previews that mark missing data, and the REST and MCP operations for data types and themes, are gone
+with the version; they store nothing.
+
+**Before you roll back**, run [`upgrades/2.2-rollback-check.sql`](upgrades/2.2-rollback-check.sql)
+while the newer version still runs. It only reads:
+
+```bash
+psql "$DATABASE_URL" -f 2.2-rollback-check.sql
+```
+
+It lists, per tenant, each draft and release that holds a data type, a contract or stencil that
+includes one, a standard text, a contract that offers them, a theme that inherits or a template with a format setting, and how many requests and
+results carry a context. No rows: nothing of these is lost, whatever the age of the upgrade. Rows for a catalog:
+what the table says happens to that catalog. It does not list stencils with an object parameter, which
+2.2.x refuses rather than loses, nor what other installations imported.
+
+**When it lists something**, prefer to stay and fix forward. If you must go back, either restore the
+backup taken before the upgrade, which loses everything since, or roll back the image and, until you
+are on the newer version again:
+
+- release no catalog the check lists, and change none of its themes and templates, not even a name;
+- before that, note what each theme it lists inherits from and each **Check formats** setting that is
+  in no release yet, and copy the data types and standard texts that are only in a parallel draft: nothing else has them;
+- do not generate from releases with a theme that inherits: the documents are wrong, not refused.
+
+**If 2.2.x has run with such content already**, upgrade again: the content it did not save or release
+is still there. Then, in each catalog the check listed:
+
+1. Set again what themes changed on 2.2.x inherit from, and **Check formats** on templates changed
+   there. The releases made before the rollback still show what it was; what was never released, only
+   your notes or the backup do.
+2. Create again the data types and standard texts of a parallel draft that was released on 2.2.x: the check lists none for
+   it anymore.
+3. Release the catalog again, and deploy that release in place of any made on 2.2.x. The next version
+   kept its data types and standard texts, so the new release holds them. A release made on 2.2.x stays as it is: do not
+   deploy it, and move the catalogs that depend on it to the new one.
+4. Generate again the documents 2.2.x rendered with a theme that inherits.
+
+A context missing from a collected result is not restored; look the request up by its correlation id.
+
+**During a rolling upgrade** pods of both versions serve the same database for some minutes, and the
+2.2.x ones do all of the above to what the new ones store. Start using the new features, and sending
+`context`, once every pod runs the new version:
+
+```sql
+SELECT DISTINCT version FROM cluster_nodes WHERE last_seen_at > now() - interval '1 minute';
+```
+
 ## Checklist
 
 - [ ] Read the release notes; establish whether the upgrade is additive or breaking, and so whether
       you can roll back afterwards.
+- [ ] Decide how long you will watch the new version before its new features are used: after that a
+      rollback loses content, also when the upgrade is additive.
 - [ ] Take a database-level backup and verify it restores.
 - [ ] For a breaking or large upgrade, rehearse on a restored snapshot and time the migration.
 - [ ] Raise `migration.job.activeDeadlineSeconds` past the measured time if needed.

@@ -4,16 +4,24 @@
 
 package app.epistola.suite.mcp
 
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
 import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.UserKey
+import app.epistola.suite.datatypes.commands.UpdateDataType
+import app.epistola.suite.datatypes.queries.GetDataType
 import app.epistola.suite.mcp.dto.DataTypeUsageInfo
 import app.epistola.suite.mcp.tools.DataContractMcpTools
 import app.epistola.suite.mcp.tools.DataTypeMcpTools
 import app.epistola.suite.mcp.tools.ReadyMcpTools
 import app.epistola.suite.mcp.tools.TemplateMcpTools
+import app.epistola.suite.mediator.execute
+import app.epistola.suite.mediator.query
 import app.epistola.suite.security.EpistolaPrincipal
 import app.epistola.suite.security.TenantRole
 import app.epistola.suite.testing.IntegrationTestBase
+import app.epistola.suite.testing.default
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -95,6 +103,27 @@ class DataTypeMcpToolsIntegrationTest : IntegrationTestBase() {
             assertThat(bundled.at("/properties/to/\$ref").asString()).isEqualTo("#/\$defs/address")
             assertThat(bundled.at("/\$defs/address/properties/city/type").asString()).isEqualTo("string")
         }
+    }
+
+    @Test
+    fun `a change without a revision keeps what another change stored while it waited`() {
+        val tenantId = TenantId(createTenant("MCP Data Type Race Tenant").id)
+        runAsApiKey(tenantId) { dataTypeTools.createDataType(catalogId = "default", dataTypeId = "address", name = "Address", schema = address, description = null, tags = null, dataExamples = null) }
+        val stricter = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string", "minLength" to 1)))
+        val id = DataTypeId(DataTypeKey.of("address"), CatalogId.default(tenantId))
+
+        val renamed = whileHeldOpen(
+            hold = { UpdateDataType(id, "Address", schema = stricter, catalogVersion = null).execute() },
+            contend = {
+                runAsApiKey(tenantId) {
+                    dataTypeTools.updateDataType(catalogId = "default", dataTypeId = "address", name = "Postal address", description = null, tags = null, schema = null, dataExamples = null)
+                }
+            },
+        )
+
+        assertThat(renamed.name).isEqualTo("Postal address")
+        val stored = withMediator { GetDataType(id, catalogVersion = null).query() }!!
+        assertThat(stored.schema).`as`("the schema stored while the rename waited").isEqualTo(stricter)
     }
 
     @Test

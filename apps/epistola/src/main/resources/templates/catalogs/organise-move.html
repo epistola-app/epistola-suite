@@ -8,7 +8,7 @@
 <th:block th:fragment="content">
     <div th:replace="~{epistola-web/page-header :: page-header(pageTitle=${#text.of(title)})}"></div>
     <ep-catalog-organise
-            th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply}">
+            th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply},data-editor-module-url=@{/editor/catalog-organise.js}">
         <div class="ep-panel" style="padding: var(--ep-space-6);" th:text="#{ep.app.catalog-releases.loading-resource}">Loading resource…</div>
     </ep-catalog-organise>
 </th:block>
@@ -20,7 +20,7 @@
         </div>
         <div class="ep-dialog-body">
             <ep-catalog-organise
-                    th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply}">
+                    th:attr="data-base-url=@{/tenants/{tenantId}/catalogs/organise(tenantId=${tenantId})},data-single=${resource},data-draft=${draft},data-mode=${mode},data-can-apply=${canApply},data-editor-module-url=@{/editor/catalog-organise.js}">
                 <p class="text-muted" th:text="#{ep.app.catalog-releases.loading-resource}">Loading resource…</p>
             </ep-catalog-organise>
         </div>

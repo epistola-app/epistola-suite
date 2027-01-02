@@ -218,11 +218,8 @@ class DataTypeHandler(private val objectMapper: ObjectMapper) {
         val saved = try {
             UpdateDataType(
                 id = id,
-                name = current.name,
-                description = current.description,
-                tags = current.resource.tags.orEmpty(),
-                schema = body.schema?.let { objectMapper.convertValue(it, MAP) } ?: current.schema,
-                dataExamples = body.dataExamples?.let { entriesOf(it, current) } ?: current.dataExamples,
+                schema = body.schema?.let { objectMapper.convertValue(it, MAP) },
+                dataExamples = body.dataExamples?.let { entriesOf(it, current) },
                 catalogVersion = version,
                 expectedRevision = body.expectedRevision,
             ).execute() ?: return ServerResponse.notFound().build()
