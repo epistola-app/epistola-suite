@@ -191,7 +191,7 @@ enum class ValidationCode(val wire: String) {
     /** A text longer than a domain rule allows, such as a `context` key or value: the constraint code `max-length`. */
     MAX_LENGTH("MAX_LENGTH"),
 
-    /** A text that does not have the form a domain rule asks, such as a `context` key: the constraint code `pattern`. */
+    /** A text that does not have the form a domain rule asks, such as a `context` key, or a `context` value with a NUL: the constraint code `pattern`. */
     PATTERN("PATTERN"),
 
     /**

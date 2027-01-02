@@ -36,6 +36,7 @@ object CallerContexts {
         for ((key, value) in context) {
             validate(field, key.length <= MAX_KEY_LENGTH, ValidationCode.MAX_LENGTH) { "a key is at most $MAX_KEY_LENGTH characters" }
             validate(field, KEY.matches(key), ValidationCode.PATTERN) { "a key is 1 to $MAX_KEY_LENGTH letters, digits, '_', '.' or '-'" }
+            validate("$field.$key", '\u0000' !in value, ValidationCode.PATTERN) { "a NUL character cannot be stored" }
             validate("$field.$key", value.length <= MAX_VALUE_LENGTH, ValidationCode.MAX_LENGTH) { "at most $MAX_VALUE_LENGTH characters" }
         }
         val bytes = context.entries.sumOf { (key, value) -> key.toByteArray(Charsets.UTF_8).size + value.toByteArray(Charsets.UTF_8).size }

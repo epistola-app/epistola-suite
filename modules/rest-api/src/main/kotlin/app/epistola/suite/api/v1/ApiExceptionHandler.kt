@@ -660,7 +660,13 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
         // "invalid byte sequence"). The input is wrong, not the server.
         findSqlState(ex, "22021")?.let { encoding ->
             log.warn("Input the database cannot store rejected (SQLSTATE 22021) reason=\"{}\"", encoding.message)
-            return problemResponse(request, ApiProblemTypes.BAD_REQUEST, "A value in the request contains a character that cannot be stored, such as a NUL.")
+            return problemResponse(request, ApiProblemTypes.BAD_REQUEST, NOT_STORABLE_DETAIL)
+        }
+        // The same in JSON, such as a request's `data`: jsonb takes no `\u0000` (SQLSTATE 22P05). This
+        // error quotes the JSON it was in, so its message is not logged.
+        findSqlState(ex, "22P05")?.let {
+            log.warn("JSON the database cannot store rejected (SQLSTATE 22P05)")
+            return problemResponse(request, ApiProblemTypes.BAD_REQUEST, NOT_STORABLE_DETAIL)
         }
         log.error("Unexpected error in API controller", ex)
         return problemResponse(request, ApiProblemTypes.INTERNAL_ERROR, "An unexpected error occurred")
@@ -679,5 +685,7 @@ class ApiExceptionHandler : ResponseEntityExceptionHandler() {
     companion object {
         /** The detail of a request the firewall refused; the refused name is logged, never echoed. */
         const val REQUEST_REJECTED_DETAIL = "The request carries a header, parameter or path this server does not accept"
+
+        private const val NOT_STORABLE_DETAIL = "A value in the request contains a character that cannot be stored, such as a NUL."
     }
 }

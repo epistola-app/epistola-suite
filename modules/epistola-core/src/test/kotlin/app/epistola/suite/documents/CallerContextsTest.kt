@@ -43,6 +43,11 @@ class CallerContextsTest {
     }
 
     @Test
+    fun `a value with a NUL character, which cannot be stored, is refused under its key`() {
+        assertRefused(mapOf("caseId" to "Z\u0000 1"), "context.caseId", ValidationCode.PATTERN)
+    }
+
+    @Test
     fun `keys and values together over 3072 bytes of UTF-8 is context-too-large, though every length fits`() {
         // One two-byte character takes the 3072-byte context above to 3073 bytes.
         val over = (10..21).associate { "key-$it" to "v".repeat(250) } + ("key-10" to "é" + "v".repeat(249))

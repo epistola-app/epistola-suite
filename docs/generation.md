@@ -108,13 +108,16 @@ It is a flat object of up to 25 strings of at most 255 characters, under keys of
 digits, `_`, `.` or `-`, and at most 3072 bytes of UTF-8 for keys and values together
 (`CallerContexts`). A context over a limit is refused with 400 `validation-error`, naming the field (in
 a batch, `items[i].context`) and the limit: `max-items`, `pattern`, `max-length`, or
-`context-too-large` for the bytes. Nothing is cut off.
+`context-too-large` for the bytes. A value with a NUL character, which cannot be stored, is refused as
+`pattern`. Nothing is cut off.
 
 Epistola does not read it: it never reaches a template or the PDF's [generation context](#generation-context),
 and it is not logged, traced or indexed. It is stored on the request and copied onto the result
 (`context` on `document_generation_requests` and `generation_results`), and goes when their partitions
-are dropped; a deleted tenant's results lose it with their form data. It is meant for references (ids,
-keys, codes), not personal data. The web UI and MCP do not take one: a person starting a document has
+are dropped; a deleted tenant's results lose it with their form data. A result emitted by a node of
+2.2.2 or earlier during a rolling upgrade lacks the copy (SQL `NULL`; a request without a context
+leaves JSON `null`), and collect reads it from the request. It is meant for references (ids, keys,
+codes), not personal data. The web UI and MCP do not take one: a person starting a document has
 no state to carry.
 
 ### Asking a person for the data first (alpha)

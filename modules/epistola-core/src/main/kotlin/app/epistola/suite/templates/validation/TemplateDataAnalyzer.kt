@@ -103,7 +103,7 @@ class TemplateDataAnalyzer(
         violations
             .filter { it.keyword == "required" && !it.conditional && it.property != null }
             .map { "${it.pointer}/${escapePointerToken(it.property!!)}" }
-            .filter { pointer -> missing.keys.none { pointer == it || pointer.startsWith("$it/") } }
+            .filter { pointer -> pointerAndAncestors(pointer).none { it in missing } }
             .forEach { pointer ->
                 missing[pointer] = MissingDataField(pointer, required = true, schema = schemas.schemaAt(pointer) ?: objectMapper.createObjectNode())
             }
@@ -170,6 +170,9 @@ class TemplateDataAnalyzer(
         }
 
         internal fun escapePointerToken(token: String): String = token.replace("~", "~0").replace("/", "~1")
+
+        /** [pointer], then the value around it, and so on out to the whole of the data (`""`). */
+        internal fun pointerAndAncestors(pointer: String): Sequence<String> = generateSequence(pointer) { if (it.isEmpty()) null else it.substringBeforeLast('/', "") }
 
         internal fun parsePointer(pointer: String): List<String> = if (pointer.isEmpty()) {
             emptyList()

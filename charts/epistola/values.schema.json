@@ -95,6 +95,7 @@
                 { "type": "string", "pattern": "^$|^[1-9][0-9]*$" }
               ]
             },
+            "maxDataSize": { "description": "The most data the form takes back from the page, 64KB to 16MB, e.g. 1MB.", "type": "string", "pattern": "^$|^[1-9][0-9]*(KB|MB)$" },
             "allowedOrigins": {
               "type": "array",
               "description": "Origins a caller without an application may name as return address.",
