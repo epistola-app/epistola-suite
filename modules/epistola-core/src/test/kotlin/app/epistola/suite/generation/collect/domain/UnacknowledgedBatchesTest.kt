@@ -67,6 +67,17 @@ class UnacknowledgedBatchesTest {
         assertThat(given.covers(108, partition = 38)).containsExactly(20, 38)
     }
 
+    @Test
+    fun `an ack that can be about a batch of another node covers what is in both`() {
+        val given = none.delivered(PartitionSet.of(3, 8), upTo = 100)
+        val other = none.delivered(PartitionSet.of(8, 9), upTo = 100)
+        val forgetful = UnacknowledgedBatches(forgottenUpTo = 100)
+
+        assertThat(given.acknowledge(100, partition = 8, listOf(other)).covered()).containsExactly(8)
+        assertThat(given.acknowledge(100, partition = 3, listOf(other)).covered()).containsExactly(3, 8)
+        assertThat(given.acknowledge(100, partition = 3, listOf(forgetful)).covered()).containsExactly(3)
+    }
+
     // ---- every order of events -----------------------------------------------------------------
 
     @Test
@@ -101,13 +112,27 @@ class UnacknowledgedBatchesTest {
     private fun afterUpgrade(historyKnown: Boolean) = CollectModel(listOf(1, 0, 0), processes = 2, polls = 2, CollectModel.Current, historyStartsAfter = 2, historyKnown = historyKnown).search()
 
     @Test
+    fun `no order of events loses a result when nodes share what they acknowledge`() {
+        for (partitionOf in listOf(listOf(0, 1, 1), listOf(0, 1, 0), listOf(1, 0, 0))) {
+            val searched = sharing(partitionOf, CollectModel.Current)
+            assertThat(searched.lost).`as`("results in partitions $partitionOf").isNull()
+            assertThat(searched.stuck).`as`("results in partitions $partitionOf").isNull()
+            assertThat(searched.states).isGreaterThan(5_000)
+        }
+        assertThat(sharing(listOf(0, 1, 1), CollectModel.OwnNode).lost).`as`("when only the batches of the node itself count").isNotNull()
+    }
+
+    /** One poll at a time: two at once are too many orders to try them all, and left to the random ones. */
+    private fun sharing(partitionOf: List<Int>, rule: CollectModel.Rule) = CollectModel(partitionOf, processes = 2, polls = 1, rule, nodes = 2).search()
+
+    @Test
     fun `no random order of events in a larger world loses a result`() {
         for (seed in 1..WALKS) {
             val random = Random(seed)
             val partitionOf = List(8) { random.nextInt(4) }
-            val keep = if (seed % 2 == 0) UnacknowledgedBatches.MAX_BATCHES else 2
+            val keep = if (seed % 4 < 2) UnacknowledgedBatches.MAX_BATCHES else 2
             val historyStartsAfter = if (seed % 3 == 0) random.nextInt(1, 6) else 0
-            val wrong = CollectModel(partitionOf, processes = 2, polls = 3, CollectModel.Current, keep, historyStartsAfter).walk(random, steps = 120)
+            val wrong = CollectModel(partitionOf, processes = 2, polls = 3, CollectModel.Current, keep, historyStartsAfter, nodes = 1 + seed % 2).walk(random, steps = 120)
             assertThat(wrong).`as`("seed $seed, $keep batches remembered, history starts after $historyStartsAfter, results in partitions $partitionOf").isNull()
         }
     }
@@ -122,6 +147,8 @@ class UnacknowledgedBatchesTest {
             assertThat(CollectModel(listOf(0, 1, 1), processes = 1, polls = 2, rule).search().lost).`as`(name).isNotNull()
         }
     }
+
+    private fun UnacknowledgedBatches.Acknowledged.covered() = partitions.toList()
 
     private companion object {
         const val WALKS = 20_000

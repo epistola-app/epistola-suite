@@ -241,6 +241,34 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         assertThat(bob.poll(acknowledgeUpTo = arrives.page.lastSequence).rows.map { it.requestId }).contains(forAlice)
     }
 
+    /** Nodes that keep what to acknowledge in one place: bob sends what alice handled, and not his own. */
+    @Test
+    fun `an ack of a batch another node was given covers nothing that only this node was given`() = withTwoNodes { setup, alice, bob ->
+        val forBob = completed(setup, bob)
+        val forAlice = completed(setup, alice)
+        val handled = alice.poll()
+        assertThat(handled.rows.map { it.requestId }).containsExactly(forAlice)
+        alice.goSilent()
+        assertThat(bob.poll().rows.map { it.requestId }).`as`("lost").containsExactly(forBob, forAlice)
+
+        assertThat(bob.poll(acknowledgeUpTo = handled.lastSequence).rows.map { it.requestId }).containsExactly(forBob)
+    }
+
+    /** As the lost response above, while results from before the upgrade still wait. */
+    @Test
+    fun `a response lost during the upgrade does not widen the ack of the one before it`() = withTwoNodes { setup, alice, bob ->
+        val forAlice = completed(setup, alice)
+        val forBob = completed(setup, bob)
+        jdbi.startCollectHistory(setup.tenant.id)
+        val arrives = PartWayPoll(bob)
+        assertThat(arrives.page.rows.map { it.requestId }).containsExactly(forBob)
+        alice.goSilent()
+        arrives.record()
+        assertThat(bob.poll().rows.map { it.requestId }).`as`("lost").containsExactly(forAlice)
+
+        assertThat(bob.poll(acknowledgeUpTo = arrives.page.lastSequence).rows.map { it.requestId }).containsExactly(forAlice)
+    }
+
     /** Bob was given a result before the upgrade, took over alice's partitions, and acknowledges it after. */
     @Test
     fun `an ack of a batch from before the upgrade covers nothing the node was not given then`() = withTwoNodes { setup, alice, bob ->
@@ -372,7 +400,7 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         private val partitions = TouchConsumerNode(node.tenantKey, node.consumerId, node.nodeId).execute().mine.toSet()
         val page = FetchGenerationResults(node.tenantKey, node.consumerId, partitions, limit = 100).query()
 
-        fun record() = RecordNodeDelivery(node.tenantKey, node.consumerId, node.nodeId, partitions, page.lastSequence!!).execute()
+        fun record() = RecordNodeDelivery(node.tenantKey, node.consumerId, node.nodeId, page.partitions, page.lastSequence!!).execute()
     }
 
     /** Every client's polls, added to a failure: which node had which partitions is all that explains one. */

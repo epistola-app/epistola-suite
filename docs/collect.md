@@ -110,7 +110,8 @@ sequence. An acknowledgement then moves the cursor of
 - **the partition of the result it names**, always. Whoever knows that sequence was given the result,
   and with it everything before it in that partition;
 - **another partition only when it is in every remembered batch the number can be about.** Whichever
-  batch the client meant, it was given those results.
+  batch the client meant, it was given those results. The batches of the consumer's other nodes count
+  too: nodes may keep what to acknowledge in one place, and send each other's.
 
 What is not covered is delivered again. An acknowledgement counts once: the published clients repeat
 theirs on every poll, and keep sending the old one when a handler fails. After bob is given 1000 and
@@ -118,7 +119,8 @@ fails to handle it, he sends 1001 again; that is acknowledged already, and says 
 When he does handle it he sends 1000, which is lower than what he sent before, and is applied.
 
 The rule is `UnacknowledgedBatches`, and holds for any order of polls, acknowledgements and
-responses, also when two processes use one node id. `UnacknowledgedBatchesTest` tries every order in a
+responses, also when two processes use one node id or nodes send
+each other's acknowledgements. `UnacknowledgedBatchesTest` tries every order in a
 small world and random ones in a larger; `CollectRandomOrderIT` does so through the database.
 
 What the server remembers is bounded: eight batches per node, which only adds up while partitions move

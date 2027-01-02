@@ -52,11 +52,15 @@ data class UnacknowledgedBatches(
         return UnacknowledgedBatches(all - dropped, maxOf(forgottenUpTo, dropped.upTo))
     }
 
-    /** What acknowledging [sequence] covers: a result in [partition] that is not acknowledged yet. */
-    fun acknowledge(sequence: Long, partition: Int): Acknowledged {
+    /**
+     * What acknowledging [sequence] covers: a result in [partition] that is not acknowledged yet. It may
+     * be about a batch of one of the consumer's [others]: nodes can share what they acknowledge.
+     */
+    fun acknowledge(sequence: Long, partition: Int, others: List<UnacknowledgedBatches> = emptyList()): Acknowledged {
         val own = PartitionSet.of(partition)
-        val about = batches.filter { partition in it.partitions && it.upTo >= sequence }
-        val covered = if (about.isEmpty() || sequence <= forgottenUpTo) own else about.map { it.partitions }.reduce(PartitionSet::intersect)
+        val nodes = others + this
+        val about = nodes.flatMap { it.batches }.filter { partition in it.partitions && it.upTo >= sequence }
+        val covered = if (about.isEmpty() || nodes.any { sequence <= it.forgottenUpTo }) own else about.map { it.partitions }.reduce(PartitionSet::intersect)
         val remaining = batches.mapNotNull { batch ->
             val left = if (batch.upTo <= sequence) batch.partitions - covered else batch.partitions
             if (left.isEmpty()) null else batch.copy(partitions = left)

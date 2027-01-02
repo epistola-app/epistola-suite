@@ -7,7 +7,7 @@ package app.epistola.suite.generation.collect.domain
 import kotlin.random.Random
 
 /**
- * The collect protocol for one node id, small enough to try every order of events. Results get the
+ * The collect protocol, small enough to try every order of events. Results get the
  * sequences 1, 2, … in the partitions [partitionOf] gives. Anything that can happen may happen at any
  * moment: one of the [processes] that use the node id polls, whether or not its
  * previous poll was answered; the server does one step of a poll (acknowledge, fetch, record), with
@@ -16,6 +16,9 @@ import kotlin.random.Random
  *
  * Other nodes do two things to this one: they have partitions it does not, so a fetch is from any of
  * them, and they handle and acknowledge results of their own.
+ *
+ * With more [nodes] the processes are divided over as many node ids, and share what they acknowledge:
+ * any of them may send the last result another handled.
  *
  * With [historyStartsAfter] a run starts as an upgrade does: each process may hold, and may have
  * handled part of, a batch from any partitions that the server knows nothing about.
@@ -32,22 +35,27 @@ class CollectModel(
     private val historyStartsAfter: Int = 0,
     /** Whether the server knows that. */
     private val historyKnown: Boolean = true,
+    private val nodes: Int = 1,
 ) {
     /** What acknowledging [sequence] covers, and what the server remembers after it. */
     fun interface Rule {
-        fun acknowledge(memory: UnacknowledgedBatches, sequence: Long, partition: Int, now: PartitionSet): UnacknowledgedBatches.Acknowledged
+        fun acknowledge(memory: UnacknowledgedBatches, others: List<UnacknowledgedBatches>, sequence: Long, partition: Int, now: PartitionSet): UnacknowledgedBatches.Acknowledged
     }
 
     object Current : Rule {
-        override fun acknowledge(memory: UnacknowledgedBatches, sequence: Long, partition: Int, now: PartitionSet) = memory.acknowledge(sequence, partition)
+        override fun acknowledge(memory: UnacknowledgedBatches, others: List<UnacknowledgedBatches>, sequence: Long, partition: Int, now: PartitionSet) = memory.acknowledge(sequence, partition, others)
+    }
+
+    object OwnNode : Rule {
+        override fun acknowledge(memory: UnacknowledgedBatches, others: List<UnacknowledgedBatches>, sequence: Long, partition: Int, now: PartitionSet) = memory.acknowledge(sequence, partition)
     }
 
     object PartitionsNow : Rule {
-        override fun acknowledge(memory: UnacknowledgedBatches, sequence: Long, partition: Int, now: PartitionSet) = UnacknowledgedBatches.Acknowledged(now, memory)
+        override fun acknowledge(memory: UnacknowledgedBatches, others: List<UnacknowledgedBatches>, sequence: Long, partition: Int, now: PartitionSet) = UnacknowledgedBatches.Acknowledged(now, memory)
     }
 
     object LastBatch : Rule {
-        override fun acknowledge(memory: UnacknowledgedBatches, sequence: Long, partition: Int, now: PartitionSet): UnacknowledgedBatches.Acknowledged {
+        override fun acknowledge(memory: UnacknowledgedBatches, others: List<UnacknowledgedBatches>, sequence: Long, partition: Int, now: PartitionSet): UnacknowledgedBatches.Acknowledged {
             val last = memory.batches.lastOrNull()?.takeIf { partition in it.partitions && it.upTo >= sequence }
             return UnacknowledgedBatches.Acknowledged(last?.partitions ?: PartitionSet.of(), memory)
         }
@@ -60,7 +68,8 @@ class CollectModel(
     private data class State(
         /** Per partition. */
         val cursors: List<Int>,
-        val memory: UnacknowledgedBatches,
+        /** Per node. */
+        val memories: List<UnacknowledgedBatches>,
         /** One bit per result. */
         val handled: Int,
         /** What each process acknowledges on its next poll; 0 for nothing. */
@@ -99,7 +108,7 @@ class CollectModel(
     }
 
     private fun starts(): List<State> {
-        val fresh = State(List(partitions) { 0 }, UnacknowledgedBatches(), 0, List(processes) { 0 }, emptySet())
+        val fresh = State(List(partitions) { 0 }, List(nodes) { UnacknowledgedBatches() }, 0, List(processes) { 0 }, emptySet())
         return (0 until processes).fold(listOf(fresh)) { states, process ->
             states + states.flatMap { state ->
                 subsets.flatMap { from ->
@@ -115,7 +124,10 @@ class CollectModel(
     /** Every event that can happen in [state], as what it leads to. */
     private fun next(state: State): List<() -> State> = buildList {
         if (state.underway.size < polls) {
-            for (process in 0 until processes) add { state.copy(underway = state.underway + Poll(process, state.acknowledges[process], Step.SENT)) }
+            for (process in 0 until processes) {
+                val known = if (nodes == 1) listOf(state.acknowledges[process]) else state.acknowledges.distinct()
+                for (acknowledge in known) add { state.copy(underway = state.underway + Poll(process, acknowledge, Step.SENT)) }
+            }
         }
         for (partition in 0 until partitions) {
             // Another node handles and acknowledges the partition's next result.
@@ -127,7 +139,7 @@ class CollectModel(
             when (poll.step) {
                 // An acknowledged poll no longer needs its number, and a recorded one not its partitions.
                 Step.SENT -> for (now in if (rule == PartitionsNow) subsets else subsets.takeLast(1)) {
-                    add { acknowledged(state, poll.acknowledge, now).copy(underway = others + poll.copy(step = Step.ACKNOWLEDGED, acknowledge = 0)) }
+                    add { acknowledged(state, nodeOf(poll.process), poll.acknowledge, now).copy(underway = others + poll.copy(step = Step.ACKNOWLEDGED, acknowledge = 0)) }
                 }
 
                 Step.ACKNOWLEDGED -> for (from in subsets.map { givenFrom(state, it) }.distinct()) {
@@ -138,7 +150,7 @@ class CollectModel(
                 }
 
                 Step.FETCHED -> add {
-                    state.copy(memory = recorded(state, poll.from, poll.results), underway = others + poll.copy(step = Step.RECORDED, from = PartitionSet.of()))
+                    state.copy(memories = recorded(state, nodeOf(poll.process), poll.from, poll.results), underway = others + poll.copy(step = Step.RECORDED, from = PartitionSet.of()))
                 }
 
                 Step.RECORDED -> for (handled in 1..poll.results.size) {
@@ -155,11 +167,11 @@ class CollectModel(
         val all = subsets.last()
         var now = state
         repeat(partitionOf.size * 2 + 1) {
-            now = acknowledged(now, now.acknowledges[0], all)
+            now = acknowledged(now, 0, now.acknowledges[0], all)
             val from = givenFrom(now, all)
             val results = pending(now, from)
             if (results.isEmpty()) return true
-            now = handled(now.copy(memory = recorded(now, from, results)), 0, results)
+            now = handled(now.copy(memories = recorded(now, 0, from, results)), 0, results)
         }
         return false
     }
@@ -172,9 +184,14 @@ class CollectModel(
 
     private fun pending(state: State, from: PartitionSet) = (1..partitionOf.size).filter { partitionOf[it - 1] in from && it > state.cursors[partitionOf[it - 1]] }
 
-    private fun recorded(state: State, from: PartitionSet, results: List<Int>) = when (rule) {
-        LastBatch -> UnacknowledgedBatches(listOf(UnacknowledgedBatches.Batch(from, results.last().toLong())))
-        else -> state.memory.delivered(from, results.last().toLong(), keep)
+    private fun nodeOf(process: Int) = process % nodes
+
+    private fun recorded(state: State, node: Int, from: PartitionSet, results: List<Int>) = state.memories.mapIndexed { i, memory ->
+        when {
+            i != node -> memory
+            rule == LastBatch -> UnacknowledgedBatches(listOf(UnacknowledgedBatches.Batch(from, results.last().toLong())))
+            else -> memory.delivered(from, results.last().toLong(), keep)
+        }
     }
 
     /** [state] in 64 bits, and no two alike: the order of remembered batches and of polls does not matter. */
@@ -187,9 +204,11 @@ class CollectModel(
         state.cursors.forEach { put(it, 2) }
         state.acknowledges.forEach { put(it, 2) }
         put(state.handled shr 1, 3)
-        put(state.memory.forgottenUpTo.toInt(), 2)
-        for (subset in subsets) put(state.memory.batches.filter { it.partitions == subset }.maxOfOrNull { it.upTo.toInt() } ?: 0, 2)
-        check(state.memory.batches.distinctBy { it.partitions }.size == state.memory.batches.size) { "Two batches from the same partitions" }
+        for (memory in state.memories) {
+            put(memory.forgottenUpTo.toInt(), 2)
+            for (subset in subsets) put(memory.batches.filter { it.partitions == subset }.maxOfOrNull { it.upTo.toInt() } ?: 0, 2)
+            check(memory.batches.distinctBy { it.partitions }.size == memory.batches.size) { "Two batches from the same partitions" }
+        }
         val polls = state.underway.map { poll ->
             val results = poll.results.fold(0) { set, result -> set or (1 shl (result - 1)) }
             (((((((poll.process shl 2) or poll.step.ordinal) shl 2) or poll.acknowledge) shl 3) or poll.from.bits.toInt()) shl 3) or results
@@ -229,14 +248,14 @@ class CollectModel(
         acknowledges = state.acknowledges.mapIndexed { i, before -> if (i == process) results.last() else before },
     )
 
-    private fun acknowledged(state: State, sequence: Int, now: PartitionSet): State {
+    private fun acknowledged(state: State, node: Int, sequence: Int, now: PartitionSet): State {
         if (sequence == 0) return state
         val partition = partitionOf[sequence - 1]
         if (rule != PartitionsNow && sequence <= state.cursors[partition]) return state
-        val (covered, remaining) = rule.acknowledge(state.memory, sequence.toLong(), partition, now)
+        val (covered, remaining) = rule.acknowledge(state.memories[node], state.memories.filterIndexed { i, _ -> i != node }, sequence.toLong(), partition, now)
         return state.copy(
             cursors = state.cursors.mapIndexed { i, cursor -> if (i in covered) maxOf(cursor, sequence) else cursor },
-            memory = remaining,
+            memories = state.memories.mapIndexed { i, memory -> if (i == node) remaining else memory },
         )
     }
 }

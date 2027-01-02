@@ -28,7 +28,7 @@ import kotlin.random.Random
 
 /**
  * The steps of polls by several nodes, in random order, through the real commands and the database:
- * overlapping polls, responses lost or late, handlers that stop partway, nodes that come and go,
+ * overlapping polls, responses lost or late, acknowledgements sent by another node, handlers that stop partway, nodes that come and go,
  * and two processes with one node id. Every result must be handled by someone. The rule itself
  * is searched exhaustively in `UnacknowledgedBatchesTest`; this is about the SQL around it.
  *
@@ -116,7 +116,9 @@ class CollectRandomOrderIT : IntegrationTestBase() {
 
         private inner class Poll(val process: Process) {
             private val recorded = !beforeUpgrade
-            private val acknowledges = process.acknowledges.takeIf { recorded }
+
+            // Now and then what another handled: nodes may keep what to acknowledge in one place.
+            private val acknowledges = (if (!peace && random.nextInt(5) == 0) processes.random(random) else process).acknowledges.takeIf { recorded }
             private lateinit var partitions: Set<Int>
             private lateinit var page: FetchResultsPage
             private var steps = 0

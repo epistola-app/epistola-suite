@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component
  *
  * Sequences are global, so the number does not say which partitions it is about, and a partition the
  * node has taken over since may hold results below it that the node never received (#1610).
- * [UnacknowledgedBatches] decides what it covers, from the batches the node was given
+ * [UnacknowledgedBatches] decides what it covers, from the batches the consumer's nodes were given
  * ([RecordNodeDelivery]).
  *
  * It counts once, for a result that is not acknowledged yet, and is ignored otherwise. Clients repeat
@@ -63,11 +63,14 @@ class AcknowledgeGenerationResultsHandler(
 
         val store = UnacknowledgedBatchesStore(handle, command.tenantId, command.consumerId, command.nodeId)
         val batches = store.lock() ?: UnacknowledgedBatches()
+        // Before the next check: a batch acknowledged by another node since is missing here only when
+        // that check sees it.
+        val others = store.others(command.acknowledgeUpTo)
         // Again, now that no other poll of the node is at it: the same acknowledgement may just have
         // been applied, and the batch it was about is then no longer among these.
         val named = named(handle, command)
         ignored(named)?.let { return it }
-        val (covered, remaining, complete) = batches.acknowledge(command.acknowledgeUpTo, named!!.partition)
+        val (covered, remaining, complete) = batches.acknowledge(command.acknowledgeUpTo, named!!.partition, others)
         advance(handle, command, covered)
         if (remaining != batches) store.write(remaining)
         return if (complete) Acknowledgement.APPLIED else Acknowledgement.PARTIAL

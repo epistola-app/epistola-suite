@@ -4006,7 +4006,7 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   the reason for the rule above.
 - ✅ `UnacknowledgedBatchesTest` (every order of events in a small world, random ones in a larger; finds
   the loss in both earlier rules), `CollectRandomOrderIT` (random orders through the database),
-  `AcknowledgeDuringRebalanceIT` (17 scenarios),
+  `AcknowledgeDuringRebalanceIT` (19 scenarios),
   `CollectRebalanceApiIT` (over HTTP with a real idle
   timeout), `AcknowledgeGenerationResultsHandlerIT`.
 - A second review (Codex) found two losses around the rule, both reproduced or fixed with a test: the
@@ -4014,7 +4014,8 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   lock), and a node's history vanished with the daily clean-up (kept while its results are) or was
   empty after the upgrade. A third found that guessing it in the migration loses results too: it is
   now known to start at the upgrade (`collect_history_starts`), and what waited is given one partition
-  at a time.
+  at a time. A fifth: an acknowledgement sent under another node id was compared with that node's
+  batches only; those of all the consumer's nodes count now.
   ✅ `AcknowledgeGenerationResultsHandlerIT`, `StaleConsumerNodeReaperIT`,
   `UnacknowledgedBatchesMigrationTest`.
 - Counted: `epistola.collect.deliveries`, `epistola.collect.acknowledgements`.
