@@ -204,13 +204,24 @@ schema itself, where the comparison follows them.
 
 ### 8. Older versions do not know data types
 
-Data types need no migration, but a version that predates them fails on any catalog version holding
-one (`VersionResourceReader` refuses an unknown resource type). The window of a rolling upgrade is
-accepted: data types exist only once authors create them. The migration is rollback-compatible,
-since the previous version runs on its schema; after data types were created, a rollback leaves
-every catalog version holding one unreadable there, and the changelog says so. Holding generation jobs for workers that can
-process them would only protect later upgrades, since the claim query of a running version takes
-every pending job; it is left for when it is needed.
+_Corrected 2026-12-29: this section said an older version refuses a catalog version holding a data
+type. It does not; it leaves the data type out._
+
+A version that predates data types runs on their schema, so the migration is rollback-compatible. What
+it does with the content is another matter. `VersionResourceReader` there reads only the resource
+types it knows, so a data type is in none of its change lists or exports; its resource graph does not
+expect one, so the catalog pages of a tenant fail once the next version of one of its catalogs holds one. `ReleaseResourceStore` deletes from a
+release it cuts what that content does not name: the release lacks the data type, and nothing says so.
+The next version keeps its row; a parallel draft becomes the release, and loses it. Only a contract or a stencil that
+includes a data type is refused, when it is saved, its data is validated or its catalog is released.
+So a rollback is for shortly after the upgrade, before data types
+are used; [`upgrades.md`](../upgrades.md#rolling-back-to-22) says what a later one costs and how to
+recover, and the changelog points there. The migration stays declared `true`: `false` would refuse a
+rollback in the first days too, and to installations that never create a data type.
+
+The window of a rolling upgrade is accepted: data types exist only once authors create them. Holding
+generation jobs for workers that can process them would only protect later upgrades, since the claim
+query of a running version takes every pending job; it is left for when it is needed.
 
 ## Consequences
 

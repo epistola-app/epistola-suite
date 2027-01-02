@@ -188,8 +188,10 @@ if (page) {
   // Wide screens: a first preview straight away.
   if (wide.matches) preview();
 
-  page.querySelector('[data-form-preview-refresh]').addEventListener('click', preview);
-  page.querySelector('[data-form-preview]').addEventListener('click', () => {
+  const refreshButton = page.querySelector('[data-form-preview-refresh]');
+  const previewButton = page.querySelector('[data-form-preview]');
+  refreshButton.addEventListener('click', preview);
+  previewButton.addEventListener('click', () => {
     pane.toggleAttribute('data-open', true);
     preview();
     pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -203,4 +205,9 @@ if (page) {
       form.revealProblems();
     }
   });
+
+  // The page comes with these disabled: until here nothing would hold back or answer a click.
+  refreshButton.disabled = false;
+  previewButton.disabled = false;
+  page.querySelector('[data-form-submit-button]').disabled = false;
 }

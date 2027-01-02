@@ -328,6 +328,23 @@ immutable as the SQL below it.
   old code misreads. A widened column counts here too when the newer build will
   write values the old code's own validation rejects.
 
+**What `true` does not cover: content an older build ignores.** The header is about the schema. A
+new resource type, or a new member inside a JSON payload (`resource_contents.payload`), breaks no
+statement of an older build, which reads the types and members it knows and rewrites content without
+the rest: a rollback then loses it without an error. A migration may not even be involved. When a
+release adds such content, either
+
+- declare the migration that brings it `false`, so the rollback is refused; or
+- keep `true`, so an installation can go back in the first days, and say in the changelog and in
+  [`upgrades.md`](upgrades.md#rollback) that this holds only until the feature is used, with what the
+  older build does to it, how to see whether it was used, and how to recover. Establish that by
+  running the older build on such content, not by reading it. Data types were first described as
+  something 2.2 refuses to read; it leaves them out
+  ([Rolling back to 2.2](upgrades.md#rolling-back-to-22)).
+
+The `reason` of `V20261205185136` (data types) still says the first. It cannot be corrected: it is
+part of the checksum of a migration that databases have already applied.
+
 When unsure, choose `false`. A wrong `true` lets an old build start on a schema
 it cannot read; a wrong `false` only blocks a rollback.
 
