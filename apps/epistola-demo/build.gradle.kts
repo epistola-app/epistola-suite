@@ -6,9 +6,6 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// OpenTelemetry security override — same pin and rationale as apps/epistola.
-extra["opentelemetry.version"] = libs.versions.opentelemetry.get()
-
 dependencies {
     // The whole suite, as a library. This app adds demo mode on top and changes nothing else.
     //
