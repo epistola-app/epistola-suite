@@ -83,16 +83,21 @@ class AcknowledgeGenerationResultsHandler(
     /** The result an acknowledgement names. */
     private data class Named(val partition: Int, val acknowledged: Boolean)
 
+    // By sequence first: with the tenant in the same condition, Postgres may look among all of the
+    // tenant's results instead, as it does in a month that has no statistics yet.
     private fun named(handle: Handle, command: AcknowledgeGenerationResults): Named? = handle.createQuery(
         """
-        SELECT r.partition,
+        WITH named AS MATERIALIZED (
+            SELECT sequence, partition, tenant_key FROM generation_results WHERE sequence = :seq
+        )
+        SELECT named.partition,
                EXISTS (
                    SELECT 1 FROM consumer_partition_cursors c
-                   WHERE c.tenant_key = r.tenant_key AND c.consumer_id = :consumerId AND c.partition = r.partition
-                     AND c.last_acked_sequence >= r.sequence
+                   WHERE c.tenant_key = named.tenant_key AND c.consumer_id = :consumerId AND c.partition = named.partition
+                     AND c.last_acked_sequence >= named.sequence
                ) AS acknowledged
-        FROM generation_results r
-        WHERE r.sequence = :seq AND r.tenant_key = :tenantKey
+        FROM named
+        WHERE named.tenant_key = :tenantKey
         """,
     )
         .bind("tenantKey", command.tenantId)

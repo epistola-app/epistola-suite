@@ -120,6 +120,7 @@ class FetchGenerationResultsHandler(
             if (upTo <= (cursorList.minOrNull() ?: 0L)) return@inTransaction Read(emptyList(), query.partitions)
             if (!awaitEmitsInFlight(handle, query.tenantId, query.inFlightWait)) return@inTransaction null
             val from = givenFrom(handle, query, partitionList, cursorList, visibility)
+            val fromList = from.toIntArray()
             val rows = handle.createQuery(
                 """
                 WITH cursors(p, cur) AS (
@@ -133,7 +134,6 @@ class FetchGenerationResultsHandler(
                 FROM generation_results r
                 JOIN cursors c ON r.partition = c.p
                 WHERE r.tenant_key = :tenantKey
-                  AND r.partition = ANY(:from::int[])
                   AND r.sequence > c.cur
                   AND r.sequence <= :upTo
                   ${visibility.predicate("r.application_id")}
@@ -142,9 +142,8 @@ class FetchGenerationResultsHandler(
                 """,
             )
                 .bind("tenantKey", query.tenantId)
-                .bindArray("partitions", Int::class.javaObjectType, *partitionList.toTypedArray())
-                .bindArray("cursors", Long::class.javaObjectType, *cursorList.toTypedArray())
-                .bindArray("from", Int::class.javaObjectType, *from.toTypedArray())
+                .bindArray("partitions", Int::class.javaObjectType, *fromList.toTypedArray())
+                .bindArray("cursors", Long::class.javaObjectType, *LongArray(fromList.size) { cursorMap[fromList[it]] ?: 0L }.toTypedArray())
                 .bind("upTo", upTo)
                 .let(visibility::bindTo)
                 // Read limit + 1 so we can compute hasMore cheaply: if the over-read

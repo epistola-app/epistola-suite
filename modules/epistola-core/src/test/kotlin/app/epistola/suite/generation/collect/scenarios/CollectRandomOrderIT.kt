@@ -4,7 +4,6 @@
 
 package app.epistola.suite.generation.collect.scenarios
 
-import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.generation.collect.CollectProperties
 import app.epistola.suite.generation.collect.commands.AcknowledgeGenerationResults
 import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
@@ -13,17 +12,18 @@ import app.epistola.suite.generation.collect.domain.Partition
 import app.epistola.suite.generation.collect.emitResult
 import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.generation.collect.queries.FetchResultsPage
+import app.epistola.suite.generation.collect.startCollectHistory
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.SimulatedConsumerFactory
 import org.assertj.core.api.Assertions.assertThat
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.Duration
-import java.util.UUID
 import kotlin.random.Random
 
 /**
@@ -32,10 +32,16 @@ import kotlin.random.Random
  * and two processes with one node id. Every result must be handled by someone. The rule itself
  * is searched exhaustively in `UnacknowledgedBatchesTest`; this is about the SQL around it.
  *
+ * Half of the seeds start before the upgrade (#1610): what was given then is not recorded, its
+ * responses may still arrive after it, and it is acknowledged only after it.
+ *
  * A seed is one fixed order, so a failure can be repeated; the failure prints what happened.
  */
 @Timeout(60)
 class CollectRandomOrderIT : IntegrationTestBase() {
+
+    @Autowired
+    private lateinit var jdbi: Jdbi
 
     @Autowired
     private lateinit var collect: CollectProperties
@@ -45,10 +51,11 @@ class CollectRandomOrderIT : IntegrationTestBase() {
 
     @ParameterizedTest
     @ValueSource(ints = [1, 2, 3, 4, 5, 6, 7, 8])
-    fun `no random order of poll steps loses a result`(seed: Int) = withMediator { World(Random(seed)).run() }
+    fun `no random order of poll steps loses a result`(seed: Int) = withMediator { World(Random(seed), upgrades = seed % 2 == 0).run() }
 
-    private inner class World(private val random: Random) {
-        private val tenant = TenantKey.of("t-${UUID.randomUUID().toString().take(8)}")
+    private inner class World(private val random: Random, private val upgrades: Boolean) {
+        private val tenant = createTenant("Collector").id
+        private var beforeUpgrade = upgrades
         private val emitted = mutableSetOf<Long>()
         private val handled = mutableSetOf<Long>()
         private val events = mutableListOf<String>()
@@ -60,11 +67,20 @@ class CollectRandomOrderIT : IntegrationTestBase() {
 
         fun run() {
             try {
+                if (upgrades) {
+                    repeat(STEPS_BEFORE_UPGRADE) { step() }
+                    jdbi.startCollectHistory(tenant)
+                    beforeUpgrade = false
+                    events += "upgraded"
+                }
                 repeat(STEPS) { step() }
                 underway.clear()
                 // Everyone is back, and no handler fails: they get what is left.
                 peace = true
-                repeat(4) { processes.drop(1).forEach { Poll(it).run { generateSequence { advance() }.first { done -> done } } } }
+                // One partition at a time for what waited through the upgrade, so more rounds then.
+                repeat(if (upgrades) 4 + Partition.TOTAL_PARTITIONS else 4) {
+                    processes.drop(1).forEach { Poll(it).run { generateSequence { advance() }.first { done -> done } } }
+                }
                 assertThat(emitted - handled).`as`("never handled").isEmpty()
                 assertThat(processes.drop(1).flatMap { Poll(it).fetched().rows }).`as`("all acknowledged").isEmpty()
             } catch (e: AssertionError) {
@@ -98,7 +114,8 @@ class CollectRandomOrderIT : IntegrationTestBase() {
         }
 
         private inner class Poll(val process: Process) {
-            private val acknowledges = process.acknowledges
+            private val recorded = !beforeUpgrade
+            private val acknowledges = process.acknowledges.takeIf { recorded }
             private lateinit var partitions: Set<Int>
             private lateinit var page: FetchResultsPage
             private var steps = 0
@@ -122,11 +139,11 @@ class CollectRandomOrderIT : IntegrationTestBase() {
 
                     2 -> {
                         page = FetchGenerationResults(tenant, CONSUMER, partitions, limit = if (peace) 100 else random.nextInt(1, 12)).query()
-                        log("fetched ${page.rows.map { "${it.sequence} (${it.partition})" }} from ${partitions.size} partitions")
+                        log("fetched ${page.rows.map { "${it.sequence} (${it.partition})" }} from ${page.partitions.size} of ${partitions.size} partitions")
                         if (page.rows.isEmpty()) return true
                     }
 
-                    3 -> RecordNodeDelivery(tenant, CONSUMER, process.node, partitions, page.lastSequence!!).execute()
+                    3 -> if (recorded) RecordNodeDelivery(tenant, CONSUMER, process.node, page.partitions, page.lastSequence!!).execute()
 
                     else -> {
                         val sequences = page.rows.map { it.sequence }.let { if (!peace && random.nextInt(4) == 0) it.take(random.nextInt(it.size)) else it }
@@ -144,5 +161,6 @@ class CollectRandomOrderIT : IntegrationTestBase() {
     private companion object {
         const val CONSUMER = "consumer-1"
         const val STEPS = 300
+        const val STEPS_BEFORE_UPGRADE = 80
     }
 }

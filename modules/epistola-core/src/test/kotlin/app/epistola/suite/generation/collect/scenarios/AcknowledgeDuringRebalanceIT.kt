@@ -11,6 +11,7 @@ import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
 import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.generation.collect.queries.FetchResultsPage
+import app.epistola.suite.generation.collect.startCollectHistory
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
 import app.epistola.suite.testing.DocumentSetup
@@ -249,7 +250,7 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         client.collectOnce()
         alice.goSilent()
         bob.ping()
-        upgrade(setup)
+        jdbi.startCollectHistory(setup.tenant.id)
 
         repeat(2) { client.collectOnce() }
         assertThat(client.handled).containsExactly(forBob, forAlice)
@@ -263,7 +264,7 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         val paused = bob.poll()
         assertThat(paused.rows.map { it.requestId }).containsExactly(forBob)
         alice.goSilent()
-        upgrade(setup)
+        jdbi.startCollectHistory(setup.tenant.id)
         bob.poll()
 
         bob.poll(acknowledgeUpTo = paused.lastSequence)
@@ -275,7 +276,7 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         alice.goSilent()
         val client = CollectorClient(bob)
         val waiting = (1..12).map { complete(setup, routingKey = "waiting-$it") }
-        upgrade(setup)
+        jdbi.startCollectHistory(setup.tenant.id)
         val later = (1..12).map { complete(setup, routingKey = "later-$it") }
 
         do {
@@ -284,16 +285,6 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         } while (page.hasMore)
 
         assertThat(client.handled).containsExactlyInAnyOrderElementsOf(waiting + later)
-    }
-
-    /** What the migration does, for this tenant; the release before it stored nothing of what it gave. */
-    private fun upgrade(setup: DocumentSetup) {
-        val migration = requireNotNull(javaClass.getResource("/db/migration/core/V20261230160208__core_collect_unacknowledged_batches.sql")).readText()
-        val startHistory = migration.split(";").single { "FROM tenants t CROSS JOIN" in it }
-        jdbi.useHandle<Exception> {
-            it.execute("UPDATE consumer_node_assignments SET unacknowledged_partitions = NULL, unacknowledged_up_to = NULL, forgotten_up_to = NULL WHERE tenant_key = ?", setup.tenant.id)
-            it.execute("$startHistory WHERE t.id = ?", setup.tenant.id)
-        }
     }
 
     // ---- and an ack must still count -----------------------------------------------------------

@@ -130,8 +130,9 @@ Versions up to 2.2 kept no record, so what they gave may still be acknowledged w
 knowing what it was about. For a tenant from before the upgrade, `collect_history_starts` has the last
 sequence of then. An acknowledgement up to there covers its own partition only. For as long as such
 results wait, a batch is read from one partition (`UnacknowledgedBatches.givenFrom`), with `hasMore`
-set, so that this is all it needs and nothing is given twice for it. That ends by itself, at most one
-short poll per partition after the upgrade for a consumer that keeps up.
+set, so that this is all it needs and nothing is given twice for it. That ends by itself, when
+the consumer has acknowledged what waited: at least one poll for each partition that has such results,
+more where they do not fit in one batch.
 
 One case is left: while servers of 2.2 or before still run beside this version, or again after a
 rollback to one, they apply an acknowledgement to all of a node's partitions, and keep no record of
