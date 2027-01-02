@@ -23,14 +23,10 @@ internal class UnacknowledgedBatchesStore(
     fun lock(): UnacknowledgedBatches? = handle.createQuery(
         """
         SELECT unacknowledged_partitions, unacknowledged_up_to,
-               GREATEST(
-                   forgotten_up_to,
-                   (SELECT after_sequence FROM collect_history_starts WHERE tenant_key = :tenantKey),
-                   0
-               ) AS forgotten_up_to
+               COALESCE(forgotten_up_to, 0) AS forgotten_up_to
         FROM consumer_node_assignments
         WHERE tenant_key = :tenantKey AND consumer_id = :consumerId AND node_id = :nodeId
-        FOR UPDATE OF consumer_node_assignments
+        FOR UPDATE
         """,
     )
         .bind("tenantKey", tenantKey)

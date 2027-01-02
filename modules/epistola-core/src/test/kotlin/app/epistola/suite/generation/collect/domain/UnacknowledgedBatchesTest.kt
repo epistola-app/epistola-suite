@@ -124,6 +124,6 @@ class UnacknowledgedBatchesTest {
     }
 
     private companion object {
-        const val WALKS = 5_000
+        const val WALKS = 20_000
     }
 }

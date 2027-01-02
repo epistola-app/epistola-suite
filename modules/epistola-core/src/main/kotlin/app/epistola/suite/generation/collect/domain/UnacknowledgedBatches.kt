@@ -22,8 +22,9 @@ package app.epistola.suite.generation.collect.domain
  * processes use one node id (`UnacknowledgedBatchesTest` tries them all in a small world), as long as
  *
  * - every batch is remembered before it is sent, and stays so until it is acknowledged or its results
- *   are gone: an empty history says that nothing was given. Where that is not so, as for what was given
- *   before the history started, [forgottenUpTo] says up to where;
+ *   are gone: an empty history says that nothing was given. For results from before the history
+ *   started that is not so; while those wait, batches come from one partition at a time ([givenFrom]),
+ *   so that none spans partitions in which an older acknowledgement could skip one;
  * - a node's acknowledgements are applied one at a time, each only if its result is not acknowledged.
  *
  * At most [MAX_BATCHES] are kept. Of the ones dropped only the highest sequence is remembered

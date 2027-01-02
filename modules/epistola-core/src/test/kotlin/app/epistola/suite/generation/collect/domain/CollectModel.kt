@@ -99,8 +99,7 @@ class CollectModel(
     }
 
     private fun starts(): List<State> {
-        val known = if (historyKnown) historyStartsAfter.toLong() else 0L
-        val fresh = State(List(partitions) { 0 }, UnacknowledgedBatches(forgottenUpTo = known), 0, List(processes) { 0 }, emptySet())
+        val fresh = State(List(partitions) { 0 }, UnacknowledgedBatches(), 0, List(processes) { 0 }, emptySet())
         return (0 until processes).fold(listOf(fresh)) { states, process ->
             states + states.flatMap { state ->
                 subsets.flatMap { from ->
@@ -167,7 +166,8 @@ class CollectModel(
 
     private fun givenFrom(state: State, partitions: PartitionSet): PartitionSet {
         val oldest = pending(state, partitions).firstOrNull() ?: return partitions
-        return UnacknowledgedBatches.givenFrom(partitions, oldest.toLong(), partitionOf[oldest - 1], state.memory.forgottenUpTo.coerceAtMost(historyStartsAfter.toLong()))
+        val known = if (historyKnown) historyStartsAfter.toLong() else 0L
+        return UnacknowledgedBatches.givenFrom(partitions, oldest.toLong(), partitionOf[oldest - 1], known)
     }
 
     private fun pending(state: State, from: PartitionSet) = (1..partitionOf.size).filter { partitionOf[it - 1] in from && it > state.cursors[partitionOf[it - 1]] }

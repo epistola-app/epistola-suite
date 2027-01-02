@@ -128,9 +128,9 @@ partition only. A node that is gone is kept until the results it did not acknowl
 
 Versions up to 2.2 kept no record, so what they gave may still be acknowledged without the server
 knowing what it was about. For a tenant from before the upgrade, `collect_history_starts` has the last
-sequence of then. An acknowledgement up to there covers its own partition only. For as long as such
-results wait, a batch is read from one partition (`UnacknowledgedBatches.givenFrom`), with `hasMore`
-set, so that this is all it needs and nothing is given twice for it. That ends by itself, when
+sequence of then. For as long as results up to there wait, a batch is read from one partition
+(`UnacknowledgedBatches.givenFrom`), with `hasMore` set. An acknowledgement of something the server has
+no record of covers its own partition, and with such batches it cannot be taken for one that spans more. That ends by itself, when
 the consumer has acknowledged what waited: at least one poll for each partition that has such results,
 more where they do not fit in one batch.
 
