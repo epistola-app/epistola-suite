@@ -35,6 +35,16 @@ data class DemoProperties(
      * without `local`.
      */
     val sharedSecret: String = "",
+
+    /**
+     * Where an application that uses the demo API key runs on a developer's own computer: its pages may
+     * show the demo's forms and get people back from them. Each with its port, as an application's list
+     * holds exact addresses: Valtimo's front end (4200), and two that others use (8080, 4180).
+     *
+     * Only where `epistola.generation.interactive.allow-http-localhost` is on, so never on a demo that
+     * others can reach: everybody knows its API key.
+     */
+    val localApplications: List<String> = listOf("http://localhost:4200", "http://localhost:8080", "http://localhost:4180"),
 ) {
     /** Whether a shared secret was supplied at all. Blank and unset are the same thing. */
     val sharedSecretConfigured: Boolean
