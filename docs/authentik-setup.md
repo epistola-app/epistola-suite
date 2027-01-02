@@ -128,7 +128,9 @@ oidc:
   # backchannelBaseUrl: http://authentik:9000  # only for split-horizon networking
 ```
 
-Set `oidc.audiences: [<authentik-client-id>]` (recommended when other applications use the same
+Only an installation with `oidc.backchannelBaseUrl` accepts bearer tokens on the REST API; systems
+otherwise call it with an API key ([auth.md](auth.md)). With it, set
+`oidc.audiences: [<authentik-client-id>]` (recommended when other applications use the same
 authentik): a bearer token on the REST API is then accepted only when its `aud` names Epistola, and
 authentik puts the provider's client id in `aud`, so this provider's tokens pass as they are. A
 system calling the API with a token from another authentik provider names a different audience: add
@@ -164,6 +166,9 @@ If authentik is reachable at a different URL from inside the cluster than from t
 `oidc.backchannelBaseUrl` (`EPISTOLA_AUTH_OIDC_BACKCHANNELBASEURL`) to the internal base URL. Epistola
 reads the provider's real endpoints from its discovery document and routes only the server-to-server
 calls (token, userinfo, JWKS) through the internal host, keeping browser-facing endpoints external.
+
+It also makes the REST API accept authentik's bearer tokens: set `oidc.audiences` along with it
+([step 4](#4-configure-epistola)).
 
 ## 6. Verify
 

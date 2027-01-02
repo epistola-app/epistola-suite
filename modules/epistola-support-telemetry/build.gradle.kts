@@ -5,11 +5,6 @@ plugins {
     id("io.spring.dependency-management")
 }
 
-// The OpenTelemetry the app ships (apps/epistola pins it above Spring Boot's for a CVE), so these
-// tests run the exporter the app runs: its class, and so the logger quieted on the telemetry
-// threads (SupportTelemetryThreads), moved between the two versions.
-extra["opentelemetry.version"] = libs.versions.opentelemetry.get()
-
 the<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension>().apply {
     imports {
         mavenBom(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)

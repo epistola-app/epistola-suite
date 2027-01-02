@@ -751,6 +751,37 @@ class SchemaCompatibilityCheckerTest {
         }
 
         @Test
+        fun `a new field that an old pattern matches is not one of the others`() {
+            val rules = """"patternProperties":{"^x-":{"type":"string"}},"additionalProperties":{"type":"integer"}"""
+
+            assertThat(changes("""{"type":"object",$rules}""", """{"type":"object",$rules,"properties":{"x-a":{"type":"string"}}}""")).isEmpty()
+            assertThat(changes("""{"type":"object",$rules}""", """{"type":"object",$rules,"properties":{"a":{"type":"string"}}}""")).isNotEmpty()
+        }
+
+        @Test
+        fun `a pattern is read as the validator reads it`() {
+            val rules = """"patternProperties":{"^\\p{Letter}+$":{"type":"integer"}}"""
+            fun changesWith(name: String) = changes("""{"type":"object",$rules}""", """{"type":"object",$rules,"properties":{"$name":{"type":"string"}}}""")
+
+            assertThat(changesWith("12")).isEmpty()
+            assertThat(changesWith("ab")).isNotEmpty()
+        }
+
+        @Test
+        fun `an old pattern that cannot be read may match or not, so both rules are compared`() {
+            val rules = """"patternProperties":{"(":{"type":"string"}},"additionalProperties":{"type":"integer"}"""
+
+            assertThat(changes("""{"type":"object",$rules}""", """{"type":"object",$rules,"properties":{"a":{"type":"string"}}}""")).isNotEmpty()
+        }
+
+        @Test
+        fun `an anchor in what a field depends on is found, whatever the field is called`() {
+            fun contract(type: String) = """{"type":"object","properties":{"f":{"@ref":"#code"}},"dependencies":{"default":{"@anchor":"code","type":"$type"}}}""".replace('@', '$')
+
+            assertThat(changes(contract("string"), contract("integer")).filter { it.startsWith("f: ") }).isNotEmpty()
+        }
+
+        @Test
         fun `a definition reached by its dynamic anchor is compared`() {
             fun contract(type: String) = """{"type":"object","properties":{"f":{"@ref":"#text"}},"@defs":{"t":{"@dynamicAnchor":"text","type":"$type"}}}""".replace('@', '$')
 

@@ -47,8 +47,8 @@ class DataTypeResourceType(private val objectMapper: ObjectMapper) : ResourceTyp
     ).execute()
 
     /**
-     * Its schema, judged as a template's data contract is ([SchemaCompatibilityChecker]): one that
-     * rejects data it accepted before is breaking, one that accepts more additive. Its examples by
+     * Its schema, judged as a template's data contract is ([SchemaCompatibilityChecker]), but for a
+     * value of any kind, since a data type need not be an object: one that rejects data it accepted before is breaking, one that accepts more additive. Its examples by
      * key: another catalog's examples take values from them, so one removed is breaking, one added
      * additive; its data is illustration, not a promise, so changing it is a fix. Its schema is
      * judged as each side resolves it (ADR 0061 section 7), so a data type it includes that changed
@@ -60,7 +60,7 @@ class DataTypeResourceType(private val objectMapper: ObjectMapper) : ResourceTyp
         val newSchema = objectMapper.valueToTree<ObjectNode>(context.after(new.schema))
         val through = DataTypeReferences.through(old.schema, new.schema)
         if (oldSchema != newSchema) {
-            val result = schemas.checkCompatibility(oldSchema, newSchema)
+            val result = schemas.checkCompatibility(oldSchema, newSchema, data = false)
             if (result.compatible) {
                 reason(ChangeKind.ADDITIVE, "its schema accepts more data$through")
             } else {

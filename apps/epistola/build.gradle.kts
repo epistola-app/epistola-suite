@@ -20,12 +20,6 @@ if (buildNativeImage) {
     apply(plugin = "org.graalvm.buildtools.native")
 }
 
-// Security override: Spring Boot 4.1.2 manages OpenTelemetry 1.62.0, whose W3C tracestate parser
-// takes quadratic CPU (CVE-2026-118259). The tracing bridge is on the classpath even with export
-// off, so take the fix rather than establish whether incoming tracestate headers reach the parser.
-// Drop this pin once the BOM manages 1.67.0 or later.
-extra["opentelemetry.version"] = libs.versions.opentelemetry.get()
-
 dependencies {
     // Core business logic module (includes template-model, generation transitively)
     implementation(project(":modules:epistola-core"))
