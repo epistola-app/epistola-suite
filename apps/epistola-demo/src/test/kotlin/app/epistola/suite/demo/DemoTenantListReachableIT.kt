@@ -4,6 +4,7 @@
 
 package app.epistola.suite.demo
 
+import app.epistola.suite.applications.queries.ListApplications
 import app.epistola.suite.catalog.namespaces.GetCatalogNamespaceHolding
 import app.epistola.suite.catalog.namespaces.ListNamespaceGrants
 import app.epistola.suite.catalog.namespaces.NamespaceName
@@ -74,6 +75,14 @@ class DemoTenantListReachableIT : IntegrationTestBase() {
         val response = restTemplate.getForEntity("/tenants/${DemoLoader.DEMO_TENANT_ID}", String::class.java)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+    }
+
+    @Test
+    fun `no address may show the demo application's forms, as everybody knows its API key`() {
+        val application = withMediator { ListApplications(TenantKey.of(DemoLoader.DEMO_TENANT_ID)).query() }.single { it.name == "Demo application" }
+
+        assertThat(application.allowedEmbedOrigins).isEmpty()
+        assertThat(application.allowedReturnUrls).isEmpty()
     }
 
     @Test

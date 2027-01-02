@@ -123,6 +123,11 @@ both be `http://localhost` or `http://127.0.0.1`, with any port. It is on in the
 off everywhere else. Use the same of the two for the application and for an installation that runs
 there too: between them a browser does not send the form's cookie.
 
+With that setting on, the demo fills in the addresses of its "Demo application" by itself, for showing
+its forms and for returning from them: `http://localhost` on port 4200, 8080 and 4180. Name others in
+`epistola.demo.local-applications`. It leaves a list that is not empty alone. An address
+always has its port: there is no way to allow every port.
+
 When something fails on the server while the person submits or cancels, the frame says so and offers to
 try again; the page around it is told nothing until the form has ended.
 

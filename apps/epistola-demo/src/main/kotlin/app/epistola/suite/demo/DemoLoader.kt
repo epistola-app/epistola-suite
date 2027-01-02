@@ -5,6 +5,9 @@
 package app.epistola.suite.demo
 
 import app.epistola.suite.apikeys.ApiKeyService
+import app.epistola.suite.applications.commands.SetApplicationEmbedOrigins
+import app.epistola.suite.applications.commands.SetApplicationReturnUrls
+import app.epistola.suite.applications.queries.GetApplication
 import app.epistola.suite.banner.SiteBanner
 import app.epistola.suite.banner.SiteBannerSeverity
 import app.epistola.suite.banner.commands.SeedSiteBannerIfAbsent
@@ -12,6 +15,7 @@ import app.epistola.suite.catalog.CatalogIdentityProperties
 import app.epistola.suite.catalog.commands.EnsureSubscribedCatalog
 import app.epistola.suite.catalog.namespaces.NamespaceName
 import app.epistola.suite.catalog.namespaces.SeedTenantNamespace
+import app.epistola.suite.common.ids.ApplicationKey
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.CatalogKey
 import app.epistola.suite.common.ids.EnvironmentId
@@ -22,6 +26,7 @@ import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.VariantId
 import app.epistola.suite.common.ids.VariantKey
+import app.epistola.suite.documents.interactive.InteractiveGenerationProperties
 import app.epistola.suite.environments.commands.CreateEnvironment
 import app.epistola.suite.features.KnownFeatures
 import app.epistola.suite.features.commands.SaveFeatureToggle
@@ -66,6 +71,8 @@ class DemoLoader(
     private val transactionTemplate: TransactionTemplate,
     private val apiKeyService: ApiKeyService,
     private val jdbcClient: org.springframework.jdbc.core.simple.JdbcClient,
+    private val demo: DemoProperties,
+    private val interactive: InteractiveGenerationProperties,
 ) : ApplicationRunner {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -80,6 +87,7 @@ class DemoLoader(
                     ensureDemoBanner()
                     ensureQualityDemo()
                     ensureInteractiveGenerationDemo()
+                    ensureLocalApplications()
                     ensureStandardTextsDemo()
                 }
             }
@@ -280,6 +288,20 @@ class DemoLoader(
                 reason = "Legal signed off on this wording — it has to stay verbatim.",
             ),
         )
+    }
+
+    /**
+     * Lets the applications a developer runs next to this installation show the demo application's forms,
+     * and get people back from them ([DemoProperties.localApplications]). Each list only while it is
+     * empty, so what somebody set there stays.
+     */
+    private fun ensureLocalApplications() {
+        if (!interactive.allowHttpLocalhost) return
+        val origins = demo.localApplications.filter(interactive::mayShowForms)
+        val tenantKey = TenantKey.of(DEMO_TENANT_ID)
+        val application = mediator.query(GetApplication(tenantKey, ApplicationKey.of(java.util.UUID.fromString(DEMO_API_KEY_ID)))) ?: return
+        if (application.allowedEmbedOrigins.isEmpty()) mediator.send(SetApplicationEmbedOrigins(tenantKey, application.id, origins))
+        if (application.allowedReturnUrls.isEmpty()) mediator.send(SetApplicationReturnUrls(tenantKey, application.id, origins))
     }
 
     /**
