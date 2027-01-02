@@ -26,7 +26,6 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.DefaultTransactionDefinition
-import java.sql.SQLException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.full.allSupertypes
@@ -124,7 +123,7 @@ class SpringMediator(
             result
         } catch (e: Exception) {
             outcome = "failure"
-            log.warn("Command failed command={} reason=\"{}\"", commandName, reasonToLog(e))
+            CommandFailureLog.log(log, commandName, e)
             notifyCommandListeners(command, DispatchOutcome.FAILURE, e)
             throw e
         } finally {
@@ -255,15 +254,6 @@ class SpringMediator(
                 }
             }
         }
-    }
-
-    /**
-     * The message of [failure], unless PostgreSQL refused JSON for a character it cannot store (SQLSTATE
-     * 22P05): that message quotes the JSON up to there, which is what the caller sent.
-     */
-    private fun reasonToLog(failure: Throwable): String? {
-        val quotesInput = generateSequence(failure) { it.cause }.any { it is SQLException && it.sqlState == "22P05" }
-        return if (quotesInput) "JSON the database cannot store (SQLSTATE 22P05)" else failure.message
     }
 
     /**
