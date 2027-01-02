@@ -70,6 +70,10 @@ class StaleConsumerNodeReaper(
     }
 
     /**
+     * A node that was given results it has not acknowledged is kept for as long as those results are:
+     * a paused one may still acknowledge them, and what that covers follows from what it was given
+     * (`UnacknowledgedBatches`).
+     *
      * Public for the integration test — lets it trigger the DELETE directly
      * without waiting for the cron, and observe the row count returned.
      */
@@ -78,6 +82,11 @@ class StaleConsumerNodeReaper(
             """
             DELETE FROM consumer_node_assignments
             WHERE last_seen_at < now() - make_interval(hours => :retentionHours)
+              AND COALESCE(
+                    GREATEST(forgotten_up_to, (SELECT max(up_to) FROM unnest(unacknowledged_up_to) AS up_to))
+                        < (SELECT min(sequence) FROM generation_results),
+                    unacknowledged_up_to IS NULL OR cardinality(unacknowledged_up_to) = 0
+                  )
             """,
         )
             .bind("retentionHours", collect.staleNodeRetentionHours.toInt())

@@ -14,8 +14,8 @@ import kotlin.random.Random
  * any partitions and any limit, which is also how a result that is emitted later looks; a response arrives, late or out of order, or is lost; a handler stops
  * partway. A client acknowledges the last result it handled of the last batch it handled any of.
  *
- * Other nodes need no modelling: what they do to this one is take its partitions, which [search] does
- * at every fetch, and move cursors over results they handled.
+ * Other nodes do two things to this one: they have partitions it does not, so a fetch is from any of
+ * them, and they handle and acknowledge results of their own.
  */
 class CollectModel(
     private val partitionOf: List<Int>,
@@ -101,6 +101,11 @@ class CollectModel(
     private fun next(state: State): List<() -> State> = buildList {
         if (state.underway.size < polls) {
             for (process in 0 until processes) add { state.copy(underway = state.underway + Poll(process, state.acknowledges[process], Step.SENT)) }
+        }
+        for (partition in 0 until partitions) {
+            // Another node handles and acknowledges the partition's next result.
+            val next = (state.cursors[partition] + 1..partitionOf.size).firstOrNull { partitionOf[it - 1] == partition } ?: continue
+            add { state.copy(handled = state.handled or (1 shl next), cursors = state.cursors.mapIndexed { i, cursor -> if (i == partition) next else cursor }) }
         }
         for (poll in state.underway) {
             val others = state.underway - poll

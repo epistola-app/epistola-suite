@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component
  * ([UnacknowledgedBatches]). It has to be committed before the batch is sent.
  *
  * Kept apart from the node's current assignment, which a `/ping` changes too without delivering
- * anything. The node is one [TouchConsumerNode] has registered; for another one nothing is stored,
- * and its acknowledgement then covers one partition at a time.
+ * anything. The node is one [TouchConsumerNode] has registered. For another one this fails, and the
+ * batch is not delivered: a batch that is not remembered can be mistaken for a later one.
  *
  * Excluded from the audit trail as the other collect housekeeping is ([NotAudited]).
  */
@@ -48,7 +48,7 @@ class RecordNodeDeliveryHandler(
     override fun handle(command: RecordNodeDelivery) {
         val again = jdbi.inTransaction<Boolean, Exception> { handle ->
             val store = UnacknowledgedBatchesStore(handle, command.tenantKey, command.consumerId, command.nodeId)
-            val before = store.lock() ?: return@inTransaction false
+            val before = checkNotNull(store.lock()) { "Consumer node ${command.nodeId} is not registered" }
             val after = before.delivered(PartitionSet.of(command.partitions), command.upTo)
             if (after != before) store.write(after)
             before.batches.any { it.upTo == command.upTo }

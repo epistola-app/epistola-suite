@@ -9,7 +9,6 @@ import app.epistola.suite.generation.collect.CollectProperties
 import app.epistola.suite.generation.collect.commands.RecordNodeDelivery
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.domain.GenerationResultRow
-import app.epistola.suite.generation.collect.domain.Partition
 import app.epistola.suite.generation.collect.queries.FetchGenerationResults
 import app.epistola.suite.mediator.execute
 import app.epistola.suite.mediator.query
@@ -17,6 +16,7 @@ import app.epistola.suite.testing.DocumentSetup
 import app.epistola.suite.testing.SimulatedConsumer
 import app.epistola.suite.time.EpistolaClock
 import org.assertj.core.api.Assertions.assertThat
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -38,6 +38,9 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
 
     @Autowired
     private lateinit var collect: CollectProperties
+
+    @Autowired
+    private lateinit var jdbi: Jdbi
 
     // ---- a result must not be lost -------------------------------------------------------------
 
@@ -204,11 +207,11 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
     /** The server finishes a poll the client gave up on after the retry was answered. */
     @Test
     fun `a poll the client gave up on does not widen the ack of its retry`() = withTwoNodes { setup, alice, bob ->
-        val carolsKey = requireNotNull(routingKeyBefore(alice))
+        val alicesKey = requireNotNull(routingKeyBefore(alice))
+        val bobsKey = requireNotNull(bob.routingKeyToMe())
         alice.goSilent()
-        bob.poll()
-        val forAlice = complete(setup, carolsKey)
-        val forBob = completed(setup, bob, notIn = carolsKey)
+        val forAlice = complete(setup, alicesKey)
+        val forBob = complete(setup, bobsKey)
         val abandoned = PartWayPoll(bob)
         assertThat(abandoned.page.rows.map { it.requestId }).containsExactly(forAlice, forBob)
 
@@ -236,15 +239,14 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
         assertThat(bob.poll(acknowledgeUpTo = arrives.page.lastSequence).rows.map { it.requestId }).contains(forAlice)
     }
 
-    /** As after the upgrade to this version, or once the node's row was reaped. */
+    /** A batch given by a server of the version before this one, which kept no record of it. */
     @Test
     fun `an ack of a batch the server does not remember is not applied to a later one`() = withTwoNodes { setup, alice, bob ->
         val client = CollectorClient(bob)
         val forAlice = completed(setup, alice)
         val forBob = completed(setup, bob)
         client.collectOnce()
-        bob.goSilent()
-        alice.goSilent()
+        jdbi.useHandle<Exception> { it.execute("DELETE FROM consumer_node_assignments WHERE tenant_key = ?", setup.tenant.id) }
 
         client.collectOnce(failOn = forAlice)
         assertThat(client.handled).containsExactly(forBob)
@@ -392,10 +394,7 @@ class AcknowledgeDuringRebalanceIT : CollectScenarioTestBase() {
     private fun routingKeyBefore(node: SimulatedConsumer): String? = keys[node]
 
     /** A completed result in one of [node]'s partitions. */
-    private fun completed(setup: DocumentSetup, node: SimulatedConsumer, notIn: String? = null): GenerationRequestKey {
-        val keys = generateSequence { requireNotNull(node.routingKeyToMe()) { "${node.nodeId} has no partitions" } }
-        return complete(setup, keys.first { notIn == null || Partition.partitionFor(it) != Partition.partitionFor(notIn) })
-    }
+    private fun completed(setup: DocumentSetup, node: SimulatedConsumer): GenerationRequestKey = complete(setup, requireNotNull(node.routingKeyToMe()) { "${node.nodeId} has no partitions" })
 
     private fun complete(setup: DocumentSetup, routingKey: String): GenerationRequestKey {
         val request = submit(setup, routingKey = routingKey)

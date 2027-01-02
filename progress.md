@@ -4005,8 +4005,15 @@ field, 7 demo catalog, docs, MCP/REST, ADR accepted, changelog.
   the reason for the rule above.
 - ✅ `UnacknowledgedBatchesTest` (every order of events in a small world, random ones in a larger; finds
   the loss in both earlier rules), `CollectRandomOrderIT` (random orders through the database),
-  `AcknowledgeDuringRebalanceIT` (15 scenarios), `CollectRebalanceApiIT` (over HTTP with a real idle
+  `AcknowledgeDuringRebalanceIT` (15 scenarios),
+  `CollectRebalanceApiIT` (over HTTP with a real idle
   timeout), `AcknowledgeGenerationResultsHandlerIT`.
+- A second review (Codex) found two losses around the rule, both reproduced or fixed with a test: the
+  same acknowledgement twice at one moment was applied twice (now checked again under the node's
+  lock), and a node's history vanished with the daily clean-up or was empty after the upgrade (kept
+  while its results are; the migration starts it with what the node may have been given).
+  ✅ `AcknowledgeGenerationResultsHandlerIT`, `StaleConsumerNodeReaperIT`,
+  `UnacknowledgedBatchesMigrationTest`.
 - Counted: `epistola.collect.deliveries`, `epistola.collect.acknowledgements`.
 - Open (Codex on #1717): the contract's endpoint text says to send the highest `sequence` handled, its
   schema the last one. A client that sends the highest gets older results again after a takeover, and

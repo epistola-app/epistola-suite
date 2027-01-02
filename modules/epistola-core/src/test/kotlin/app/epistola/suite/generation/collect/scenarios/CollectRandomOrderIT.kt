@@ -28,8 +28,8 @@ import kotlin.random.Random
 
 /**
  * The steps of polls by several nodes, in random order, through the real commands and the database:
- * overlapping polls, responses lost or late, handlers that stop partway, nodes that come, go and are
- * reaped, and two processes with one node id. Every result must be handled by someone. The rule itself
+ * overlapping polls, responses lost or late, handlers that stop partway, nodes that come and go,
+ * and two processes with one node id. Every result must be handled by someone. The rule itself
  * is searched exhaustively in `UnacknowledgedBatchesTest`; this is about the SQL around it.
  *
  * A seed is one fixed order, so a failure can be repeated; the failure prints what happened.
@@ -75,20 +75,22 @@ class CollectRandomOrderIT : IntegrationTestBase() {
         private fun step() {
             when (random.nextInt(100)) {
                 in 0..19 -> emitted += emitResult(tenant, random.nextInt(Partition.TOTAL_PARTITIONS)).also { events += "emitted $it" }
-                in 20..39 -> if (underway.size < 5) underway += Poll(processes.random(random))
-                in 40..92 -> underway.randomOrNull(random)?.let { if (it.advance()) underway -= it }
-                in 93..94 -> underway.randomOrNull(random)?.let { underway -= it }
-                95 -> TouchConsumerNode(tenant, CONSUMER, processes.random(random).node).execute()
-                in 96..98 -> testClock.advanceBy(Duration.ofMillis(collect.idleTimeoutMs / 2 + 1)).also { events += "time passes" }
-                else -> reap(listOf("bob", "carol").random(random))
-            }
-        }
 
-        /** A node is reaped long after its last poll. */
-        private fun reap(node: String) {
-            if (underway.any { it.process.node == node }) return
-            consumers.consumer(tenant, CONSUMER, node).goSilent()
-            events += "$node reaped"
+                in 20..39 -> if (underway.size < 5) underway += Poll(processes.random(random))
+
+                in 40..92 -> underway.randomOrNull(random)?.let { if (it.advance()) underway -= it }
+
+                in 93..94 -> underway.randomOrNull(random)?.let { underway -= it }
+
+                95 -> TouchConsumerNode(tenant, CONSUMER, processes.random(random).node).execute()
+
+                in 96..98 -> testClock.advanceBy(Duration.ofMillis(collect.idleTimeoutMs / 2 + 1)).also { events += "time passes" }
+
+                else -> processes.random(random).node.let {
+                    consumers.consumer(tenant, CONSUMER, it).goSilent()
+                    events += "$it is silent"
+                }
+            }
         }
 
         private inner class Process(val number: Int, val node: String) {

@@ -71,8 +71,8 @@ class UnacknowledgedBatchesTest {
     fun `no order of polls, lost responses, failing handlers and moving partitions loses a result`() {
         for (processes in 1..2) {
             for (keep in listOf(1, UnacknowledgedBatches.MAX_BATCHES)) {
-                // Three partitions multiply the states: for one process that remembers one batch only.
-                val worlds = listOfNotNull(listOf(0, 1, 1), listOf(0, 1, 0), listOf(0, 1, 2).takeIf { processes == 1 && keep == 1 })
+                // A second process multiplies the states by twenty, so it gets one world.
+                val worlds = if (processes == 1) listOf(listOf(0, 1, 1), listOf(0, 1, 0), listOf(1, 0, 0)) else listOf(listOf(0, 1, 1))
                 for (partitionOf in worlds) {
                     val searched = CollectModel(partitionOf, processes, polls = 2, CollectModel.Current, keep).search()
 

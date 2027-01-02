@@ -17,9 +17,13 @@ package app.epistola.suite.generation.collect.domain
  *   everything before it in that partition;
  * - another partition only when it is in **every** batch the sequence can be about.
  *
- * Whichever batch the client meant, it was given all that is covered. That holds for any order of
- * polls, acknowledgements and responses, and also when two processes use one node id.
- * `UnacknowledgedBatchesTest` tries them all in a small world. What is not covered is delivered again.
+ * Whichever batch the client meant, it was given all that is covered. What is not covered is delivered
+ * again. That holds for any order of polls, acknowledgements and responses, and also when two
+ * processes use one node id (`UnacknowledgedBatchesTest` tries them all in a small world), as long as
+ *
+ * - every batch is remembered before it is sent, and stays so until it is acknowledged or its results
+ *   are gone: an empty history says that nothing was given;
+ * - a node's acknowledgements are applied one at a time, each only if its result is not acknowledged.
  *
  * At most [MAX_BATCHES] are kept. Of the ones dropped only the highest sequence is remembered
  * ([forgottenUpTo]): an acknowledgement up to there may be about one of those, and covers its own

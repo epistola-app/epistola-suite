@@ -76,15 +76,15 @@ class SimulatedConsumer internal constructor(
     }
 
     /**
-     * Hard-disconnect this node by deleting its row from
-     * `consumer_node_assignments`. The next time anyone touches, the ring
-     * recomputes without us. Faster than waiting for `idle-timeout-ms`.
+     * This node has not polled for longer than `idle-timeout-ms`: the next time anyone touches, the
+     * ring recomputes without it. What it was given stays known, as it does in production.
      */
     fun goSilent() {
         jdbi.useHandle<Exception> { handle ->
+            // No command ages a heartbeat, and moving the clock would silence the other nodes too.
             handle.createUpdate(
                 """
-                DELETE FROM consumer_node_assignments
+                UPDATE consumer_node_assignments SET last_seen_at = last_seen_at - INTERVAL '1 year'
                 WHERE tenant_key = :tenantKey AND consumer_id = :consumerId AND node_id = :nodeId
                 """,
             )

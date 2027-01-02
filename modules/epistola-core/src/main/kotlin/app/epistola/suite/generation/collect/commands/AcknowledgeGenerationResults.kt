@@ -59,15 +59,25 @@ class AcknowledgeGenerationResultsHandler(
 
     private fun acknowledge(handle: Handle, command: AcknowledgeGenerationResults): Acknowledgement {
         // Most polls end here, having written and locked nothing: the client repeats its last one.
-        val named = named(handle, command) ?: return Acknowledgement.UNKNOWN
-        if (named.acknowledged) return Acknowledgement.REPEATED
+        ignored(named(handle, command))?.let { return it }
 
         val store = UnacknowledgedBatchesStore(handle, command.tenantId, command.consumerId, command.nodeId)
         val batches = store.lock() ?: UnacknowledgedBatches()
-        val (covered, remaining) = batches.acknowledge(command.acknowledgeUpTo, named.partition)
+        // Again, now that no other poll of the node is at it: the same acknowledgement may just have
+        // been applied, and the batch it was about is then no longer among these.
+        val named = named(handle, command)
+        ignored(named)?.let { return it }
+        val (covered, remaining) = batches.acknowledge(command.acknowledgeUpTo, named!!.partition)
         advance(handle, command, covered)
         if (remaining != batches) store.write(remaining)
         return if (batches.knows(command.acknowledgeUpTo, named.partition)) Acknowledgement.APPLIED else Acknowledgement.PARTIAL
+    }
+
+    /** Why an acknowledgement of [named] has nothing to do, or null when it has. */
+    private fun ignored(named: Named?): Acknowledgement? = when {
+        named == null -> Acknowledgement.UNKNOWN
+        named.acknowledged -> Acknowledgement.REPEATED
+        else -> null
     }
 
     /** The result an acknowledgement names. */
@@ -75,10 +85,13 @@ class AcknowledgeGenerationResultsHandler(
 
     private fun named(handle: Handle, command: AcknowledgeGenerationResults): Named? = handle.createQuery(
         """
-        SELECT r.partition, COALESCE(c.last_acked_sequence, 0) >= r.sequence AS acknowledged
+        SELECT r.partition,
+               EXISTS (
+                   SELECT 1 FROM consumer_partition_cursors c
+                   WHERE c.tenant_key = r.tenant_key AND c.consumer_id = :consumerId AND c.partition = r.partition
+                     AND c.last_acked_sequence >= r.sequence
+               ) AS acknowledged
         FROM generation_results r
-        LEFT JOIN consumer_partition_cursors c
-          ON c.tenant_key = r.tenant_key AND c.consumer_id = :consumerId AND c.partition = r.partition
         WHERE r.sequence = :seq AND r.tenant_key = :tenantKey
         """,
     )

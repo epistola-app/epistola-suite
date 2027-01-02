@@ -15,7 +15,7 @@ the partitions that batch came from up to that sequence. One poll is one command
 `CollectGenerationResults`.
 
 Delivery is **at least once**, for as long as results are kept
-(`epistola.partitions.retention-months`): a result can arrive twice, for example when nodes come and
+(`epistola.partitions.generation-results-retention-months`): a result can arrive twice, for example when nodes come and
 go, but is never skipped.
 
 ## The problem: numbers are handed out at insert, rows become visible at commit
@@ -123,11 +123,11 @@ small world and random ones in a larger; `CollectRandomOrderIT` does so through 
 
 What the server remembers is bounded: eight batches per node, which only adds up while partitions move
 and batches go unacknowledged. An acknowledgement that can be about a forgotten one covers its own
-partition only. So does one the server remembers nothing for, as right after the upgrade to this
-version.
+partition only. A node that is gone is kept until the results it did not acknowledge are
+(`StaleConsumerNodeReaper`), since a paused one may still acknowledge them.
 
-One case is left while servers of the previous version still run beside this one: those apply an
-acknowledgement the old way, and do not record what they deliver.
+One case is left: servers of 2.2 and before apply an acknowledgement to all of a node's partitions and
+keep no record of what they give. The guarantee starts when the last of them has stopped.
 
 **A client must acknowledge the last result of the last batch it handled, not the highest sequence
 it has ever seen.** The published clients do. The contract can be read either way: its schema says

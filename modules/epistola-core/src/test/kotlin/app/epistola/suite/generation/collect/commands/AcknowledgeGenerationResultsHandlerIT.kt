@@ -12,10 +12,15 @@ import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.IntegrationTestBase
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
  * Which cursors an acknowledgement moves (#1610). The rule is `UnacknowledgedBatches`, with its own
@@ -151,6 +156,57 @@ class AcknowledgeGenerationResultsHandlerIT : IntegrationTestBase() {
         fun counted(meter: String) = meters.find(meter).counters().associate { it.id.getTag("outcome") to it.count() }
         assertThat(counted(CollectMetrics.DELIVERIES)).isEqualTo(mapOf("new" to 1.0, "again" to 1.0))
         assertThat(counted(CollectMetrics.ACKNOWLEDGEMENTS)).isEqualTo(mapOf("applied" to 1.0, "repeated" to 1.0, "partial" to 1.0, "unknown" to 1.0))
+    }
+
+    @Test
+    fun `the same ack twice at the same moment counts once`() {
+        val t = tenant()
+        val c = consumerId()
+        val inOther = emit(t, partition = 1)
+        val acknowledged = emit(t, partition = 0)
+        delivered(t, c, NODE, setOf(0), upTo = acknowledged)
+        // A later batch whose response was lost; nobody handled the result in partition 1.
+        delivered(t, c, NODE, setOf(0, 1), upTo = emit(t, partition = 0))
+
+        Executors.newFixedThreadPool(2).use { pool ->
+            val acks = jdbi.inTransaction<List<Future<*>>, Exception> { holding ->
+                // Both find the result not acknowledged, and then wait for the node.
+                holding.execute("SELECT 1 FROM consumer_node_assignments WHERE tenant_key = ? FOR UPDATE", t)
+                val acks = List(2) { pool.submit { acknowledge(t, c, NODE, acknowledged) } }
+                awaitBlockedBy(holding, sessions = 2)
+                acks
+            }
+            acks.forEach { it.get(30, TimeUnit.SECONDS) }
+        }
+
+        assertThat(inOther).isLessThan(acknowledged)
+        assertThat(cursorsFor(t, c, setOf(0, 1))).isEqualTo(mapOf(0 to acknowledged, 1 to 0L))
+    }
+
+    /** Wait until [sessions] sessions wait for [holding]'s locks, directly or behind one another. */
+    private fun awaitBlockedBy(holding: Handle, sessions: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+        do {
+            check(System.nanoTime() < deadline) { "The acknowledgements never waited" }
+            Thread.sleep(5)
+            val waiting = holding.createQuery(
+                """
+                WITH RECURSIVE waiting(pid) AS (
+                    SELECT pg_backend_pid()
+                    UNION
+                    SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid))
+                )
+                SELECT count(*) - 1 FROM waiting
+                """,
+            ).mapTo(Int::class.java).one()
+        } while (waiting < sessions)
+    }
+
+    @Test
+    fun `a batch for a node that is not registered is refused`() {
+        val t = tenant()
+        assertThatThrownBy { withMediator { RecordNodeDelivery(t, consumerId(), "never-seen", setOf(0), 1).execute() } }
+            .hasMessageContaining("not registered")
     }
 
     @Test
