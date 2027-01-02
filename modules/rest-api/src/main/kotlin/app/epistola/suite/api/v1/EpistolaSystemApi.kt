@@ -9,6 +9,7 @@ import app.epistola.api.model.PingRequest
 import app.epistola.api.model.PongDetailsDto
 import app.epistola.api.model.PongResponse
 import app.epistola.api.model.ServerFeature
+import app.epistola.suite.documents.queries.GetCallersFormEmbedOrigins
 import app.epistola.suite.generation.collect.commands.TouchConsumerNode
 import app.epistola.suite.generation.collect.queries.GetServerInfo
 import app.epistola.suite.mediator.execute
@@ -31,7 +32,8 @@ import app.epistola.api.model.PartitionAssignment as WirePartitionAssignment
  * step. Authenticated calls additionally:
  *   - dispatch [GetServerInfo] for serverVersion / apiVersion / nodeId,
  *   - dispatch [TouchConsumerNode] (when X-EP-Node-Id is supplied) to bump the
- *     consumer node's heartbeat and return its current partition assignment.
+ *     consumer node's heartbeat and return its current partition assignment,
+ *   - dispatch [GetCallersFormEmbedOrigins] for the pages that may show the caller's forms.
  *
  * Thin pass-through to the commands/queries — no business logic in the
  * controller, per the agreed CQRS architecture.
@@ -92,6 +94,8 @@ class EpistolaSystemApi : SystemApi {
                     // What a client cannot tell from an answer: a server without it ignores the member (contract ADR 0014).
                     // What this version can do, whatever a tenant has turned on: add one only once it works as the contract says.
                     features = listOf(ServerFeature.INTERACTIVE_GENERATION, ServerFeature.THEME_INHERITANCE, ServerFeature.PREVIEW_DATA_HANDLING),
+                    // Always there, also when empty: absent tells a client that this server does not say (contract ADR 0011).
+                    formEmbedOrigins = GetCallersFormEmbedOrigins.query(),
                 ),
             ),
         )

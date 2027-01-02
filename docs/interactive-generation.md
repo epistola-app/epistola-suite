@@ -86,6 +86,11 @@ addresses** (`applications.allowed_embed_origins`): the origins its pages are on
 `https://cases.example.org`. Without any, nothing may show its forms. It is about the forms only; the
 signed-in UI follows `epistola.embedding.*` ([embedding](embedding.md)).
 
+An application can ask before anybody needs a form: `ping` with its API key lists those origins in
+`details.formEmbedOrigins`. Empty means that its address still has to be allowed here, or that this
+installation is not reached over https; absent, that the server is too old to say. Its form then opens
+as a page of its own.
+
 The application puts a fresh link in an `<iframe>`, as it would send the browser there. 1024 pixels
 or wider shows the preview beside the fields. The form then tells the page around it how it goes, with
 `postMessage`:
