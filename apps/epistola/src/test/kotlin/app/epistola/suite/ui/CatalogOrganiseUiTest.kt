@@ -76,6 +76,48 @@ class CatalogOrganiseUiTest : BasePlaywrightTest() {
     }
 
     @Test
+    fun `the page works after Back to it from one that was loaded anew`() {
+        organiseAfterBack()
+    }
+
+    /** The page Back shows is the one the browser kept, which names the module of the version that rendered it. */
+    @Test
+    fun `the page works after Back to it from one that was loaded anew after an upgrade`() {
+        organiseAfterBack("e.dataset.editorModuleUrl = e.dataset.editorModuleUrl.replace(/-[0-9a-f]{32}/, '-' + '0'.repeat(32))")
+    }
+
+    @Test
+    fun `the page works after Back to it from one that was loaded anew after the upgrade from 2_2`() {
+        organiseAfterBack("delete e.dataset.editorModuleUrl")
+    }
+
+    /** [olderVersion] makes the element `e` what an older version rendered. */
+    private fun organiseAfterBack(olderVersion: String? = null) {
+        val tenant = tenant("Organise after Back")
+        stencil(tenant, letters, "header", "Header")
+        gotoAndReady("/tenants/$tenant/catalogs/organise")
+        assertThat(page.getByLabel("Select Header")).isVisible()
+        olderVersion?.let { page.evaluate("() => { const e = document.querySelector('ep-catalog-organise'); $it; }") }
+
+        val left = page.url()
+        page.evaluate("() => { window.sameDocument = true; }")
+        page.locator("a[href^='/tenants/$tenant']").filter(Locator.FilterOptions().setVisible(true)).first().click()
+        page.waitForURL { it != left }
+        page.htmxSettle()
+        // A swap, not a load: only then does the browser keep the page for Back.
+        assertThatValue(page.evaluate("() => window.sameDocument === true")).isEqualTo(true)
+        page.reload()
+        page.htmxSettle()
+        page.goBack()
+        page.htmxSettle()
+
+        page.getByLabel("Select Header").check()
+        page.getByTestId("organise-shared-destination").selectOption(testCatalog(TenantId(tenant), shared).address)
+        page.getByRole(AriaRole.BUTTON, Page.GetByRoleOptions().setName("Preview")).click()
+        assertThat(page.getByText("Ready to move")).isVisible()
+    }
+
+    @Test
     fun `a blocked preview says why on the row it concerns, and offers no Move`() {
         val tenant = tenant("Organise blocked in browser")
         stencil(tenant, letters, "header", "Header")

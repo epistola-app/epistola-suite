@@ -9,6 +9,6 @@ object SchemaKeywords {
     /** Keywords whose value is data, not a schema. */
     val DATA = setOf("enum", "const", "default", "examples")
 
-    /** Keywords whose members are names, each naming a schema. */
-    val NAMED_SCHEMAS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas")
+    /** Keywords whose members are names, each naming a schema (or, in `dependencies`, a list of names). */
+    val NAMED_SCHEMAS = setOf("properties", "patternProperties", "\$defs", "definitions", "dependentSchemas", "dependencies")
 }

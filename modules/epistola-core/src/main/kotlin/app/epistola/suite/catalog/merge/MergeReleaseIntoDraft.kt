@@ -4,6 +4,7 @@
 
 package app.epistola.suite.catalog.merge
 
+import app.epistola.suite.catalog.CatalogContent
 import app.epistola.suite.catalog.releases.CatalogDrafts
 import app.epistola.suite.catalog.releases.CatalogReleaseRef
 import app.epistola.suite.catalog.releases.CatalogReleaseScoped
@@ -164,24 +165,31 @@ class MergeReleaseIntoDraftHandler(
         }.filterValues { it != MergeAction.Keep }
         // What the merge would make of the draft: refused before anything is written when it would not resolve.
         referenceCheck.requireResolved(catalog, plan, actions)
+        val problemsBefore = problems(at, checkNotNull(plan.inputs.ours.content))
         val writes = writer.apply(at, command.release, draft.label, actions)
         val after = inputs.draftInput(at)
         // In the merge's transaction: what it wrote is checked too, as the database holds it.
         referenceCheck.requireResolved(catalog, plan, actions, after)
-        val broken = resultChecks.flatMap { it.broken(checkNotNull(plan.inputs.ours.content), checkNotNull(after.content)) }
+        val merged = checkNotNull(after.content)
+        jdbi.useHandle<Exception> { handle -> resultChecks.forEach { it.hold(handle, at, merged) } }
+        val broken = problems(at, merged) - problemsBefore
         if (broken.isNotEmpty()) throw MergeRefusedException(catalogKey, "Cannot merge v${command.release} into ${draft.label}: ${broken.joinToString("; ")}.")
         val recorded = objectMapper.writeValueAsString(resolutions.toSortedMap().mapValues { it.value.wire })
         val held = fingerprints.storeBaseline(held(plan, actions, after.fingerprints))
         jdbi.useHandle<Exception> { drafts.recordMerged(it, tenantKey, draft.versionId, command.release, plan.inputs.mergeBase, recorded, held) }
 
-        val merged = command.mergedContent.keys.sorted()
+        val mergedKeys = command.mergedContent.keys.sorted()
         return MergedRelease(
             release = command.release,
-            taken = (writes.written - merged.toSet()).sorted(),
+            taken = (writes.written - mergedKeys.toSet()).sorted(),
             removed = writes.removed.sorted(),
             kept = conflicts.filter { command.resolutions[it] == MergeResolution.Ours },
-            merged = merged,
+            merged = mergedKeys,
         )
+    }
+
+    private fun problems(at: ContentVersion, content: CatalogContent): Set<String> = jdbi.withHandle<Set<String>, Exception> { handle ->
+        resultChecks.flatMapTo(linkedSetOf()) { it.problems(handle, at, content) }
     }
 
     /**
