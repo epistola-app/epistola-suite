@@ -256,7 +256,9 @@ function renderNotDeclared(
         ${
           canDeclare
             ? 'Add it to the catalog to use it everywhere.'
-            : `Its key "${row.key}" cannot be used in a catalog: make a new preset instead.`
+            : row.users.length > 0
+              ? `Its key "${row.key}" cannot be used in a catalog: first choose another preset, or none, for the blocks that use it, then make a new preset.`
+              : `Its key "${row.key}" cannot be used in a catalog: make a new preset instead.`
         }
       </p>
       ${

@@ -67,8 +67,10 @@ class CatalogThemeSettingsHandler(private val objectMapper: ObjectMapper) {
             val presets = keys.indices
                 .filter { keys[it].isNotBlank() && keys[it] !in removed }
                 .map { CatalogPreset(keys[it].trim(), names.getOrNull(it)?.trim().orEmpty().ifBlank { keys[it].trim() }, descriptions.getOrNull(it)?.trim()?.ifBlank { null }) }
+            // Made first: presets that are refused leave the default theme as it was too.
+            val setPresets = SetCatalogPresets(segment.catalogIn(tenantId.key), presets, catalogVersion = segment.ref(tenantId.key))
             SetCatalogDefaultTheme(segment.catalogIn(tenantId.key), theme, catalogVersion = segment.ref(tenantId.key)).execute()
-            SetCatalogPresets(segment.catalogIn(tenantId.key), presets, catalogVersion = segment.ref(tenantId.key)).execute()
+            setPresets.execute()
             null
         } catch (e: ValidationException) {
             UiText.error(e)

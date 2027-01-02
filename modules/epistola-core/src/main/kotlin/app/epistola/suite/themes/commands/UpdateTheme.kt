@@ -14,7 +14,6 @@ import app.epistola.suite.catalog.revisions.DraftResources
 import app.epistola.suite.common.Revisions
 import app.epistola.suite.common.ids.TenantKey
 import app.epistola.suite.common.ids.ThemeId
-import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.mediator.Command
 import app.epistola.suite.mediator.CommandHandler
 import app.epistola.suite.security.Permission
@@ -29,6 +28,7 @@ import app.epistola.suite.themes.ThemeInheritance
 import app.epistola.suite.themes.ThemeReads
 import app.epistola.suite.themes.ThemeStore
 import app.epistola.suite.themes.fields
+import app.epistola.suite.themes.validateBases
 import app.epistola.suite.validation.FieldLimits
 import app.epistola.suite.validation.FieldLimits.MAX_NAME_LENGTH
 import app.epistola.suite.validation.validate
@@ -86,7 +86,7 @@ data class UpdateTheme(
         validate("removeBlockStylePresets", mergeBlockStylePresets?.keys.orEmpty().none { it in removeBlockStylePresets }) {
             "A preset cannot be merged and removed in the same update"
         }
-        validate("inheritsFrom", inheritsFrom.orEmpty().all { ThemeKey.validateOrNull(it.key) != null }) { "Each theme to inherit from needs its key" }
+        validateBases(id, inheritsFrom.orEmpty())
         validate("clearPageSettings", !(clearPageSettings && pageSettings != null)) { "Set the page settings, or remove them, not both" }
         validate("clearSpacingUnit", !(clearSpacingUnit && spacingUnit != null)) { "Set the spacing unit, or remove it, not both" }
         validate("defaultBlockStyles", defaultBlockStyles.orEmpty().keys.all { it == "marginTop" || it == "marginBottom" }) { "A theme's default block styles set marginTop and marginBottom only" }

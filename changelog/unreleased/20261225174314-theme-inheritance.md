@@ -13,6 +13,7 @@ The theme editor shows for each empty field what applies and from which theme, a
 what uses it through another, and the themes that inherit from it. A release keeps rendering with the
 themes it was published with. Over REST, `inheritsFrom` is on themes and `.../themes/{themeKey}/resolved` gives a theme with what it inherits;
 `ping` lists the feature as `theme-inheritance`. Over MCP, `create_theme` and `update_theme` take
-`inheritsFrom`, and `get_theme` takes `resolved`.
+`inheritsFrom`, `get_theme` takes `resolved`, and `update_theme` can remove page settings and a
+spacing unit so that they are inherited again.
 
 It is optional: existing themes inherit from none and render as before.

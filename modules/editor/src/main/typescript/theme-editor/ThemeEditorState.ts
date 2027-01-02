@@ -534,10 +534,10 @@ export class ThemeEditorState extends EventTarget {
   }
 
   /**
-   * Marks current state as saved (resets dirty tracking).
+   * Marks [saved], the theme as it was sent, as what is stored: what changed since is still dirty.
    */
-  markSaved(): void {
-    this._original = structuredClone(this._current);
+  markSaved(saved: Readonly<ThemeData> = this._current): void {
+    this._original = structuredClone(saved);
   }
 
   // -----------------------------------------------------------------------

@@ -82,9 +82,9 @@ class GetPresetUsageHandler(private val jdbi: Jdbi) : QueryHandler<GetPresetUsag
  * Adds [preset] to the presets [catalog] declares, so its templates and stencils can name it and each
  * of its themes can style it (contract ADR 0007).
  *
- * The first preset a catalog has available turns on the check that its blocks name only available ones
+ * The first preset a catalog declares turns on the check that its blocks name only available ones
  * ([PresetUse]). So that does not refuse content that works today, the presets its themes style and
- * its blocks name are declared along with it.
+ * its blocks name are declared along with it, but for those a catalog it depends on declares.
  */
 data class DeclareCatalogPreset(
     val catalog: CatalogId,
@@ -95,6 +95,10 @@ data class DeclareCatalogPreset(
     RequiresPermission {
     override val tenantKey: TenantKey get() = catalog.tenantKey
     override val permission get() = Permission.TEMPLATE_EDIT
+
+    init {
+        preset.requireValid()
+    }
 }
 
 @Component
@@ -111,20 +115,21 @@ class DeclareCatalogPresetHandler(private val jdbi: Jdbi) : CommandHandler<Decla
         }
         val declared = GetCatalogThemeSettings(command.catalog, command.catalogVersion).query().presets
         validate("presets", declared.none { it.key == command.preset.key }) { "This catalog already has a preset '${command.preset.key}'" }
-        val inUse = if (GetAvailablePresets(command.catalog, command.catalogVersion).query().isEmpty()) presetsInUse(command) else emptyList()
+        val inUse = if (declared.isEmpty()) presetsInUse(command) else emptyList()
         SetCatalogPresets(command.catalog, (declared + command.preset + inUse).distinctBy { it.key }, command.catalogVersion).execute()
         return GetAvailablePresets(command.catalog, command.catalogVersion).query()
     }
 
     private fun presetsInUse(command: DeclareCatalogPreset): List<CatalogPreset> {
+        val available = GetAvailablePresets(command.catalog, command.catalogVersion).query().map { it.key }.toSet()
         val styled = jdbi.withHandle<Map<String, String>, Exception> { handle -> styledPresets(handle, handle.versionOf(command.catalog, command)) }
         val named = GetPresetUsage(command.catalog, command.catalogVersion).query()
             .filterValues { users -> users.any { it.catalogKey == command.catalog.key.value } }.keys
-        val undeclarable = named.filterNot(CatalogPreset::isKey).sorted()
+        val undeclarable = (named - available).filterNot(CatalogPreset::isKey).sorted()
         validate("presets", undeclarable.isEmpty()) {
             "Blocks of this catalog use the preset ${undeclarable.joinToString(", ") { "'$it'" }}, whose key a catalog cannot have: choose another preset for them first"
         }
-        return (styled.keys + named).filter(CatalogPreset::isKey).sorted()
+        return (styled.keys + named - available).filter(CatalogPreset::isKey).sorted()
             .map { key -> CatalogPreset(key, styled[key]?.takeIf(String::isNotBlank)?.take(CatalogPreset.MAX_NAME_LENGTH) ?: key) }
     }
 

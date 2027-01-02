@@ -357,6 +357,22 @@ class McpWriteToolsIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a theme goes back to the page settings and spacing unit it inherits`() {
+        val tenantId = newTenant()
+        runAsApiKey(tenantId) {
+            themeTools.createTheme("default", "house", "House", null, null, """{"format": "Letter", "orientation": "landscape"}""", null, 6f)
+            themeTools.createTheme("default", "parks", "Parks", null, null, """{"format": "A4", "orientation": "portrait"}""", null, 4f, inheritsFrom = listOf("house"))
+            themeTools.updateTheme("default", "parks", null, null, null, null, null, null, null, null, clearPageSettings = true, clearSpacingUnit = true)
+        }
+        val stored = runAsApiKey(tenantId) { themeTools.getTheme("default", "parks") }!!
+        assertThat(stored.pageSettings).isNull()
+        assertThat(stored.spacingUnit).isNull()
+        val resolved = runAsApiKey(tenantId) { themeTools.getTheme("default", "parks", resolved = true) }!!
+        assertThat(resolved.pageSettings.toString()).contains("Letter")
+        assertThat(resolved.spacingUnit).isEqualTo(6f)
+    }
+
+    @Test
     fun `update_theme refuses replacing and merging presets in one call`() {
         val tenantId = newTenant()
         runAsApiKey(tenantId) { themeTools.createTheme("default", "kaarten", "Kaarten", null, null, null, null, null) }

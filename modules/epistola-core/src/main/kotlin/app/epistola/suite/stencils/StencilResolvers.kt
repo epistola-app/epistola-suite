@@ -58,15 +58,15 @@ class StencilResolvers(
      */
     fun workingCopies(at: ContentVersion, dependencies: DraftDependencyView, forRendering: Boolean = false): StencilInstances.Resolver {
         val cache = mutableMapOf<Pair<String, DraftDependencyView.Named>, StencilInstances.Content?>()
-        val origins = mutableMapOf(at.catalog.address to DraftDependencyView.Named(at.catalog, release = null))
+        val origins = mutableMapOf(at.catalog.address to DraftDependencyView.Named(at.catalog, source = null, version = null))
         return StencilInstances.Resolver { stencilKey, alias, from ->
-            val (catalog, release) = origins[from] ?: DraftDependencyView.Named(CatalogId.of(from, dependencies.ownCatalog.tenantId), release = null)
-            val named = dependencies.named(catalog, release?.version, alias) ?: return@Resolver null
-            val origin = named.catalog.address + named.release?.let { "@${it.version}" }.orEmpty()
+            val within = origins[from] ?: DraftDependencyView.Named(CatalogId.of(from, dependencies.ownCatalog.tenantId), source = null, version = null)
+            val named = dependencies.named(within.catalog, within.version, alias) ?: return@Resolver null
+            val origin = named.catalog.address + named.version?.let { "@$it" }.orEmpty()
             origins[origin] = named
             cache.getOrPut(stencilKey to named) {
                 load(at, named, stencilKey, dependencies)?.let { content ->
-                    content.copy(document = if (forRendering) content.document.writtenIn(named.catalog, named.release?.version, objectMapper) else content.document, origin = origin)
+                    content.copy(document = if (forRendering) content.document.writtenIn(named.catalog, named.version, objectMapper) else content.document, origin = origin)
                 }
             }
         }
@@ -83,7 +83,7 @@ class StencilResolvers(
                     StencilInstances.Content(stencil.content.qualifiedIn(catalog.key.value, objectMapper), parameters, stencil.readsTemplateData, catalog.address)
                 }
         }
-        val draft = dependencies.draftOf(catalog)
+        val draft = named.draft
         return jdbi.withHandle<StencilInstances.Content?, Exception> { handle ->
             // The draft it names, else [at] for its own catalog, else that catalog's next version.
             val version = when {

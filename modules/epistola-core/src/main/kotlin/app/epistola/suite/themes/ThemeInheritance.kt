@@ -4,6 +4,7 @@
 
 package app.epistola.suite.themes
 
+import app.epistola.catalog.protocol.CatalogThemeRef
 import app.epistola.catalog.protocol.ThemeResource
 import app.epistola.catalog.theme.ResolvedThemeBases
 import app.epistola.catalog.theme.ScopedTheme
@@ -21,9 +22,11 @@ import app.epistola.suite.catalog.dependencies.DraftDependencyViews
 import app.epistola.suite.catalog.releases.ContentVersion
 import app.epistola.suite.catalog.releases.ContentVersions
 import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.ThemeId
 import app.epistola.suite.common.ids.ThemeKey
 import app.epistola.suite.validation.ValidationCode
 import app.epistola.suite.validation.ValidationException
+import app.epistola.suite.validation.validate
 import org.jdbi.v3.core.Handle
 import org.jdbi.v3.core.Jdbi
 import org.springframework.stereotype.Component
@@ -67,7 +70,7 @@ class ThemeInheritance(
 ) {
     /** [theme], of [catalog], with everything it inherits, as version [at] reads it. */
     fun resolve(theme: Theme, at: ContentVersion, dependencies: DraftDependencyView = dependencyViews.of(at)): ThemeInheritanceResult {
-        val scope = Scope(theme.catalogId, at, dependencies, dependencies.releaseOf(theme.catalogId))
+        val scope = Scope(theme.catalogId, at, dependencies, dependencies.sourceOf(theme.catalogId), dependencies.releaseOf(theme.catalogId)?.version)
         val resolution = ThemeBases.resolve(ScopedTheme(resource(theme), scope))
         return result(theme, at, resolution.resolved, resolution.findings)
     }
@@ -166,16 +169,20 @@ class ThemeInheritance(
 
     /**
      * Where the references of [id]'s themes lead, as version [at] reads them through [dependencies].
-     * Themes of a [release] name others by what that release pins, as rendering a release does; two
-     * releases can pin different releases of one catalog.
+     * Themes of a release, or of a draft that is named, name others by what that one declares, as
+     * rendering a release does; two of them can use different versions of one catalog. [version] says
+     * which this is ([DraftDependencyView.Named.version]).
      */
     private inner class Scope(
         val id: CatalogId,
         private val at: ContentVersion,
         private val dependencies: DraftDependencyView,
-        val release: DraftDependencyView.Source.Release?,
+        private val source: DraftDependencyView.Source?,
+        private val version: String?,
     ) : ThemeScope {
-        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = release?.version)
+        val release: DraftDependencyView.Source.Release? get() = source as? DraftDependencyView.Source.Release
+
+        override val catalog = ThemeCatalog(registry = null, namespace = id.namespace, key = id.key.value, version = version)
 
         override fun find(alias: String?, key: String): ThemeLookup {
             val target = scopeOf(alias) ?: return ThemeLookup.UndeclaredAlias
@@ -186,11 +193,17 @@ class ThemeInheritance(
 
         private fun scopeOf(alias: String?): Scope? {
             if (CatalogReferences.own(id, alias)) return this
-            release?.let { dependencies.releaseNamedBy(it, alias) }?.let { return Scope(it.catalog, at, dependencies, it) }
-            return dependencies.resolve(id, alias)?.let { Scope(it, at, dependencies, dependencies.releaseOf(it)) }
+            return dependencies.named(id, version, alias)?.let { Scope(it.catalog, at, dependencies, it.source, it.version) }
         }
 
-        private fun version(handle: Handle) = ContentVersion(id, if (release != null) ContentVersions.release(handle, id, release.version) else versionRead(handle, id, at, dependencies))
+        private fun version(handle: Handle) = ContentVersion(
+            id,
+            when (source) {
+                is DraftDependencyView.Source.Release -> ContentVersions.release(handle, id, source.version)
+                is DraftDependencyView.Source.Draft -> source.versionId
+                null -> versionRead(handle, id, at, dependencies)
+            },
+        )
     }
 
     companion object {
@@ -220,3 +233,16 @@ private fun Theme.with(resolved: ThemeResource): Theme = copy(
     defaultBlockStyles = resolved.defaultBlockStyles,
     inheritsFrom = emptyList(),
 )
+
+/**
+ * Refuses [bases] for theme [id] when one has no key, one is named twice, or there are more than a theme can
+ * ever have, before any is looked up. What they inherit from in turn counts too ([ThemeInheritance.requireSound]).
+ */
+internal fun validateBases(id: ThemeId, bases: List<CatalogThemeRef>) {
+    validate("inheritsFrom", bases.all { ThemeKey.validateOrNull(it.key) != null }) { "Each theme to inherit from needs its key" }
+    val twice = bases.groupBy { it.catalogKey.takeUnless { alias -> CatalogReferences.own(id.catalogId, alias) } to it.key }.values.firstOrNull { it.size > 1 }?.first()
+    validate("inheritsFrom", twice == null) { "This names the theme '${twice?.key}' more than once: a theme inherits from each only once" }
+    if (bases.size >= ThemeBases.MAX_THEMES) {
+        throw ValidationException("inheritsFrom", "A theme and the themes it inherits from are at most ${ThemeBases.MAX_THEMES} themes", ValidationCode.THEME_BASES_TOO_MANY)
+    }
+}

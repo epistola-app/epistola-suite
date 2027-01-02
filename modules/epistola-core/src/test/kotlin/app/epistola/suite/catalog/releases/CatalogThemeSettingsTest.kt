@@ -33,11 +33,15 @@ import app.epistola.suite.validation.ValidationException
 import app.epistola.template.model.BlockStylePreset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.jdbi.v3.core.Jdbi
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.ObjectMapper
 
 /** A catalog version's own default theme and declared presets (contract ADR 0007). */
 class CatalogThemeSettingsTest : IntegrationTestBase() {
+    @Autowired
+    private lateinit var jdbi: Jdbi
 
     private val letters = CatalogKey.of("letters")
 
@@ -93,8 +97,10 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
         }
         assertThatThrownBy { SetCatalogPresets(testCatalog(catalog.tenantKey, letters), listOf(CatalogPreset("a-b", "One"), CatalogPreset("a-b", "Two")), catalogVersion = null) }
             .isInstanceOf(ValidationException::class.java)
-        assertThatThrownBy { CatalogPreset("Not A Key", "Bad") }.isInstanceOf(ValidationException::class.java)
-        assertThatThrownBy { CatalogPreset("a".repeat(51), "Too long") }.isInstanceOf(ValidationException::class.java)
+        for (bad in listOf(CatalogPreset("Not A Key", "Bad"), CatalogPreset("a".repeat(51), "Too long"), CatalogPreset("nameless", " "))) {
+            assertThatThrownBy { SetCatalogPresets(testCatalog(catalog.tenantKey, letters), listOf(bad), catalogVersion = null) }.isInstanceOf(ValidationException::class.java)
+            assertThatThrownBy { DeclareCatalogPreset(testCatalog(catalog.tenantKey, letters), bad, catalogVersion = null) }.isInstanceOf(ValidationException::class.java)
+        }
     }
 
     /** A template of [catalog] called [name] with a block that names [preset], or none. */
@@ -129,6 +135,50 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `a preset another catalog declares does not hold back a catalog without a list of its own`() {
+        val catalog = lettersIn("Preset Elsewhere")
+        val brand = testCatalog(catalog.tenantKey, CatalogKey.of("brand"))
+        withMediator {
+            CreateCatalog(tenantKey = catalog.tenantKey, id = brand.key, name = "Brand").execute()
+            declares(catalog, brand)
+            CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", blockStylePresets = BlockStylePresets.of("muted" to BlockStylePreset("Muted text", mapOf("color" to "#666666"))), catalogVersion = null).execute()
+            templateUsing(catalog, "Invoice", "muted")
+
+            DeclareCatalogPreset(brand, CatalogPreset("callout", "Callout"), catalogVersion = null).execute()
+
+            templateUsing(catalog, "Reminder", "muted")
+            templateUsing(catalog, "Notice", "callout")
+        }
+    }
+
+    @Test
+    fun `the first preset of a catalog brings the ones in use that no dependency declares, and then the check holds`() {
+        val catalog = lettersIn("First Preset Of Its Own")
+        val brand = testCatalog(catalog.tenantKey, CatalogKey.of("brand"))
+        withMediator {
+            CreateCatalog(tenantKey = catalog.tenantKey, id = brand.key, name = "Brand").execute()
+            SetCatalogPresets(brand, listOf(CatalogPreset("callout", "Callout"), CatalogPreset("accent", "Accent")), catalogVersion = null).execute()
+            declares(catalog, brand)
+            templateUsing(catalog, "Notice", "callout")
+            // As one saved before `brand` had a list.
+            CreateTheme(ThemeId(ThemeKey.of("house"), catalog), "House", blockStylePresets = BlockStylePresets.of("muted" to BlockStylePreset("Muted text", mapOf("color" to "#666666"))), catalogVersion = null).execute()
+
+            val available = DeclareCatalogPreset(catalog, CatalogPreset("quote", "Quote"), catalogVersion = null).execute()
+
+            // `callout` stays the dependency's, under its name.
+            assertThat(available.map { Triple(it.key, it.name, it.catalogKey.value) }).containsExactly(
+                Triple("muted", "Muted text", "letters"),
+                Triple("quote", "Quote", "letters"),
+                Triple("accent", "Accent", "brand"),
+                Triple("callout", "Callout", "brand"),
+            )
+            listOf("muted", "quote", "accent", "callout").forEach { templateUsing(catalog, "With $it".replace(' ', '-'), it) }
+            assertThatThrownBy { templateUsing(catalog, "Other", "bogus") }
+                .isInstanceOf(ValidationException::class.java).hasMessageContaining("'bogus' is not one of this catalog's presets")
+        }
+    }
+
+    @Test
     fun `a preset in use under a key no catalog can declare is named, not left to break the next save`() {
         val catalog = lettersIn("Undeclarable Preset")
         withMediator {
@@ -137,6 +187,45 @@ class CatalogThemeSettingsTest : IntegrationTestBase() {
             assertThatThrownBy { DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute() }
                 .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
             assertThat(GetAvailablePresets(catalog, catalogVersion = null).query()).isEmpty()
+        }
+    }
+
+    @Test
+    fun `presets the 1_x upgrade kept that no catalog can declare are still read, and can be replaced`() {
+        val catalog = lettersIn("Kept Presets")
+        keepPresets(catalog, """[{"key": "Small Print", "name": "Small Print", "description": null}, {"key": "muted", "name": "", "description": null}]""")
+        withMediator {
+            assertThat(GetAvailablePresets(catalog, catalogVersion = null).query().map { it.key }).containsExactly("Small Print", "muted")
+
+            assertThatThrownBy { SetCatalogPresets(catalog, GetCatalogThemeSettings(catalog, catalogVersion = null).query().presets, catalogVersion = null).execute() }
+                .isInstanceOf(ValidationException::class.java).hasMessageContaining("'Small Print'")
+            assertThat(SetCatalogPresets(catalog, listOf(CatalogPreset("small-print", "Small Print")), catalogVersion = null).execute().presets.map { it.key }).containsExactly("small-print")
+        }
+    }
+
+    /** Gives [catalog] the presets [json]. No command stores such ones; the 1.x upgrade copied them from the themes as they were. */
+    private fun keepPresets(catalog: CatalogId, json: String) = jdbi.useHandle<Exception> { handle ->
+        handle.createUpdate("UPDATE catalog_versions SET presets = CAST(:presets AS JSONB) WHERE tenant_key = :t AND version_id = (SELECT next_version_id FROM catalogs WHERE tenant_key = :t AND catalog_key = :key)")
+            .bind("presets", json)
+            .bind("t", catalog.tenantKey)
+            .bind("key", catalog.key)
+            .execute()
+    }
+
+    @Test
+    fun `a preset kept from 1_x that a dependency declares does not hold back the first preset of a catalog`() {
+        val catalog = lettersIn("First Preset Beside Kept Ones")
+        val brand = testCatalog(catalog.tenantKey, CatalogKey.of("brand"))
+        withMediator {
+            CreateCatalog(tenantKey = catalog.tenantKey, id = brand.key, name = "Brand").execute()
+            declares(catalog, brand)
+            keepPresets(brand, """[{"key": "Small Print", "name": "Small Print", "description": null}]""")
+            templateUsing(catalog, "Invoice", "Small Print")
+
+            DeclareCatalogPreset(catalog, CatalogPreset("callout", "Callout"), catalogVersion = null).execute()
+
+            // Its blocks still name a preset that is available to them.
+            templateUsing(catalog, "Reminder", "Small Print")
         }
     }
 

@@ -9,7 +9,13 @@ import app.epistola.suite.assets.commands.DeleteAsset
 import app.epistola.suite.assets.commands.UploadAsset
 import app.epistola.suite.catalog.CatalogKey
 import app.epistola.suite.catalog.commands.CreateCatalog
+import app.epistola.suite.catalog.commands.DeclaredCatalogDependency
+import app.epistola.suite.catalog.commands.UpdateCatalogDependencies
 import app.epistola.suite.catalog.declareDependency
+import app.epistola.suite.catalog.queries.GetCatalog
+import app.epistola.suite.catalog.releases.CatalogReleaseRef
+import app.epistola.suite.catalog.releases.CreateCatalogDraft
+import app.epistola.suite.catalog.releases.DraftRef
 import app.epistola.suite.common.ids.CatalogId
 import app.epistola.suite.common.ids.StencilId
 import app.epistola.suite.common.ids.StencilKey
@@ -136,6 +142,82 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `what a stencil of another catalog's draft uses is of the release that draft pins`() {
+        val c = catalogs("Stencil draft")
+        withMediator {
+            importFont(c.type, right)
+            stencil(c.type, "inner", text(font = mapOf("key" to "corporate")))
+            val image = UploadAsset(c.type, "logo.png", AssetMediaType.PNG, png(), LOGO_SIZE, LOGO_SIZE, catalogVersion = null).execute()
+            mediator.releaseNext(c.type)
+            declareDependency(c.tenant, c.parts.key, on = c.type.key)
+            stencil(
+                c.parts,
+                "header",
+                stencilDocument {
+                    stencil("in", "inner", catalogKey = "type")
+                    node("logo", "image", mapOf("imageKey" to image.id.value, "catalogKey" to "type", "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+                    build("in", "logo")
+                },
+            )
+            // `parts` has no release, so this names its draft.
+            declareDependency(c.tenant, c.letters.key, on = c.parts.key)
+            importFont(c.type, wrong)
+            letter(c.letters)
+        }
+        val preview = preview(c.letters, workingCopy = true)
+        assertThat(fontsOf(preview)).containsExactly(nameOf(right))
+        assertThat(logos(preview)).isEqualTo(1)
+    }
+
+    @Test
+    fun `what a stencil of another catalog's draft uses is of the draft that one names, though the template pins a release`() {
+        val c = catalogs("Stencil draft of a draft")
+        withMediator {
+            importFont(c.type, wrong)
+            stencil(c.type, "inner", text(font = mapOf("key" to "corporate")))
+            mediator.releaseNext(c.type)
+            importFont(c.type, right)
+            declareDependency(c.tenant, c.parts.key, on = c.type.key, draft = true)
+            stencil(
+                c.parts,
+                "header",
+                stencilDocument {
+                    stencil("in", "inner", catalogKey = "type")
+                    build("in")
+                },
+            )
+            declareDependency(c.tenant, c.letters.key, on = c.parts.key)
+            declareDependency(c.tenant, c.letters.key, on = c.type.key)
+            letter(c.letters)
+        }
+        assertThat(fontsOf(preview(c.letters, workingCopy = true))).containsExactly(nameOf(right))
+    }
+
+    @Test
+    fun `an image a stencil names without a catalog is of the draft that stencil is read from`() {
+        val c = catalogs("Stencil image of a draft")
+        withMediator {
+            importFont(c.type, wrong)
+            mediator.releaseNext(c.type)
+            // Only these drafts hold the images: not their catalogs' next versions, nor any release.
+            val typeDraft = draft(c.type)
+            stencil(c.type, "inner", logo(upload(c.type, typeDraft)), typeDraft)
+            val partsDraft = draft(c.parts)
+            dependOn(c.parts, partsDraft, c.type, typeDraft)
+            val header = stencilDocument {
+                stencil("in", "inner", catalogKey = "type")
+                node("logo", "image", mapOf("imageKey" to upload(c.parts, partsDraft), "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+                build("in", "logo")
+            }
+            stencil(c.parts, "header", header, partsDraft)
+            dependOn(c.letters, null, c.parts, partsDraft)
+            declareDependency(c.tenant, c.letters.key, on = c.type.key)
+            letter(c.letters)
+        }
+        assertThat(logos(preview(c.letters, workingCopy = true))).`as`("the image of parts' draft, and the one of the draft of type it names").isEqualTo(2)
+    }
+
+    @Test
     @SkipCatalogInvariants("takes the pins from a release, as one cut before 2.0 has none")
     fun `a stencil of a release that pins nothing reads the release the template's pins`() {
         val c = catalogs("Unpinned stencil")
@@ -177,6 +259,11 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     private fun releaseLetter(letters: CatalogId) {
+        mediator.publishAndRelease(letter(letters))
+    }
+
+    /** A template of [letters] using the `header` of `parts`. */
+    private fun letter(letters: CatalogId): VariantId {
         val variant = VariantId(VariantKey.INITIAL, TemplateId(TemplateKey.of("invoice"), letters))
         CreateDocumentTemplate(variant.templateId, "Invoice", catalogVersion = null).execute()
         val model = stencilDocument {
@@ -184,7 +271,7 @@ class StencilOriginTest : IntegrationTestBase() {
             build("header")
         }
         UpdateVariantContent(variant, model, catalogVersion = null).execute()
-        mediator.publishAndRelease(variant)
+        return variant
     }
 
     private fun text(font: Map<String, String>?): TemplateDocument {
@@ -196,8 +283,24 @@ class StencilOriginTest : IntegrationTestBase() {
         return document.copy(nodes = document.nodes.mapValues { (id, node) -> if (id == "line") node.copy(styles = mapOf("fontFamily" to font)) else node })
     }
 
-    private fun stencil(catalog: CatalogId, key: String, content: TemplateDocument) {
-        CreateStencil(StencilId(StencilKey.of(key), catalog), key, content = content, catalogVersion = null).execute()
+    private fun stencil(catalog: CatalogId, key: String, content: TemplateDocument, version: CatalogReleaseRef? = null) {
+        CreateStencil(StencilId(StencilKey.of(key), catalog), key, content = content, catalogVersion = version).execute()
+    }
+
+    /** A draft of [catalog] beside its next version. */
+    private fun draft(catalog: CatalogId) = CatalogReleaseRef(catalog, DraftRef.Id(CreateCatalogDraft(catalog, "Redesign").execute().versionId))
+
+    private fun dependOn(catalog: CatalogId, version: CatalogReleaseRef?, other: CatalogId, draft: CatalogReleaseRef) {
+        val key = (draft.draft as DraftRef.Id).key
+        val target = GetCatalog(other).query()!!
+        UpdateCatalogDependencies(catalog, listOf(DeclaredCatalogDependency(target.registry, target.namespace, other.key.value, null, key)), catalogVersion = version).execute()
+    }
+
+    private fun upload(catalog: CatalogId, version: CatalogReleaseRef): String = UploadAsset(catalog, "logo.png", AssetMediaType.PNG, png(), LOGO_SIZE, LOGO_SIZE, catalogVersion = version).execute().id.value
+
+    private fun logo(imageKey: String) = stencilDocument {
+        node("logo", "image", mapOf("imageKey" to imageKey, "alt" to "Logo", "width" to "24pt", "height" to "24pt"))
+        build("logo")
     }
 
     private fun assertFonts(letters: CatalogId, expected: ByteArray) {
@@ -205,10 +308,10 @@ class StencilOriginTest : IntegrationTestBase() {
     }
 
     /** The document as a preview of the working copy and as its release render it. */
-    private fun rendered(letters: CatalogId): Map<String, ByteArray> = mapOf("preview" to true, "release" to false).mapValues { (_, workingCopy) ->
-        withMediator {
-            PreviewDocument(catalog = letters, templateId = TemplateKey.of("invoice"), data = objectMapper.createObjectNode(), variantId = VariantKey.INITIAL, workingCopy = workingCopy, catalogVersion = null).query()
-        }
+    private fun rendered(letters: CatalogId): Map<String, ByteArray> = mapOf("preview" to true, "release" to false).mapValues { (_, workingCopy) -> preview(letters, workingCopy) }
+
+    private fun preview(letters: CatalogId, workingCopy: Boolean): ByteArray = withMediator {
+        PreviewDocument(catalog = letters, templateId = TemplateKey.of("invoice"), data = objectMapper.createObjectNode(), variantId = VariantKey.INITIAL, workingCopy = workingCopy, catalogVersion = null).query()
     }
 
     private data class Catalogs(val tenant: TenantKey, val letters: CatalogId, val parts: CatalogId, val type: CatalogId)

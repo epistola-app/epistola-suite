@@ -36,9 +36,14 @@ data class CatalogDefaultTheme(val themeKey: ThemeKey, val catalog: CatalogId) {
     val catalogKey: CatalogKey get() = catalog.key
 }
 
-/** A block style preset a catalog version declares (contract ADR 0007); its themes style it. */
+/**
+ * A block style preset a catalog version declares (contract ADR 0007); its themes style it. One that is
+ * stored may break the rules: the 1.x upgrade copied presets as the themes had them. So they are checked
+ * where a catalog is given its presets ([requireValid]), not where they are read.
+ */
 data class CatalogPreset(val key: String, val name: String, val description: String? = null) {
-    init {
+    /** Refuses a preset no catalog can declare. */
+    fun requireValid() {
         validate("presets", isKey(key)) { "Preset key '$key' must be lowercase letters, digits and dashes, at most $MAX_KEY_LENGTH characters" }
         validate("presets", name.isNotBlank() && name.length <= MAX_NAME_LENGTH) { "Preset '$key' needs a name of at most $MAX_NAME_LENGTH characters" }
         validate("presets", (description?.length ?: 0) <= 500) { "The description of preset '$key' is longer than 500 characters" }
@@ -232,6 +237,7 @@ data class SetCatalogPresets(
     init {
         val duplicates = presets.groupBy { it.key }.filterValues { it.size > 1 }.keys
         validate("presets", duplicates.isEmpty()) { "Preset keys must be unique: ${duplicates.joinToString(", ")}" }
+        presets.forEach { it.requireValid() }
     }
 }
 
@@ -294,7 +300,8 @@ class GetAvailablePresetsHandler : QueryHandler<GetAvailablePresets, List<Availa
 /**
  * The block style presets a template or stencil may name (contract ADR 0007): once its catalog declares
  * presets, a block naming one that is not among the available presets is refused when saved. A catalog
- * that declares none is not checked, so older content and imported archives keep working.
+ * that declares none is not checked, whatever the catalogs it depends on declare, so older content and
+ * imported archives keep working.
  */
 object PresetUse {
     fun requireAvailable(
@@ -304,8 +311,8 @@ object PresetUse {
     ) {
         val named = document.nodes.values.mapNotNull { it.stylePreset?.takeIf(String::isNotBlank) }.toSet()
         if (named.isEmpty()) return
+        if (GetCatalogThemeSettings(catalog, catalogVersion).query().presets.isEmpty()) return
         val available = GetAvailablePresets(catalog, catalogVersion).query().map { it.key }.toSet()
-        if (available.isEmpty()) return
         val unknown = (named - available).sorted()
         if (unknown.isNotEmpty()) {
             throw ValidationException(

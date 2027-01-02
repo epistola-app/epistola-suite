@@ -322,5 +322,17 @@ class CatalogPageHtmxTest : BaseIntegrationTest() {
         val settings = withMediator { app.epistola.suite.catalog.releases.GetCatalogThemeSettings(testCatalog(tenant.id, letters), catalogVersion = null).query() }
         assertThat(settings.defaultTheme?.themeKey?.value).isEqualTo("brand")
         assertThat(settings.presets.map { it.key }).containsExactly("heading-accent")
+
+        // A list that is refused leaves both as they were.
+        form.set("defaultTheme", "")
+        form.set("presetKey", "Not A Key")
+        val refused = restTemplate.exchange(
+            "/tenants/${tenant.id}/catalogs/${tenant.id}/letters/theme-settings",
+            org.springframework.http.HttpMethod.POST,
+            org.springframework.http.HttpEntity(form, headers),
+            String::class.java,
+        ).body!!
+        assertThat(refused).contains("alert-error").contains("Not A Key")
+        assertThat(withMediator { app.epistola.suite.catalog.releases.GetCatalogThemeSettings(testCatalog(tenant.id, letters), catalogVersion = null).query() }).isEqualTo(settings)
     }
 }
