@@ -80,6 +80,48 @@ class DataTypeCommandsTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `an update changes the members it names and keeps the others`() {
+        val tenant = tenant("datatype-partial")
+        create(tenant, "address", addressSchema, listOf(utrecht))
+        val amsterdam = DataTypeExampleEntry("amsterdam", "Amsterdam", mapOf("street" to "Dam 1", "city" to "Amsterdam"))
+        val withCountry = addressSchema + ("properties" to (addressSchema.getValue("properties") as Map<*, *>) + ("country" to mapOf("type" to "string")))
+        val address = id(tenant, "address")
+
+        /** The name, description, tags, schema and examples stored after [change]. */
+        fun after(change: UpdateDataType): List<Any?> = withMediator {
+            change.execute()
+            GetDataType(address, catalogVersion = null).query()!!.let { listOf(it.name, it.description, it.resource.tags.orEmpty(), it.schema, it.dataExamples) }
+        }
+
+        assertThat(after(UpdateDataType(address, name = "Postal address", catalogVersion = null))).isEqualTo(listOf("Postal address", null, emptyList<String>(), addressSchema, listOf(utrecht)))
+        assertThat(after(UpdateDataType(address, description = "Where letters go", tags = listOf("party"), catalogVersion = null)))
+            .isEqualTo(listOf("Postal address", "Where letters go", listOf("party"), addressSchema, listOf(utrecht)))
+        assertThat(after(UpdateDataType(address, schema = withCountry, catalogVersion = null)))
+            .isEqualTo(listOf("Postal address", "Where letters go", listOf("party"), withCountry, listOf(utrecht)))
+        assertThat(after(UpdateDataType(address, dataExamples = listOf(utrecht, amsterdam), catalogVersion = null)))
+            .isEqualTo(listOf("Postal address", "Where letters go", listOf("party"), withCountry, listOf(utrecht, amsterdam)))
+        // Empty is a value of its own: it removes what was there.
+        assertThat(after(UpdateDataType(address, description = "", tags = emptyList(), dataExamples = emptyList(), catalogVersion = null)))
+            .isEqualTo(listOf("Postal address", null, emptyList<String>(), withCountry, emptyList<DataTypeExampleEntry>()))
+    }
+
+    @Test
+    fun `two updates at once to different members both stay`() {
+        val tenant = tenant("datatype-overlap")
+        create(tenant, "address", addressSchema)
+        val address = id(tenant, "address")
+
+        whileHeldOpen(
+            hold = { UpdateDataType(address, tags = listOf("party"), catalogVersion = null).execute() },
+            contend = { withMediator { UpdateDataType(address, name = "Postal address", catalogVersion = null).execute() } },
+        )
+
+        val stored = withMediator { GetDataType(address, catalogVersion = null).query()!! }
+        assertThat(stored.name).isEqualTo("Postal address")
+        assertThat(stored.resource.tags).containsExactly("party")
+    }
+
+    @Test
     fun `saving refuses what the contract refuses, at the place it is`() {
         val tenant = tenant("datatype-refusals")
 

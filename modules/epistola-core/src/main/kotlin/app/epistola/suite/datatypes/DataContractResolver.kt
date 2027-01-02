@@ -208,8 +208,8 @@ data class ResolvedExamples(
     val examples: List<DataExample>,
     val errors: Map<String, List<ValidationError>>,
 ) {
-    /** By example key, what is wrong with each example: its references, else what [contract] says of its data. */
-    fun validate(validator: JsonSchemaValidator, contract: ResolvedContract): Map<String, List<ValidationError>> = errors + validator.validateExamples(contract, examples.filter { it.key !in errors })
+    /** By example key, what is wrong with each example: its references, else what [contract] says of its data, when there is one. */
+    fun validate(validator: JsonSchemaValidator, contract: ResolvedContract?): Map<String, List<ValidationError>> = if (contract == null) errors else errors + validator.validateExamples(contract, examples.filter { it.key !in errors })
 }
 
 /** What resolving a contract gives: the contract, or why it cannot be used. */

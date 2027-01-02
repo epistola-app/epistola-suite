@@ -12,6 +12,23 @@
 // - Server data reaches JS via inert <script type="application/json"> islands,
 //   parsed on htmx:load for newly settled content.
 
+// ── An editor module, by the address the page names ────────────────────────
+// Usage: await window.importEditorModule(element.dataset.editorModuleUrl)
+// The server renders the address with the file's version, so an upgrade reaches the browser. A tab
+// open across the upgrade then meets the module at a second address, and running it there would
+// define its custom elements again, which the browser refuses. Such a tab keeps the one it has
+// until it is reloaded.
+const editorModules = new Map();
+window.importEditorModule = function (address) {
+  const module = address.replace(/-[0-9a-f]{32}(?=\.js$)/, '');
+  if (!editorModules.has(module)) {
+    const loading = import(address);
+    loading.catch(() => editorModules.delete(module));
+    editorModules.set(module, loading);
+  }
+  return editorModules.get(module);
+};
+
 // ── Form reset after successful HTMX submit ────────────────────────────────
 // Usage: <form hx-post="…" data-reset-on-success>
 document.addEventListener('htmx:afterRequest', function (event) {
@@ -251,6 +268,30 @@ document.addEventListener(
   },
   true,
 );
+
+// ── History restore: load a page with an editor again ───────────────────────
+// htmx's history cache keeps a page as markup: an editor in it comes back as what it last showed,
+// marked as mounted, with nothing behind it. After an upgrade the markup also names a module that is
+// gone, or none. The address bar already has the page's address here, so loading it is enough.
+//
+// The browser then asks about unsaved changes. Someone who stays keeps the page they were on, so its
+// address goes back in the bar, after the one Back went to. Only the Navigation API tells that they
+// stayed; without it the page still stays, under the other address.
+document.addEventListener('htmx:historyCacheHit', function (event) {
+  if (!/data-editor-mounted|<ep-catalog-organise/.test(event.detail.item.content)) return;
+  event.preventDefault();
+  if (!window.navigation) {
+    window.location.reload();
+    return;
+  }
+  // Where htmx keeps the address of the page that is shown.
+  const shown = sessionStorage.getItem('htmx-current-path-for-history');
+  const reload = window.navigation.reload();
+  reload.finished.catch(function () {});
+  reload.committed.catch(function () {
+    if (shown) history.pushState({ htmx: true }, '', shown);
+  });
+});
 
 // ── History restore: re-promote restored dialogs to modal ────────────────────
 // htmx's history cache serialises `<dialog open>` but NOT showModal()'s

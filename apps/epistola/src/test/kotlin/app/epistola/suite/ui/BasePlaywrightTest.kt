@@ -98,6 +98,12 @@ abstract class BasePlaywrightTest : BaseIntegrationTest() {
                 cspViolations.add(message.text())
             }
         }
+        // A module asked for without its version is kept by browsers for a year, so it stays the old
+        // one after an upgrade. Collected here because it shows in the requests of every page.
+        unversionedModules.clear()
+        page.onRequest { request ->
+            if (EDITOR_MODULE.containsMatchIn(request.url())) unversionedModules.add(request.url())
+        }
         // Centralized, explicit timeouts (single source of truth — replaces Playwright's
         // implicit 30s default). Actions/assertions fail fast at 15s so a real hang is
         // captured in the trace instead of holding CI for 30s; navigation stays generous
@@ -134,9 +140,16 @@ abstract class BasePlaywrightTest : BaseIntegrationTest() {
                     violations.joinToString("\n"),
             )
         }
+        if (!failed && unversionedModules.isNotEmpty()) {
+            throw AssertionError(
+                "Editor modules loaded without a version during '${testInfo.displayName}'; import the address the server renders:\n" +
+                    unversionedModules.distinct().joinToString("\n"),
+            )
+        }
     }
 
     private val cspViolations = mutableListOf<String>()
+    private val unversionedModules = mutableListOf<String>()
 
     protected fun baseUrl() = "http://localhost:$port"
 
@@ -168,6 +181,9 @@ abstract class BasePlaywrightTest : BaseIntegrationTest() {
     }
 
     companion object {
+        /** An editor module by its plain name. A chunk has Vite's hash in its name, a versioned module the server's. */
+        private val EDITOR_MODULE = Regex("""/editor/(?:template-editor|theme-editor|schema-editor|data-form|catalog-organise|ai-plugin|walkthrough-plugin)\.js""")
+
         /** Default budget for actions and web-first assertions. */
         const val ACTION_TIMEOUT_MS: Double = 15_000.0
 

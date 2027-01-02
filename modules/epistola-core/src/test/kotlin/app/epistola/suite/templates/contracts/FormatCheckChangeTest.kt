@@ -46,6 +46,7 @@ class FormatCheckChangeTest {
             "a list" to mapOf("items" to email),
             "a field called default" to mapOf("properties" to mapOf("default" to email)),
             "a pattern" to mapOf("patternProperties" to mapOf("^x" to email)),
+            "what a field called default needs" to mapOf("dependencies" to mapOf("default" to email, "other" to listOf("format"))),
         )
         val noFormat = mapOf(
             "always checked" to mapOf("format" to "date-time"),

@@ -43,6 +43,7 @@ internal object JudgedSchemas {
         val builtIns = SchemaReferences.BUILT_IN_IDS.associateBy(DataContracts::builtInName).filterKeys { it !in own }
         val moved = mutableMapOf<String, String>()
         val definitions = linkedMapOf<String, Any?>()
+        val taken = definitions(bundled, DEFS).keys.toMutableSet()
         for ((name, definition) in definitions(bundled, DEFS)) {
             if (name in builtIns) continue
             if (name in own || definition !is Map<*, *>) {
@@ -51,7 +52,8 @@ internal object JudgedSchemas {
             }
             for (keyword in listOf(DEFS, "definitions")) {
                 for ((inner, nested) in definitions(definition, keyword)) {
-                    val flat = "$name/$keyword/$inner"
+                    // The schema may have a definition of that name itself.
+                    val flat = generateSequence("$name/$keyword/$inner") { "$it'" }.first(taken::add)
                     definitions[flat] = nested
                     moved["$PREFIX${SchemaReferences.escape(name)}/${SchemaReferences.escape(keyword)}/${SchemaReferences.escape(inner)}"] = PREFIX + SchemaReferences.escape(flat)
                 }

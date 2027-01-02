@@ -151,14 +151,15 @@ object DraftResources {
 
     /**
      * Holds draft [at]'s rows of [type] at [keys] as they are until the transaction ends: a writer of one
-     * ([lockRevision]) is waited for, or waits. For content that is only right while they are.
+     * ([lockRevision]) is waited for, or waits. For content that is only right while they are. Held in
+     * the order of their keys' characters, so that a caller holding more of them can keep to that order.
      */
     fun holdUnchanged(handle: Handle, at: ContentVersion, type: String, keys: Collection<String>) {
         handle.createQuery(
             """
             SELECT resource_key FROM release_resources
             WHERE tenant_key = :t AND version_id = :v AND resource_type = :type AND resource_key IN (<keys>) AND parent_id IS NULL
-            ORDER BY resource_key
+            ORDER BY resource_key COLLATE "C"
             FOR SHARE
             """,
         )

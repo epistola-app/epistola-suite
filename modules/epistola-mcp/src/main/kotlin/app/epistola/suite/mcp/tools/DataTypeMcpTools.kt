@@ -191,17 +191,15 @@ class DataTypeMcpTools(
         @McpToolParam(description = EXPECTED_REVISION_DESCRIPTION, required = false)
         expectedRevision: Long? = null,
     ): DataTypeInfo = mcpOperation(this::updateDataType) {
-        val id = dataTypeId(catalogId, dataTypeId)
-        val version = catalogVersionRef(catalogId, catalogVersion)
-        val current = GetDataType(id, catalogVersion = version).query() ?: throw notFound("Data type", catalogId, dataTypeId)
+        // A member left out keeps what is stored when the change is made (UpdateDataType).
         UpdateDataType(
-            id = id,
-            name = name?.takeIf { it.isNotBlank() } ?: current.name,
-            description = if (description == null) current.description else description.ifBlank { null },
-            tags = tags ?: current.resource.tags.orEmpty(),
-            schema = objectMapper.parseOptionalArgument("schema", schema, ObjectNode::class.java)?.let(::schemaOf) ?: current.schema,
-            dataExamples = objectMapper.parseOptionalArgument("dataExamples", dataExamples, ArrayNode::class.java)?.let(::examplesOf) ?: current.dataExamples,
-            catalogVersion = version,
+            id = dataTypeId(catalogId, dataTypeId),
+            name = name?.takeIf { it.isNotBlank() },
+            description = description,
+            tags = tags,
+            schema = objectMapper.parseOptionalArgument("schema", schema, ObjectNode::class.java)?.let(::schemaOf),
+            dataExamples = objectMapper.parseOptionalArgument("dataExamples", dataExamples, ArrayNode::class.java)?.let(::examplesOf),
+            catalogVersion = catalogVersionRef(catalogId, catalogVersion),
             expectedRevision = expectedRevision,
         ).execute()?.let(DataTypeInfo::from) ?: throw notFound("Data type", catalogId, dataTypeId)
     }

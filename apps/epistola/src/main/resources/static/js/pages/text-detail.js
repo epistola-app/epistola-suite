@@ -79,7 +79,9 @@
     };
     renderSummary();
 
-    const { mountTextEditor, mountRoleList } = await import('/editor/text-editor.js');
+    const { mountTextEditor, mountRoleList } = await window.importEditorModule(
+      data.editorModuleUrl,
+    );
     let roleList = null;
     const editor = mountTextEditor({
       container: editorEl,

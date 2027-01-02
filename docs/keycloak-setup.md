@@ -374,6 +374,9 @@ Keycloak groups or mappers itself.
 
 ## API tokens and the audience (recommended for a shared realm)
 
+This applies only to an installation with `oidc.backchannelBaseUrl`: on any other the REST API accepts
+API keys and refuses every bearer token ([auth.md](auth.md)).
+
 **What it protects against.** A system can call Epistola's REST API with a Keycloak access token
 (`Authorization: Bearer …`). Epistola checks the token's signature, that it has not expired, and
 that it comes from the configured realm (`iss`), then grants the roles it carries. A realm usually

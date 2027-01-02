@@ -5,13 +5,20 @@
 package app.epistola.suite.api.v1
 
 import app.epistola.suite.EpistolaSuiteApplication
+import app.epistola.suite.common.ids.CatalogId
+import app.epistola.suite.common.ids.DataTypeId
+import app.epistola.suite.common.ids.DataTypeKey
+import app.epistola.suite.common.ids.TenantId
 import app.epistola.suite.common.ids.TenantKey
+import app.epistola.suite.datatypes.commands.UpdateDataType
+import app.epistola.suite.mediator.execute
 import app.epistola.suite.testing.AutoConfigureTestHttpClient
 import app.epistola.suite.testing.IntegrationTestBase
 import app.epistola.suite.testing.TestHttpClient
 import app.epistola.suite.testing.TestcontainersConfiguration
 import app.epistola.suite.testing.UnloggedTablesTestConfiguration
 import app.epistola.suite.testing.createApiKey
+import app.epistola.suite.testing.default
 import com.jayway.jsonpath.JsonPath
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -97,6 +104,25 @@ class EpistolaDataTypeApiIT : IntegrationTestBase() {
         val gone = send(HttpMethod.GET, "$types/address", apiKey)
         assertThat(gone.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(JsonPath.read<String>(gone.body!!, "$.dataTypeKey")).isEqualTo("address")
+    }
+
+    @Test
+    fun `a change without If-Match keeps what another change stored while it waited`() {
+        val (tenantKey, apiKey) = seedTenantAndKey()
+        val types = "${draft(tenantKey)}/data-types"
+        assertThat(send(HttpMethod.POST, types, apiKey, """{"key":"address","name":"Address","schema":$address}""").statusCode).isEqualTo(HttpStatus.CREATED)
+        val stricter = mapOf("type" to "object", "properties" to mapOf("city" to mapOf("type" to "string", "minLength" to 1)))
+        val id = DataTypeId(DataTypeKey.of("address"), CatalogId.default(TenantId(tenantKey)))
+
+        val renamed = whileHeldOpen(
+            hold = { UpdateDataType(id, "Address", schema = stricter, catalogVersion = null).execute() },
+            contend = { send(HttpMethod.PATCH, "$types/address", apiKey, """{"name":"Postal address"}""") },
+        )
+
+        assertThat(renamed.statusCode).describedAs(renamed.body).isEqualTo(HttpStatus.OK)
+        val stored = send(HttpMethod.GET, "$types/address", apiKey).body!!
+        assertThat(JsonPath.read<String>(stored, "$.name")).isEqualTo("Postal address")
+        assertThat(JsonPath.read<Map<String, Any?>>(stored, "$.schema")).`as`("the schema stored while the rename waited").isEqualTo(stricter)
     }
 
     @Test
