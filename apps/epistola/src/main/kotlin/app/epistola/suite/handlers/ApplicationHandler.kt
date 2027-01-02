@@ -297,6 +297,8 @@ class ApplicationHandler(
         val form = request.form { field("origins") { maxLength(MAX_EMBED_ORIGINS_TEXT) } }
         val origins = form["origins"].lines().map { it.trim() }.filter { it.isNotEmpty() }
         val errors = form.errors.toMutableMap()
+        // Said here as well as by the command, whose messages are English only.
+        if (errors.isEmpty()) embedOriginsError(origins)?.let { errors["origins"] = it }
         if (errors.isEmpty()) {
             try {
                 SetApplicationEmbedOrigins(tenantKey, application.id, origins).execute()
@@ -320,6 +322,13 @@ class ApplicationHandler(
         }
     }
 
+    /** What is wrong with [origins] as a list of addresses, or null. */
+    private fun embedOriginsError(origins: List<String>): UiText? = if (origins.size > SetApplicationEmbedOrigins.MAX_ORIGINS) {
+        UiText("ep.app.applications.embed.too-many", SetApplicationEmbedOrigins.MAX_ORIGINS)
+    } else {
+        origins.firstOrNull { it.length > SetApplicationEmbedOrigins.MAX_ORIGIN_LENGTH || !interactiveProperties.mayShowForms(it) }?.let { UiText("ep.app.applications.embed.not-an-origin", it) }
+    }
+
     private fun ModelBuilder.embedOriginsModel(tenantKey: TenantKey, application: Application) {
         "tenantId" to tenantKey
         "app" to application
@@ -337,7 +346,7 @@ class ApplicationHandler(
         return ApplicationReturnUrls(
             urls = application.allowedReturnUrls,
             ownOrigin = interactiveProperties.ownOrigin,
-            https = interactiveProperties.ownOrigin?.startsWith("https://") == true,
+            framable = interactiveProperties.formsMayBeFramed,
             withheld = when {
                 !interactiveProperties.configured -> ApplicationReturnUrls.Withheld.NO_PUBLIC_ADDRESS
                 !toggleOn -> ApplicationReturnUrls.Withheld.FEATURE_OFF
@@ -601,8 +610,8 @@ data class ApplicationReturnUrls(
     val urls: List<String>,
     /** This installation's origin; null when it has no public address. */
     val ownOrigin: String?,
-    /** Whether people reach this installation over https: without it a form in a frame works on its own site only. */
-    val https: Boolean,
+    /** Whether this installation's forms may be in a frame at all, which takes https. */
+    val framable: Boolean,
     /** Why there is nothing to set the list for; null when it can be used. */
     val withheld: Withheld?,
 ) {

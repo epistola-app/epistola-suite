@@ -30,7 +30,7 @@
                           placeholder="https://cases.example.org" th:placeholder="#{ep.app.applications.https-cases-example-org}"
                           data-testid="embed-origins-input"
                           th:text="${formData != null ? formData.origins : #strings.listJoin(app.allowedEmbedOrigins, '&#10;')}"></textarea>
-                <span class="form-hint" th:text="#{ep.app.applications.embed.hint}">The scheme, host and port of the application's own pages, without a path. At most 20.</span>
+                <span class="form-hint" th:text="#{ep.app.applications.embed.hint}">The https address of the application's own pages: host and port, without a path. At most 20.</span>
                 <span class="form-error" th:if="${errors?.containsKey('origins')}" th:text="${#text.of(errors.origins)}" data-testid="embed-origins-error-text"></span>
             </div>
         </div>

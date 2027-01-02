@@ -30,4 +30,12 @@ object Origins {
         if (!uri.rawPath.isNullOrEmpty() || uri.rawQuery != null || uri.rawFragment != null) return null
         return of(trimmed)
     }
+
+    /**
+     * Whether [origin] is http on this very computer, where an application and this installation run
+     * while somebody develops against them. Exactly these hosts: `localhost.evil.test` is somebody else's.
+     */
+    fun isHttpLocalhost(origin: String): Boolean = THIS_COMPUTER.matches(origin)
+
+    private val THIS_COMPUTER = Regex("""http://(localhost|127\.0\.0\.1)(:\d+)?""")
 }

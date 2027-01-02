@@ -26,7 +26,7 @@
         </div>
     </th:block>
     <!--/* In a frame, for a page around it that does not listen: to the caller in the whole window, not inside itself. */-->
-    <p th:if="${returnUrl != null}"><a class="ep-btn ep-btn-outline" th:href="${returnUrl}" th:target="${framed} ? '_top'" rel="noreferrer" th:text="#{ep.common.back}">Back</a></p>
+    <p th:if="${returnUrl != null}"><a class="ep-btn ep-btn-outline" th:href="${returnUrl}" th:target="${backInWholeWindow} ? '_top'" rel="noreferrer" th:text="#{ep.common.back}">Back</a></p>
     <th:block th:if="${embed != null}">
         <script type="application/json" id="form-embed" th:utext="${embed}"></script>
         <script type="module" th:src="@{/js/pages/interactive-form-embed.js}"></script>

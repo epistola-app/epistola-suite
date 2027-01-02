@@ -462,11 +462,12 @@ that created the generation request authenticated them and handed them a link.
   (`Sec-Fetch-Site`). With the `SameSite=Lax` cookie, that replaces Spring's CSRF token, which
   this chain (`InteractiveFormSecurityConfig`) does not use; it creates no HTTP session either.
 - **In a frame.** Only the pages an application's administrator lists (Form embedding addresses) may
-  show its forms: they are the form's `frame-ancestors`, and everyone else gets `'none'`. Opened in such
-  a frame (`Sec-Fetch-Dest`), the cookie is `SameSite=None; Secure; Partitioned`: a browser sends it
-  there, and keeps one for each site around the form. That gives up what `Lax` does against posts from
-  elsewhere, and leaves the guard, `Sec-Fetch-Site` and `frame-ancestors`. The signed-in UI and its
-  cookies do not change.
+  show its forms: they are the form's `frame-ancestors`, and everyone else gets `'none'`. Opened in
+  such a frame (`Sec-Fetch-Dest`), the cookie is `SameSite=None; Secure; Partitioned`: a browser
+  sends it there, and keeps one for each site around the form. That gives up what `Lax` does against
+  posts from elsewhere, and leaves the guard, `Sec-Fetch-Site` and `frame-ancestors`. The signed-in
+  UI and its cookies do not change. A link that was used opens the form again for who has a live
+  session on it, as the page around the form asks for the same link when it loads again.
 - The core commands check the session themselves, so nothing reaches a form by its request id alone.
   Anything that is not a live session on an existing form gets one neutral page. The page sends
   `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and the UI's content security policy.

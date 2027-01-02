@@ -26,6 +26,9 @@ import java.time.Duration
  *   application (a bearer token, the demo secret) may name as `returnUrl` or link. A caller with an
  *   application is held to that application's own list. This installation's own origin is always
  *   allowed.
+ * @property allowHttpLocalhost Whether a form may be in a frame (#1746) on `http://localhost` or
+ *   `http://127.0.0.1` too, and this installation be there itself. Everywhere else that takes https. To
+ *   develop an application against; on in the `local` profile only.
  * @property previewConcurrency How many form previews this node renders at once, over all forms. A
  *   preview renders on the request thread, outside the job queue, so beyond this a preview is
  *   refused with 429 rather than competing with the queue's renders.
@@ -39,6 +42,7 @@ data class InteractiveGenerationProperties(
     val sessionIdleTimeout: Duration = Duration.ofMinutes(60),
     val allowedOrigins: List<String> = emptyList(),
     val previewConcurrency: Int = 4,
+    val allowHttpLocalhost: Boolean = false,
 ) {
     init {
         require(!maxExpiry.isNegative && maxExpiry.toMinutes() in 1..InteractiveGeneration.CONTRACT_MAX_EXPIRY_MINUTES.toLong()) {
@@ -68,4 +72,16 @@ data class InteractiveGenerationProperties(
 
     /** This installation's own origin, always allowed as a return address. */
     val ownOrigin: String? get() = publicBaseUrl?.let(Origins::of)
+
+    /**
+     * Whether pages on [origin] may be let show a form in a frame. Https only: whoever is on the network
+     * can put any page on an http address, and with it a frame around the form. Not an IPv6 address
+     * either, which `frame-ancestors` cannot name.
+     */
+    fun mayShowForms(origin: String): Boolean = Origins.normalise(origin)?.let { '[' !in it && isSecure(it) } == true
+
+    /** Whether this installation's forms may be in a frame at all: elsewhere a browser neither says that a page is in one nor sends the form's cookie there. */
+    val formsMayBeFramed: Boolean get() = ownOrigin?.let(::isSecure) == true
+
+    private fun isSecure(origin: String): Boolean = origin.startsWith("https://") || (allowHttpLocalhost && Origins.isHttpLocalhost(origin))
 }

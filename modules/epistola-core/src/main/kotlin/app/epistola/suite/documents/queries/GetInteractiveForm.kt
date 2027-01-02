@@ -16,7 +16,6 @@ import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveForms
 import app.epistola.suite.documents.interactive.InteractiveLink
 import app.epistola.suite.documents.interactive.InteractiveTrigger
-import app.epistola.suite.i18n.TenantLocaleResolver
 import app.epistola.suite.mediator.Query
 import app.epistola.suite.mediator.QueryHandler
 import app.epistola.suite.security.SystemInternal
@@ -64,6 +63,8 @@ sealed interface InteractiveFormView {
         override val tenantKey: TenantKey,
         val outcome: FormOutcome,
         val returnUrl: String?,
+        /** The language the page speaks, as for [Open]. */
+        val pageLocale: String,
     ) : InteractiveFormView
 }
 
@@ -89,15 +90,14 @@ class GetInteractiveFormHandler(
     private val boundContract: BoundDataContract,
     private val links: InteractiveFormLinks,
     private val definitions: FormDefinitionResolver,
-    private val tenantLocales: TenantLocaleResolver,
 ) : QueryHandler<GetInteractiveForm, InteractiveFormView?> {
 
     override fun handle(query: GetInteractiveForm): InteractiveFormView? {
         if (!links.isSession(query.requestId, query.session)) return null
-        val form = jdbi.withHandle<_, Exception> { forms.find(it, query.requestId) } ?: return null
+        val (form, pageLocale) = jdbi.withHandle<_, Exception> { handle -> forms.find(handle, query.requestId)?.let { it to forms.pageLocale(handle, it) } } ?: return null
         val request = form.request
         val outcome = form.outcome
-        if (outcome != null) return InteractiveFormView.Closed(request.id, request.tenantKey, outcome, form.returnUrl)
+        if (outcome != null) return InteractiveFormView.Closed(request.id, request.tenantKey, outcome, form.returnUrl, pageLocale)
         val contract = boundContract.of(request)
         return InteractiveFormView.Open(
             requestId = request.id,
@@ -109,7 +109,7 @@ class GetInteractiveFormHandler(
             instructions = form.instructions,
             links = form.links,
             locale = form.locale,
-            pageLocale = form.locale ?: tenantLocales.resolve(tenantDefaultLocale(request.tenantKey)),
+            pageLocale = pageLocale,
             returnUrl = form.returnUrl,
             definition = definitions.resolve(request, contract),
             data = request.data,
@@ -117,10 +117,5 @@ class GetInteractiveFormHandler(
             analysis = boundContract.analyze(contract, request.data),
             session = links.openSession(request.id, form.expiresAt),
         )
-    }
-
-    /** The tenant's own default locale, if it set one; read directly, since the person filling in the form has no principal. */
-    private fun tenantDefaultLocale(tenantKey: TenantKey): String? = jdbi.withHandle<String?, Exception> { handle ->
-        handle.createQuery("SELECT default_locale FROM tenants WHERE id = :id").bind("id", tenantKey).mapTo(String::class.java).findOne().orElse(null)
     }
 }

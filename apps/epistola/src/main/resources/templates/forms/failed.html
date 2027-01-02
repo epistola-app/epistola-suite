@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!--/* One page for every link or session that does not open a form, so nothing tells which forms exist. */-->
+<html lang="en" th:lang="${#locale.toLanguageTag()}" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Epistola</title>
+    <link rel="stylesheet" href="/design-system/tokens.css">
+    <link rel="stylesheet" href="/design-system/base.css">
+    <link rel="stylesheet" href="/css/interactive-form.css">
+</head>
+<body class="iform-body">
+<main class="iform-page iform-ended" data-testid="form-failed">
+    <h1 th:text="#{ep.app.errors.something-went-wrong}">Something went wrong</h1>
+    <p th:text="#{ep.app.form.failed-in-frame}">Your answers may not have been sent. Try again to see the form, or how it ended.</p>
+    <p><a class="ep-btn ep-btn-outline" th:href="@{/forms/{id}(id=${requestId})}" data-testid="form-try-again" th:text="#{ep.app.form.try-again}">Try again</a></p>
+</main>
+</body>
+</html>

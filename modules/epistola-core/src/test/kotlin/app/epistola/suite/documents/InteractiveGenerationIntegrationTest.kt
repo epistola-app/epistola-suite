@@ -29,6 +29,7 @@ import app.epistola.suite.documents.commands.SubmitInteractiveForm
 import app.epistola.suite.documents.interactive.FormDefinition
 import app.epistola.suite.documents.interactive.FormOutcome
 import app.epistola.suite.documents.interactive.FormSession
+import app.epistola.suite.documents.interactive.InteractiveFormLinks
 import app.epistola.suite.documents.interactive.InteractiveFormPreview
 import app.epistola.suite.documents.interactive.InteractiveGeneration
 import app.epistola.suite.documents.interactive.InteractiveLink
@@ -37,6 +38,7 @@ import app.epistola.suite.documents.model.CancelReason
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.FormPreviewOutcome
+import app.epistola.suite.documents.queries.GetEndedForm
 import app.epistola.suite.documents.queries.GetGenerationJob
 import app.epistola.suite.documents.queries.GetInteractiveForm
 import app.epistola.suite.documents.queries.InteractiveFormView
@@ -95,6 +97,9 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
 
     @Autowired
     private lateinit var draftRenderer: DraftDocumentRenderer
+
+    @Autowired
+    private lateinit var formLinks: InteractiveFormLinks
 
     private val objectMapper = ObjectMapper()
 
@@ -521,6 +526,21 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
     }
 
     @Test
+    fun `who had the form open learns how it ended after their session, and nothing while it is open`() = withReleasedTemplate { setup ->
+        val request = execute(setup.generate("{}", incomplete.copy(locale = "nl-NL", expiresInMinutes = 90)))
+        val guard = formLinks.formGuard(request.id)
+        testClock.advanceBy(Duration.ofMinutes(61))
+        assertThat(query(GetEndedForm(request.id, guard))).`as`("the session is over, the form is not").isNull()
+
+        testClock.advanceBy(Duration.ofMinutes(30))
+
+        val ended = query(GetEndedForm(request.id, guard))
+        assertThat(ended?.outcome).isEqualTo(FormOutcome.EXPIRED)
+        assertThat(ended?.pageLocale).isEqualTo("nl-NL")
+        assertThat(query(GetEndedForm(request.id, "forged"))).isNull()
+    }
+
+    @Test
     fun `a preview renders the bound template, marking what is missing, never a wrong value or another form`() = withReleasedTemplate { setup ->
         val request = execute(setup.generate("""{"customer": {}}""", incomplete))
         val other = execute(setup.generate("{}", incomplete))
@@ -730,7 +750,7 @@ class InteractiveGenerationIntegrationTest : IntegrationTestBase() {
         assertThat(job(request).cancelReason).isEqualTo(CancelReason.USER)
         assertThat(results(request)).containsExactly(ResultLine("CANCELLED", "USER", hasData = false))
         assertThat(query(GetInteractiveForm(request.id, session))).isEqualTo(
-            InteractiveFormView.Closed(request.id, setup.tenant.id, FormOutcome.CANCELLED, "https://suite.test/back"),
+            InteractiveFormView.Closed(request.id, setup.tenant.id, FormOutcome.CANCELLED, "https://suite.test/back", pageLocale = "en-US"),
         )
     }
 

@@ -123,8 +123,8 @@
                 <p class="form-hint" th:if="${!returnUrls.offered}" data-testid="embed-origins-withheld" th:text="#{ep.app.applications.embed.withheld}">
                     There are no forms to show yet: see Form return addresses above.
                 </p>
-                <p class="form-hint" th:if="${returnUrls.offered and !returnUrls.https}" data-testid="embed-origins-insecure" th:text="#{ep.app.applications.embed.insecure}">
-                    This installation's public address does not use https, so a form works only on pages of the same site.
+                <p class="form-hint" th:if="${returnUrls.offered and !returnUrls.framable}" data-testid="embed-origins-insecure" th:text="#{ep.app.applications.embed.insecure}">
+                    This installation's public address does not use https, so nobody can show its forms. These addresses count once it does.
                 </p>
                 <ul th:if="${!#lists.isEmpty(app.allowedEmbedOrigins)}" style="margin: 0; padding-left: var(--ep-space-5);" data-testid="embed-origins-list">
                     <li th:each="origin : ${app.allowedEmbedOrigins}"><code th:text="${origin}">https://cases.example.org</code></li>

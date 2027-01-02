@@ -5,6 +5,7 @@
 package app.epistola.suite.forms
 
 import app.epistola.suite.BaseIntegrationTest
+import app.epistola.suite.documents.commands.CancelGenerationJob
 import app.epistola.suite.documents.model.DocumentGenerationRequest
 import app.epistola.suite.documents.model.RequestStatus
 import app.epistola.suite.documents.queries.GetGenerationJob
@@ -115,6 +116,62 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
     }
 
     @Test
+    fun `the page around the form may load again, whose link is then used, while the person's session lasts`() {
+        val request = forms(ALLOWED).ask()
+        val link = request.link()
+        val session = get(link, inFrame = true).session()
+
+        val again = get(link, session, inFrame = true)
+
+        assertThat(again.statusCode()).isEqualTo(303)
+        assertThat(again.headers().firstValue("Location")).hasValue(request.path())
+        assertThat(get(request.path(), session, inFrame = true).message()).containsEntry("type", "opened")
+        for (other in listOf(null, "epistola_form=ended", get(forms(ALLOWED).ask().link(), inFrame = true).session())) {
+            val refused = get(link, other, inFrame = true)
+            assertThat(refused.statusCode()).`as`("a used link opens nothing for anybody else").isEqualTo(404)
+            assertNotFramed(refused)
+        }
+    }
+
+    @Test
+    fun `a form that ended while it was open is said to have ended, not that a fresh link opens it`() {
+        val forms = forms(ALLOWED)
+        val request = forms.ask()
+        val guard = guardOf(get(request.path(), get(request.link(), inFrame = true).session(), inFrame = true))
+        runAs(forms.caller) { CancelGenerationJob(request.tenantKey, request.id).execute() }
+
+        val late = post("${request.path()}/submit", "epistola_form=ended", "guard" to guard, "data" to "{}", inFrame = true)
+
+        assertFramedBy(late, ALLOWED)
+        assertThat(late.message()).containsEntry("type", "closed").containsEntry("outcome", "cancelled")
+        assertThat(post("${request.path()}/submit", "epistola_form=ended", "guard" to "forged", "data" to "{}", inFrame = true).body()).doesNotContain("form-embed")
+    }
+
+    @Test
+    fun `a failure while submitting is said in the frame, where the error page could not be shown`() {
+        val request = forms(ALLOWED).ask()
+        val session = get(request.link(), inFrame = true).session()
+        val guard = guardOf(get(request.path(), session, inFrame = true))
+
+        // Valid for the contract, and a character the database refuses to store.
+        val failed = post("${request.path()}/submit", session, "guard" to guard, "data" to "{\"name\": \"Jane\", \"motivation\": \"a\\u0000b\"}", inFrame = true)
+
+        assertThat(failed.statusCode()).isEqualTo(500)
+        assertFramedBy(failed, ALLOWED)
+        assertThat(failed.body()).contains("data-testid=\"form-failed\"", "href=\"${request.path()}\"")
+        assertThat(get(request.path(), session, inFrame = true).message()).`as`("trying again").containsEntry("type", "opened")
+    }
+
+    @Test
+    fun `the closing page speaks the form's language, not the browser's`() {
+        val request = forms(ALLOWED).ask(locale = "nl-NL")
+        val session = get(request.link(), inFrame = true).session()
+        post("${request.path()}/cancel", session, "guard" to guardOf(get(request.path(), session, inFrame = true)), inFrame = true)
+
+        assertThat(get(request.path(), session, inFrame = true).body()).contains("lang=\"nl\"", "Geannuleerd").doesNotContain("Cancelled")
+    }
+
+    @Test
     fun `a session that ran out is said in the frame, only to who had the form open`() {
         val request = forms(ALLOWED).ask()
         val guard = guardOf(get(request.path(), get(request.link(), inFrame = true).session(), inFrame = true))
@@ -168,7 +225,9 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
     private fun forms(vararg embedOrigins: String) = withMediator { FormsOfAnApplication(mediator, createTenant("Form in a frame").id, RETURN, embedOrigins.toList()) }
 
     // The server's request threads run on the system clock: the link is issued on it too.
-    private fun FormsOfAnApplication.ask(): DocumentGenerationRequest = runAs(caller) { EpistolaClock.withClock(Clock.systemUTC()) { request.execute() } }
+    private fun FormsOfAnApplication.ask(locale: String? = null): DocumentGenerationRequest = runAs(caller) {
+        EpistolaClock.withClock(Clock.systemUTC()) { request.copy(interactive = request.interactive!!.copy(locale = locale)).execute() }
+    }
 
     private fun DocumentGenerationRequest.path() = "/forms/${id.value}"
     private fun DocumentGenerationRequest.link() = interactive!!.url!!.substringAfter("https://suite.test")
@@ -190,6 +249,7 @@ class InteractiveFormInFrameTest : BaseIntegrationTest() {
     private fun send(path: String, cookie: String?, inFrame: Boolean, site: String, method: HttpRequest.Builder.() -> Unit): HttpResponse<String> = http.send(
         HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).apply(method).apply {
             cookie?.let { header("Cookie", it) }
+            header("Accept-Language", "en")
             header("Sec-Fetch-Dest", if (inFrame) "iframe" else "document")
             header("Sec-Fetch-Site", site)
         }.build(),

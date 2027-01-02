@@ -337,6 +337,9 @@ class ApplicationHandlerTest : BaseIntegrationTest() {
         val refused = post("$url/embed-origins", htmx = true, "origins" to "https://cases.example.org\nhttps://portal.example.org/zaken")
         assertThat(refused.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
         assertThat(refused.body).contains("https://portal.example.org/zaken is not an address that can show a form")
+        for (http in listOf("http://cases.example.org", "http://localhost:8080")) {
+            assertThat(post("$url/embed-origins", htmx = true, "origins" to http).body).`as`(http).contains("$http is not an address that can show a form")
+        }
         assertThat(post("$url/embed-origins", htmx = true, "origins" to "https://cases.example.org", roles = "CONTENT_VIEWER").statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(stored()).isEmpty()
 

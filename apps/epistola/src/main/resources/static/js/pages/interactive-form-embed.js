@@ -10,9 +10,10 @@ const island = document.getElementById('form-embed');
 if (island && window.parent !== window) {
   const { origins, message } = JSON.parse(island.textContent);
   // Never "*": a message goes to an origin the form's application allows. Browsers that say which
-  // origin is around the frame get one message; the others drop those for another origin themselves.
+  // origin is around the frame get one message; the others, and a page that hides its origin, drop
+  // those for another origin themselves.
   const around = window.location.ancestorOrigins?.[0];
-  for (const origin of origins) {
-    if (!around || origin === around) window.parent.postMessage(message, origin);
+  for (const origin of origins.includes(around) ? [around] : origins) {
+    window.parent.postMessage(message, origin);
   }
 }

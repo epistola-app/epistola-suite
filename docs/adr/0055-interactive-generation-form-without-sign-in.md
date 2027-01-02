@@ -119,11 +119,19 @@ signed-in UI, and did not work on another site: a browser does not send a `Lax` 
 - **Against forged posts** §2 then loses its first line. What is left: the guard, `frame-ancestors`, a
   partition for each site around the form, and a check added for every form, in a frame or not: a post of
   which the browser says that another site or host made it (`Sec-Fetch-Site`) is refused.
+- **Https only**, for the addresses on the list and for this installation. Whoever is on the network
+  can put any page on an http address. Excepted is `http://localhost`, where an installation allows
+  it (`allow-http-localhost`, in the `local` profile), to develop against. Over http a browser also
+  does not say that a page is in a frame, or send the form's cookie to one on another site.
+- **A used link** opens the form again for who has a live session on it. The page around the form holds
+  the link, and asks for it again when it loads again.
 - **The end** is told to the page around it with `postMessage`, to the allowed origins only, and carries
   the request id and the outcome, no data. It is a hint; the job's status stays the truth.
-- **Failures still look alike** (§4). Only who holds a session, or the guard of a page they had open, gets
-  an answer that an allowed page may show. Any other answer is the neutral page, which nobody may
-  frame. An application notices that it hears nothing, and offers the form as a page of its own.
+- **Failures still look alike** (§4). Only who holds a session, or the guard of a page they had open,
+  gets an answer that an allowed page may show. That answer says how the form ended, if it did: a
+  session never outlasts the form, so nobody would hear of an expiry otherwise. Any other answer is
+  the neutral page, which nobody may frame. An application notices that it hears nothing, and offers
+  the form as a page of its own.
 
 ## Alternatives considered
 
