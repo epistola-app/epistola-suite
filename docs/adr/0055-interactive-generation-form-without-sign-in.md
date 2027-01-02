@@ -105,8 +105,32 @@ another application's flow. The request records who asked (`requested_by`: the c
 application, so any of its keys, or its user id without one), and the job status hands a link only
 to that caller. Every other reader sees the job wait, without one.
 
+### 9. A form in a frame: per application, and only there a looser cookie
+
+_Added 2027-01-01 (#1746)._ An application may want to show the form inside its own page. Until then a
+form followed the installation's embedding setting (ADR 0015), which is for the demo, opens the whole
+signed-in UI, and did not work on another site: a browser does not send a `Lax` cookie there.
+
+- **Who may** is a list of origins per application (`applications.allowed_embed_origins`), empty by
+  default. It becomes the form's `frame-ancestors`, read at every request, so taking an address off
+  works at once. `X-Frame-Options: DENY` stays on every other answer.
+- **The cookie** is `SameSite=None; Secure; Partitioned` only when the browser says the form is opened in
+  a frame (`Sec-Fetch-Dest`) and the application has such a list. Everywhere else it stays `Lax`.
+- **Against forged posts** §2 then loses its first line. What is left: the guard, `frame-ancestors`, a
+  partition for each site around the form, and a check added for every form, in a frame or not: a post of
+  which the browser says that another site or host made it (`Sec-Fetch-Site`) is refused.
+- **The end** is told to the page around it with `postMessage`, to the allowed origins only, and carries
+  the request id and the outcome, no data. It is a hint; the job's status stays the truth.
+- **Failures still look alike** (§4). Only who holds a session, or the guard of a page they had open, gets
+  an answer that an allowed page may show. Any other answer is the neutral page, which nobody may
+  frame. An application notices that it hears nothing, and offers the form as a page of its own.
+
 ## Alternatives considered
 
+- **For a frame: the session in the page instead of a cookie.** Works wherever cookies do not, but
+  scripts on the page could read it, and loading the frame again would lose it.
+- **For a frame: the return addresses as the list.** One list less to fill in, but an application that
+  only wants people back would let its pages frame the form without asking for it.
 - **Long-lived links, or the request id as the secret.** Simple, and the contract allowed it at first,
   but a link in an email or a history outlives its purpose. Rejected for short-lived single-use
   codes (epistola-contract#134).

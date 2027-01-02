@@ -105,6 +105,36 @@
             </div>
         </div>
 
+        <!--/* Whose pages may show those forms inside themselves (#1746). Editable when the return addresses are. */-->
+        <div class="ep-panel detail-section" data-testid="application-embed-origins">
+            <div class="detail-section-header ep-row" style="justify-content: space-between;">
+                <h2 th:text="#{ep.app.applications.embed.title}">Form embedding addresses</h2>
+                <button th:if="${auth.has('CREDENTIALS_MANAGE') and returnUrls.offered}" type="button"
+                        class="ep-btn ep-btn-outline ep-btn-sm"
+                        th:hx-get="@{/tenants/{t}/applications/{a}/embed-origins(t=${tenantId},a=${app.id})}"
+                        hx-target="#dialog-mount" hx-swap="innerHTML"
+                        data-testid="embed-origins-edit" th:text="#{ep.app.applications.edit-addresses}">Edit addresses</button>
+            </div>
+            <div class="detail-section-body">
+                <p class="form-hint" style="margin-top: 0;" th:text="#{ep.app.applications.embed.explanation}">
+                    Pages on these addresses may show this application's forms inside themselves. Everywhere
+                    else, a form opens as a page of its own.
+                </p>
+                <p class="form-hint" th:if="${!returnUrls.offered}" data-testid="embed-origins-withheld" th:text="#{ep.app.applications.embed.withheld}">
+                    There are no forms to show yet: see Form return addresses above.
+                </p>
+                <p class="form-hint" th:if="${returnUrls.offered and !returnUrls.https}" data-testid="embed-origins-insecure" th:text="#{ep.app.applications.embed.insecure}">
+                    This installation's public address does not use https, so a form works only on pages of the same site.
+                </p>
+                <ul th:if="${!#lists.isEmpty(app.allowedEmbedOrigins)}" style="margin: 0; padding-left: var(--ep-space-5);" data-testid="embed-origins-list">
+                    <li th:each="origin : ${app.allowedEmbedOrigins}"><code th:text="${origin}">https://cases.example.org</code></li>
+                </ul>
+                <p class="text-muted" th:if="${#lists.isEmpty(app.allowedEmbedOrigins)}" style="margin-bottom: 0;" data-testid="embed-origins-empty" th:text="#{ep.app.applications.embed.empty}">
+                    No addresses yet, so its forms open only as a page of their own.
+                </p>
+            </div>
+        </div>
+
         <!-- Keys: one OOB-swappable region, so a create refreshes it behind the still-open reveal and a
              revoke swaps it in place. The model comes from the handler (keyListModel). -->
         <div id="key-list" th:fragment="key-list" class="ep-panel detail-section"

@@ -32,7 +32,8 @@ The form is the only Suite page reachable without signing in. How it is secured 
    (`cancelReason: expired`).
 5. **Back to the caller:** with a `returnUrl`, the browser goes there with `epistolaRequestId` and
    `epistolaRequestStatus` (`pending` or `cancelled`) added. Without one, the page says the document
-   is on its way, or that it was cancelled.
+   is on its way, or that it was cancelled. A form shown inside the caller's page tells that page
+   instead (see [below](#inside-another-applications-page)).
 
 The job's items and collect lines carry the `data` the document rendered with and `editedFields`,
 the JSON Pointers of the fields the person changed. A job with a form gets a `cancelled` line on the
@@ -76,6 +77,45 @@ To make a good form, give the data contract's properties a `title` and a `descri
 The fields appear in the order the stored schema has them, which is not the order the contract was
 written in (it is stored as PostgreSQL `jsonb`). A form designer will set the order, labels and
 grouping; until then the form is generated.
+
+## Inside another application's page
+
+A form opens as a page of its own, unless the application that asks for it may show it in a frame on
+its own pages. An administrator allows that per application, on its page under **Form embedding
+addresses** (`applications.allowed_embed_origins`): the origins its pages are on, such as
+`https://cases.example.org`. Without any, nothing may show its forms. It is about the forms only; the
+signed-in UI follows `epistola.embedding.*` ([embedding](embedding.md)).
+
+The application puts a fresh link in an `<iframe>`, as it would send the browser there. 1024 pixels
+or wider shows the preview beside the fields. The form then tells the page around it how it goes, with
+`postMessage`:
+
+```jsonc
+{ "source": "epistola-form", "type": "opened", "requestId": "…" }
+{ "source": "epistola-form", "type": "closed", "requestId": "…", "outcome": "submitted" }
+```
+
+- **`opened`**: the form is shown. It comes again when the page in the frame loads again, as after data
+  the server refused. An application that hears nothing within a few seconds should offer the form as a
+  page of its own, with a fresh link: its address is not on the list, its own content security policy
+  (`frame-src`) blocks the frame, or the link had expired.
+- **`closed`**: the person is done with the form, and the frame can go. `outcome` is `submitted`,
+  `cancelled`, `expired`, or `session-ended` when the person was away for too long: the form may still be
+  open then, and a fresh link opens it again.
+
+Check that a message's `origin` is this installation's. It says what the person did, not that the
+document exists: ask `getGenerationJobStatus`, as after a return to `returnUrl`. The form does not go to
+`returnUrl` in a frame, as that would load the application inside itself; only the closing page links to
+it, for the whole window, in case nothing closes the frame.
+
+The public base URL must be https, unless the page around the form is on the same site. Without it
+browsers do not send the form's cookie there.
+
+When the application is on the internet and this installation only on the organization's own network,
+Chrome and Edge ask the person for permission to open something on the local network before they show
+the frame ([Local Network Access](https://learn.microsoft.com/en-us/deployedge/ms-edge-local-network-access)).
+An organization can allow an application beforehand with the browser policy
+`LocalNetworkAccessAllowedForUrls`.
 
 ## Knowing whether a server has it
 
@@ -191,6 +231,7 @@ used the feature cannot go back to an earlier release.
 | Accepting, waiting, expiring | `modules/epistola-core/.../documents/interactive/`, `GenerateDocument`, `ExpireInteractiveForms`      |
 | Links, sessions, guard       | `InteractiveFormLinks` (one HMAC key per installation, a purpose per kind of token)                   |
 | The public routes            | `apps/epistola/.../forms/InteractiveFormHandler.kt`, `InteractiveFormSecurityConfig`                  |
+| The form in a frame          | `GetFormEmbedOrigins`, `static/js/pages/interactive-form-embed.js`                                    |
 | The form's fields            | `modules/editor/src/main/typescript/data-form/`, the `data-form` bundle                               |
 | The page                     | `templates/forms/form.html`, `static/js/pages/interactive-form.js`, `static/css/interactive-form.css` |
 | Generating from the UI       | `apps/epistola/.../handlers/TemplateGenerationHandler.kt`, `GenerationJobTokens`                      |

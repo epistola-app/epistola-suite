@@ -366,13 +366,13 @@ class SecurityConfig(
  * The UI's content security policy (ADR 0010): `script-src` strictly `'self'`, behaviour in static
  * JS, server data in inert JSON islands. Shared by the UI chain and the interactive form's.
  */
-internal fun contentSecurityPolicy(embedding: EmbeddingProperties): String = "default-src 'self'; " +
+internal fun contentSecurityPolicy(embedding: EmbeddingProperties, frameAncestors: String = embedding.cspFrameAncestors): String = "default-src 'self'; " +
     "script-src 'self'; " +
     "style-src 'self' 'unsafe-inline'; " +
     "font-src 'self'; " +
     "img-src 'self' data:; " +
     "connect-src 'self'; " +
     "frame-src blob:; " +
-    "frame-ancestors ${embedding.cspFrameAncestors}; " +
+    "frame-ancestors $frameAncestors; " +
     "object-src 'none'; " +
     "base-uri 'self'"

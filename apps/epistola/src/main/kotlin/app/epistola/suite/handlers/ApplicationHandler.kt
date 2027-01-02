@@ -11,6 +11,7 @@ import app.epistola.suite.applications.Application
 import app.epistola.suite.applications.MAX_APPLICATION_DESCRIPTION_LENGTH
 import app.epistola.suite.applications.commands.CreateApplication
 import app.epistola.suite.applications.commands.DeleteApplication
+import app.epistola.suite.applications.commands.SetApplicationEmbedOrigins
 import app.epistola.suite.applications.commands.SetApplicationReturnUrls
 import app.epistola.suite.applications.commands.SetUnattributedDocumentsOwner
 import app.epistola.suite.applications.commands.UpdateApplication
@@ -274,6 +275,56 @@ class ApplicationHandler(
         }
     }
 
+    /** `GET …/{applicationId}/embed-origins`: the dialog that edits whose pages may show the application's forms. */
+    fun embedOriginsForm(request: ServerRequest): ServerResponse {
+        val tenantKey = request.tenantId().key
+        requirePermission(tenantKey, Permission.CREDENTIALS_MANAGE)
+        val application = application(request) ?: return ServerResponse.notFound().build()
+        return request.htmx {
+            fragment(EMBED_ORIGINS_DIALOG, "dialog") { embedOriginsModel(tenantKey, application) }
+            onFullPage { redirect(detailUrl(tenantKey, application.id)) }
+        }
+    }
+
+    /**
+     * `POST …/{applicationId}/embed-origins`: replaces the origins whose pages may show the
+     * application's forms in a frame, one per line ([SetApplicationEmbedOrigins]).
+     */
+    fun saveEmbedOrigins(request: ServerRequest): ServerResponse {
+        val tenantKey = request.tenantId().key
+        requirePermission(tenantKey, Permission.CREDENTIALS_MANAGE)
+        val application = application(request) ?: return ServerResponse.notFound().build()
+        val form = request.form { field("origins") { maxLength(MAX_EMBED_ORIGINS_TEXT) } }
+        val origins = form["origins"].lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val errors = form.errors.toMutableMap()
+        if (errors.isEmpty()) {
+            try {
+                SetApplicationEmbedOrigins(tenantKey, application.id, origins).execute()
+            } catch (e: ValidationException) {
+                errors["origins"] = UiText.error(e)
+            }
+        }
+        val detailUrl = detailUrl(tenantKey, application.id)
+        return request.htmx {
+            if (errors.isEmpty()) {
+                dialogRedirect(detailUrl)
+            } else {
+                dialogFieldErrors(
+                    template = EMBED_ORIGINS_DIALOG,
+                    fragmentName = "embed-origins-form",
+                    formTarget = "#embed-origins-form",
+                    formData = FormData(form.formData, errors),
+                ) { embedOriginsModel(tenantKey, application) }
+            }
+            onFullPage { redirect(detailUrl) }
+        }
+    }
+
+    private fun ModelBuilder.embedOriginsModel(tenantKey: TenantKey, application: Application) {
+        "tenantId" to tenantKey
+        "app" to application
+    }
+
     private fun ModelBuilder.returnUrlsModel(tenantKey: TenantKey, application: Application) {
         "tenantId" to tenantKey
         "app" to application
@@ -286,6 +337,7 @@ class ApplicationHandler(
         return ApplicationReturnUrls(
             urls = application.allowedReturnUrls,
             ownOrigin = interactiveProperties.ownOrigin,
+            https = interactiveProperties.ownOrigin?.startsWith("https://") == true,
             withheld = when {
                 !interactiveProperties.configured -> ApplicationReturnUrls.Withheld.NO_PUBLIC_ADDRESS
                 !toggleOn -> ApplicationReturnUrls.Withheld.FEATURE_OFF
@@ -533,6 +585,11 @@ class ApplicationHandler(
 
         /** Room for [SetApplicationReturnUrls.MAX_URLS] entries of the longest length, one per line. */
         const val MAX_RETURN_URLS_TEXT = SetApplicationReturnUrls.MAX_URLS * (SetApplicationReturnUrls.MAX_URL_LENGTH + 1)
+
+        private const val EMBED_ORIGINS_DIALOG = "applications/embed-origins"
+
+        /** Room for [SetApplicationEmbedOrigins.MAX_ORIGINS] entries of the longest length, one per line. */
+        const val MAX_EMBED_ORIGINS_TEXT = SetApplicationEmbedOrigins.MAX_ORIGINS * (SetApplicationEmbedOrigins.MAX_ORIGIN_LENGTH + 1)
     }
 }
 
@@ -544,6 +601,8 @@ data class ApplicationReturnUrls(
     val urls: List<String>,
     /** This installation's origin; null when it has no public address. */
     val ownOrigin: String?,
+    /** Whether people reach this installation over https: without it a form in a frame works on its own site only. */
+    val https: Boolean,
     /** Why there is nothing to set the list for; null when it can be used. */
     val withheld: Withheld?,
 ) {

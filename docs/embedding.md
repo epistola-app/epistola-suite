@@ -7,6 +7,11 @@ Epistola — epistola-suite ships none of that training content itself, only the
 plumbing that lets a host page embed and talk to it. See
 [ADR 0015](adr/0015-iframe-embedding-bridge.md) for the full design rationale.
 
+> **Only the interactive generation form?** It has a setting of its own, per application, that leaves the
+> rest of the UI closed: see
+> [Inside another application's page](interactive-generation.md#inside-another-applications-page). With
+> embedding on here, its addresses may show every form as well.
+
 ## Status
 
 - **Demo-mode only.** Every capability described here is off by default and

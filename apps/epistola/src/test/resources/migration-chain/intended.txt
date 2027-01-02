@@ -2559,6 +2559,7 @@ PARTITION BY RANGE (created_at)
     tenant_key public.tenant_key NOT NULL
 )
 + CREATE TABLE public.applications (
+    allowed_embed_origins text[] DEFAULT '{}'::text[] NOT NULL,
     allowed_return_urls text[] DEFAULT '{}'::text[] NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by uuid,

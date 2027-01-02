@@ -321,6 +321,31 @@ class ApplicationHandlerTest : BaseIntegrationTest() {
         assertThat(withMediator { GetApplication(tenant, app.id).query() }!!.allowedReturnUrls).isEmpty()
     }
 
+    @Test
+    fun `whose pages may show an application's forms is set on its page, as origins, and only by managers`() {
+        val tenant = createTenant("Apps embed origins").id
+        val app = withMediator { CreateApplication(tenant, "Case system", roles = setOf(TenantRole.DOCUMENT_GENERATOR)).execute() }
+        val url = "/tenants/$tenant/applications/${app.id}"
+        fun stored() = withMediator { GetApplication(tenant, app.id).query() }!!.allowedEmbedOrigins
+
+        assertThat(get(url).body).contains("data-testid=\"embed-origins-withheld\"").doesNotContain("data-testid=\"embed-origins-edit\"")
+
+        withMediator { SaveFeatureToggle(tenant, KnownFeatures.INTERACTIVE_GENERATION, true).execute() }
+        assertThat(get(url).body).contains("data-testid=\"embed-origins-edit\"", "data-testid=\"embed-origins-empty\"").doesNotContain("embed-origins-insecure")
+        assertThat(get("$url/embed-origins", htmx = true).body).contains("id=\"embed-origins-form\"", "name=\"origins\"")
+
+        val refused = post("$url/embed-origins", htmx = true, "origins" to "https://cases.example.org\nhttps://portal.example.org/zaken")
+        assertThat(refused.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat(refused.body).contains("https://portal.example.org/zaken is not an address that can show a form")
+        assertThat(post("$url/embed-origins", htmx = true, "origins" to "https://cases.example.org", roles = "CONTENT_VIEWER").statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(stored()).isEmpty()
+
+        val saved = post("$url/embed-origins", htmx = true, "origins" to "https://Portal.Example.org:443/\n\n  https://cases.example.org  \nhttps://portal.example.org\n")
+        assertThat(saved.headers.getFirst("HX-Redirect")).isEqualTo(url)
+        assertThat(stored()).containsExactly("https://cases.example.org", "https://portal.example.org")
+        assertThat(get(url).body).contains("<code>https://portal.example.org</code>").doesNotContain("embed-origins-empty")
+    }
+
     private fun get(url: String, htmx: Boolean = false, roles: String? = null): ResponseEntity<String> = restTemplate.exchange(url, HttpMethod.GET, HttpEntity<Void>(headers(htmx, roles)), String::class.java)
 
     private fun post(url: String, htmx: Boolean, vararg fields: Pair<String, String>, roles: String? = null): ResponseEntity<String> {
